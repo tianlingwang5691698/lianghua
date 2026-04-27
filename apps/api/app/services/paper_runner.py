@@ -1,5 +1,6 @@
 from sqlalchemy.orm import Session
 
+from app.services.audit_logger import record_audit_event
 from app.services.paper_persistence import save_paper_order_result, sync_paper_positions
 from packages.broker.paper import PaperBroker
 from packages.broker.paper_engine import PaperTradingEngine
@@ -17,6 +18,12 @@ def run_sample_paper_trading(session: Session) -> dict[str, object]:
     for order_result in result.orders:
         save_paper_order_result(session, order_result)
     sync_paper_positions(session, broker)
+    record_audit_event(
+        session,
+        action="sample_paper_run_completed",
+        target_type="paper_run",
+        detail=f"orders={len(result.orders)}",
+    )
     session.commit()
 
     return {

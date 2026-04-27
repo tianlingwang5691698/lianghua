@@ -3,6 +3,7 @@ from decimal import Decimal
 from sqlalchemy.orm import Session
 
 from app.models import FillRecord, OrderRecord, PositionRecord, TradeLogRecord
+from app.services.audit_logger import record_audit_event
 from packages.broker.paper import PaperBroker
 from packages.core.entities import BrokerOrderResult, OrderStatus
 
@@ -33,6 +34,13 @@ def save_paper_order_result(session: Session, result: BrokerOrderResult) -> Orde
 
     if result.status == OrderStatus.REJECTED:
         session.add(TradeLogRecord(level="warning", event="paper_order_rejected", message=result.message))
+        record_audit_event(
+            session,
+            action="paper_order_rejected",
+            target_type="order",
+            target_id=str(order.id),
+            detail=result.message,
+        )
 
     return order
 

@@ -1,7 +1,7 @@
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
-from app.models import Base, FillRecord, OrderRecord, PositionRecord, TradeLogRecord
+from app.models import AuditLogRecord, Base, FillRecord, OrderRecord, PositionRecord, TradeLogRecord
 from app.services.paper_persistence import save_paper_order_result, sync_paper_positions
 from packages.broker.paper import PaperBroker
 from packages.core.entities import Order, OrderStatus, Side
@@ -38,3 +38,4 @@ def test_save_paper_rejection_logs_warning() -> None:
     assert result.status == OrderStatus.REJECTED
     assert session.query(OrderRecord).one().status == "rejected"
     assert session.query(TradeLogRecord).one().event == "paper_order_rejected"
+    assert session.query(AuditLogRecord).one().action == "paper_order_rejected"
