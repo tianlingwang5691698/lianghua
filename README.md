@@ -113,3 +113,9 @@ cd apps/web
 npm ci
 npm run build
 ```
+
+Run all checks:
+
+```bash
+./scripts/check_all.sh
+```

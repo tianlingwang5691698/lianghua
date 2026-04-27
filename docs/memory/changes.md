@@ -40,3 +40,4 @@
 - Added GitHub Actions workflow for Python tests.
 - Added GitHub Actions web build job.
 - Added npm override for PostCSS to clear frontend audit findings.
+- Added all-check script for backend tests, frontend audit, and frontend build.
