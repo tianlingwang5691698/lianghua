@@ -17,6 +17,8 @@ class Settings(BaseSettings):
     qmt_client_path: str = ""
     market_data_provider: str = "csv"
     market_data_path: str = "data/sample"
+    akshare_enabled: bool = False
+    akshare_adjust: str = ""
     tushare_enabled: bool = False
     tushare_token: str = ""
     paper_min_return_rate: float = 0.0

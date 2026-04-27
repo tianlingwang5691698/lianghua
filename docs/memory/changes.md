@@ -82,3 +82,4 @@
 - Added buy-and-hold strategy for paper validation comparison.
 - Added QMT environment check script for client path, account id, and xtquant availability.
 - Added standalone paper trading web page at /trading.
+- Added disabled AkShare historical market data provider for optional A-share data.

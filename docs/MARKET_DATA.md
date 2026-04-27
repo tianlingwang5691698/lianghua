@@ -36,6 +36,31 @@ Returns empty data while disabled.
 Raises NotImplementedError if enabled before implementation.
 ```
 
+### AkShare
+
+Status: optional historical provider, disabled by default.
+
+```text
+MARKET_DATA_PROVIDER=csv
+AKSHARE_ENABLED=false
+AKSHARE_ADJUST=
+```
+
+Use on Mac:
+
+```bash
+python3 -m pip install akshare
+AKSHARE_ENABLED=true MARKET_DATA_PROVIDER=akshare
+```
+
+Current behavior:
+
+```text
+No network calls while disabled.
+Imports akshare only after AKSHARE_ENABLED=true.
+Maps stock_zh_a_hist daily rows into core Bar entities.
+```
+
 ## Rules
 
 - Do not make market data adapters perform network calls by default.
