@@ -80,3 +80,4 @@
 - Added paper-validation-mvp milestone document.
 - Added paper-validation-plus planned milestone.
 - Added buy-and-hold strategy for paper validation comparison.
+- Added standalone paper trading web page at /trading.

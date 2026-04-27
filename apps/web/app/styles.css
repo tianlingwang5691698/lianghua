@@ -182,3 +182,70 @@ th {
 .auditPanel {
   border-color: rgba(98, 112, 93, 0.3);
 }
+
+.tradingShell {
+  min-height: 100vh;
+  padding: 42px 5vw 72px;
+}
+
+.tradingHero {
+  align-items: flex-end;
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.tradingHero h1 {
+  max-width: 780px;
+}
+
+.tradingGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin: 34px 0 22px;
+}
+
+.metricCard,
+.tradePanel {
+  background: rgba(255, 250, 240, 0.82);
+  border: 1px solid rgba(23, 32, 23, 0.12);
+  border-radius: 24px;
+  box-shadow: 0 24px 60px rgba(23, 32, 23, 0.08);
+  padding: 22px;
+}
+
+.metricCard span {
+  color: var(--muted);
+  display: block;
+  margin-bottom: 12px;
+}
+
+.metricCard strong {
+  font-size: 26px;
+}
+
+.tradePanel {
+  margin-top: 18px;
+  overflow-x: auto;
+}
+
+.tradePanel h2 {
+  margin: 0 0 16px;
+}
+
+.dangerPanel {
+  border-color: rgba(196, 91, 44, 0.34);
+}
+
+.tradingSplit {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+@media (max-width: 900px) {
+  .tradingHero { align-items: flex-start; flex-direction: column; }
+  .tradingGrid { grid-template-columns: 1fr; }
+  .tradingSplit { grid-template-columns: 1fr; }
+}
