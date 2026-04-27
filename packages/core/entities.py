@@ -50,6 +50,14 @@ class Fill:
     price: float
 
 
+@dataclass(frozen=True)
+class BrokerOrderResult:
+    order: Order
+    status: OrderStatus
+    fill: Fill | None = None
+    message: str = ""
+
+
 @dataclass
 class Position:
     symbol: str

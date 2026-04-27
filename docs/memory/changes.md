@@ -13,3 +13,4 @@
 - Added backtest result metrics for market value, total assets, and return rate.
 - Added moving average cross strategy that emits buy/sell signals only.
 - Added CSV historical bar loader and sample backtest script.
+- Added paper broker cash, position, order status, and rejection handling.
