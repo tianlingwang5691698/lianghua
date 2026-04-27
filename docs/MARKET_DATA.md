@@ -16,6 +16,7 @@ Used by:
 ```text
 sample backtest
 sample paper trading
+GET /data/bars
 ```
 
 ### Tushare

@@ -12,6 +12,8 @@ class CsvMarketDataProvider(MarketDataProvider):
 
     def get_bars(self, symbol: str, start: date | None = None, end: date | None = None) -> list[Bar]:
         path = self.data_dir / f"{symbol}.csv"
+        if not path.exists() and "." in symbol:
+            path = self.data_dir / f"{symbol.split('.', maxsplit=1)[0]}.csv"
         bars = load_bars_from_csv(path)
         return [bar for bar in bars if self._matches(bar, symbol, start, end)]
 

@@ -53,6 +53,16 @@ type PaperRun = {
   evaluation_status: string;
 };
 
+type Bar = {
+  symbol: string;
+  trade_date: string;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  volume: number;
+};
+
 const apiBase = process.env.API_BASE_URL ?? process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:18082";
 
 async function fetchJson<T>(path: string, fallback: T): Promise<T> {
@@ -97,6 +107,7 @@ export default async function TradingPage() {
   const availableCash = 100000 - positionValue;
   const latestRun = runs[0];
   const activeSymbol = latestRun?.symbol ?? positions[0]?.symbol ?? "000001.SZ";
+  const bars = await fetchJson<Bar[]>(`/data/bars?symbol=${activeSymbol}&limit=20`, []);
   const referencePrice = fills[0]?.price ?? positions[0]?.avg_cost ?? 12;
   const quoteChange = latestRun?.return_rate ?? 0;
   const bidAskRows = [
@@ -167,6 +178,20 @@ export default async function TradingPage() {
                 <em>{quantity}</em>
               </div>
             ))}
+          </div>
+          <div className="miniKline">
+            <div className="panelTitle"><h3>最近K线</h3><span>{bars.length} BARS</span></div>
+            <div className="sparkBars">
+              {bars.map((bar) => (
+                <span
+                  key={bar.trade_date}
+                  className={bar.close >= bar.open ? "kUp" : "kDown"}
+                  style={{ height: `${Math.max(12, Math.min(96, (bar.close / Math.max(referencePrice, 1)) * 64))}px` }}
+                  title={`${bar.trade_date} O:${bar.open} H:${bar.high} L:${bar.low} C:${bar.close}`}
+                />
+              ))}
+              {bars.length === 0 && <em>暂无K线数据</em>}
+            </div>
           </div>
           <RunSampleButton />
         </section>
@@ -239,6 +264,22 @@ export default async function TradingPage() {
             </tbody>
           </table>
         </section>
+      </section>
+
+      <section className="terminalPanel">
+        <div className="panelTitle"><h2>历史K线</h2><span>{activeSymbol}</span></div>
+        <table>
+          <thead><tr><th>日期</th><th>开</th><th>高</th><th>低</th><th>收</th><th>量</th></tr></thead>
+          <tbody>
+            {bars.slice(-8).reverse().map((row) => (
+              <tr key={row.trade_date}>
+                <td>{row.trade_date}</td><td>{money(row.open)}</td><td>{money(row.high)}</td><td>{money(row.low)}</td>
+                <td className={row.close >= row.open ? "upText" : "downText"}>{money(row.close)}</td><td>{row.volume}</td>
+              </tr>
+            ))}
+            {bars.length === 0 && <tr><td colSpan={6}>暂无K线数据</td></tr>}
+          </tbody>
+        </table>
       </section>
 
       <section className="terminalPanel">

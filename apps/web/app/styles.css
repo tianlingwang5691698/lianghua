@@ -265,7 +265,7 @@ th {
 }
 
 .terminalTopbar {
-  align-items: end;
+  align-items: flex-end;
   grid-template-columns: 1fr auto;
   margin-bottom: 16px;
 }
@@ -358,6 +358,11 @@ th {
   margin: 0;
 }
 
+.panelTitle h3 {
+  font-size: 15px;
+  margin: 0;
+}
+
 .quoteBoard {
   display: grid;
   gap: 12px;
@@ -426,6 +431,35 @@ th {
 
 .askRow strong { color: #ff9a8d; }
 .bidRow strong { color: #8df0b2; }
+
+.miniKline {
+  margin-top: 14px;
+}
+
+.sparkBars {
+  align-items: flex-end;
+  background: rgba(10, 15, 13, 0.66);
+  border: 1px solid rgba(238, 244, 219, 0.08);
+  border-radius: 14px;
+  display: flex;
+  gap: 5px;
+  height: 112px;
+  padding: 10px;
+}
+
+.sparkBars span {
+  border-radius: 6px 6px 0 0;
+  flex: 1;
+  min-width: 6px;
+}
+
+.sparkBars em {
+  color: rgba(238, 244, 219, 0.48);
+  font-style: normal;
+}
+
+.kUp { background: linear-gradient(#ff9a8d, #9d332b); }
+.kDown { background: linear-gradient(#8df0b2, #267a4a); }
 
 .orderTicket {
   display: grid;
