@@ -57,6 +57,10 @@ type DataStatus = {
   tushare_token_set: boolean;
 };
 
+type HealthStatus = {
+  status: string;
+};
+
 const apiBase = process.env.API_BASE_URL ?? "http://localhost:8000";
 
 async function fetchJson<T>(path: string, fallback: T): Promise<T> {
@@ -74,7 +78,7 @@ function money(value: number): string {
 }
 
 export default async function Home() {
-  const [account, positions, orders, fills, risk, qmt, dataStatus] = await Promise.all([
+  const [account, positions, orders, fills, risk, qmt, dataStatus, apiHealth, dbHealth] = await Promise.all([
     fetchJson<Account>("/paper/account", { cash: 0, market_value: 0, total_assets: 0 }),
     fetchJson<Position[]>("/paper/positions", []),
     fetchJson<Order[]>("/paper/orders", []),
@@ -102,6 +106,8 @@ export default async function Home() {
       tushare_enabled: false,
       tushare_token_set: false,
     }),
+    fetchJson<HealthStatus>("/health", { status: "down" }),
+    fetchJson<HealthStatus>("/health/db", { status: "down" }),
   ]);
 
   const cards = [
@@ -126,6 +132,14 @@ export default async function Home() {
             <strong>{value}</strong>
           </article>
         ))}
+      </section>
+
+      <section className="panel healthPanel">
+        <h2>系统健康</h2>
+        <div className="riskItems">
+          <span>API：{apiHealth.status}</span>
+          <span>数据库：{dbHealth.status}</span>
+        </div>
       </section>
 
       <section className="panel riskPanel">

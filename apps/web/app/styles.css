@@ -166,3 +166,7 @@ th {
 .dataPanel {
   border-color: rgba(98, 112, 93, 0.26);
 }
+
+.healthPanel {
+  border-color: rgba(23, 32, 23, 0.18);
+}

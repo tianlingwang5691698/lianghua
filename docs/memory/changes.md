@@ -47,3 +47,4 @@
 - Added Alembic upgrade test against a temporary SQLite database.
 - Added Alembic migration execution test against SQLite and fixed migration URL override behavior.
 - Added database health check endpoint.
+- Added dashboard display for API and database health.
