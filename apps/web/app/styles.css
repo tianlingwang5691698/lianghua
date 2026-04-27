@@ -244,8 +244,191 @@ th {
   gap: 18px;
 }
 
+.terminalShell {
+  background:
+    linear-gradient(90deg, rgba(33, 49, 41, 0.08) 1px, transparent 1px),
+    linear-gradient(rgba(33, 49, 41, 0.08) 1px, transparent 1px),
+    radial-gradient(circle at top left, rgba(196, 91, 44, 0.22), transparent 34rem),
+    #0f1713;
+  background-size: 32px 32px, 32px 32px, auto, auto;
+  color: #eef4db;
+  min-height: 100vh;
+  padding: 28px 4vw 60px;
+}
+
+.terminalTopbar,
+.accountStrip,
+.deskGrid,
+.terminalSplit {
+  display: grid;
+  gap: 16px;
+}
+
+.terminalTopbar {
+  align-items: end;
+  grid-template-columns: 1fr auto;
+  margin-bottom: 16px;
+}
+
+.terminalTopbar h1 {
+  font-family: "Arial Black", "Songti SC", serif;
+  font-size: clamp(38px, 6vw, 72px);
+  letter-spacing: -0.05em;
+  margin: 6px 0 0;
+}
+
+.terminalEyebrow,
+.panelTitle span {
+  color: #d9a441;
+  font-size: 12px;
+  letter-spacing: 0.18em;
+  margin: 0;
+}
+
+.modeStack {
+  display: flex;
+  gap: 10px;
+}
+
+.statusPill,
+.tableBadge {
+  border: 1px solid rgba(238, 244, 219, 0.2);
+  border-radius: 999px;
+  display: inline-flex;
+  font-size: 12px;
+  padding: 7px 10px;
+}
+
+.statusPill.safe { background: rgba(60, 171, 113, 0.18); color: #8df0b2; }
+.statusPill.danger { background: rgba(224, 86, 74, 0.18); color: #ff9a8d; }
+.statusPill.muted { color: rgba(238, 244, 219, 0.58); }
+
+.accountStrip {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-bottom: 16px;
+}
+
+.accountStrip article,
+.terminalPanel {
+  background: rgba(20, 31, 25, 0.88);
+  border: 1px solid rgba(238, 244, 219, 0.14);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.28);
+}
+
+.accountStrip article {
+  border-radius: 18px;
+  padding: 18px;
+}
+
+.accountStrip span,
+.quoteBoard span,
+.orderTicket p,
+.orderTicket label {
+  color: rgba(238, 244, 219, 0.58);
+}
+
+.accountStrip strong {
+  display: block;
+  font-size: 28px;
+  margin-top: 8px;
+}
+
+.deskGrid {
+  grid-template-columns: 1.2fr 0.9fr 1fr;
+}
+
+.terminalPanel {
+  border-radius: 20px;
+  margin-top: 16px;
+  overflow-x: auto;
+  padding: 20px;
+}
+
+.panelTitle {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.panelTitle h2 {
+  font-size: 20px;
+  margin: 0;
+}
+
+.quoteBoard {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.quoteBoard div {
+  background: rgba(238, 244, 219, 0.06);
+  border-radius: 14px;
+  padding: 16px;
+}
+
+.quoteBoard strong {
+  display: block;
+  font-size: 24px;
+  margin-top: 8px;
+}
+
+.orderTicket {
+  display: grid;
+  gap: 12px;
+}
+
+.orderTicket input {
+  background: #0a0f0d;
+  border: 1px solid rgba(238, 244, 219, 0.16);
+  border-radius: 12px;
+  color: #eef4db;
+  display: block;
+  font: inherit;
+  margin-top: 6px;
+  padding: 11px 12px;
+  width: 100%;
+}
+
+.terminalSplit {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.terminalPanel table th,
+.terminalPanel table td {
+  border-bottom-color: rgba(238, 244, 219, 0.1);
+  color: #eef4db;
+}
+
+.terminalPanel table th {
+  color: rgba(238, 244, 219, 0.5);
+}
+
+.upText { color: #8df0b2 !important; }
+.downText { color: #ff9a8d !important; }
+
+.terminalShell .primaryButton {
+  background: #d9a441;
+  color: #101713;
+  font-weight: 700;
+}
+
+.terminalShell .actionBox span {
+  color: rgba(238, 244, 219, 0.64);
+}
+
 @media (max-width: 900px) {
   .tradingHero { align-items: flex-start; flex-direction: column; }
   .tradingGrid { grid-template-columns: 1fr; }
   .tradingSplit { grid-template-columns: 1fr; }
+  .terminalTopbar,
+  .deskGrid,
+  .terminalSplit,
+  .accountStrip {
+    grid-template-columns: 1fr;
+  }
+  .modeStack { flex-wrap: wrap; }
+  .quoteBoard { grid-template-columns: 1fr; }
 }

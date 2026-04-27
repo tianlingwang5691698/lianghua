@@ -53,7 +53,7 @@ type PaperRun = {
   evaluation_status: string;
 };
 
-const apiBase = process.env.API_BASE_URL ?? "http://localhost:8000";
+const apiBase = process.env.API_BASE_URL ?? process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:18082";
 
 async function fetchJson<T>(path: string, fallback: T): Promise<T> {
   try {
@@ -88,47 +88,84 @@ export default async function TradingPage() {
     }),
     fetchJson<PaperRun[]>("/paper/runs", []),
   ]);
+  const positionValue = positions.reduce((total, row) => total + row.quantity * row.avg_cost, 0);
+  const availableCash = 100000 - positionValue;
+  const latestRun = runs[0];
 
   return (
-    <main className="tradingShell">
-      <section className="tradingHero">
+    <main className="terminalShell">
+      <section className="terminalTopbar">
         <div>
-          <p className="eyebrow">Paper Trading Console</p>
-          <h1>虚拟盘交易面板</h1>
-          <p>当前只运行本地模拟盘，真实交易和 QMT 下单保持关闭。</p>
+          <p className="terminalEyebrow">A-SHARE PAPER DESK</p>
+          <h1>虚拟交易盘</h1>
         </div>
-        <RunSampleButton />
-      </section>
-
-      <section className="tradingGrid">
-        <article className="metricCard"><span>模式</span><strong>{risk.trading_mode}</strong></article>
-        <article className="metricCard"><span>手动停止</span><strong>{risk.manual_stop ? "ON" : "OFF"}</strong></article>
-        <article className="metricCard"><span>最近评估</span><strong>{report.summary.latest_evaluation}</strong></article>
-        <article className="metricCard"><span>运行次数</span><strong>{report.summary.run_count}</strong></article>
-      </section>
-
-      <section className="tradePanel dangerPanel">
-        <h2>风控</h2>
-        <div className="riskItems">
-          <span>真实交易：{risk.live_trading_enabled ? "启用" : "关闭"}</span>
-          <span>最大单笔：{risk.max_order_quantity}</span>
-          <span>单票上限：{(risk.max_single_position_ratio * 100).toFixed(0)}%</span>
-          <span>总仓上限：{(risk.max_total_position_ratio * 100).toFixed(0)}%</span>
-          <span>日亏损线：{(risk.daily_loss_limit * 100).toFixed(0)}%</span>
+        <div className="modeStack">
+          <span className={risk.manual_stop ? "statusPill danger" : "statusPill safe"}>
+            {risk.manual_stop ? "手动停止 ON" : "模拟交易 ON"}
+          </span>
+          <span className="statusPill muted">实盘 OFF</span>
         </div>
-        <ManualStopButton enabled={risk.manual_stop} />
       </section>
 
-      <section className="tradePanel">
-        <h2>运行记录</h2>
+      <section className="accountStrip">
+        <article><span>账户资产</span><strong>{money(100000)}</strong></article>
+        <article><span>可用资金</span><strong>{money(availableCash)}</strong></article>
+        <article><span>持仓市值</span><strong>{money(positionValue)}</strong></article>
+        <article><span>最近评估</span><strong>{report.summary.latest_evaluation}</strong></article>
+      </section>
+
+      <section className="deskGrid">
+        <section className="terminalPanel quotePanel">
+          <div className="panelTitle"><h2>行情监控</h2><span>LOCAL DATA</span></div>
+          <div className="quoteBoard">
+            <div>
+              <span>标的</span>
+              <strong>{latestRun?.symbol ?? "000001.SZ"}</strong>
+            </div>
+            <div>
+              <span>策略</span>
+              <strong>{latestRun?.strategy ?? "等待运行"}</strong>
+            </div>
+            <div>
+              <span>收益率</span>
+              <strong className={(latestRun?.return_rate ?? 0) >= 0 ? "upText" : "downText"}>
+                {latestRun ? `${(latestRun.return_rate * 100).toFixed(2)}%` : "--"}
+              </strong>
+            </div>
+          </div>
+          <RunSampleButton />
+        </section>
+
+        <section className="terminalPanel orderTicket">
+          <div className="panelTitle"><h2>模拟下单</h2><span>RISK CHECKED</span></div>
+          <label>证券代码<input value={latestRun?.symbol ?? "000001.SZ"} readOnly /></label>
+          <label>方向<input value="策略信号自动生成" readOnly /></label>
+          <label>数量<input value="由风控模块审核" readOnly /></label>
+          <p>策略只产生信号，订单必须经过风控后进入 Paper Broker。</p>
+        </section>
+
+        <section className="terminalPanel riskConsole">
+          <div className="panelTitle"><h2>风控台</h2><span>{risk.live_trading_enabled ? "LIVE ENABLED" : "LIVE BLOCKED"}</span></div>
+          <div className="riskItems">
+            <span>最大单笔 {risk.max_order_quantity}</span>
+            <span>单票 {(risk.max_single_position_ratio * 100).toFixed(0)}%</span>
+            <span>总仓 {(risk.max_total_position_ratio * 100).toFixed(0)}%</span>
+            <span>日亏损 {(risk.daily_loss_limit * 100).toFixed(0)}%</span>
+          </div>
+          <ManualStopButton enabled={risk.manual_stop} />
+        </section>
+      </section>
+
+      <section className="terminalPanel">
+        <div className="panelTitle"><h2>运行记录</h2><span>{report.summary.run_count} RUNS</span></div>
         <table>
           <thead><tr><th>ID</th><th>策略</th><th>标的</th><th>收益率</th><th>成功/拒单</th><th>评估</th></tr></thead>
           <tbody>
             {runs.map((row) => (
               <tr key={row.id}>
                 <td>{row.id}</td><td>{row.strategy}</td><td>{row.symbol}</td>
-                <td>{(row.return_rate * 100).toFixed(2)}%</td>
-                <td>{row.filled_order_count}/{row.rejected_order_count}</td><td>{row.evaluation_status}</td>
+                <td className={row.return_rate >= 0 ? "upText" : "downText"}>{(row.return_rate * 100).toFixed(2)}%</td>
+                <td>{row.filled_order_count}/{row.rejected_order_count}</td><td><span className="tableBadge">{row.evaluation_status}</span></td>
               </tr>
             ))}
             {runs.length === 0 && <tr><td colSpan={6}>暂无运行记录</td></tr>}
@@ -136,9 +173,9 @@ export default async function TradingPage() {
         </table>
       </section>
 
-      <section className="tradingSplit">
-        <section className="tradePanel">
-          <h2>持仓</h2>
+      <section className="terminalSplit">
+        <section className="terminalPanel">
+          <div className="panelTitle"><h2>持仓</h2><span>{positions.length} POS</span></div>
           <table>
             <thead><tr><th>代码</th><th>持仓</th><th>可用</th><th>成本</th></tr></thead>
             <tbody>
@@ -150,13 +187,13 @@ export default async function TradingPage() {
           </table>
         </section>
 
-        <section className="tradePanel">
-          <h2>订单</h2>
+        <section className="terminalPanel">
+          <div className="panelTitle"><h2>委托</h2><span>{orders.length} ORDERS</span></div>
           <table>
             <thead><tr><th>ID</th><th>代码</th><th>方向</th><th>数量</th><th>状态</th></tr></thead>
             <tbody>
               {orders.map((row) => (
-                <tr key={row.id}><td>{row.id}</td><td>{row.symbol}</td><td>{row.side}</td><td>{row.quantity}</td><td>{row.status}</td></tr>
+                <tr key={row.id}><td>{row.id}</td><td>{row.symbol}</td><td>{row.side}</td><td>{row.quantity}</td><td><span className="tableBadge">{row.status}</span></td></tr>
               ))}
               {orders.length === 0 && <tr><td colSpan={5}>暂无订单</td></tr>}
             </tbody>
@@ -164,8 +201,8 @@ export default async function TradingPage() {
         </section>
       </section>
 
-      <section className="tradePanel">
-        <h2>成交</h2>
+      <section className="terminalPanel">
+        <div className="panelTitle"><h2>成交</h2><span>{fills.length} FILLS</span></div>
         <table>
           <thead><tr><th>ID</th><th>代码</th><th>方向</th><th>数量</th><th>价格</th></tr></thead>
           <tbody>
