@@ -72,3 +72,4 @@
 - Added read-only paper report API with run summary and audit events.
 - Added paper report summary to the dashboard.
 - Added local script and Makefile target to export paper report JSON.
+- Added local paper acceptance script for config check, migrations, sample run, and report export.

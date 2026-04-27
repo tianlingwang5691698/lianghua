@@ -53,6 +53,7 @@ make config
 make migrate
 make backtest
 make paper-report
+make acceptance
 ```
 
 Equivalent scripts:

@@ -49,6 +49,14 @@ Export locally:
 make paper-report
 ```
 
+Local acceptance:
+
+```bash
+make acceptance
+```
+
+Requires the API to be running.
+
 The report returns:
 
 ```text
