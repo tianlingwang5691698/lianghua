@@ -84,3 +84,5 @@
 - Added standalone paper trading web page at /trading.
 - Added disabled AkShare historical market data provider for optional A-share data.
 - Restyled the standalone trading page into a paper trading terminal layout.
+- Added ticker tape, five-level bid/ask, order ticket tabs, and risk meter to the paper trading terminal.
+- Pointed web action proxy defaults at the dedicated local API port 18082.

@@ -69,6 +69,11 @@ function money(value: number): string {
   return value.toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
+function signedPercent(value: number): string {
+  const sign = value > 0 ? "+" : "";
+  return `${sign}${(value * 100).toFixed(2)}%`;
+}
+
 export default async function TradingPage() {
   const [risk, positions, orders, fills, report, runs] = await Promise.all([
     fetchJson<RiskStatus>("/risk/status", {
@@ -91,6 +96,21 @@ export default async function TradingPage() {
   const positionValue = positions.reduce((total, row) => total + row.quantity * row.avg_cost, 0);
   const availableCash = 100000 - positionValue;
   const latestRun = runs[0];
+  const activeSymbol = latestRun?.symbol ?? positions[0]?.symbol ?? "000001.SZ";
+  const referencePrice = fills[0]?.price ?? positions[0]?.avg_cost ?? 12;
+  const quoteChange = latestRun?.return_rate ?? 0;
+  const bidAskRows = [
+    ["卖五", referencePrice + 0.05, 1200],
+    ["卖四", referencePrice + 0.04, 900],
+    ["卖三", referencePrice + 0.03, 700],
+    ["卖二", referencePrice + 0.02, 500],
+    ["卖一", referencePrice + 0.01, 300],
+    ["买一", referencePrice - 0.01, 400],
+    ["买二", referencePrice - 0.02, 650],
+    ["买三", referencePrice - 0.03, 850],
+    ["买四", referencePrice - 0.04, 1100],
+    ["买五", referencePrice - 0.05, 1300],
+  ] as const;
 
   return (
     <main className="terminalShell">
@@ -100,6 +120,7 @@ export default async function TradingPage() {
           <h1>虚拟交易盘</h1>
         </div>
         <div className="modeStack">
+          <span className="statusPill muted">API {apiBase.replace("http://", "")}</span>
           <span className={risk.manual_stop ? "statusPill danger" : "statusPill safe"}>
             {risk.manual_stop ? "手动停止 ON" : "模拟交易 ON"}
           </span>
@@ -117,10 +138,15 @@ export default async function TradingPage() {
       <section className="deskGrid">
         <section className="terminalPanel quotePanel">
           <div className="panelTitle"><h2>行情监控</h2><span>LOCAL DATA</span></div>
+          <div className="tickerTape">
+            <strong>{activeSymbol}</strong>
+            <span className={quoteChange >= 0 ? "upText" : "downText"}>{signedPercent(quoteChange)}</span>
+            <span>最新 {money(referencePrice)}</span>
+          </div>
           <div className="quoteBoard">
             <div>
               <span>标的</span>
-              <strong>{latestRun?.symbol ?? "000001.SZ"}</strong>
+              <strong>{activeSymbol}</strong>
             </div>
             <div>
               <span>策略</span>
@@ -133,19 +159,33 @@ export default async function TradingPage() {
               </strong>
             </div>
           </div>
+          <div className="orderBook">
+            {bidAskRows.map(([level, price, quantity]) => (
+              <div key={level} className={level.startsWith("买") ? "bidRow" : "askRow"}>
+                <span>{level}</span>
+                <strong>{money(price)}</strong>
+                <em>{quantity}</em>
+              </div>
+            ))}
+          </div>
           <RunSampleButton />
         </section>
 
         <section className="terminalPanel orderTicket">
           <div className="panelTitle"><h2>模拟下单</h2><span>RISK CHECKED</span></div>
-          <label>证券代码<input value={latestRun?.symbol ?? "000001.SZ"} readOnly /></label>
-          <label>方向<input value="策略信号自动生成" readOnly /></label>
-          <label>数量<input value="由风控模块审核" readOnly /></label>
+          <div className="ticketTabs"><span className="active">买入</span><span>卖出</span><span>撤单</span></div>
+          <label>证券代码<input value={activeSymbol} readOnly /></label>
+          <label>委托价格<input value={money(referencePrice)} readOnly /></label>
+          <label>委托数量<input value={orders[0]?.quantity ?? "策略信号自动生成"} readOnly /></label>
+          <label>执行通道<input value="Paper Broker" readOnly /></label>
           <p>策略只产生信号，订单必须经过风控后进入 Paper Broker。</p>
         </section>
 
         <section className="terminalPanel riskConsole">
           <div className="panelTitle"><h2>风控台</h2><span>{risk.live_trading_enabled ? "LIVE ENABLED" : "LIVE BLOCKED"}</span></div>
+          <div className="riskMeter">
+            <span style={{ width: `${Math.min(100, risk.max_total_position_ratio * 100)}%` }} />
+          </div>
           <div className="riskItems">
             <span>最大单笔 {risk.max_order_quantity}</span>
             <span>单票 {(risk.max_single_position_ratio * 100).toFixed(0)}%</span>

@@ -288,6 +288,7 @@ th {
 .modeStack {
   display: flex;
   gap: 10px;
+  justify-content: flex-end;
 }
 
 .statusPill,
@@ -363,6 +364,26 @@ th {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
+.tickerTape {
+  align-items: baseline;
+  background: linear-gradient(90deg, rgba(217, 164, 65, 0.16), rgba(238, 244, 219, 0.04));
+  border: 1px solid rgba(217, 164, 65, 0.22);
+  border-radius: 16px;
+  display: flex;
+  gap: 16px;
+  margin-bottom: 14px;
+  padding: 14px 16px;
+}
+
+.tickerTape strong {
+  font-size: 30px;
+  letter-spacing: -0.04em;
+}
+
+.tickerTape span {
+  color: rgba(238, 244, 219, 0.68);
+}
+
 .quoteBoard div {
   background: rgba(238, 244, 219, 0.06);
   border-radius: 14px;
@@ -375,9 +396,62 @@ th {
   margin-top: 8px;
 }
 
+.orderBook {
+  background: rgba(10, 15, 13, 0.66);
+  border: 1px solid rgba(238, 244, 219, 0.08);
+  border-radius: 14px;
+  display: grid;
+  gap: 1px;
+  margin-top: 14px;
+  overflow: hidden;
+}
+
+.orderBook div {
+  align-items: center;
+  background: rgba(238, 244, 219, 0.035);
+  display: grid;
+  grid-template-columns: 60px 1fr 70px;
+  padding: 8px 10px;
+}
+
+.orderBook strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.orderBook em {
+  color: rgba(238, 244, 219, 0.48);
+  font-style: normal;
+  text-align: right;
+}
+
+.askRow strong { color: #ff9a8d; }
+.bidRow strong { color: #8df0b2; }
+
 .orderTicket {
   display: grid;
   gap: 12px;
+}
+
+.ticketTabs {
+  background: rgba(238, 244, 219, 0.06);
+  border-radius: 14px;
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(3, 1fr);
+  padding: 5px;
+}
+
+.ticketTabs span {
+  border-radius: 10px;
+  color: rgba(238, 244, 219, 0.58);
+  padding: 9px 10px;
+  text-align: center;
+}
+
+.ticketTabs .active {
+  background: #d9a441;
+  color: #101713;
+  font-weight: 700;
 }
 
 .orderTicket input {
@@ -394,6 +468,20 @@ th {
 
 .terminalSplit {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.riskMeter {
+  background: rgba(238, 244, 219, 0.08);
+  border-radius: 999px;
+  height: 10px;
+  margin-bottom: 14px;
+  overflow: hidden;
+}
+
+.riskMeter span {
+  background: linear-gradient(90deg, #8df0b2, #d9a441);
+  display: block;
+  height: 100%;
 }
 
 .terminalPanel table th,
@@ -431,4 +519,5 @@ th {
   }
   .modeStack { flex-wrap: wrap; }
   .quoteBoard { grid-template-columns: 1fr; }
+  .tickerTape { align-items: flex-start; flex-direction: column; }
 }
