@@ -38,6 +38,14 @@ type RiskStatus = {
   max_order_quantity: number;
 };
 
+type QmtStatus = {
+  enabled: boolean;
+  configured: boolean;
+  account_id_set: boolean;
+  client_path_set: boolean;
+  live_trading_enabled: boolean;
+};
+
 const apiBase = process.env.API_BASE_URL ?? "http://localhost:8000";
 
 async function fetchJson<T>(path: string, fallback: T): Promise<T> {
@@ -55,7 +63,7 @@ function money(value: number): string {
 }
 
 export default async function Home() {
-  const [account, positions, orders, fills, risk] = await Promise.all([
+  const [account, positions, orders, fills, risk, qmt] = await Promise.all([
     fetchJson<Account>("/paper/account", { cash: 0, market_value: 0, total_assets: 0 }),
     fetchJson<Position[]>("/paper/positions", []),
     fetchJson<Order[]>("/paper/orders", []),
@@ -65,6 +73,13 @@ export default async function Home() {
       live_trading_enabled: false,
       manual_stop: false,
       max_order_quantity: 0,
+    }),
+    fetchJson<QmtStatus>("/qmt/status", {
+      enabled: false,
+      configured: false,
+      account_id_set: false,
+      client_path_set: false,
+      live_trading_enabled: false,
     }),
   ]);
 
@@ -98,6 +113,16 @@ export default async function Home() {
           <span>实盘开关：{risk.live_trading_enabled ? "启用" : "关闭"}</span>
           <span>手动停止：{risk.manual_stop ? "已停止" : "未停止"}</span>
           <span>最大单笔：{risk.max_order_quantity}</span>
+        </div>
+      </section>
+
+      <section className="panel qmtPanel">
+        <h2>QMT 状态</h2>
+        <div className="riskItems">
+          <span>适配器：{qmt.enabled ? "启用" : "禁用"}</span>
+          <span>配置：{qmt.configured ? "已配置" : "未完整配置"}</span>
+          <span>账户：{qmt.account_id_set ? "已设置" : "未设置"}</span>
+          <span>客户端路径：{qmt.client_path_set ? "已设置" : "未设置"}</span>
         </div>
       </section>
 

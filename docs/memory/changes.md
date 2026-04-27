@@ -25,3 +25,4 @@
 - Added paper trading usage guide and Phase 3 acceptance checklist.
 - Added disabled QMT broker adapter stub with broker interface placeholders.
 - Added QMT configuration settings and read-only QMT status API.
+- Added dashboard display for read-only QMT status.
