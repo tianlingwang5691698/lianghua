@@ -2,6 +2,7 @@ from decimal import Decimal
 
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.models import PaperRunResultRecord
 from app.services.audit_logger import record_audit_event
 from app.services.paper_evaluator import evaluate_paper_run
@@ -40,7 +41,12 @@ def run_sample_paper_trading(session: Session) -> dict[str, object]:
     filled_order_count = sum(1 for order in result.orders if order.status == OrderStatus.FILLED)
     rejected_order_count = sum(1 for order in result.orders if order.status == OrderStatus.REJECTED)
     return_rate = (result.cash - initial_cash) / initial_cash
-    evaluation_status, evaluation_reason = evaluate_paper_run(return_rate, rejected_order_count)
+    evaluation_status, evaluation_reason = evaluate_paper_run(
+        return_rate,
+        rejected_order_count,
+        min_return_rate=settings.paper_min_return_rate,
+        max_rejected_orders=settings.paper_max_rejected_orders,
+    )
 
     for order_result in result.orders:
         save_paper_order_result(session, order_result)

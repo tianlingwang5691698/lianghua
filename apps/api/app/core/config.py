@@ -19,6 +19,8 @@ class Settings(BaseSettings):
     market_data_path: str = "data/sample"
     tushare_enabled: bool = False
     tushare_token: str = ""
+    paper_min_return_rate: float = 0.0
+    paper_max_rejected_orders: int = 0
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

@@ -64,8 +64,15 @@ Live trading remains blocked unless explicitly enabled in config and future live
 Each paper run is marked:
 
 ```text
-pass: return_rate >= 0 and rejected_order_count == 0
-fail: return_rate < 0 or rejected_order_count > 0
+pass: return_rate >= PAPER_MIN_RETURN_RATE and rejected_order_count <= PAPER_MAX_REJECTED_ORDERS
+fail: return_rate < PAPER_MIN_RETURN_RATE or rejected_order_count > PAPER_MAX_REJECTED_ORDERS
+```
+
+Default thresholds:
+
+```text
+PAPER_MIN_RETURN_RATE=0.0
+PAPER_MAX_REJECTED_ORDERS=0
 ```
 
 Current sample strategy may fail if it ends with lower cash after buying. A fail result is valid evidence; it means the strategy is not ready for promotion.

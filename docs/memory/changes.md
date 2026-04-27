@@ -67,3 +67,4 @@
 - Added paper run metrics for return rate, filled orders, and rejected orders.
 - Added paper run evaluation status based on return rate and rejected orders.
 - Documented paper trading evaluation rules and updated project status.
+- Added configurable paper evaluation thresholds for return rate and rejected orders.
