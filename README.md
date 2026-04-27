@@ -73,3 +73,11 @@ See:
 ```bash
 docs/QMT_INTEGRATION.md
 ```
+
+## Live Readiness
+
+See:
+
+```bash
+docs/LIVE_READINESS.md
+```

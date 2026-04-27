@@ -39,3 +39,11 @@ Date: 2026-04-27
 
 Decision:
 QMT adapter must begin as a disabled stub. It may expose broker interface methods, but it must reject orders until real QMT integration and explicit enablement are implemented.
+
+## D006: Live implementation requires explicit approval phrase
+
+Status: accepted
+Date: 2026-04-27
+
+Decision:
+Do not implement live order execution until the user explicitly says "批准开始实盘实现".

@@ -27,3 +27,4 @@
 - Added QMT configuration settings and read-only QMT status API.
 - Added dashboard display for read-only QMT status.
 - Added QMT integration guide and rejected premature QMT execution plan.
+- Added live trading readiness checklist and explicit approval gate.
