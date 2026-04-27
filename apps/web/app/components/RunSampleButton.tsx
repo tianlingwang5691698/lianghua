@@ -11,6 +11,10 @@ export function RunSampleButton() {
     setMessage("");
     try {
       const response = await fetch("/api/paper/run-sample", { method: "POST" });
+      if (response.status === 409) {
+        setMessage("运行被拦截：手动停止已开启");
+        return;
+      }
       if (!response.ok) throw new Error("run failed");
       const data = await response.json();
       setMessage(`已运行：${data.orders} 笔订单`);

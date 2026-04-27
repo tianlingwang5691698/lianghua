@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -63,4 +63,7 @@ def fills(db: Session = Depends(get_db)) -> list[dict[str, object]]:
 
 @router.post("/run-sample")
 def run_sample(db: Session = Depends(get_db)) -> dict[str, object]:
-    return run_sample_paper_trading(db)
+    result = run_sample_paper_trading(db)
+    if result.get("blocked"):
+        raise HTTPException(status_code=409, detail=result)
+    return result

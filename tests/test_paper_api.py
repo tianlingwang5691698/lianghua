@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.models import AuditLogRecord, Base, FillRecord, OrderRecord, PositionRecord
+from app.services.risk_state import set_manual_stop
 from apps.api.app.main import app
 
 
@@ -45,6 +46,7 @@ def test_paper_query_endpoints() -> None:
 
 
 def test_run_sample_paper_trading_endpoint() -> None:
+    set_manual_stop(False)
     session = make_session()
     session.query(FillRecord).delete()
     session.query(OrderRecord).delete()
@@ -66,5 +68,31 @@ def test_run_sample_paper_trading_endpoint() -> None:
     assert session.query(PositionRecord).one().quantity == 100
     assert session.query(AuditLogRecord).one().action == "sample_paper_run_completed"
 
+    app.dependency_overrides.clear()
+    session.close()
+
+
+def test_run_sample_paper_trading_blocked_by_manual_stop() -> None:
+    set_manual_stop(True)
+    session = make_session()
+    session.query(FillRecord).delete()
+    session.query(OrderRecord).delete()
+    session.query(PositionRecord).delete()
+    session.commit()
+
+    def override_db():
+        yield session
+
+    app.dependency_overrides[get_db] = override_db
+    client = TestClient(app)
+
+    response = client.post("/paper/run-sample")
+
+    assert response.status_code == 409
+    assert response.json()["detail"]["reason"] == "manual_stop"
+    assert session.query(OrderRecord).count() == 0
+    assert session.query(AuditLogRecord).one().action == "sample_paper_run_blocked"
+
+    set_manual_stop(False)
     app.dependency_overrides.clear()
     session.close()

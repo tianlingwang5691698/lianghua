@@ -61,3 +61,4 @@
 - Added read-only audit log API and dashboard display.
 - Added runtime manual stop state API with audit logging.
 - Added dashboard manual stop control through a Next.js API proxy.
+- Blocked sample paper trading when manual stop is enabled and recorded an audit event.
