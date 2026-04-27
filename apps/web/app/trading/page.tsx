@@ -1,3 +1,4 @@
+import { ExecuteSignalButton } from "../components/ExecuteSignalButton";
 import { ManualStopButton } from "../components/ManualStopButton";
 import { RunSampleButton } from "../components/RunSampleButton";
 import { SymbolSearchForm } from "../components/SymbolSearchForm";
@@ -288,6 +289,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
           <label>委托数量<input value={orders[0]?.quantity ?? "策略信号自动生成"} readOnly /></label>
           <label>执行通道<input value="Paper Broker" readOnly /></label>
           <p>策略只产生信号，订单必须经过风控后进入 Paper Broker。</p>
+          <ExecuteSignalButton symbol={activeSymbol} period={activePeriod} />
           <div className="panelTitle subTitle"><h3>五档盘口</h3><span>DERIVED</span></div>
           <div className="orderBook">
             {bidAskRows.map(([level, price, quantity]) => (

@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.models import AuditLogRecord, FillRecord, OrderRecord, PaperRunResultRecord, PositionRecord
+from app.services.paper_signal_executor import execute_latest_signal
 from app.services.paper_runner import run_sample_paper_trading
 
 router = APIRouter(prefix="/paper", tags=["paper"])
@@ -132,5 +133,18 @@ def report(limit: int = 20, db: Session = Depends(get_db)) -> dict[str, object]:
 def run_sample(db: Session = Depends(get_db)) -> dict[str, object]:
     result = run_sample_paper_trading(db)
     if result.get("blocked"):
+        raise HTTPException(status_code=409, detail=result)
+    return result
+
+
+@router.post("/execute-signal")
+def execute_signal(
+    symbol: str = "000001.SZ",
+    period: str = "day",
+    strategy: str = "moving_average_cross",
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    result = execute_latest_signal(db, symbol=symbol, period=period, strategy=strategy)
+    if result.get("status") == "blocked":
         raise HTTPException(status_code=409, detail=result)
     return result

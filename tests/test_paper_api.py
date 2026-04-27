@@ -130,3 +130,59 @@ def test_run_sample_paper_trading_blocked_by_manual_stop() -> None:
     set_manual_stop(False)
     app.dependency_overrides.clear()
     session.close()
+
+
+def test_execute_signal_places_paper_order() -> None:
+    set_manual_stop(False)
+    session = make_session()
+    session.query(FillRecord).delete()
+    session.query(OrderRecord).delete()
+    session.query(PositionRecord).delete()
+    session.query(PaperRunResultRecord).delete()
+    session.commit()
+
+    def override_db():
+        yield session
+
+    app.dependency_overrides[get_db] = override_db
+    client = TestClient(app)
+
+    response = client.post("/paper/execute-signal?symbol=000001.SZ&strategy=buy_and_hold")
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "filled"
+    assert response.json()["symbol"] == "000001.SZ"
+    assert session.query(OrderRecord).count() == 1
+    assert session.query(FillRecord).count() == 1
+    assert session.query(PositionRecord).one().quantity == 100
+    assert session.query(AuditLogRecord).filter(AuditLogRecord.action == "paper_signal_executed").count() == 1
+
+    app.dependency_overrides.clear()
+    session.close()
+
+
+def test_execute_signal_blocked_by_manual_stop() -> None:
+    set_manual_stop(True)
+    session = make_session()
+    session.query(FillRecord).delete()
+    session.query(OrderRecord).delete()
+    session.query(PositionRecord).delete()
+    session.query(PaperRunResultRecord).delete()
+    session.commit()
+
+    def override_db():
+        yield session
+
+    app.dependency_overrides[get_db] = override_db
+    client = TestClient(app)
+
+    response = client.post("/paper/execute-signal?symbol=000001.SZ&strategy=buy_and_hold")
+
+    assert response.status_code == 409
+    assert response.json()["detail"]["reason"] == "manual_stop"
+    assert session.query(OrderRecord).count() == 0
+    assert session.query(AuditLogRecord).filter(AuditLogRecord.action == "paper_signal_blocked").count() == 1
+
+    set_manual_stop(False)
+    app.dependency_overrides.clear()
+    session.close()
