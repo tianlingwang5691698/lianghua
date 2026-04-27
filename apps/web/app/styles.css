@@ -141,3 +141,20 @@ th {
 .actionBox span {
   color: var(--muted);
 }
+
+.riskPanel {
+  border-color: rgba(196, 91, 44, 0.28);
+}
+
+.riskItems {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.riskItems span {
+  background: rgba(196, 91, 44, 0.1);
+  border-radius: 999px;
+  color: var(--ink);
+  padding: 8px 12px;
+}

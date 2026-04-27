@@ -31,6 +31,13 @@ type Fill = {
   price: number;
 };
 
+type RiskStatus = {
+  trading_mode: string;
+  live_trading_enabled: boolean;
+  manual_stop: boolean;
+  max_order_quantity: number;
+};
+
 const apiBase = process.env.API_BASE_URL ?? "http://localhost:8000";
 
 async function fetchJson<T>(path: string, fallback: T): Promise<T> {
@@ -48,17 +55,23 @@ function money(value: number): string {
 }
 
 export default async function Home() {
-  const [account, positions, orders, fills] = await Promise.all([
+  const [account, positions, orders, fills, risk] = await Promise.all([
     fetchJson<Account>("/paper/account", { cash: 0, market_value: 0, total_assets: 0 }),
     fetchJson<Position[]>("/paper/positions", []),
     fetchJson<Order[]>("/paper/orders", []),
     fetchJson<Fill[]>("/paper/fills", []),
+    fetchJson<RiskStatus>("/risk/status", {
+      trading_mode: "paper",
+      live_trading_enabled: false,
+      manual_stop: false,
+      max_order_quantity: 0,
+    }),
   ]);
 
   const cards = [
-    ["交易模式", "Paper"],
-    ["现金", money(account.cash)],
-    ["总资产", money(account.total_assets)],
+    ["交易模式", risk.trading_mode],
+    ["手动停止", risk.manual_stop ? "ON" : "OFF"],
+    ["单笔上限", String(risk.max_order_quantity)],
   ];
 
   return (
@@ -77,6 +90,15 @@ export default async function Home() {
             <strong>{value}</strong>
           </article>
         ))}
+      </section>
+
+      <section className="panel riskPanel">
+        <h2>风控状态</h2>
+        <div className="riskItems">
+          <span>实盘开关：{risk.live_trading_enabled ? "启用" : "关闭"}</span>
+          <span>手动停止：{risk.manual_stop ? "已停止" : "未停止"}</span>
+          <span>最大单笔：{risk.max_order_quantity}</span>
+        </div>
       </section>
 
       <section className="panel">
