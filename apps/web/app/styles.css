@@ -380,6 +380,42 @@ th {
   padding: 14px 16px;
 }
 
+.symbolSearch {
+  align-items: flex-end;
+  display: grid;
+  gap: 10px;
+  grid-template-columns: 1fr auto;
+  margin-bottom: 14px;
+}
+
+.symbolSearch label {
+  color: rgba(238, 244, 219, 0.58);
+}
+
+.symbolSearch input {
+  background: #0a0f0d;
+  border: 1px solid rgba(238, 244, 219, 0.16);
+  border-radius: 12px;
+  color: #eef4db;
+  display: block;
+  font: inherit;
+  margin-top: 6px;
+  padding: 11px 12px;
+  text-transform: uppercase;
+  width: 100%;
+}
+
+.symbolSearch button {
+  background: rgba(217, 164, 65, 0.92);
+  border: 0;
+  border-radius: 12px;
+  color: #101713;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+  padding: 12px 14px;
+}
+
 .tickerTape strong {
   font-size: 30px;
   letter-spacing: -0.04em;
@@ -554,4 +590,5 @@ th {
   .modeStack { flex-wrap: wrap; }
   .quoteBoard { grid-template-columns: 1fr; }
   .tickerTape { align-items: flex-start; flex-direction: column; }
+  .symbolSearch { grid-template-columns: 1fr; }
 }

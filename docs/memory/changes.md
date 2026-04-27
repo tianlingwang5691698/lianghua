@@ -87,3 +87,4 @@
 - Added ticker tape, five-level bid/ask, order ticket tabs, and risk meter to the paper trading terminal.
 - Pointed web action proxy defaults at the dedicated local API port 18082.
 - Added historical bars API and paper terminal K-line display backed by local CSV data.
+- Added symbol switching on the paper terminal to reload local K-line data by query parameter.

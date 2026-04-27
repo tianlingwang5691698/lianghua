@@ -1,5 +1,6 @@
 import { ManualStopButton } from "../components/ManualStopButton";
 import { RunSampleButton } from "../components/RunSampleButton";
+import { SymbolSearchForm } from "../components/SymbolSearchForm";
 
 type RiskStatus = {
   trading_mode: string;
@@ -65,6 +66,10 @@ type Bar = {
 
 const apiBase = process.env.API_BASE_URL ?? process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:18082";
 
+type TradingPageProps = {
+  searchParams?: Promise<{ symbol?: string }>;
+};
+
 async function fetchJson<T>(path: string, fallback: T): Promise<T> {
   try {
     const response = await fetch(`${apiBase}${path}`, { cache: "no-store" });
@@ -84,7 +89,16 @@ function signedPercent(value: number): string {
   return `${sign}${(value * 100).toFixed(2)}%`;
 }
 
-export default async function TradingPage() {
+function normalizeSymbol(value: string | undefined): string | undefined {
+  const text = value?.trim().toUpperCase();
+  if (!text) return undefined;
+  if (text.includes(".")) return text;
+  if (/^[69]/.test(text)) return `${text}.SH`;
+  return `${text}.SZ`;
+}
+
+export default async function TradingPage({ searchParams }: TradingPageProps) {
+  const params = await searchParams;
   const [risk, positions, orders, fills, report, runs] = await Promise.all([
     fetchJson<RiskStatus>("/risk/status", {
       trading_mode: "paper",
@@ -106,10 +120,12 @@ export default async function TradingPage() {
   const positionValue = positions.reduce((total, row) => total + row.quantity * row.avg_cost, 0);
   const availableCash = 100000 - positionValue;
   const latestRun = runs[0];
-  const activeSymbol = latestRun?.symbol ?? positions[0]?.symbol ?? "000001.SZ";
+  const activeSymbol = normalizeSymbol(params?.symbol) ?? latestRun?.symbol ?? positions[0]?.symbol ?? "000001.SZ";
   const bars = await fetchJson<Bar[]>(`/data/bars?symbol=${activeSymbol}&limit=20`, []);
-  const referencePrice = fills[0]?.price ?? positions[0]?.avg_cost ?? 12;
-  const quoteChange = latestRun?.return_rate ?? 0;
+  const latestBar = bars.at(-1);
+  const previousBar = bars.at(-2);
+  const referencePrice = latestBar?.close ?? fills[0]?.price ?? positions[0]?.avg_cost ?? 12;
+  const quoteChange = previousBar ? (referencePrice - previousBar.close) / previousBar.close : latestRun?.return_rate ?? 0;
   const bidAskRows = [
     ["卖五", referencePrice + 0.05, 1200],
     ["卖四", referencePrice + 0.04, 900],
@@ -149,6 +165,7 @@ export default async function TradingPage() {
       <section className="deskGrid">
         <section className="terminalPanel quotePanel">
           <div className="panelTitle"><h2>行情监控</h2><span>LOCAL DATA</span></div>
+          <SymbolSearchForm symbol={activeSymbol} />
           <div className="tickerTape">
             <strong>{activeSymbol}</strong>
             <span className={quoteChange >= 0 ? "upText" : "downText"}>{signedPercent(quoteChange)}</span>
