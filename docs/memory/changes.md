@@ -69,3 +69,4 @@
 - Documented paper trading evaluation rules and updated project status.
 - Added configurable paper evaluation thresholds for return rate and rejected orders.
 - Exposed paper evaluation thresholds in config status and dashboard.
+- Added read-only paper report API with run summary and audit events.

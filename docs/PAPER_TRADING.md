@@ -37,6 +37,20 @@ Open dashboard and click:
 
 This only runs local sample data through paper trading.
 
+## Report API
+
+```bash
+curl http://127.0.0.1:8000/paper/report
+```
+
+The report returns:
+
+```text
+summary
+runs
+audit_logs
+```
+
 ## Safety Defaults
 
 ```text

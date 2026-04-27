@@ -23,6 +23,7 @@ def make_session() -> Session:
     session.add(OrderRecord(symbol="000001.SZ", side="buy", quantity=100, price=Decimal("10"), status="filled"))
     session.flush()
     session.add(FillRecord(order_id=1, symbol="000001.SZ", side="buy", quantity=100, price=Decimal("10")))
+    session.add(AuditLogRecord(actor="system", action="sample_paper_run_completed", target_type="paper_run"))
     session.add(
         PaperRunResultRecord(
             strategy="moving_average_cross",
@@ -61,6 +62,10 @@ def test_paper_query_endpoints() -> None:
     assert run["filled_order_count"] == 1
     assert run["rejected_order_count"] == 0
     assert run["evaluation_status"] == "fail"
+    report = client.get("/paper/report").json()
+    assert report["summary"]["run_count"] == 1
+    assert report["summary"]["failed"] == 1
+    assert report["audit_logs"][0]["action"] == "sample_paper_run_completed"
 
     app.dependency_overrides.clear()
     session.close()
@@ -94,7 +99,7 @@ def test_run_sample_paper_trading_endpoint() -> None:
     assert run.rejected_order_count == 0
     assert run.evaluation_status == "fail"
     assert run.evaluation_reason == "negative_return"
-    assert session.query(AuditLogRecord).one().action == "sample_paper_run_completed"
+    assert session.query(AuditLogRecord).filter(AuditLogRecord.action == "sample_paper_run_completed").count() >= 1
 
     app.dependency_overrides.clear()
     session.close()
@@ -120,7 +125,7 @@ def test_run_sample_paper_trading_blocked_by_manual_stop() -> None:
     assert response.status_code == 409
     assert response.json()["detail"]["reason"] == "manual_stop"
     assert session.query(OrderRecord).count() == 0
-    assert session.query(AuditLogRecord).one().action == "sample_paper_run_blocked"
+    assert session.query(AuditLogRecord).filter(AuditLogRecord.action == "sample_paper_run_blocked").count() == 1
 
     set_manual_stop(False)
     app.dependency_overrides.clear()

@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.models import FillRecord, OrderRecord, PaperRunResultRecord, PositionRecord
+from app.models import AuditLogRecord, FillRecord, OrderRecord, PaperRunResultRecord, PositionRecord
 from app.services.paper_runner import run_sample_paper_trading
 
 router = APIRouter(prefix="/paper", tags=["paper"])
@@ -84,6 +84,48 @@ def runs(limit: int = 20, db: Session = Depends(get_db)) -> list[dict[str, objec
         }
         for row in rows
     ]
+
+
+@router.get("/report")
+def report(limit: int = 20, db: Session = Depends(get_db)) -> dict[str, object]:
+    safe_limit = min(max(limit, 1), 100)
+    run_rows = db.query(PaperRunResultRecord).order_by(PaperRunResultRecord.id.desc()).limit(safe_limit).all()
+    audit_rows = db.query(AuditLogRecord).order_by(AuditLogRecord.id.desc()).limit(safe_limit).all()
+    passed = sum(1 for row in run_rows if row.evaluation_status == "pass")
+    failed = sum(1 for row in run_rows if row.evaluation_status == "fail")
+
+    return {
+        "summary": {
+            "run_count": len(run_rows),
+            "passed": passed,
+            "failed": failed,
+            "latest_evaluation": run_rows[0].evaluation_status if run_rows else "none",
+        },
+        "runs": [
+            {
+                "id": row.id,
+                "strategy": row.strategy,
+                "symbol": row.symbol,
+                "return_rate": float(row.return_rate),
+                "filled_order_count": row.filled_order_count,
+                "rejected_order_count": row.rejected_order_count,
+                "evaluation_status": row.evaluation_status,
+                "evaluation_reason": row.evaluation_reason,
+                "created_at": row.created_at.isoformat() if row.created_at else None,
+            }
+            for row in run_rows
+        ],
+        "audit_logs": [
+            {
+                "id": row.id,
+                "action": row.action,
+                "target_type": row.target_type,
+                "detail": row.detail,
+                "created_at": row.created_at.isoformat() if row.created_at else None,
+            }
+            for row in audit_rows
+        ],
+    }
 
 
 @router.post("/run-sample")
