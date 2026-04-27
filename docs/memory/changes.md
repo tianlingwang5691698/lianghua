@@ -8,3 +8,4 @@
 - Added API health test and common run/test scripts.
 - Added SQLAlchemy trading models for orders, fills, positions, and trade logs.
 - Added explicit database initialization command for SQLAlchemy models.
+- Added strategy interface and minimal backtest engine.

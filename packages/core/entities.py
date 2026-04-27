@@ -1,17 +1,29 @@
 from dataclasses import dataclass
-from enum import StrEnum
+from datetime import date
+from enum import Enum
 
 
-class Side(StrEnum):
+class Side(str, Enum):
     BUY = "buy"
     SELL = "sell"
 
 
-class OrderStatus(StrEnum):
+class OrderStatus(str, Enum):
     NEW = "new"
     FILLED = "filled"
     REJECTED = "rejected"
     CANCELLED = "cancelled"
+
+
+@dataclass(frozen=True)
+class Bar:
+    symbol: str
+    trade_date: date
+    open: float
+    high: float
+    low: float
+    close: float
+    volume: int
 
 
 @dataclass(frozen=True)
@@ -36,3 +48,10 @@ class Fill:
     side: Side
     quantity: int
     price: float
+
+
+@dataclass
+class Position:
+    symbol: str
+    quantity: int = 0
+    avg_cost: float = 0.0
