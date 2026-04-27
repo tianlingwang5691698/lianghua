@@ -83,6 +83,18 @@ type AuditLog = {
   created_at: string | null;
 };
 
+type PaperRun = {
+  id: number;
+  strategy: string;
+  symbol: string;
+  initial_cash: number;
+  final_cash: number;
+  order_count: number;
+  position_count: number;
+  status: string;
+  created_at: string | null;
+};
+
 const apiBase = process.env.API_BASE_URL ?? "http://localhost:8000";
 
 async function fetchJson<T>(path: string, fallback: T): Promise<T> {
@@ -112,6 +124,7 @@ export default async function Home() {
     dbHealth,
     configStatus,
     auditLogs,
+    paperRuns,
   ] = await Promise.all([
     fetchJson<Account>("/paper/account", { cash: 0, market_value: 0, total_assets: 0 }),
     fetchJson<Position[]>("/paper/positions", []),
@@ -153,6 +166,7 @@ export default async function Home() {
       errors: ["config status unavailable"],
     }),
     fetchJson<AuditLog[]>("/audit/logs", []),
+    fetchJson<PaperRun[]>("/paper/runs", []),
   ]);
 
   const cards = [
@@ -249,6 +263,26 @@ export default async function Home() {
               </tr>
             ))}
             {auditLogs.length === 0 && <tr><td colSpan={4}>暂无审计事件</td></tr>}
+          </tbody>
+        </table>
+      </section>
+
+      <section className="panel">
+        <h2>模拟盘运行记录</h2>
+        <table>
+          <thead><tr><th>ID</th><th>策略</th><th>标的</th><th>订单</th><th>最终现金</th><th>状态</th></tr></thead>
+          <tbody>
+            {paperRuns.map((row) => (
+              <tr key={row.id}>
+                <td>{row.id}</td>
+                <td>{row.strategy}</td>
+                <td>{row.symbol}</td>
+                <td>{row.order_count}</td>
+                <td>{money(row.final_cash)}</td>
+                <td>{row.status}</td>
+              </tr>
+            ))}
+            {paperRuns.length === 0 && <tr><td colSpan={6}>暂无运行记录</td></tr>}
           </tbody>
         </table>
       </section>

@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.models import FillRecord, OrderRecord, PositionRecord
+from app.models import FillRecord, OrderRecord, PaperRunResultRecord, PositionRecord
 from app.services.paper_runner import run_sample_paper_trading
 
 router = APIRouter(prefix="/paper", tags=["paper"])
@@ -56,6 +56,26 @@ def fills(db: Session = Depends(get_db)) -> list[dict[str, object]]:
             "side": row.side,
             "quantity": row.quantity,
             "price": float(row.price),
+        }
+        for row in rows
+    ]
+
+
+@router.get("/runs")
+def runs(limit: int = 20, db: Session = Depends(get_db)) -> list[dict[str, object]]:
+    safe_limit = min(max(limit, 1), 100)
+    rows = db.query(PaperRunResultRecord).order_by(PaperRunResultRecord.id.desc()).limit(safe_limit).all()
+    return [
+        {
+            "id": row.id,
+            "strategy": row.strategy,
+            "symbol": row.symbol,
+            "initial_cash": float(row.initial_cash),
+            "final_cash": float(row.final_cash),
+            "order_count": row.order_count,
+            "position_count": row.position_count,
+            "status": row.status,
+            "created_at": row.created_at.isoformat() if row.created_at else None,
         }
         for row in rows
     ]

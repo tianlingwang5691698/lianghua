@@ -23,6 +23,17 @@ def make_session() -> Session:
     session.add(OrderRecord(symbol="000001.SZ", side="buy", quantity=100, price=Decimal("10"), status="filled"))
     session.flush()
     session.add(FillRecord(order_id=1, symbol="000001.SZ", side="buy", quantity=100, price=Decimal("10")))
+    session.add(
+        PaperRunResultRecord(
+            strategy="moving_average_cross",
+            symbol="000001",
+            initial_cash=Decimal("10000"),
+            final_cash=Decimal("9000"),
+            order_count=1,
+            position_count=1,
+            status="completed",
+        )
+    )
     session.commit()
     return session
 
@@ -40,6 +51,7 @@ def test_paper_query_endpoints() -> None:
     assert client.get("/paper/orders").json()[0]["status"] == "filled"
     assert client.get("/paper/fills").json()[0]["quantity"] == 100
     assert client.get("/paper/account").json()["cash"] == 0.0
+    assert client.get("/paper/runs").json()[0]["strategy"] == "moving_average_cross"
 
     app.dependency_overrides.clear()
     session.close()
@@ -51,6 +63,7 @@ def test_run_sample_paper_trading_endpoint() -> None:
     session.query(FillRecord).delete()
     session.query(OrderRecord).delete()
     session.query(PositionRecord).delete()
+    session.query(PaperRunResultRecord).delete()
     session.commit()
 
     def override_db():
@@ -79,6 +92,7 @@ def test_run_sample_paper_trading_blocked_by_manual_stop() -> None:
     session.query(FillRecord).delete()
     session.query(OrderRecord).delete()
     session.query(PositionRecord).delete()
+    session.query(PaperRunResultRecord).delete()
     session.commit()
 
     def override_db():
