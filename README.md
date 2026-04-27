@@ -81,3 +81,11 @@ See:
 ```bash
 docs/LIVE_READINESS.md
 ```
+
+## Current Status
+
+See:
+
+```bash
+docs/PROJECT_STATUS.md
+```

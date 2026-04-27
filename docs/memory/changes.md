@@ -30,3 +30,4 @@
 - Added live trading readiness checklist and explicit approval gate.
 - Added risk checks for single-symbol exposure, total exposure, and daily loss limit.
 - Added dashboard display for exposure and daily loss risk limits.
+- Added project status overview with completed phases, gaps, and next entry point.
