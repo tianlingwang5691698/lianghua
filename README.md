@@ -51,3 +51,9 @@ Initialize database:
 ```bash
 ./scripts/init_db.sh
 ```
+
+Run sample backtest:
+
+```bash
+./scripts/run_sample_backtest.sh
+```
