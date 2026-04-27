@@ -123,3 +123,9 @@ Development-only table creation:
 ```bash
 ./scripts/init_db.sh
 ```
+
+Start local development stack:
+
+```bash
+./scripts/dev.sh
+```

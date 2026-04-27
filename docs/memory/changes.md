@@ -48,3 +48,4 @@
 - Added Alembic migration execution test against SQLite and fixed migration URL override behavior.
 - Added database health check endpoint.
 - Added dashboard display for API and database health.
+- Added local development startup script for Docker services, migrations, API, and web app.
