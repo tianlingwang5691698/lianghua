@@ -33,6 +33,7 @@ Live trading is not started.
 - Do not expose live or QMT order buttons.
 - Do not make real market data network calls by default.
 - Do not bypass paper evaluation and audit evidence.
+- Do not bypass `make check`; it includes live/QMT guardrails.
 
 ## Hard Gates
 

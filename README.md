@@ -132,6 +132,14 @@ GitHub Actions runs:
 ./scripts/check_all.sh
 ```
 
+This includes config checks, live/QMT guardrails, backend tests, frontend audit, and frontend build.
+
+See:
+
+```bash
+docs/CI.md
+```
+
 Run all checks:
 
 ```bash
