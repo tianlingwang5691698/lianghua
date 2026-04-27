@@ -7,3 +7,4 @@
 - Added rule: each step must state plan position before work and provide one next-step suggestion after completion.
 - Added API health test and common run/test scripts.
 - Added SQLAlchemy trading models for orders, fills, positions, and trade logs.
+- Added explicit database initialization command for SQLAlchemy models.

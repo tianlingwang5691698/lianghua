@@ -45,3 +45,9 @@ npm run dev
 ./scripts/run_api.sh
 ./scripts/test.sh
 ```
+
+Initialize database:
+
+```bash
+./scripts/init_db.sh
+```
