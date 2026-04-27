@@ -73,3 +73,45 @@ h1 {
   .shell { padding: 42px 22px; }
   .grid { grid-template-columns: 1fr; }
 }
+
+.panel {
+  background: rgba(255, 250, 240, 0.78);
+  border: 1px solid rgba(23, 32, 23, 0.12);
+  border-radius: 26px;
+  box-shadow: 0 24px 60px rgba(23, 32, 23, 0.08);
+  margin-top: 22px;
+  overflow: hidden;
+  padding: 24px;
+}
+
+.panel h2 {
+  font-size: 24px;
+  margin: 0 0 18px;
+}
+
+.split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+th, td {
+  border-bottom: 1px solid rgba(23, 32, 23, 0.1);
+  padding: 12px 8px;
+  text-align: left;
+}
+
+th {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+@media (max-width: 900px) {
+  .split { grid-template-columns: 1fr; }
+}

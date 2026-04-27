@@ -17,3 +17,4 @@
 - Added paper trading engine connecting strategy signals, risk checks, and paper broker execution.
 - Added API service to persist paper orders, fills, positions, and rejection logs.
 - Added read-only paper trading API for account, positions, orders, and fills.
+- Connected dashboard to read-only paper trading APIs for account, positions, orders, and fills.
