@@ -6,7 +6,7 @@ from sqlalchemy.pool import StaticPool
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.models import AuditLogRecord, Base, FillRecord, OrderRecord, PositionRecord
+from app.models import AuditLogRecord, Base, FillRecord, OrderRecord, PaperRunResultRecord, PositionRecord
 from app.services.risk_state import set_manual_stop
 from apps.api.app.main import app
 
@@ -66,6 +66,7 @@ def test_run_sample_paper_trading_endpoint() -> None:
     assert session.query(OrderRecord).count() == 1
     assert session.query(FillRecord).count() == 1
     assert session.query(PositionRecord).one().quantity == 100
+    assert session.query(PaperRunResultRecord).one().strategy == "moving_average_cross"
     assert session.query(AuditLogRecord).one().action == "sample_paper_run_completed"
 
     app.dependency_overrides.clear()

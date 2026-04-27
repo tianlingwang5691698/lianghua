@@ -62,3 +62,4 @@
 - Added runtime manual stop state API with audit logging.
 - Added dashboard manual stop control through a Next.js API proxy.
 - Blocked sample paper trading when manual stop is enabled and recorded an audit event.
+- Added paper run result model and migration for paper validation summaries.

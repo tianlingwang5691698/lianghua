@@ -65,3 +65,17 @@ class AuditLogRecord(Base):
     target_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     detail: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class PaperRunResultRecord(Base):
+    __tablename__ = "paper_run_results"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    strategy: Mapped[str] = mapped_column(String(64), index=True)
+    symbol: Mapped[str] = mapped_column(String(32), index=True)
+    initial_cash: Mapped[Decimal] = mapped_column(Numeric(18, 4))
+    final_cash: Mapped[Decimal] = mapped_column(Numeric(18, 4))
+    order_count: Mapped[int] = mapped_column(Integer)
+    position_count: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(16), default="completed", index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

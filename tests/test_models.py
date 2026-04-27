@@ -2,6 +2,11 @@ from app.models import Base
 
 
 def test_trading_tables_registered() -> None:
-    assert {"orders", "fills", "positions", "trade_logs", "audit_logs"}.issubset(
-        Base.metadata.tables.keys()
-    )
+    assert {
+        "orders",
+        "fills",
+        "positions",
+        "trade_logs",
+        "audit_logs",
+        "paper_run_results",
+    }.issubset(Base.metadata.tables.keys())
