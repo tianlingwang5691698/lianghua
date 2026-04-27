@@ -1,5 +1,23 @@
 # QMT Integration Guide
 
+## Local Environment Check
+
+```bash
+make qmt-env
+```
+
+The check verifies:
+
+```text
+operating system
+QMT_CLIENT_PATH
+QMT_ACCOUNT_ID
+xtquant Python package
+live order execution remains disabled
+```
+
+QMT/miniQMT Python trading is usually Windows-based. The macOS 国联证券 App is not enough for Python QMT integration.
+
 ## Current Status
 
 QMT is only a disabled adapter stub.

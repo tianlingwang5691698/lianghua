@@ -1,4 +1,4 @@
-.PHONY: help dev test check migrate api backtest memory config guardrails paper-report acceptance
+.PHONY: help dev test check migrate api backtest memory config guardrails qmt-env paper-report acceptance
 
 help:
 	@echo "make dev       Start local development stack"
@@ -10,6 +10,7 @@ help:
 	@echo "make memory    Validate memory files"
 	@echo "make config    Validate startup configuration"
 	@echo "make guardrails Validate live-trading guardrails"
+	@echo "make qmt-env   Check local QMT/xtquant environment"
 	@echo "make paper-report Export paper report JSON"
 	@echo "make acceptance Run local paper acceptance workflow"
 
@@ -39,6 +40,9 @@ config:
 
 guardrails:
 	./scripts/check_guardrails.sh
+
+qmt-env:
+	./scripts/check_qmt_env.sh
 
 paper-report:
 	./scripts/export_paper_report.sh

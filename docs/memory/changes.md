@@ -80,4 +80,5 @@
 - Added paper-validation-mvp milestone document.
 - Added paper-validation-plus planned milestone.
 - Added buy-and-hold strategy for paper validation comparison.
+- Added QMT environment check script for client path, account id, and xtquant availability.
 - Added standalone paper trading web page at /trading.
