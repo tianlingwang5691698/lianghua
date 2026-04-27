@@ -7,6 +7,8 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://quant:quant@localhost:5432/quant"
     redis_url: str = "redis://localhost:6379/0"
     live_trading_enabled: bool = False
+    manual_stop: bool = False
+    max_order_quantity: int = 10000
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
