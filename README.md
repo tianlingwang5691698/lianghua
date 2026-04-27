@@ -89,3 +89,11 @@ See:
 ```bash
 docs/PROJECT_STATUS.md
 ```
+
+## Market Data
+
+See:
+
+```bash
+docs/MARKET_DATA.md
+```

@@ -36,3 +36,4 @@
 - Added market data status API and dashboard display.
 - Added disabled Tushare market data provider stub and status flags.
 - Added dashboard display for Tushare enabled and token-set status.
+- Added market data guide and rejected default network data access.
