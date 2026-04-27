@@ -72,7 +72,7 @@ export function TradingChart({ bars, markers }: TradingChartProps) {
 
     const volumeSeries = chart.addSeries(
       HistogramSeries,
-      { priceFormat: { type: "volume" }, priceScaleId: "", priceLineVisible: false },
+      { priceFormat: { type: "volume" }, priceScaleId: "volume", priceLineVisible: false },
       1,
     );
     volumeSeries.setData(
@@ -82,7 +82,7 @@ export function TradingChart({ bars, markers }: TradingChartProps) {
         color: bar.close >= bar.open ? "rgba(240, 90, 79, 0.55)" : "rgba(40, 181, 123, 0.55)",
       })),
     );
-    chart.priceScale("").applyOptions({ scaleMargins: { top: 0.78, bottom: 0 } });
+    volumeSeries.priceScale().applyOptions({ scaleMargins: { top: 0.78, bottom: 0 } });
 
     if (markers.length > 0) {
       createSeriesMarkers(

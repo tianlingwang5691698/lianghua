@@ -96,3 +96,4 @@
 - Defaulted the real-market API script to the local SQLite paper database.
 - Added local market data cache for `/data/bars` fallback when AkShare is unavailable.
 - Added standard strategy signal API and connected chart markers to backend signals.
+- Fixed trading page symbol normalization and chart volume scale rendering.

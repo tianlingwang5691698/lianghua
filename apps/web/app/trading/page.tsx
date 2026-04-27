@@ -152,7 +152,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
   const positionValue = positions.reduce((total, row) => total + row.quantity * row.avg_cost, 0);
   const availableCash = 100000 - positionValue;
   const latestRun = runs[0];
-  const activeSymbol = normalizeSymbol(params?.symbol) ?? latestRun?.symbol ?? positions[0]?.symbol ?? "000001.SZ";
+  const activeSymbol = normalizeSymbol(params?.symbol ?? latestRun?.symbol ?? positions[0]?.symbol) ?? "000001.SZ";
   const activePeriod = normalizePeriod(params?.period);
   const bars = await fetchJson<Bar[]>(`/data/bars?symbol=${activeSymbol}&period=${activePeriod}&limit=160`, []);
   const strategySignals = await fetchJson<StrategySignal[]>(
