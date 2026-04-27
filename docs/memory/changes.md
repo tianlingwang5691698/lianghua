@@ -56,3 +56,4 @@
 - Added startup configuration self-check for database URL and live trading safety flags.
 - Added startup configuration self-check to the unified all-check workflow.
 - Added read-only configuration status API and dashboard display.
+- Added audit log model and migration for system event recording.

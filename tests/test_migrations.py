@@ -12,6 +12,13 @@ def test_initial_migration_exists() -> None:
     assert "def upgrade" in migration.read_text()
 
 
+def test_audit_log_migration_exists() -> None:
+    migration = Path("apps/api/migrations/versions/0002_add_audit_logs.py")
+
+    assert migration.exists()
+    assert 'revision = "0002"' in migration.read_text()
+
+
 def test_alembic_upgrade_creates_trading_tables(tmp_path) -> None:
     db_path = tmp_path / "migration-test.db"
     config = Config("apps/api/alembic.ini")
@@ -22,4 +29,6 @@ def test_alembic_upgrade_creates_trading_tables(tmp_path) -> None:
 
     engine = create_engine(f"sqlite:///{db_path}")
     tables = set(inspect(engine).get_table_names())
-    assert {"orders", "fills", "positions", "trade_logs", "alembic_version"}.issubset(tables)
+    assert {"orders", "fills", "positions", "trade_logs", "audit_logs", "alembic_version"}.issubset(
+        tables
+    )
