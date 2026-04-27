@@ -39,3 +39,4 @@
 - Added market data guide and rejected default network data access.
 - Added GitHub Actions workflow for Python tests.
 - Added GitHub Actions web build job.
+- Added npm override for PostCSS to clear frontend audit findings.
