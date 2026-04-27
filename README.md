@@ -113,6 +113,7 @@ See:
 
 ```bash
 docs/PROJECT_STATUS.md
+docs/CURRENT_STAGE.md
 ```
 
 ## Market Data
