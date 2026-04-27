@@ -1,6 +1,6 @@
+from datetime import date
 import csv
 from importlib.util import find_spec
-from datetime import date
 from pathlib import Path
 
 from fastapi import APIRouter
@@ -39,10 +39,30 @@ def data_status() -> dict[str, object]:
 
 
 @router.get("/bars")
-def bars(symbol: str = "000001.SZ", start: date | None = None, end: date | None = None, limit: int = 60) -> list[dict[str, object]]:
+def bars(
+    symbol: str = "000001.SZ",
+    start: date | None = None,
+    end: date | None = None,
+    limit: int = 60,
+    period: str = "day",
+) -> list[dict[str, object]]:
     safe_limit = min(max(limit, 1), 240)
     provider = _market_data_provider()
-    rows = provider.get_bars(symbol=symbol, start=start, end=end)[-safe_limit:]
+    normalized_period = period.lower()
+    try:
+        return _bars(symbol, start, end, safe_limit, normalized_period, provider)
+    except Exception:
+        return []
+
+
+def _bars(symbol: str, start: date | None, end: date | None, safe_limit: int, period: str, provider) -> list[dict[str, object]]:
+    if isinstance(provider, AkShareProvider) and period in {"30m", "60m"}:
+        return provider.get_minute_bars(symbol=symbol, period="30" if period == "30m" else "60", limit=safe_limit)
+
+    rows = provider.get_bars(symbol=symbol, start=start, end=end)
+    if period in {"week", "month", "year"}:
+        rows = _aggregate_bars(rows, period)
+
     return [
         {
             "symbol": row.symbol,
@@ -54,7 +74,7 @@ def bars(symbol: str = "000001.SZ", start: date | None = None, end: date | None 
             "volume": row.volume,
         }
         for row in rows
-    ]
+    ][-safe_limit:]
 
 
 @router.get("/symbols")
@@ -96,3 +116,41 @@ def _format_symbol(value: str) -> str:
     if value.startswith(("6", "9")):
         return f"{value}.SH"
     return f"{value}.SZ"
+
+
+def _aggregate_bars(rows, period: str):
+    buckets = {}
+    order: list[object] = []
+    for row in rows:
+        key = _period_key(row.trade_date, period)
+        if key not in buckets:
+            order.append(key)
+            buckets[key] = {
+                "symbol": row.symbol,
+                "trade_date": row.trade_date,
+                "open": row.open,
+                "high": row.high,
+                "low": row.low,
+                "close": row.close,
+                "volume": row.volume,
+            }
+            continue
+        bucket = buckets[key]
+        bucket["trade_date"] = row.trade_date
+        bucket["high"] = max(bucket["high"], row.high)
+        bucket["low"] = min(bucket["low"], row.low)
+        bucket["close"] = row.close
+        bucket["volume"] += row.volume
+
+    from packages.core.entities import Bar
+
+    return [Bar(**buckets[key]) for key in order]
+
+
+def _period_key(value: date, period: str):
+    if period == "week":
+        iso = value.isocalendar()
+        return iso.year, iso.week
+    if period == "month":
+        return value.year, value.month
+    return value.year

@@ -551,6 +551,62 @@ th {
   margin-top: 14px;
 }
 
+.periodTabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.periodTabs a {
+  border: 1px solid rgba(238, 244, 219, 0.14);
+  border-radius: 999px;
+  color: rgba(238, 244, 219, 0.7);
+  padding: 7px 11px;
+  text-decoration: none;
+}
+
+.periodTabs a.active {
+  background: rgba(217, 164, 65, 0.18);
+  border-color: rgba(217, 164, 65, 0.48);
+  color: #d9a441;
+}
+
+.tvChartWrap {
+  background: #0a0f0d;
+  border: 1px solid rgba(238, 244, 219, 0.08);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.tvChart {
+  height: 430px;
+  width: 100%;
+}
+
+.chartLegend {
+  border-top: 1px solid rgba(238, 244, 219, 0.08);
+  color: rgba(238, 244, 219, 0.58);
+  display: flex;
+  gap: 14px;
+  padding: 9px 12px;
+}
+
+.chartLegend .ma5 { color: #d9a441; }
+.chartLegend .ma10 { color: #5aa9ff; }
+.chartLegend .ma20 { color: #d975ff; }
+
+.emptyChart {
+  align-items: center;
+  background: rgba(10, 15, 13, 0.66);
+  border: 1px solid rgba(238, 244, 219, 0.08);
+  border-radius: 14px;
+  color: rgba(238, 244, 219, 0.5);
+  display: flex;
+  height: 430px;
+  justify-content: center;
+}
+
 .sparkBars {
   align-items: flex-end;
   background: rgba(10, 15, 13, 0.66);

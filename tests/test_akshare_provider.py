@@ -99,3 +99,41 @@ def test_akshare_provider_uses_default_date_range(monkeypatch: pytest.MonkeyPatc
     assert len(calls["start_date"]) == 8
     assert len(calls["end_date"]) == 8
     assert calls["start_date"] < calls["end_date"]
+
+
+def test_akshare_provider_maps_minute_rows(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: dict[str, str] = {}
+
+    class FakeAkShare:
+        @staticmethod
+        def stock_zh_a_hist_min_em(symbol: str, period: str, adjust: str) -> pd.DataFrame:
+            calls.update({"symbol": symbol, "period": period, "adjust": adjust})
+            return pd.DataFrame(
+                [
+                    {
+                        "时间": "2026-04-27 10:00:00",
+                        "开盘": 1400.0,
+                        "最高": 1410.0,
+                        "最低": 1399.0,
+                        "收盘": 1405.0,
+                        "成交量": 1234,
+                    }
+                ]
+            )
+
+    monkeypatch.setattr("packages.data.akshare_provider.import_module", lambda _: FakeAkShare)
+
+    bars = AkShareProvider(AkShareConfig(enabled=True)).get_minute_bars("600519.SH", period="30", limit=10)
+
+    assert calls == {"symbol": "600519", "period": "30", "adjust": ""}
+    assert bars == [
+        {
+            "symbol": "600519.SH",
+            "trade_date": "2026-04-27 10:00:00",
+            "open": 1400.0,
+            "high": 1410.0,
+            "low": 1399.0,
+            "close": 1405.0,
+            "volume": 1234,
+        }
+    ]

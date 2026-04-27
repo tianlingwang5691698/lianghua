@@ -45,6 +45,30 @@ class AkShareProvider(MarketDataProvider):
             for _, row in frame.iterrows()
         ]
 
+    def get_minute_bars(self, symbol: str, period: str, limit: int = 120) -> list[dict[str, object]]:
+        if not self.config.enabled:
+            return []
+
+        akshare = self._load_akshare()
+        frame = akshare.stock_zh_a_hist_min_em(
+            symbol=self._normalize_symbol(symbol),
+            period=period,
+            adjust=self.config.adjust,
+        )
+        rows = frame.tail(limit)
+        return [
+            {
+                "symbol": self._format_symbol(symbol),
+                "trade_date": str(row["时间"]),
+                "open": float(row["开盘"]),
+                "high": float(row["最高"]),
+                "low": float(row["最低"]),
+                "close": float(row["收盘"]),
+                "volume": int(row["成交量"]),
+            }
+            for _, row in rows.iterrows()
+        ]
+
     @staticmethod
     def _load_akshare() -> Any:
         try:

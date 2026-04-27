@@ -1,6 +1,7 @@
 import { ManualStopButton } from "../components/ManualStopButton";
 import { RunSampleButton } from "../components/RunSampleButton";
 import { SymbolSearchForm } from "../components/SymbolSearchForm";
+import { TradingChart } from "../components/TradingChart";
 
 type RiskStatus = {
   trading_mode: string;
@@ -80,7 +81,7 @@ type DataStatus = {
 const apiBase = process.env.API_BASE_URL ?? process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:18082";
 
 type TradingPageProps = {
-  searchParams?: Promise<{ symbol?: string }>;
+  searchParams?: Promise<{ symbol?: string; period?: string }>;
 };
 
 async function fetchJson<T>(path: string, fallback: T): Promise<T> {
@@ -142,7 +143,8 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
   const availableCash = 100000 - positionValue;
   const latestRun = runs[0];
   const activeSymbol = normalizeSymbol(params?.symbol) ?? latestRun?.symbol ?? positions[0]?.symbol ?? "000001.SZ";
-  const bars = await fetchJson<Bar[]>(`/data/bars?symbol=${activeSymbol}&limit=20`, []);
+  const activePeriod = normalizePeriod(params?.period);
+  const bars = await fetchJson<Bar[]>(`/data/bars?symbol=${activeSymbol}&period=${activePeriod}&limit=160`, []);
   const latestBar = bars.at(-1);
   const previousBar = bars.at(-2);
   const referencePrice = latestBar?.close ?? fills[0]?.price ?? positions[0]?.avg_cost ?? 12;
@@ -151,6 +153,9 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
   const dayLow = latestBar?.low ?? referencePrice;
   const dayOpen = latestBar?.open ?? referencePrice;
   const dayVolume = latestBar?.volume ?? 0;
+  const signalMarkers = latestRun
+    ? [{ time: latestBar?.trade_date ?? bars.at(-1)?.trade_date ?? "", side: "buy" as const, text: latestRun.strategy }]
+    : [];
   const bidAskRows = [
     ["卖五", referencePrice + 0.05, 1200],
     ["卖四", referencePrice + 0.04, 900],
@@ -220,6 +225,17 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
             <h2>K线 / 策略监控</h2>
             <span>{activeSymbol}</span>
           </div>
+          <div className="periodTabs">
+            {["30m", "60m", "day", "week", "month", "year"].map((period) => (
+              <a
+                key={period}
+                className={period === activePeriod ? "active" : ""}
+                href={`/trading?symbol=${encodeURIComponent(activeSymbol)}&period=${period}`}
+              >
+                {periodLabel(period)}
+              </a>
+            ))}
+          </div>
           <div className="tickerTape">
             <strong>{activeSymbol}</strong>
             <span className={quoteChange >= 0 ? "upText" : "downText"}>{signedPercent(quoteChange)}</span>
@@ -242,18 +258,8 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
             </div>
           </div>
           <div className="miniKline">
-            <div className="panelTitle"><h3>最近K线</h3><span>{bars.length} BARS</span></div>
-            <div className="sparkBars">
-              {bars.map((bar) => (
-                <span
-                  key={bar.trade_date}
-                  className={bar.close >= bar.open ? "kUp" : "kDown"}
-                  style={{ height: `${Math.max(12, Math.min(96, (bar.close / Math.max(referencePrice, 1)) * 64))}px` }}
-                  title={`${bar.trade_date} O:${bar.open} H:${bar.high} L:${bar.low} C:${bar.close}`}
-                />
-              ))}
-              {bars.length === 0 && <em>暂无K线数据</em>}
-            </div>
+            <div className="panelTitle"><h3>{periodLabel(activePeriod)} K线</h3><span>{bars.length} BARS</span></div>
+            {bars.length > 0 ? <TradingChart bars={bars} markers={signalMarkers} /> : <div className="emptyChart">暂无K线数据</div>}
           </div>
           <RunSampleButton />
         </section>
@@ -365,4 +371,21 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
       </section>
     </main>
   );
+}
+
+function normalizePeriod(value: string | undefined): string {
+  const period = value?.toLowerCase();
+  if (period && ["30m", "60m", "day", "week", "month", "year"].includes(period)) return period;
+  return "day";
+}
+
+function periodLabel(value: string): string {
+  return {
+    "30m": "30分钟",
+    "60m": "小时",
+    day: "日K",
+    week: "周K",
+    month: "月K",
+    year: "年K",
+  }[value] ?? "日K";
 }

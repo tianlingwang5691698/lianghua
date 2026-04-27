@@ -92,3 +92,5 @@
 - Added real-market readiness status and AkShare watchlist mode for the paper trading terminal.
 - Installed AkShare dependency and defaulted AkShare historical bars to a recent one-year date range.
 - Reworked the trading page into a professional multi-panel operator desk layout.
+- Replaced the hand-drawn K-line area with Lightweight Charts candlesticks, volume, moving averages, and period tabs.
+- Defaulted the real-market API script to the local SQLite paper database.

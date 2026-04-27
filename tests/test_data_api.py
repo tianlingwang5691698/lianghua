@@ -29,6 +29,19 @@ def test_data_bars_endpoint_reads_csv() -> None:
     assert rows[1]["close"] == 13.0
 
 
+def test_data_bars_endpoint_aggregates_weekly_csv() -> None:
+    response = TestClient(app).get("/data/bars?symbol=000001.SZ&period=week&limit=2")
+
+    assert response.status_code == 200
+    rows = response.json()
+    assert len(rows) == 2
+    assert rows[0]["open"] == 10.0
+    assert rows[0]["high"] == 12.0
+    assert rows[0]["low"] == 8.0
+    assert rows[0]["close"] == 12.0
+    assert rows[0]["volume"] == 40000
+
+
 def test_data_symbols_endpoint_reads_csv_symbols() -> None:
     response = TestClient(app).get("/data/symbols")
 
