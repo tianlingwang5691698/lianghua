@@ -14,3 +14,4 @@
 - Added moving average cross strategy that emits buy/sell signals only.
 - Added CSV historical bar loader and sample backtest script.
 - Added paper broker cash, position, order status, and rejection handling.
+- Added paper trading engine connecting strategy signals, risk checks, and paper broker execution.
