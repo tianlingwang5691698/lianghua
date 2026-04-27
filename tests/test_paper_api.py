@@ -42,3 +42,28 @@ def test_paper_query_endpoints() -> None:
 
     app.dependency_overrides.clear()
     session.close()
+
+
+def test_run_sample_paper_trading_endpoint() -> None:
+    session = make_session()
+    session.query(FillRecord).delete()
+    session.query(OrderRecord).delete()
+    session.query(PositionRecord).delete()
+    session.commit()
+
+    def override_db():
+        yield session
+
+    app.dependency_overrides[get_db] = override_db
+    client = TestClient(app)
+
+    response = client.post("/paper/run-sample")
+
+    assert response.status_code == 200
+    assert response.json()["orders"] == 1
+    assert session.query(OrderRecord).count() == 1
+    assert session.query(FillRecord).count() == 1
+    assert session.query(PositionRecord).one().quantity == 100
+
+    app.dependency_overrides.clear()
+    session.close()

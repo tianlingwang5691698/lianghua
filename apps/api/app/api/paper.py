@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.models import FillRecord, OrderRecord, PositionRecord
+from app.services.paper_runner import run_sample_paper_trading
 
 router = APIRouter(prefix="/paper", tags=["paper"])
 
@@ -58,3 +59,8 @@ def fills(db: Session = Depends(get_db)) -> list[dict[str, object]]:
         }
         for row in rows
     ]
+
+
+@router.post("/run-sample")
+def run_sample(db: Session = Depends(get_db)) -> dict[str, object]:
+    return run_sample_paper_trading(db)

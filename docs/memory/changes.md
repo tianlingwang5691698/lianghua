@@ -18,3 +18,4 @@
 - Added API service to persist paper orders, fills, positions, and rejection logs.
 - Added read-only paper trading API for account, positions, orders, and fills.
 - Connected dashboard to read-only paper trading APIs for account, positions, orders, and fills.
+- Added API endpoint to run sample paper trading and persist results.
