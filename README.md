@@ -105,3 +105,11 @@ GitHub Actions runs:
 ```bash
 ./scripts/test.sh
 ```
+
+Frontend CI runs:
+
+```bash
+cd apps/web
+npm ci
+npm run build
+```
