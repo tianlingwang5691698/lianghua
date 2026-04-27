@@ -46,3 +46,4 @@
 - Marked init_db as development-only and documented migrations as default database setup.
 - Added Alembic upgrade test against a temporary SQLite database.
 - Added Alembic migration execution test against SQLite and fixed migration URL override behavior.
+- Added database health check endpoint.
