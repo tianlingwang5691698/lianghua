@@ -64,3 +64,17 @@ Minimum before live trading:
 - API: FastAPI routers by domain
 - Frontend: dashboard pages by feature
 - Config: environment variables only
+
+## Project Memory Rules
+
+Before every non-trivial change:
+
+1. Read `docs/memory/decisions.md`.
+2. Read `docs/memory/rejected.md`.
+3. Do not reintroduce rejected plans unless user explicitly approves.
+
+After every implementation step:
+
+1. Update `docs/memory/changes.md` with the smallest useful record.
+2. Add a new decision only when behavior or architecture becomes durable.
+3. Commit the step separately.
