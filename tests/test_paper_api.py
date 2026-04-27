@@ -29,7 +29,10 @@ def make_session() -> Session:
             symbol="000001",
             initial_cash=Decimal("10000"),
             final_cash=Decimal("9000"),
+            return_rate=Decimal("-0.1"),
             order_count=1,
+            filled_order_count=1,
+            rejected_order_count=0,
             position_count=1,
             status="completed",
         )
@@ -51,7 +54,10 @@ def test_paper_query_endpoints() -> None:
     assert client.get("/paper/orders").json()[0]["status"] == "filled"
     assert client.get("/paper/fills").json()[0]["quantity"] == 100
     assert client.get("/paper/account").json()["cash"] == 0.0
-    assert client.get("/paper/runs").json()[0]["strategy"] == "moving_average_cross"
+    run = client.get("/paper/runs").json()[0]
+    assert run["strategy"] == "moving_average_cross"
+    assert run["filled_order_count"] == 1
+    assert run["rejected_order_count"] == 0
 
     app.dependency_overrides.clear()
     session.close()
@@ -79,7 +85,10 @@ def test_run_sample_paper_trading_endpoint() -> None:
     assert session.query(OrderRecord).count() == 1
     assert session.query(FillRecord).count() == 1
     assert session.query(PositionRecord).one().quantity == 100
-    assert session.query(PaperRunResultRecord).one().strategy == "moving_average_cross"
+    run = session.query(PaperRunResultRecord).one()
+    assert run.strategy == "moving_average_cross"
+    assert run.filled_order_count == 1
+    assert run.rejected_order_count == 0
     assert session.query(AuditLogRecord).one().action == "sample_paper_run_completed"
 
     app.dependency_overrides.clear()

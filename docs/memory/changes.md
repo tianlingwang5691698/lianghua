@@ -64,3 +64,4 @@
 - Blocked sample paper trading when manual stop is enabled and recorded an audit event.
 - Added paper run result model and migration for paper validation summaries.
 - Added read-only paper run history API and dashboard display.
+- Added paper run metrics for return rate, filled orders, and rejected orders.

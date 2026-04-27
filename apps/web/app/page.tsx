@@ -89,7 +89,10 @@ type PaperRun = {
   symbol: string;
   initial_cash: number;
   final_cash: number;
+  return_rate: number;
   order_count: number;
+  filled_order_count: number;
+  rejected_order_count: number;
   position_count: number;
   status: string;
   created_at: string | null;
@@ -270,15 +273,15 @@ export default async function Home() {
       <section className="panel">
         <h2>模拟盘运行记录</h2>
         <table>
-          <thead><tr><th>ID</th><th>策略</th><th>标的</th><th>订单</th><th>最终现金</th><th>状态</th></tr></thead>
+          <thead><tr><th>ID</th><th>策略</th><th>标的</th><th>收益率</th><th>成功/拒单</th><th>状态</th></tr></thead>
           <tbody>
             {paperRuns.map((row) => (
               <tr key={row.id}>
                 <td>{row.id}</td>
                 <td>{row.strategy}</td>
                 <td>{row.symbol}</td>
-                <td>{row.order_count}</td>
-                <td>{money(row.final_cash)}</td>
+                <td>{(row.return_rate * 100).toFixed(2)}%</td>
+                <td>{row.filled_order_count}/{row.rejected_order_count}</td>
                 <td>{row.status}</td>
               </tr>
             ))}
