@@ -1,0 +1,40 @@
+# Quant Trading Tool
+
+A-share quantitative trading system with backtest, paper trading, risk control, dashboard, and future QMT live adapter.
+
+## Current Stage
+
+MVP framework only. Default mode is paper trading. Live trading is disabled by design.
+
+## Stack
+
+- Backend: Python + FastAPI
+- Frontend: Next.js
+- Database: PostgreSQL
+- Cache/Queue: Redis
+- Trading adapter: Paper first, QMT later
+
+## Quick Start
+
+```bash
+cp .env.example .env
+docker compose up -d
+```
+
+Backend:
+
+```bash
+cd apps/api
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn app.main:app --reload --port 8000
+```
+
+Frontend:
+
+```bash
+cd apps/web
+npm install
+npm run dev
+```

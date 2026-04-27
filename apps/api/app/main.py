@@ -1,0 +1,12 @@
+from fastapi import FastAPI
+
+from app.api.health import router as health_router
+from app.core.config import settings
+
+app = FastAPI(title="Quant Trading API")
+app.include_router(health_router)
+
+
+@app.get("/")
+def root() -> dict[str, str]:
+    return {"service": "quant-trading-api", "mode": settings.trading_mode}
