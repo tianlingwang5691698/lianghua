@@ -83,6 +83,14 @@ See:
 docs/PAPER_TRADING.md
 ```
 
+## Acceptance
+
+See:
+
+```bash
+docs/ACCEPTANCE.md
+```
+
 ## QMT Integration
 
 See:

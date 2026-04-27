@@ -55,7 +55,7 @@ Local acceptance:
 make acceptance
 ```
 
-Requires the API to be running.
+Requires the API to be running. See `docs/ACCEPTANCE.md`.
 
 The report returns:
 
