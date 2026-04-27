@@ -38,3 +38,10 @@ cd apps/web
 npm install
 npm run dev
 ```
+
+## Common Commands
+
+```bash
+./scripts/run_api.sh
+./scripts/test.sh
+```
