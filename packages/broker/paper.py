@@ -38,3 +38,10 @@ class PaperBroker(Broker):
 
         fill = Fill(order.symbol, order.side, order.quantity, order.price)
         return BrokerOrderResult(order, OrderStatus.FILLED, fill=fill)
+
+
+    def get_cash(self) -> float:
+        return self.cash
+
+    def get_positions(self) -> dict[str, Position]:
+        return self.positions

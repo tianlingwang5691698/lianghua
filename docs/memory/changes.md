@@ -23,3 +23,4 @@
 - Added risk config for max order quantity, live trading disable switch, and manual stop flag.
 - Added dashboard display for risk status and manual stop flag.
 - Added paper trading usage guide and Phase 3 acceptance checklist.
+- Added disabled QMT broker adapter stub with broker interface placeholders.

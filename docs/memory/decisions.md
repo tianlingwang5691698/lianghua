@@ -31,3 +31,11 @@ Date: 2026-04-27
 
 Decision:
 Before starting each implementation step, state which phase and task from `docs/PROJECT_PLAN.md` it belongs to. After completing the step, provide one recommended next step.
+
+## D005: QMT adapter starts disabled and non-executable
+
+Status: accepted
+Date: 2026-04-27
+
+Decision:
+QMT adapter must begin as a disabled stub. It may expose broker interface methods, but it must reject orders until real QMT integration and explicit enablement are implemented.
