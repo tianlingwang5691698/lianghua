@@ -102,6 +102,15 @@ type PaperRun = {
   created_at: string | null;
 };
 
+type PaperReport = {
+  summary: {
+    run_count: number;
+    passed: number;
+    failed: number;
+    latest_evaluation: string;
+  };
+};
+
 const apiBase = process.env.API_BASE_URL ?? "http://localhost:8000";
 
 async function fetchJson<T>(path: string, fallback: T): Promise<T> {
@@ -132,6 +141,7 @@ export default async function Home() {
     configStatus,
     auditLogs,
     paperRuns,
+    paperReport,
   ] = await Promise.all([
     fetchJson<Account>("/paper/account", { cash: 0, market_value: 0, total_assets: 0 }),
     fetchJson<Position[]>("/paper/positions", []),
@@ -176,6 +186,14 @@ export default async function Home() {
     }),
     fetchJson<AuditLog[]>("/audit/logs", []),
     fetchJson<PaperRun[]>("/paper/runs", []),
+    fetchJson<PaperReport>("/paper/report", {
+      summary: {
+        run_count: 0,
+        passed: 0,
+        failed: 0,
+        latest_evaluation: "none",
+      },
+    }),
   ]);
 
   const cards = [
@@ -247,6 +265,16 @@ export default async function Home() {
           <span>实时：{dataStatus.live ? "是" : "否"}</span>
           <span>Tushare：{dataStatus.tushare_enabled ? "启用" : "禁用"}</span>
           <span>Token：{dataStatus.tushare_token_set ? "已设置" : "未设置"}</span>
+        </div>
+      </section>
+
+      <section className="panel">
+        <h2>纸盘报告</h2>
+        <div className="riskItems">
+          <span>运行次数：{paperReport.summary.run_count}</span>
+          <span>通过：{paperReport.summary.passed}</span>
+          <span>失败：{paperReport.summary.failed}</span>
+          <span>最近评估：{paperReport.summary.latest_evaluation}</span>
         </div>
       </section>
 
