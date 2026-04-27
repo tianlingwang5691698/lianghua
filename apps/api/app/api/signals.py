@@ -1,0 +1,74 @@
+from datetime import date
+
+from fastapi import APIRouter
+
+from app.api.data import bars as market_bars
+from packages.core.entities import Bar, Signal, Side
+from packages.strategies.moving_average import MovingAverageCrossStrategy
+
+router = APIRouter(prefix="/signals", tags=["signals"])
+
+
+@router.get("/standard")
+def standard_signals(
+    symbol: str = "000001.SZ",
+    period: str = "day",
+    limit: int = 160,
+    strategy: str = "moving_average_cross",
+) -> list[dict[str, object]]:
+    safe_limit = min(max(limit, 1), 240)
+    rows = market_bars(symbol=symbol, limit=safe_limit, period=period)
+    bars = []
+    for row in rows:
+        bar = _to_bar(row)
+        if bar is not None:
+            bars.append(bar)
+    if not bars:
+        return []
+
+    if strategy == "buy_and_hold":
+        first = bars[0]
+        return [_format_signal(Signal(first.symbol, Side.BUY, 100, "buy and hold entry"), first, strategy)]
+
+    if strategy != "moving_average_cross":
+        return []
+
+    strategy_runner = MovingAverageCrossStrategy()
+    history: list[Bar] = []
+    output: list[dict[str, object]] = []
+    for bar in bars:
+        for signal in strategy_runner.on_bar(bar, history):
+            output.append(_format_signal(signal, bar, strategy))
+        history.append(bar)
+    return output
+
+
+def _to_bar(row: dict[str, object]) -> Bar | None:
+    trade_date = str(row.get("trade_date", ""))
+    if " " in trade_date:
+        return None
+    try:
+        parsed_date = date.fromisoformat(trade_date)
+        return Bar(
+            symbol=str(row["symbol"]),
+            trade_date=parsed_date,
+            open=float(row["open"]),
+            high=float(row["high"]),
+            low=float(row["low"]),
+            close=float(row["close"]),
+            volume=int(row["volume"]),
+        )
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def _format_signal(signal: Signal, bar: Bar, strategy: str) -> dict[str, object]:
+    return {
+        "symbol": signal.symbol,
+        "time": bar.trade_date.isoformat(),
+        "side": signal.side.value,
+        "price": bar.close,
+        "quantity": signal.quantity,
+        "reason": signal.reason,
+        "strategy": strategy,
+    }

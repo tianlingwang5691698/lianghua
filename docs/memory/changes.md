@@ -95,3 +95,4 @@
 - Replaced the hand-drawn K-line area with Lightweight Charts candlesticks, volume, moving averages, and period tabs.
 - Defaulted the real-market API script to the local SQLite paper database.
 - Added local market data cache for `/data/bars` fallback when AkShare is unavailable.
+- Added standard strategy signal API and connected chart markers to backend signals.

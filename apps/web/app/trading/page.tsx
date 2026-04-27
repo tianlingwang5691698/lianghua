@@ -78,6 +78,16 @@ type DataStatus = {
   ready_for_real_market: boolean;
 };
 
+type StrategySignal = {
+  symbol: string;
+  time: string;
+  side: "buy" | "sell";
+  price: number;
+  quantity: number;
+  reason: string;
+  strategy: string;
+};
+
 const apiBase = process.env.API_BASE_URL ?? process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:18082";
 
 type TradingPageProps = {
@@ -145,6 +155,10 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
   const activeSymbol = normalizeSymbol(params?.symbol) ?? latestRun?.symbol ?? positions[0]?.symbol ?? "000001.SZ";
   const activePeriod = normalizePeriod(params?.period);
   const bars = await fetchJson<Bar[]>(`/data/bars?symbol=${activeSymbol}&period=${activePeriod}&limit=160`, []);
+  const strategySignals = await fetchJson<StrategySignal[]>(
+    `/signals/standard?symbol=${activeSymbol}&period=${activePeriod}&limit=160&strategy=moving_average_cross`,
+    [],
+  );
   const latestBar = bars.at(-1);
   const previousBar = bars.at(-2);
   const referencePrice = latestBar?.close ?? fills[0]?.price ?? positions[0]?.avg_cost ?? 12;
@@ -153,9 +167,11 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
   const dayLow = latestBar?.low ?? referencePrice;
   const dayOpen = latestBar?.open ?? referencePrice;
   const dayVolume = latestBar?.volume ?? 0;
-  const signalMarkers = latestRun
-    ? [{ time: latestBar?.trade_date ?? bars.at(-1)?.trade_date ?? "", side: "buy" as const, text: latestRun.strategy }]
-    : [];
+  const signalMarkers = strategySignals.map((signal) => ({
+    time: signal.time,
+    side: signal.side,
+    text: `${signal.side === "buy" ? "买" : "卖"} ${money(signal.price)}`,
+  }));
   const bidAskRows = [
     ["卖五", referencePrice + 0.05, 1200],
     ["卖四", referencePrice + 0.04, 900],
@@ -281,6 +297,13 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
                 <em>{quantity}</em>
               </div>
             ))}
+          </div>
+          <div className="panelTitle subTitle"><h3>策略信号</h3><span>{strategySignals.length} SIGNALS</span></div>
+          <div className="riskItems">
+            {strategySignals.slice(-4).reverse().map((signal) => (
+              <span key={`${signal.time}-${signal.side}`}>{signal.time} {signal.side === "buy" ? "买入" : "卖出"} {money(signal.price)}</span>
+            ))}
+            {strategySignals.length === 0 && <span>暂无标准信号</span>}
           </div>
           <div className="panelTitle subTitle"><h3>风控台</h3><span>{risk.live_trading_enabled ? "LIVE ENABLED" : "LIVE BLOCKED"}</span></div>
           <div className="riskMeter">
