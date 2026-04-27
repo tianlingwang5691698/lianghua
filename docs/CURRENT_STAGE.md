@@ -6,6 +6,12 @@ Paper trading validation and risk/audit hardening.
 
 Live trading is not started.
 
+Current milestone:
+
+```text
+paper-validation-mvp
+```
+
 ## Completed
 
 - Repo foundation, memory rules, and per-step commits.
