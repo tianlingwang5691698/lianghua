@@ -13,4 +13,6 @@ def test_config_status_endpoint_is_safe_by_default() -> None:
     assert data["database_url_set"] is True
     assert data["live_trading_enabled"] is False
     assert data["qmt_enabled"] is False
+    assert data["paper_min_return_rate"] == 0.0
+    assert data["paper_max_rejected_orders"] == 0
     assert data["errors"] == []

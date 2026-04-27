@@ -16,6 +16,8 @@ def config_status() -> dict[str, object]:
         "live_trading_enabled": settings.live_trading_enabled,
         "qmt_enabled": settings.qmt_enabled,
         "manual_stop": settings.manual_stop,
+        "paper_min_return_rate": settings.paper_min_return_rate,
+        "paper_max_rejected_orders": settings.paper_max_rejected_orders,
         "ok": not errors,
         "errors": errors,
     }

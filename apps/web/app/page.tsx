@@ -69,6 +69,8 @@ type ConfigStatus = {
   live_trading_enabled: boolean;
   qmt_enabled: boolean;
   manual_stop: boolean;
+  paper_min_return_rate: number;
+  paper_max_rejected_orders: number;
   ok: boolean;
   errors: string[];
 };
@@ -167,6 +169,8 @@ export default async function Home() {
       live_trading_enabled: false,
       qmt_enabled: false,
       manual_stop: false,
+      paper_min_return_rate: 0,
+      paper_max_rejected_orders: 0,
       ok: false,
       errors: ["config status unavailable"],
     }),
@@ -217,6 +221,8 @@ export default async function Home() {
           <span>实盘：{configStatus.live_trading_enabled ? "启用" : "关闭"}</span>
           <span>QMT：{configStatus.qmt_enabled ? "启用" : "禁用"}</span>
           <span>手动停止：{configStatus.manual_stop ? "ON" : "OFF"}</span>
+          <span>纸盘最低收益：{(configStatus.paper_min_return_rate * 100).toFixed(2)}%</span>
+          <span>纸盘最大拒单：{configStatus.paper_max_rejected_orders}</span>
         </div>
       </section>
 
