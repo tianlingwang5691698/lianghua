@@ -53,6 +53,8 @@ type DataStatus = {
   provider: string;
   path: string;
   live: boolean;
+  tushare_enabled: boolean;
+  tushare_token_set: boolean;
 };
 
 const apiBase = process.env.API_BASE_URL ?? "http://localhost:8000";
@@ -93,7 +95,13 @@ export default async function Home() {
       client_path_set: false,
       live_trading_enabled: false,
     }),
-    fetchJson<DataStatus>("/data/status", { provider: "csv", path: "data/sample", live: false }),
+    fetchJson<DataStatus>("/data/status", {
+      provider: "csv",
+      path: "data/sample",
+      live: false,
+      tushare_enabled: false,
+      tushare_token_set: false,
+    }),
   ]);
 
   const cards = [
@@ -138,6 +146,8 @@ export default async function Home() {
           <span>来源：{dataStatus.provider}</span>
           <span>路径：{dataStatus.path}</span>
           <span>实时：{dataStatus.live ? "是" : "否"}</span>
+          <span>Tushare：{dataStatus.tushare_enabled ? "启用" : "禁用"}</span>
+          <span>Token：{dataStatus.tushare_token_set ? "已设置" : "未设置"}</span>
         </div>
       </section>
 
