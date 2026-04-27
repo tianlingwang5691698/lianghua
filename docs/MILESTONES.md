@@ -38,7 +38,7 @@ Status: planned
 
 Scope:
 
-- More sample strategies for comparison.
+- More sample strategies for comparison. Started with buy-and-hold.
 - Batch paper runs across multiple symbols.
 - Stronger evaluation metrics such as win rate, drawdown, and turnover.
 - Paper report comparison by strategy and symbol.

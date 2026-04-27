@@ -79,3 +79,4 @@
 - Added CI documentation for full checks and live/QMT guardrails.
 - Added paper-validation-mvp milestone document.
 - Added paper-validation-plus planned milestone.
+- Added buy-and-hold strategy for paper validation comparison.
