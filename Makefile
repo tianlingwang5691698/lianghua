@@ -1,4 +1,4 @@
-.PHONY: help dev test check migrate api backtest memory config paper-report acceptance
+.PHONY: help dev test check migrate api backtest memory config guardrails paper-report acceptance
 
 help:
 	@echo "make dev       Start local development stack"
@@ -9,6 +9,7 @@ help:
 	@echo "make backtest  Run sample backtest"
 	@echo "make memory    Validate memory files"
 	@echo "make config    Validate startup configuration"
+	@echo "make guardrails Validate live-trading guardrails"
 	@echo "make paper-report Export paper report JSON"
 	@echo "make acceptance Run local paper acceptance workflow"
 
@@ -35,6 +36,9 @@ memory:
 
 config:
 	./scripts/check_config.sh
+
+guardrails:
+	./scripts/check_guardrails.sh
 
 paper-report:
 	./scripts/export_paper_report.sh

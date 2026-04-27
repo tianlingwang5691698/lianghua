@@ -2,6 +2,7 @@
 set -euo pipefail
 
 ./scripts/check_config.sh
+./scripts/check_guardrails.sh
 ./scripts/test.sh
 (
   cd apps/web
