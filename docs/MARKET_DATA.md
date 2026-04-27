@@ -9,6 +9,7 @@ Status: active local provider.
 ```text
 MARKET_DATA_PROVIDER=csv
 MARKET_DATA_PATH=data/sample
+MARKET_DATA_CACHE_PATH=data/cache/market
 ```
 
 Used by:
@@ -68,6 +69,7 @@ No network calls while disabled.
 Imports akshare only after AKSHARE_ENABLED=true.
 Maps stock_zh_a_hist daily rows into core Bar entities.
 Trading panel shows REAL MARKET only when AkShare is enabled and installed.
+Successful `/data/bars` responses are cached locally and reused when provider calls fail.
 ```
 
 ## Rules

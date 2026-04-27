@@ -1,5 +1,6 @@
 from datetime import date
 import csv
+import json
 from importlib.util import find_spec
 from pathlib import Path
 
@@ -49,10 +50,14 @@ def bars(
     safe_limit = min(max(limit, 1), 240)
     provider = _market_data_provider()
     normalized_period = period.lower()
+    cache_key = _cache_key(symbol, normalized_period)
     try:
-        return _bars(symbol, start, end, safe_limit, normalized_period, provider)
+        rows = _bars(symbol, start, end, safe_limit, normalized_period, provider)
+        if rows:
+            _write_cache(cache_key, rows)
+        return rows or _read_cache(cache_key, safe_limit)
     except Exception:
-        return []
+        return _read_cache(cache_key, safe_limit)
 
 
 def _bars(symbol: str, start: date | None, end: date | None, safe_limit: int, period: str, provider) -> list[dict[str, object]]:
@@ -154,3 +159,28 @@ def _period_key(value: date, period: str):
     if period == "month":
         return value.year, value.month
     return value.year
+
+
+def _cache_key(symbol: str, period: str) -> str:
+    return f"{symbol.upper().replace('.', '_')}_{period}.json"
+
+
+def _cache_path(cache_key: str) -> Path:
+    return Path(settings.market_data_cache_path) / cache_key
+
+
+def _write_cache(cache_key: str, rows: list[dict[str, object]]) -> None:
+    path = _cache_path(cache_key)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
+
+
+def _read_cache(cache_key: str, safe_limit: int) -> list[dict[str, object]]:
+    path = _cache_path(cache_key)
+    if not path.exists():
+        return []
+    try:
+        rows = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return []
+    return rows[-safe_limit:] if isinstance(rows, list) else []
