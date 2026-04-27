@@ -1,0 +1,31 @@
+.PHONY: help dev test check migrate api backtest memory
+
+help:
+	@echo "make dev       Start local development stack"
+	@echo "make test      Run backend tests"
+	@echo "make check     Run all checks"
+	@echo "make migrate   Run database migrations"
+	@echo "make api       Start API service"
+	@echo "make backtest  Run sample backtest"
+	@echo "make memory    Validate memory files"
+
+dev:
+	./scripts/dev.sh
+
+test:
+	./scripts/test.sh
+
+check:
+	./scripts/check_all.sh
+
+migrate:
+	./scripts/migrate_db.sh
+
+api:
+	./scripts/run_api.sh
+
+backtest:
+	./scripts/run_sample_backtest.sh
+
+memory:
+	./scripts/check_memory.sh

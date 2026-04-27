@@ -46,6 +46,16 @@ curl http://127.0.0.1:8000/health/db
 ## Common Commands
 
 ```bash
+make help
+make dev
+make check
+make migrate
+make backtest
+```
+
+Equivalent scripts:
+
+```bash
 ./scripts/run_api.sh
 ./scripts/test.sh
 ```
