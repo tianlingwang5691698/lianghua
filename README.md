@@ -57,3 +57,11 @@ Run sample backtest:
 ```bash
 ./scripts/run_sample_backtest.sh
 ```
+
+## Paper Trading
+
+See:
+
+```bash
+docs/PAPER_TRADING.md
+```

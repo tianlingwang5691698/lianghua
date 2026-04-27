@@ -1,0 +1,58 @@
+# Paper Trading Guide
+
+## Run
+
+1. Start infra:
+
+```bash
+docker compose up -d
+```
+
+2. Init database:
+
+```bash
+./scripts/init_db.sh
+```
+
+3. Start API:
+
+```bash
+./scripts/run_api.sh
+```
+
+4. Start dashboard:
+
+```bash
+cd apps/web
+npm run dev
+```
+
+## Use
+
+Open dashboard and click:
+
+```text
+运行样例模拟盘
+```
+
+This only runs local sample data through paper trading.
+
+## Safety Defaults
+
+```text
+TRADING_MODE=paper
+LIVE_TRADING_ENABLED=false
+MANUAL_STOP=false
+MAX_ORDER_QUANTITY=10000
+```
+
+Live trading remains blocked unless explicitly enabled in config and future live adapter code.
+
+## Acceptance Checklist
+
+- Strategy emits signals only.
+- Risk manager checks orders before broker execution.
+- Paper broker manages cash, positions, fills, and rejected orders.
+- Paper orders, fills, positions, and rejection logs persist to database.
+- Dashboard shows account, positions, orders, fills, and risk status.
+- Sample paper run can be triggered from the dashboard.
