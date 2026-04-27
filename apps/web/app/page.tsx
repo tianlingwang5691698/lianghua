@@ -72,6 +72,16 @@ type ConfigStatus = {
   errors: string[];
 };
 
+type AuditLog = {
+  id: number;
+  actor: string;
+  action: string;
+  target_type: string;
+  target_id: string | null;
+  detail: string | null;
+  created_at: string | null;
+};
+
 const apiBase = process.env.API_BASE_URL ?? "http://localhost:8000";
 
 async function fetchJson<T>(path: string, fallback: T): Promise<T> {
@@ -89,7 +99,19 @@ function money(value: number): string {
 }
 
 export default async function Home() {
-  const [account, positions, orders, fills, risk, qmt, dataStatus, apiHealth, dbHealth, configStatus] = await Promise.all([
+  const [
+    account,
+    positions,
+    orders,
+    fills,
+    risk,
+    qmt,
+    dataStatus,
+    apiHealth,
+    dbHealth,
+    configStatus,
+    auditLogs,
+  ] = await Promise.all([
     fetchJson<Account>("/paper/account", { cash: 0, market_value: 0, total_assets: 0 }),
     fetchJson<Position[]>("/paper/positions", []),
     fetchJson<Order[]>("/paper/orders", []),
@@ -129,6 +151,7 @@ export default async function Home() {
       ok: false,
       errors: ["config status unavailable"],
     }),
+    fetchJson<AuditLog[]>("/audit/logs", []),
   ]);
 
   const cards = [
@@ -208,6 +231,24 @@ export default async function Home() {
           <span>账户：{qmt.account_id_set ? "已设置" : "未设置"}</span>
           <span>客户端路径：{qmt.client_path_set ? "已设置" : "未设置"}</span>
         </div>
+      </section>
+
+      <section className="panel auditPanel">
+        <h2>审计事件</h2>
+        <table>
+          <thead><tr><th>ID</th><th>动作</th><th>对象</th><th>说明</th></tr></thead>
+          <tbody>
+            {auditLogs.map((row) => (
+              <tr key={row.id}>
+                <td>{row.id}</td>
+                <td>{row.action}</td>
+                <td>{row.target_type}</td>
+                <td>{row.detail ?? "-"}</td>
+              </tr>
+            ))}
+            {auditLogs.length === 0 && <tr><td colSpan={4}>暂无审计事件</td></tr>}
+          </tbody>
+        </table>
       </section>
 
       <section className="panel">

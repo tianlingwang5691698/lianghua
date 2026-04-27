@@ -174,3 +174,7 @@ th {
 .configPanel {
   border-color: rgba(196, 91, 44, 0.22);
 }
+
+.auditPanel {
+  border-color: rgba(98, 112, 93, 0.3);
+}

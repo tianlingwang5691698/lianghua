@@ -58,3 +58,4 @@
 - Added read-only configuration status API and dashboard display.
 - Added audit log model and migration for system event recording.
 - Added audit log writer service and recorded paper trading events.
+- Added read-only audit log API and dashboard display.
