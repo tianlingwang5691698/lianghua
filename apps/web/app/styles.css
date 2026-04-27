@@ -170,3 +170,7 @@ th {
 .healthPanel {
   border-color: rgba(23, 32, 23, 0.18);
 }
+
+.configPanel {
+  border-color: rgba(196, 91, 44, 0.22);
+}

@@ -55,3 +55,4 @@
 - Added Makefile shortcuts for common development commands.
 - Added startup configuration self-check for database URL and live trading safety flags.
 - Added startup configuration self-check to the unified all-check workflow.
+- Added read-only configuration status API and dashboard display.

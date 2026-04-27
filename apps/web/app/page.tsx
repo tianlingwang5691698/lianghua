@@ -61,6 +61,17 @@ type HealthStatus = {
   status: string;
 };
 
+type ConfigStatus = {
+  app_env: string;
+  trading_mode: string;
+  database_url_set: boolean;
+  live_trading_enabled: boolean;
+  qmt_enabled: boolean;
+  manual_stop: boolean;
+  ok: boolean;
+  errors: string[];
+};
+
 const apiBase = process.env.API_BASE_URL ?? "http://localhost:8000";
 
 async function fetchJson<T>(path: string, fallback: T): Promise<T> {
@@ -78,7 +89,7 @@ function money(value: number): string {
 }
 
 export default async function Home() {
-  const [account, positions, orders, fills, risk, qmt, dataStatus, apiHealth, dbHealth] = await Promise.all([
+  const [account, positions, orders, fills, risk, qmt, dataStatus, apiHealth, dbHealth, configStatus] = await Promise.all([
     fetchJson<Account>("/paper/account", { cash: 0, market_value: 0, total_assets: 0 }),
     fetchJson<Position[]>("/paper/positions", []),
     fetchJson<Order[]>("/paper/orders", []),
@@ -108,6 +119,16 @@ export default async function Home() {
     }),
     fetchJson<HealthStatus>("/health", { status: "down" }),
     fetchJson<HealthStatus>("/health/db", { status: "down" }),
+    fetchJson<ConfigStatus>("/config/status", {
+      app_env: "unknown",
+      trading_mode: "paper",
+      database_url_set: false,
+      live_trading_enabled: false,
+      qmt_enabled: false,
+      manual_stop: false,
+      ok: false,
+      errors: ["config status unavailable"],
+    }),
   ]);
 
   const cards = [
@@ -139,6 +160,20 @@ export default async function Home() {
         <div className="riskItems">
           <span>API：{apiHealth.status}</span>
           <span>数据库：{dbHealth.status}</span>
+          <span>配置：{configStatus.ok ? "安全" : "异常"}</span>
+          <span>配置错误：{configStatus.errors.length}</span>
+        </div>
+      </section>
+
+      <section className="panel configPanel">
+        <h2>启动配置</h2>
+        <div className="riskItems">
+          <span>环境：{configStatus.app_env}</span>
+          <span>模式：{configStatus.trading_mode}</span>
+          <span>数据库：{configStatus.database_url_set ? "已设置" : "未设置"}</span>
+          <span>实盘：{configStatus.live_trading_enabled ? "启用" : "关闭"}</span>
+          <span>QMT：{configStatus.qmt_enabled ? "启用" : "禁用"}</span>
+          <span>手动停止：{configStatus.manual_stop ? "ON" : "OFF"}</span>
         </div>
       </section>
 
