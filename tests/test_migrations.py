@@ -1,8 +1,25 @@
 from pathlib import Path
 
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import create_engine, inspect
+
 
 def test_initial_migration_exists() -> None:
     migration = Path("apps/api/migrations/versions/0001_initial_trading_tables.py")
 
     assert migration.exists()
     assert "def upgrade" in migration.read_text()
+
+
+def test_alembic_upgrade_creates_trading_tables(tmp_path) -> None:
+    db_path = tmp_path / "migration-test.db"
+    config = Config("apps/api/alembic.ini")
+    config.set_main_option("script_location", "apps/api/migrations")
+    config.set_main_option("sqlalchemy.url", f"sqlite:///{db_path}")
+
+    command.upgrade(config, "head")
+
+    engine = create_engine(f"sqlite:///{db_path}")
+    tables = set(inspect(engine).get_table_names())
+    assert {"orders", "fills", "positions", "trade_logs", "alembic_version"}.issubset(tables)

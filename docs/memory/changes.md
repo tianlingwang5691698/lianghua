@@ -44,3 +44,5 @@
 - Updated CI to reuse the unified all-check script.
 - Added Alembic migration setup and initial trading tables migration.
 - Marked init_db as development-only and documented migrations as default database setup.
+- Added Alembic upgrade test against a temporary SQLite database.
+- Added Alembic migration execution test against SQLite and fixed migration URL override behavior.
