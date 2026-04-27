@@ -1,0 +1,11 @@
+from fastapi.testclient import TestClient
+
+from apps.api.app.main import app
+
+
+def test_qmt_status_endpoint_is_disabled_by_default() -> None:
+    response = TestClient(app).get("/qmt/status")
+
+    assert response.status_code == 200
+    assert response.json()["enabled"] is False
+    assert response.json()["live_trading_enabled"] is False

@@ -9,6 +9,9 @@ class Settings(BaseSettings):
     live_trading_enabled: bool = False
     manual_stop: bool = False
     max_order_quantity: int = 10000
+    qmt_enabled: bool = False
+    qmt_account_id: str = ""
+    qmt_client_path: str = ""
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
