@@ -33,3 +33,4 @@
 - Added project status overview with completed phases, gaps, and next entry point.
 - Added market data provider interface and CSV provider implementation.
 - Updated sample backtest and paper runner to use MarketDataProvider.
+- Added market data status API and dashboard display.

@@ -162,3 +162,7 @@ th {
 .qmtPanel {
   border-color: rgba(23, 32, 23, 0.22);
 }
+
+.dataPanel {
+  border-color: rgba(98, 112, 93, 0.26);
+}

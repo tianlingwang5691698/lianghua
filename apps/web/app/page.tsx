@@ -49,6 +49,12 @@ type QmtStatus = {
   live_trading_enabled: boolean;
 };
 
+type DataStatus = {
+  provider: string;
+  path: string;
+  live: boolean;
+};
+
 const apiBase = process.env.API_BASE_URL ?? "http://localhost:8000";
 
 async function fetchJson<T>(path: string, fallback: T): Promise<T> {
@@ -66,7 +72,7 @@ function money(value: number): string {
 }
 
 export default async function Home() {
-  const [account, positions, orders, fills, risk, qmt] = await Promise.all([
+  const [account, positions, orders, fills, risk, qmt, dataStatus] = await Promise.all([
     fetchJson<Account>("/paper/account", { cash: 0, market_value: 0, total_assets: 0 }),
     fetchJson<Position[]>("/paper/positions", []),
     fetchJson<Order[]>("/paper/orders", []),
@@ -87,6 +93,7 @@ export default async function Home() {
       client_path_set: false,
       live_trading_enabled: false,
     }),
+    fetchJson<DataStatus>("/data/status", { provider: "csv", path: "data/sample", live: false }),
   ]);
 
   const cards = [
@@ -122,6 +129,15 @@ export default async function Home() {
           <span>单票上限：{(risk.max_single_position_ratio * 100).toFixed(0)}%</span>
           <span>总仓上限：{(risk.max_total_position_ratio * 100).toFixed(0)}%</span>
           <span>日亏损线：{(risk.daily_loss_limit * 100).toFixed(0)}%</span>
+        </div>
+      </section>
+
+      <section className="panel dataPanel">
+        <h2>数据源</h2>
+        <div className="riskItems">
+          <span>来源：{dataStatus.provider}</span>
+          <span>路径：{dataStatus.path}</span>
+          <span>实时：{dataStatus.live ? "是" : "否"}</span>
         </div>
       </section>
 

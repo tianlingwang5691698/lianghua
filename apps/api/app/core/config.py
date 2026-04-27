@@ -15,6 +15,8 @@ class Settings(BaseSettings):
     qmt_enabled: bool = False
     qmt_account_id: str = ""
     qmt_client_path: str = ""
+    market_data_provider: str = "csv"
+    market_data_path: str = "data/sample"
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
