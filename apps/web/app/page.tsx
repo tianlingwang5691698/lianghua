@@ -1,3 +1,5 @@
+import { RunSampleButton } from "./components/RunSampleButton";
+
 type Account = {
   cash: number;
   market_value: number;
@@ -65,6 +67,7 @@ export default async function Home() {
         <p className="eyebrow">A-Share Quant Trading</p>
         <h1>量化交易控制台</h1>
         <p>模拟盘验证中，实盘接入默认关闭。</p>
+        <RunSampleButton />
       </section>
 
       <section className="grid">

@@ -19,3 +19,4 @@
 - Added read-only paper trading API for account, positions, orders, and fills.
 - Connected dashboard to read-only paper trading APIs for account, positions, orders, and fills.
 - Added API endpoint to run sample paper trading and persist results.
+- Added dashboard button to trigger sample paper trading via Next API proxy.
