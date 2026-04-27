@@ -43,6 +43,12 @@ This only runs local sample data through paper trading.
 curl http://127.0.0.1:8000/paper/report
 ```
 
+Export locally:
+
+```bash
+make paper-report
+```
+
 The report returns:
 
 ```text

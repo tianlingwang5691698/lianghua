@@ -71,3 +71,4 @@
 - Exposed paper evaluation thresholds in config status and dashboard.
 - Added read-only paper report API with run summary and audit events.
 - Added paper report summary to the dashboard.
+- Added local script and Makefile target to export paper report JSON.

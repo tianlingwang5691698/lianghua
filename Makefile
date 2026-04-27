@@ -1,4 +1,4 @@
-.PHONY: help dev test check migrate api backtest memory config
+.PHONY: help dev test check migrate api backtest memory config paper-report
 
 help:
 	@echo "make dev       Start local development stack"
@@ -9,6 +9,7 @@ help:
 	@echo "make backtest  Run sample backtest"
 	@echo "make memory    Validate memory files"
 	@echo "make config    Validate startup configuration"
+	@echo "make paper-report Export paper report JSON"
 
 dev:
 	./scripts/dev.sh
@@ -33,3 +34,6 @@ memory:
 
 config:
 	./scripts/check_config.sh
+
+paper-report:
+	./scripts/export_paper_report.sh

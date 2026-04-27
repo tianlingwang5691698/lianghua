@@ -52,6 +52,7 @@ make check
 make config
 make migrate
 make backtest
+make paper-report
 ```
 
 Equivalent scripts:
