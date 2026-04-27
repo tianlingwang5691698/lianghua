@@ -12,4 +12,7 @@ def risk_status() -> dict[str, object]:
         "live_trading_enabled": settings.live_trading_enabled,
         "manual_stop": settings.manual_stop,
         "max_order_quantity": settings.max_order_quantity,
+        "max_single_position_ratio": settings.max_single_position_ratio,
+        "max_total_position_ratio": settings.max_total_position_ratio,
+        "daily_loss_limit": settings.daily_loss_limit,
     }

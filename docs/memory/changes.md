@@ -28,3 +28,4 @@
 - Added dashboard display for read-only QMT status.
 - Added QMT integration guide and rejected premature QMT execution plan.
 - Added live trading readiness checklist and explicit approval gate.
+- Added risk checks for single-symbol exposure, total exposure, and daily loss limit.

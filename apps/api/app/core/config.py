@@ -9,6 +9,9 @@ class Settings(BaseSettings):
     live_trading_enabled: bool = False
     manual_stop: bool = False
     max_order_quantity: int = 10000
+    max_single_position_ratio: float = 0.2
+    max_total_position_ratio: float = 0.8
+    daily_loss_limit: float = 0.03
     qmt_enabled: bool = False
     qmt_account_id: str = ""
     qmt_client_path: str = ""
