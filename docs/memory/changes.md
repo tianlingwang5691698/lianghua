@@ -49,3 +49,4 @@
 - Added database health check endpoint.
 - Added dashboard display for API and database health.
 - Added local development startup script for Docker services, migrations, API, and web app.
+- Added local development guide with SQLite fallback when Docker is unavailable.

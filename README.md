@@ -129,3 +129,11 @@ Start local development stack:
 ```bash
 ./scripts/dev.sh
 ```
+
+## Local Development
+
+See:
+
+```bash
+docs/LOCAL_DEV.md
+```
