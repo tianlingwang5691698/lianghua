@@ -42,3 +42,4 @@
 - Added npm override for PostCSS to clear frontend audit findings.
 - Added all-check script for backend tests, frontend audit, and frontend build.
 - Updated CI to reuse the unified all-check script.
+- Added Alembic migration setup and initial trading tables migration.

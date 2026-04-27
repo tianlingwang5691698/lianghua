@@ -111,3 +111,9 @@ Run all checks:
 ```bash
 ./scripts/check_all.sh
 ```
+
+Run database migrations:
+
+```bash
+./scripts/migrate_db.sh
+```
