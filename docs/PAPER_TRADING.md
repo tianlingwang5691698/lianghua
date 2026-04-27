@@ -56,6 +56,19 @@ Live trading remains blocked unless explicitly enabled in config and future live
 - Paper orders, fills, positions, and rejection logs persist to database.
 - Dashboard shows account, positions, orders, fills, and risk status.
 - Sample paper run can be triggered from the dashboard.
+- Paper run history persists return rate, filled order count, rejected order count, and evaluation status.
+- Manual stop blocks sample paper trading and records an audit event.
+
+## Evaluation Rule
+
+Each paper run is marked:
+
+```text
+pass: return_rate >= 0 and rejected_order_count == 0
+fail: return_rate < 0 or rejected_order_count > 0
+```
+
+Current sample strategy may fail if it ends with lower cash after buying. A fail result is valid evidence; it means the strategy is not ready for promotion.
 
 ## Development Note
 

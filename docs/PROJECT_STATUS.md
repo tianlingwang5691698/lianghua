@@ -29,6 +29,9 @@
 - Paper query API.
 - Sample paper run API.
 - Dashboard for account, positions, orders, fills, and risk state.
+- Paper run history, metrics, and pass/fail evaluation.
+- Audit log table, writer, read-only API, and dashboard display.
+- Manual stop dashboard control and paper-run blocking.
 
 ### Phase 4: QMT Simulation Preparation
 
@@ -79,10 +82,10 @@ Do not implement live order execution until the user explicitly says:
 
 ## Next Recommended Entry
 
-Build a real market data adapter before real QMT execution.
+Improve strategy validation before any live work.
 
 Recommended next task:
 
 ```text
-Add market data provider interface and local CSV provider implementation.
+Add configurable paper evaluation thresholds.
 ```
