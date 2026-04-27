@@ -77,6 +77,8 @@ def runs(limit: int = 20, db: Session = Depends(get_db)) -> list[dict[str, objec
             "filled_order_count": row.filled_order_count,
             "rejected_order_count": row.rejected_order_count,
             "position_count": row.position_count,
+            "evaluation_status": row.evaluation_status,
+            "evaluation_reason": row.evaluation_reason,
             "status": row.status,
             "created_at": row.created_at.isoformat() if row.created_at else None,
         }

@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.models import PaperRunResultRecord
 from app.services.audit_logger import record_audit_event
+from app.services.paper_evaluator import evaluate_paper_run
 from app.services.paper_persistence import save_paper_order_result, sync_paper_positions
 from app.services.risk_state import get_manual_stop
 from packages.core.entities import OrderStatus
@@ -39,6 +40,7 @@ def run_sample_paper_trading(session: Session) -> dict[str, object]:
     filled_order_count = sum(1 for order in result.orders if order.status == OrderStatus.FILLED)
     rejected_order_count = sum(1 for order in result.orders if order.status == OrderStatus.REJECTED)
     return_rate = (result.cash - initial_cash) / initial_cash
+    evaluation_status, evaluation_reason = evaluate_paper_run(return_rate, rejected_order_count)
 
     for order_result in result.orders:
         save_paper_order_result(session, order_result)
@@ -54,6 +56,8 @@ def run_sample_paper_trading(session: Session) -> dict[str, object]:
             filled_order_count=filled_order_count,
             rejected_order_count=rejected_order_count,
             position_count=len(result.positions),
+            evaluation_status=evaluation_status,
+            evaluation_reason=evaluation_reason,
             status="completed",
         )
     )
@@ -72,4 +76,6 @@ def run_sample_paper_trading(session: Session) -> dict[str, object]:
         "filled_orders": filled_order_count,
         "rejected_orders": rejected_order_count,
         "return_rate": return_rate,
+        "evaluation_status": evaluation_status,
+        "evaluation_reason": evaluation_reason,
     }

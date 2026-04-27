@@ -80,5 +80,7 @@ class PaperRunResultRecord(Base):
     filled_order_count: Mapped[int] = mapped_column(Integer, default=0)
     rejected_order_count: Mapped[int] = mapped_column(Integer, default=0)
     position_count: Mapped[int] = mapped_column(Integer)
+    evaluation_status: Mapped[str] = mapped_column(String(16), default="pending", index=True)
+    evaluation_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     status: Mapped[str] = mapped_column(String(16), default="completed", index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

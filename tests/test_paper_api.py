@@ -34,6 +34,8 @@ def make_session() -> Session:
             filled_order_count=1,
             rejected_order_count=0,
             position_count=1,
+            evaluation_status="fail",
+            evaluation_reason="negative_return",
             status="completed",
         )
     )
@@ -58,6 +60,7 @@ def test_paper_query_endpoints() -> None:
     assert run["strategy"] == "moving_average_cross"
     assert run["filled_order_count"] == 1
     assert run["rejected_order_count"] == 0
+    assert run["evaluation_status"] == "fail"
 
     app.dependency_overrides.clear()
     session.close()
@@ -89,6 +92,8 @@ def test_run_sample_paper_trading_endpoint() -> None:
     assert run.strategy == "moving_average_cross"
     assert run.filled_order_count == 1
     assert run.rejected_order_count == 0
+    assert run.evaluation_status == "fail"
+    assert run.evaluation_reason == "negative_return"
     assert session.query(AuditLogRecord).one().action == "sample_paper_run_completed"
 
     app.dependency_overrides.clear()
