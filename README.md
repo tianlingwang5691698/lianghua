@@ -97,3 +97,11 @@ See:
 ```bash
 docs/MARKET_DATA.md
 ```
+
+## CI
+
+GitHub Actions runs:
+
+```bash
+./scripts/test.sh
+```

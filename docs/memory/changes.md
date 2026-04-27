@@ -37,3 +37,4 @@
 - Added disabled Tushare market data provider stub and status flags.
 - Added dashboard display for Tushare enabled and token-set status.
 - Added market data guide and rejected default network data access.
+- Added GitHub Actions workflow for Python tests.
