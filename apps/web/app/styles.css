@@ -142,6 +142,10 @@ th {
   color: var(--muted);
 }
 
+.compactAction {
+  margin-top: 18px;
+}
+
 .riskPanel {
   border-color: rgba(196, 91, 44, 0.28);
 }

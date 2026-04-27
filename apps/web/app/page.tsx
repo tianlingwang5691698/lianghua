@@ -1,3 +1,4 @@
+import { ManualStopButton } from "./components/ManualStopButton";
 import { RunSampleButton } from "./components/RunSampleButton";
 
 type Account = {
@@ -210,6 +211,7 @@ export default async function Home() {
           <span>总仓上限：{(risk.max_total_position_ratio * 100).toFixed(0)}%</span>
           <span>日亏损线：{(risk.daily_loss_limit * 100).toFixed(0)}%</span>
         </div>
+        <ManualStopButton enabled={risk.manual_stop} />
       </section>
 
       <section className="panel dataPanel">
