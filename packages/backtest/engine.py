@@ -9,6 +9,10 @@ from packages.strategies.base import Strategy
 @dataclass
 class BacktestResult:
     cash: float
+    initial_cash: float
+    market_value: float = 0.0
+    total_assets: float = 0.0
+    return_rate: float = 0.0
     positions: dict[str, Position] = field(default_factory=dict)
     orders: list[Order] = field(default_factory=list)
 
@@ -30,8 +34,10 @@ class BacktestEngine:
         positions: dict[str, Position] = {}
         orders: list[Order] = []
         history: list[Bar] = []
+        latest_close: dict[str, float] = {}
 
         for bar in bars:
+            latest_close[bar.symbol] = bar.close
             for signal in self.strategy.on_bar(bar, history):
                 price = self.cost_model.execution_price(signal.side, bar.close)
                 order = Order(signal.symbol, signal.side, signal.quantity, price)
@@ -56,4 +62,19 @@ class BacktestEngine:
 
             history.append(bar)
 
-        return BacktestResult(cash=cash, positions=positions, orders=orders)
+        market_value = sum(
+            position.quantity * latest_close.get(symbol, 0.0)
+            for symbol, position in positions.items()
+        )
+        total_assets = cash + market_value
+        return_rate = (total_assets - self.initial_cash) / self.initial_cash if self.initial_cash else 0.0
+
+        return BacktestResult(
+            cash=cash,
+            initial_cash=self.initial_cash,
+            market_value=market_value,
+            total_assets=total_assets,
+            return_rate=return_rate,
+            positions=positions,
+            orders=orders,
+        )

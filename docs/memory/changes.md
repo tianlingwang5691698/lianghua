@@ -10,3 +10,4 @@
 - Added explicit database initialization command for SQLAlchemy models.
 - Added strategy interface and minimal backtest engine.
 - Added backtest commission, stamp tax, and slippage model.
+- Added backtest result metrics for market value, total assets, and return rate.
