@@ -26,3 +26,4 @@
 - Added disabled QMT broker adapter stub with broker interface placeholders.
 - Added QMT configuration settings and read-only QMT status API.
 - Added dashboard display for read-only QMT status.
+- Added QMT integration guide and rejected premature QMT execution plan.

@@ -65,3 +65,11 @@ See:
 ```bash
 docs/PAPER_TRADING.md
 ```
+
+## QMT Integration
+
+See:
+
+```bash
+docs/QMT_INTEGRATION.md
+```
