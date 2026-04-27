@@ -338,6 +338,54 @@ th {
   grid-template-columns: 1.2fr 0.9fr 1fr;
 }
 
+.proDeskGrid {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: 280px minmax(420px, 1fr) 340px;
+}
+
+.proAccountStrip {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.marketRail,
+.executionRail {
+  align-self: start;
+}
+
+.chartDeck {
+  min-height: 560px;
+}
+
+.marketStats {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.marketStats div {
+  align-items: center;
+  background: rgba(238, 244, 219, 0.045);
+  border: 1px solid rgba(238, 244, 219, 0.08);
+  border-radius: 12px;
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 12px;
+}
+
+.marketStats span {
+  color: rgba(238, 244, 219, 0.5);
+}
+
+.subTitle {
+  margin-bottom: 10px;
+  margin-top: 16px;
+}
+
+.proBlotter {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
 .terminalPanel {
   border-radius: 20px;
   margin-top: 16px;
@@ -614,8 +662,13 @@ th {
   .tradingSplit { grid-template-columns: 1fr; }
   .terminalTopbar,
   .deskGrid,
+  .proDeskGrid,
   .terminalSplit,
   .accountStrip {
+    grid-template-columns: 1fr;
+  }
+  .proAccountStrip,
+  .proBlotter {
     grid-template-columns: 1fr;
   }
   .modeStack { flex-wrap: wrap; }

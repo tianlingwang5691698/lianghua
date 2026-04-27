@@ -147,6 +147,10 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
   const previousBar = bars.at(-2);
   const referencePrice = latestBar?.close ?? fills[0]?.price ?? positions[0]?.avg_cost ?? 12;
   const quoteChange = previousBar ? (referencePrice - previousBar.close) / previousBar.close : latestRun?.return_rate ?? 0;
+  const dayHigh = latestBar?.high ?? referencePrice;
+  const dayLow = latestBar?.low ?? referencePrice;
+  const dayOpen = latestBar?.open ?? referencePrice;
+  const dayVolume = latestBar?.volume ?? 0;
   const bidAskRows = [
     ["卖五", referencePrice + 0.05, 1200],
     ["卖四", referencePrice + 0.04, 900],
@@ -179,17 +183,19 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
         </div>
       </section>
 
-      <section className="accountStrip">
-        <article><span>账户资产</span><strong>{money(100000)}</strong></article>
-        <article><span>可用资金</span><strong>{money(availableCash)}</strong></article>
+      <section className="accountStrip proAccountStrip">
+        <article><span>总资产</span><strong>{money(100000)}</strong></article>
+        <article><span>可用</span><strong>{money(availableCash)}</strong></article>
         <article><span>持仓市值</span><strong>{money(positionValue)}</strong></article>
         <article><span>行情源</span><strong>{dataStatus.provider}</strong></article>
+        <article><span>当日高低</span><strong>{money(dayHigh)} / {money(dayLow)}</strong></article>
+        <article><span>成交量</span><strong>{dayVolume.toLocaleString("zh-CN")}</strong></article>
       </section>
 
-      <section className="deskGrid">
-        <section className="terminalPanel quotePanel">
+      <section className="proDeskGrid">
+        <aside className="terminalPanel marketRail">
           <div className="panelTitle">
-            <h2>行情监控</h2>
+            <h2>市场监控</h2>
             <span>{dataStatus.ready_for_real_market ? "REAL MARKET" : "LOCAL DATA"}</span>
           </div>
           <SymbolSearchForm symbol={activeSymbol} />
@@ -200,6 +206,19 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
               </a>
             ))}
             {symbols.length === 0 && <span>暂无本地自选股</span>}
+          </div>
+          <div className="marketStats">
+            <div><span>开盘</span><strong>{money(dayOpen)}</strong></div>
+            <div><span>最高</span><strong className="upText">{money(dayHigh)}</strong></div>
+            <div><span>最低</span><strong className="downText">{money(dayLow)}</strong></div>
+            <div><span>昨收</span><strong>{previousBar ? money(previousBar.close) : "--"}</strong></div>
+          </div>
+        </aside>
+
+        <section className="terminalPanel chartDeck">
+          <div className="panelTitle">
+            <h2>K线 / 策略监控</h2>
+            <span>{activeSymbol}</span>
           </div>
           <div className="tickerTape">
             <strong>{activeSymbol}</strong>
@@ -222,15 +241,6 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
               </strong>
             </div>
           </div>
-          <div className="orderBook">
-            {bidAskRows.map(([level, price, quantity]) => (
-              <div key={level} className={level.startsWith("买") ? "bidRow" : "askRow"}>
-                <span>{level}</span>
-                <strong>{money(price)}</strong>
-                <em>{quantity}</em>
-              </div>
-            ))}
-          </div>
           <div className="miniKline">
             <div className="panelTitle"><h3>最近K线</h3><span>{bars.length} BARS</span></div>
             <div className="sparkBars">
@@ -248,18 +258,25 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
           <RunSampleButton />
         </section>
 
-        <section className="terminalPanel orderTicket">
-          <div className="panelTitle"><h2>模拟下单</h2><span>RISK CHECKED</span></div>
+        <aside className="terminalPanel executionRail">
+          <div className="panelTitle"><h2>交易执行</h2><span>SIM ONLY</span></div>
           <div className="ticketTabs"><span className="active">买入</span><span>卖出</span><span>撤单</span></div>
           <label>证券代码<input value={activeSymbol} readOnly /></label>
           <label>委托价格<input value={money(referencePrice)} readOnly /></label>
           <label>委托数量<input value={orders[0]?.quantity ?? "策略信号自动生成"} readOnly /></label>
           <label>执行通道<input value="Paper Broker" readOnly /></label>
           <p>策略只产生信号，订单必须经过风控后进入 Paper Broker。</p>
-        </section>
-
-        <section className="terminalPanel riskConsole">
-          <div className="panelTitle"><h2>风控台</h2><span>{risk.live_trading_enabled ? "LIVE ENABLED" : "LIVE BLOCKED"}</span></div>
+          <div className="panelTitle subTitle"><h3>五档盘口</h3><span>DERIVED</span></div>
+          <div className="orderBook">
+            {bidAskRows.map(([level, price, quantity]) => (
+              <div key={level} className={level.startsWith("买") ? "bidRow" : "askRow"}>
+                <span>{level}</span>
+                <strong>{money(price)}</strong>
+                <em>{quantity}</em>
+              </div>
+            ))}
+          </div>
+          <div className="panelTitle subTitle"><h3>风控台</h3><span>{risk.live_trading_enabled ? "LIVE ENABLED" : "LIVE BLOCKED"}</span></div>
           <div className="riskMeter">
             <span style={{ width: `${Math.min(100, risk.max_total_position_ratio * 100)}%` }} />
           </div>
@@ -270,36 +287,19 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
             <span>日亏损 {(risk.daily_loss_limit * 100).toFixed(0)}%</span>
           </div>
           <ManualStopButton enabled={risk.manual_stop} />
-        </section>
+        </aside>
       </section>
 
-      <section className="terminalPanel">
-        <div className="panelTitle"><h2>运行记录</h2><span>{report.summary.run_count} RUNS</span></div>
-        <table>
-          <thead><tr><th>ID</th><th>策略</th><th>标的</th><th>收益率</th><th>成功/拒单</th><th>评估</th></tr></thead>
-          <tbody>
-            {runs.map((row) => (
-              <tr key={row.id}>
-                <td>{row.id}</td><td>{row.strategy}</td><td>{row.symbol}</td>
-                <td className={row.return_rate >= 0 ? "upText" : "downText"}>{(row.return_rate * 100).toFixed(2)}%</td>
-                <td>{row.filled_order_count}/{row.rejected_order_count}</td><td><span className="tableBadge">{row.evaluation_status}</span></td>
-              </tr>
-            ))}
-            {runs.length === 0 && <tr><td colSpan={6}>暂无运行记录</td></tr>}
-          </tbody>
-        </table>
-      </section>
-
-      <section className="terminalSplit">
+      <section className="terminalSplit proBlotter">
         <section className="terminalPanel">
           <div className="panelTitle"><h2>持仓</h2><span>{positions.length} POS</span></div>
           <table>
-            <thead><tr><th>代码</th><th>持仓</th><th>可用</th><th>成本</th></tr></thead>
+            <thead><tr><th>代码</th><th>持仓</th><th>可用</th><th>成本</th><th>市值</th></tr></thead>
             <tbody>
               {positions.map((row) => (
-                <tr key={row.symbol}><td>{row.symbol}</td><td>{row.quantity}</td><td>{row.available_quantity}</td><td>{money(row.avg_cost)}</td></tr>
+                <tr key={row.symbol}><td>{row.symbol}</td><td>{row.quantity}</td><td>{row.available_quantity}</td><td>{money(row.avg_cost)}</td><td>{money(row.quantity * row.avg_cost)}</td></tr>
               ))}
-              {positions.length === 0 && <tr><td colSpan={4}>暂无持仓</td></tr>}
+              {positions.length === 0 && <tr><td colSpan={5}>暂无持仓</td></tr>}
             </tbody>
           </table>
         </section>
@@ -316,9 +316,22 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
             </tbody>
           </table>
         </section>
+
+        <section className="terminalPanel">
+          <div className="panelTitle"><h2>成交</h2><span>{fills.length} FILLS</span></div>
+          <table>
+            <thead><tr><th>ID</th><th>代码</th><th>方向</th><th>数量</th><th>价格</th></tr></thead>
+            <tbody>
+              {fills.map((row) => (
+                <tr key={row.id}><td>{row.id}</td><td>{row.symbol}</td><td>{row.side}</td><td>{row.quantity}</td><td>{money(row.price)}</td></tr>
+              ))}
+              {fills.length === 0 && <tr><td colSpan={5}>暂无成交</td></tr>}
+            </tbody>
+          </table>
+        </section>
       </section>
 
-      <section className="terminalPanel">
+      <section className="terminalSplit proBlotter">
         <div className="panelTitle"><h2>历史K线</h2><span>{activeSymbol}</span></div>
         <table>
           <thead><tr><th>日期</th><th>开</th><th>高</th><th>低</th><th>收</th><th>量</th></tr></thead>
@@ -332,19 +345,23 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
             {bars.length === 0 && <tr><td colSpan={6}>暂无K线数据</td></tr>}
           </tbody>
         </table>
-      </section>
 
-      <section className="terminalPanel">
-        <div className="panelTitle"><h2>成交</h2><span>{fills.length} FILLS</span></div>
-        <table>
-          <thead><tr><th>ID</th><th>代码</th><th>方向</th><th>数量</th><th>价格</th></tr></thead>
-          <tbody>
-            {fills.map((row) => (
-              <tr key={row.id}><td>{row.id}</td><td>{row.symbol}</td><td>{row.side}</td><td>{row.quantity}</td><td>{money(row.price)}</td></tr>
-            ))}
-            {fills.length === 0 && <tr><td colSpan={5}>暂无成交</td></tr>}
-          </tbody>
-        </table>
+        <section className="terminalPanel">
+          <div className="panelTitle"><h2>策略运行</h2><span>{report.summary.run_count} RUNS</span></div>
+          <table>
+            <thead><tr><th>ID</th><th>策略</th><th>标的</th><th>收益率</th><th>成功/拒单</th><th>评估</th></tr></thead>
+            <tbody>
+              {runs.map((row) => (
+                <tr key={row.id}>
+                  <td>{row.id}</td><td>{row.strategy}</td><td>{row.symbol}</td>
+                  <td className={row.return_rate >= 0 ? "upText" : "downText"}>{(row.return_rate * 100).toFixed(2)}%</td>
+                  <td>{row.filled_order_count}/{row.rejected_order_count}</td><td><span className="tableBadge">{row.evaluation_status}</span></td>
+                </tr>
+              ))}
+              {runs.length === 0 && <tr><td colSpan={6}>暂无运行记录</td></tr>}
+            </tbody>
+          </table>
+        </section>
       </section>
     </main>
   );

@@ -91,3 +91,4 @@
 - Added local CSV symbol discovery and watchlist links on the paper trading terminal.
 - Added real-market readiness status and AkShare watchlist mode for the paper trading terminal.
 - Installed AkShare dependency and defaulted AkShare historical bars to a recent one-year date range.
+- Reworked the trading page into a professional multi-panel operator desk layout.
