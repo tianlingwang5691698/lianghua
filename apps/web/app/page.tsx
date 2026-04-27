@@ -36,6 +36,9 @@ type RiskStatus = {
   live_trading_enabled: boolean;
   manual_stop: boolean;
   max_order_quantity: number;
+  max_single_position_ratio: number;
+  max_total_position_ratio: number;
+  daily_loss_limit: number;
 };
 
 type QmtStatus = {
@@ -73,6 +76,9 @@ export default async function Home() {
       live_trading_enabled: false,
       manual_stop: false,
       max_order_quantity: 0,
+      max_single_position_ratio: 0,
+      max_total_position_ratio: 0,
+      daily_loss_limit: 0,
     }),
     fetchJson<QmtStatus>("/qmt/status", {
       enabled: false,
@@ -113,6 +119,9 @@ export default async function Home() {
           <span>实盘开关：{risk.live_trading_enabled ? "启用" : "关闭"}</span>
           <span>手动停止：{risk.manual_stop ? "已停止" : "未停止"}</span>
           <span>最大单笔：{risk.max_order_quantity}</span>
+          <span>单票上限：{(risk.max_single_position_ratio * 100).toFixed(0)}%</span>
+          <span>总仓上限：{(risk.max_total_position_ratio * 100).toFixed(0)}%</span>
+          <span>日亏损线：{(risk.daily_loss_limit * 100).toFixed(0)}%</span>
         </div>
       </section>
 
