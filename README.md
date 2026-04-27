@@ -103,15 +103,7 @@ docs/MARKET_DATA.md
 GitHub Actions runs:
 
 ```bash
-./scripts/test.sh
-```
-
-Frontend CI runs:
-
-```bash
-cd apps/web
-npm ci
-npm run build
+./scripts/check_all.sh
 ```
 
 Run all checks:
