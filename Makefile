@@ -1,4 +1,4 @@
-.PHONY: help dev test check migrate api backtest memory
+.PHONY: help dev test check migrate api backtest memory config
 
 help:
 	@echo "make dev       Start local development stack"
@@ -8,6 +8,7 @@ help:
 	@echo "make api       Start API service"
 	@echo "make backtest  Run sample backtest"
 	@echo "make memory    Validate memory files"
+	@echo "make config    Validate startup configuration"
 
 dev:
 	./scripts/dev.sh
@@ -29,3 +30,6 @@ backtest:
 
 memory:
 	./scripts/check_memory.sh
+
+config:
+	./scripts/check_config.sh

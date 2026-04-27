@@ -53,3 +53,4 @@
 - Added gitignore rules for local SQLite databases and log files.
 - Updated README quick start to prefer the local development startup script and health checks.
 - Added Makefile shortcuts for common development commands.
+- Added startup configuration self-check for database URL and live trading safety flags.

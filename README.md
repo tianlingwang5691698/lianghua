@@ -49,6 +49,7 @@ curl http://127.0.0.1:8000/health/db
 make help
 make dev
 make check
+make config
 make migrate
 make backtest
 ```
