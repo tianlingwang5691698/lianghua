@@ -17,6 +17,7 @@ Used by:
 sample backtest
 sample paper trading
 GET /data/bars
+GET /data/symbols
 ```
 
 ### Tushare
@@ -54,12 +55,19 @@ python3 -m pip install akshare
 AKSHARE_ENABLED=true MARKET_DATA_PROVIDER=akshare
 ```
 
+Run real-market API locally:
+
+```bash
+PYTHONPATH=apps/api MARKET_DATA_PROVIDER=akshare AKSHARE_ENABLED=true python3 -m uvicorn app.main:app --host 127.0.0.1 --port 18082
+```
+
 Current behavior:
 
 ```text
 No network calls while disabled.
 Imports akshare only after AKSHARE_ENABLED=true.
 Maps stock_zh_a_hist daily rows into core Bar entities.
+Trading panel shows REAL MARKET only when AkShare is enabled and installed.
 ```
 
 ## Rules

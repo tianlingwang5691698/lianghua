@@ -1,4 +1,4 @@
-.PHONY: help dev test check migrate api backtest memory config guardrails qmt-env paper-report acceptance
+.PHONY: help dev test check migrate api real-market-api backtest memory config guardrails qmt-env paper-report acceptance
 
 help:
 	@echo "make dev       Start local development stack"
@@ -6,6 +6,7 @@ help:
 	@echo "make check     Run all checks"
 	@echo "make migrate   Run database migrations"
 	@echo "make api       Start API service"
+	@echo "make real-market-api Start API with AkShare market data"
 	@echo "make backtest  Run sample backtest"
 	@echo "make memory    Validate memory files"
 	@echo "make config    Validate startup configuration"
@@ -28,6 +29,9 @@ migrate:
 
 api:
 	./scripts/run_api.sh
+
+real-market-api:
+	./scripts/run_real_market_api.sh
 
 backtest:
 	./scripts/run_sample_backtest.sh

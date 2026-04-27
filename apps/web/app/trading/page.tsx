@@ -64,6 +64,19 @@ type Bar = {
   volume: number;
 };
 
+type DataSymbol = {
+  symbol: string;
+  source: string;
+};
+
+type DataStatus = {
+  provider: string;
+  real_market_enabled: boolean;
+  akshare_enabled: boolean;
+  akshare_installed: boolean;
+  ready_for_real_market: boolean;
+};
+
 const apiBase = process.env.API_BASE_URL ?? process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:18082";
 
 type TradingPageProps = {
@@ -99,7 +112,7 @@ function normalizeSymbol(value: string | undefined): string | undefined {
 
 export default async function TradingPage({ searchParams }: TradingPageProps) {
   const params = await searchParams;
-  const [risk, positions, orders, fills, report, runs] = await Promise.all([
+  const [risk, positions, orders, fills, report, runs, symbols, dataStatus] = await Promise.all([
     fetchJson<RiskStatus>("/risk/status", {
       trading_mode: "paper",
       live_trading_enabled: false,
@@ -116,6 +129,14 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
       summary: { run_count: 0, passed: 0, failed: 0, latest_evaluation: "none" },
     }),
     fetchJson<PaperRun[]>("/paper/runs", []),
+    fetchJson<DataSymbol[]>("/data/symbols", []),
+    fetchJson<DataStatus>("/data/status", {
+      provider: "csv",
+      real_market_enabled: false,
+      akshare_enabled: false,
+      akshare_installed: false,
+      ready_for_real_market: false,
+    }),
   ]);
   const positionValue = positions.reduce((total, row) => total + row.quantity * row.avg_cost, 0);
   const availableCash = 100000 - positionValue;
@@ -147,6 +168,9 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
           <h1>虚拟交易盘</h1>
         </div>
         <div className="modeStack">
+          <span className={dataStatus.ready_for_real_market ? "statusPill safe" : "statusPill muted"}>
+            {dataStatus.ready_for_real_market ? "REAL MARKET" : "LOCAL DATA"}
+          </span>
           <span className="statusPill muted">API {apiBase.replace("http://", "")}</span>
           <span className={risk.manual_stop ? "statusPill danger" : "statusPill safe"}>
             {risk.manual_stop ? "手动停止 ON" : "模拟交易 ON"}
@@ -159,13 +183,24 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
         <article><span>账户资产</span><strong>{money(100000)}</strong></article>
         <article><span>可用资金</span><strong>{money(availableCash)}</strong></article>
         <article><span>持仓市值</span><strong>{money(positionValue)}</strong></article>
-        <article><span>最近评估</span><strong>{report.summary.latest_evaluation}</strong></article>
+        <article><span>行情源</span><strong>{dataStatus.provider}</strong></article>
       </section>
 
       <section className="deskGrid">
         <section className="terminalPanel quotePanel">
-          <div className="panelTitle"><h2>行情监控</h2><span>LOCAL DATA</span></div>
+          <div className="panelTitle">
+            <h2>行情监控</h2>
+            <span>{dataStatus.ready_for_real_market ? "REAL MARKET" : "LOCAL DATA"}</span>
+          </div>
           <SymbolSearchForm symbol={activeSymbol} />
+          <div className="watchlist">
+            {symbols.map((row) => (
+              <a key={row.symbol} className={row.symbol === activeSymbol ? "active" : ""} href={`/trading?symbol=${encodeURIComponent(row.symbol)}`}>
+                {row.symbol}<small>{row.source}</small>
+              </a>
+            ))}
+            {symbols.length === 0 && <span>暂无本地自选股</span>}
+          </div>
           <div className="tickerTape">
             <strong>{activeSymbol}</strong>
             <span className={quoteChange >= 0 ? "upText" : "downText"}>{signedPercent(quoteChange)}</span>

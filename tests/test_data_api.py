@@ -1,5 +1,6 @@
 from fastapi.testclient import TestClient
 
+from apps.api.app.api import data
 from apps.api.app.main import app
 
 
@@ -9,8 +10,10 @@ def test_data_status_endpoint() -> None:
     assert response.status_code == 200
     assert response.json()["provider"] == "csv"
     assert response.json()["live"] is False
+    assert response.json()["real_market_enabled"] is False
     assert response.json()["akshare_enabled"] is False
     assert "akshare_installed" in response.json()
+    assert response.json()["ready_for_real_market"] is False
     assert response.json()["tushare_enabled"] is False
     assert response.json()["tushare_token_set"] is False
 
@@ -24,3 +27,20 @@ def test_data_bars_endpoint_reads_csv() -> None:
     assert rows[0]["symbol"] == "000001.SZ"
     assert rows[0]["trade_date"] == "2026-01-04"
     assert rows[1]["close"] == 13.0
+
+
+def test_data_symbols_endpoint_reads_csv_symbols() -> None:
+    response = TestClient(app).get("/data/symbols")
+
+    assert response.status_code == 200
+    assert {"symbol": "000001.SZ", "source": "csv"} in response.json()
+
+
+def test_data_symbols_endpoint_returns_akshare_watchlist(monkeypatch) -> None:
+    monkeypatch.setattr(data.settings, "market_data_provider", "akshare")
+    monkeypatch.setattr(data.settings, "akshare_enabled", True)
+
+    response = TestClient(app).get("/data/symbols")
+
+    assert response.status_code == 200
+    assert {"symbol": "600519.SH", "source": "akshare"} in response.json()
