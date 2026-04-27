@@ -11,4 +11,6 @@ def data_status() -> dict[str, object]:
         "provider": settings.market_data_provider,
         "path": settings.market_data_path,
         "live": False,
+        "tushare_enabled": settings.tushare_enabled,
+        "tushare_token_set": bool(settings.tushare_token),
     }

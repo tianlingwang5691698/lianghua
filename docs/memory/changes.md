@@ -34,3 +34,4 @@
 - Added market data provider interface and CSV provider implementation.
 - Updated sample backtest and paper runner to use MarketDataProvider.
 - Added market data status API and dashboard display.
+- Added disabled Tushare market data provider stub and status flags.

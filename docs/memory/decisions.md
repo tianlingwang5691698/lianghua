@@ -47,3 +47,11 @@ Date: 2026-04-27
 
 Decision:
 Do not implement live order execution until the user explicitly says "批准开始实盘实现".
+
+## D007: Real market data providers start disabled
+
+Status: accepted
+Date: 2026-04-27
+
+Decision:
+Real market data provider adapters such as Tushare must start disabled and must not perform network calls unless explicitly enabled and implemented.

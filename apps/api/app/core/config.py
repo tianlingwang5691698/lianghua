@@ -17,6 +17,8 @@ class Settings(BaseSettings):
     qmt_client_path: str = ""
     market_data_provider: str = "csv"
     market_data_path: str = "data/sample"
+    tushare_enabled: bool = False
+    tushare_token: str = ""
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
