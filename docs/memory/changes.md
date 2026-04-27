@@ -51,3 +51,4 @@
 - Added local development startup script for Docker services, migrations, API, and web app.
 - Added local development guide with SQLite fallback when Docker is unavailable.
 - Added gitignore rules for local SQLite databases and log files.
+- Updated README quick start to prefer the local development startup script and health checks.

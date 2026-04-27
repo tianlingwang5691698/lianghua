@@ -16,27 +16,31 @@ MVP framework only. Default mode is paper trading. Live trading is disabled by d
 
 ## Quick Start
 
+Recommended local startup:
+
 ```bash
 cp .env.example .env
-docker compose up -d
+./scripts/dev.sh
 ```
 
-Backend:
+If Docker is unavailable, use SQLite fallback:
 
 ```bash
-cd apps/api
-python -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-uvicorn app.main:app --reload --port 8000
+DATABASE_URL=sqlite:///./local-dev.db ./scripts/migrate_db.sh
+DATABASE_URL=sqlite:///./local-dev.db ./scripts/run_api.sh
 ```
 
 Frontend:
 
 ```bash
-cd apps/web
-npm install
-npm run dev
+cd apps/web && npm install && npm run dev
+```
+
+Verify:
+
+```bash
+curl http://127.0.0.1:8000/health
+curl http://127.0.0.1:8000/health/db
 ```
 
 ## Common Commands
