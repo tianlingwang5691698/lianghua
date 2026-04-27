@@ -78,3 +78,4 @@
 - Added guardrail check script for live trading and QMT disabled defaults.
 - Added CI documentation for full checks and live/QMT guardrails.
 - Added paper-validation-mvp milestone document.
+- Added paper-validation-plus planned milestone.

@@ -57,4 +57,4 @@ Live trading work requires the exact approval phrase:
 
 ## Next Step
 
-Continue improving paper validation before QMT/live work.
+Move into `paper-validation-plus` and continue improving paper validation before QMT/live work.

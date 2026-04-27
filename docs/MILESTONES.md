@@ -7,7 +7,7 @@ Status: current
 Base commit:
 
 ```text
-226641a
+d626061
 ```
 
 Scope:
@@ -30,4 +30,28 @@ Hard rule:
 
 ```text
 Do not implement live order execution without: 批准开始实盘实现
+```
+
+## paper-validation-plus
+
+Status: planned
+
+Scope:
+
+- More sample strategies for comparison.
+- Batch paper runs across multiple symbols.
+- Stronger evaluation metrics such as win rate, drawdown, and turnover.
+- Paper report comparison by strategy and symbol.
+- Better dashboard filters for runs and audit events.
+
+Still excluded:
+
+- Real QMT order execution.
+- Live trading.
+- Real market data network calls by default.
+
+Entry rule:
+
+```text
+Keep TRADING_MODE=paper and run make check before every commit.
 ```
