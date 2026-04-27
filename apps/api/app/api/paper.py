@@ -1,0 +1,60 @@
+from fastapi import APIRouter, Depends
+from sqlalchemy.orm import Session
+
+from app.core.database import get_db
+from app.models import FillRecord, OrderRecord, PositionRecord
+
+router = APIRouter(prefix="/paper", tags=["paper"])
+
+
+@router.get("/account")
+def account() -> dict[str, float]:
+    return {"cash": 0.0, "market_value": 0.0, "total_assets": 0.0}
+
+
+@router.get("/positions")
+def positions(db: Session = Depends(get_db)) -> list[dict[str, object]]:
+    rows = db.query(PositionRecord).order_by(PositionRecord.symbol).all()
+    return [
+        {
+            "symbol": row.symbol,
+            "quantity": row.quantity,
+            "available_quantity": row.available_quantity,
+            "avg_cost": float(row.avg_cost),
+        }
+        for row in rows
+    ]
+
+
+@router.get("/orders")
+def orders(db: Session = Depends(get_db)) -> list[dict[str, object]]:
+    rows = db.query(OrderRecord).order_by(OrderRecord.id.desc()).all()
+    return [
+        {
+            "id": row.id,
+            "symbol": row.symbol,
+            "side": row.side,
+            "quantity": row.quantity,
+            "price": float(row.price) if row.price is not None else None,
+            "status": row.status,
+            "source": row.source,
+            "reason": row.reason,
+        }
+        for row in rows
+    ]
+
+
+@router.get("/fills")
+def fills(db: Session = Depends(get_db)) -> list[dict[str, object]]:
+    rows = db.query(FillRecord).order_by(FillRecord.id.desc()).all()
+    return [
+        {
+            "id": row.id,
+            "order_id": row.order_id,
+            "symbol": row.symbol,
+            "side": row.side,
+            "quantity": row.quantity,
+            "price": float(row.price),
+        }
+        for row in rows
+    ]

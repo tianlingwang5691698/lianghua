@@ -1,10 +1,12 @@
 from fastapi import FastAPI
 
 from app.api.health import router as health_router
+from app.api.paper import router as paper_router
 from app.core.config import settings
 
 app = FastAPI(title="Quant Trading API")
 app.include_router(health_router)
+app.include_router(paper_router)
 
 
 @app.get("/")

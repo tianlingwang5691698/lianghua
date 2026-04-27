@@ -4,7 +4,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     app_env: str = "local"
     trading_mode: str = "paper"
-    database_url: str = "postgresql://quant:quant@localhost:5432/quant"
+    database_url: str = "postgresql+psycopg://quant:quant@localhost:5432/quant"
     redis_url: str = "redis://localhost:6379/0"
     live_trading_enabled: bool = False
 
