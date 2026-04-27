@@ -90,3 +90,4 @@
 - Added symbol switching on the paper terminal to reload local K-line data by query parameter.
 - Added local CSV symbol discovery and watchlist links on the paper trading terminal.
 - Added real-market readiness status and AkShare watchlist mode for the paper trading terminal.
+- Installed AkShare dependency and defaulted AkShare historical bars to a recent one-year date range.

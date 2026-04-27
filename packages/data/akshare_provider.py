@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from importlib import import_module
 from typing import Any
 
@@ -22,11 +22,13 @@ class AkShareProvider(MarketDataProvider):
             return []
 
         akshare = self._load_akshare()
+        end_date = end or date.today()
+        start_date = start or end_date - timedelta(days=365)
         frame = akshare.stock_zh_a_hist(
             symbol=self._normalize_symbol(symbol),
             period="daily",
-            start_date=self._format_date(start),
-            end_date=self._format_date(end),
+            start_date=self._format_date(start_date),
+            end_date=self._format_date(end_date),
             adjust=self.config.adjust,
         )
 

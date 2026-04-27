@@ -74,3 +74,28 @@ def test_akshare_provider_maps_hist_rows(monkeypatch: pytest.MonkeyPatch) -> Non
     assert bars[0].trade_date == date(2026, 1, 2)
     assert bars[0].close == 10.5
     assert bars[0].volume == 12345
+
+
+def test_akshare_provider_uses_default_date_range(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: dict[str, str] = {}
+
+    class FakeAkShare:
+        @staticmethod
+        def stock_zh_a_hist(
+            symbol: str,
+            period: str,
+            start_date: str,
+            end_date: str,
+            adjust: str,
+        ) -> pd.DataFrame:
+            calls["start_date"] = start_date
+            calls["end_date"] = end_date
+            return pd.DataFrame([])
+
+    monkeypatch.setattr("packages.data.akshare_provider.import_module", lambda _: FakeAkShare)
+
+    AkShareProvider(AkShareConfig(enabled=True)).get_bars("600519.SH")
+
+    assert len(calls["start_date"]) == 8
+    assert len(calls["end_date"]) == 8
+    assert calls["start_date"] < calls["end_date"]

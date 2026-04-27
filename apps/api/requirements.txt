@@ -7,3 +7,5 @@ redis==5.2.1
 pandas==2.2.3
 pytest==8.3.4
 alembic==1.14.0
+
+akshare==1.18.58
