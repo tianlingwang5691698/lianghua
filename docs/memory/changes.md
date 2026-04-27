@@ -43,3 +43,4 @@
 - Added all-check script for backend tests, frontend audit, and frontend build.
 - Updated CI to reuse the unified all-check script.
 - Added Alembic migration setup and initial trading tables migration.
+- Marked init_db as development-only and documented migrations as default database setup.

@@ -49,7 +49,7 @@ npm run dev
 Initialize database:
 
 ```bash
-./scripts/init_db.sh
+./scripts/migrate_db.sh
 ```
 
 Run sample backtest:
@@ -116,4 +116,10 @@ Run database migrations:
 
 ```bash
 ./scripts/migrate_db.sh
+```
+
+Development-only table creation:
+
+```bash
+./scripts/init_db.sh
 ```

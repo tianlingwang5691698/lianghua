@@ -11,7 +11,7 @@ docker compose up -d
 2. Init database:
 
 ```bash
-./scripts/init_db.sh
+./scripts/migrate_db.sh
 ```
 
 3. Start API:
@@ -56,3 +56,11 @@ Live trading remains blocked unless explicitly enabled in config and future live
 - Paper orders, fills, positions, and rejection logs persist to database.
 - Dashboard shows account, positions, orders, fills, and risk status.
 - Sample paper run can be triggered from the dashboard.
+
+## Development Note
+
+`./scripts/init_db.sh` is development-only. Prefer migrations:
+
+```bash
+./scripts/migrate_db.sh
+```

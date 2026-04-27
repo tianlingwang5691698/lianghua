@@ -55,3 +55,11 @@ Date: 2026-04-27
 
 Decision:
 Real market data provider adapters such as Tushare must start disabled and must not perform network calls unless explicitly enabled and implemented.
+
+## D008: Database schema changes use migrations
+
+Status: accepted
+Date: 2026-04-27
+
+Decision:
+Use Alembic migrations for normal database schema setup and changes. `init_db.sh` is development-only.
