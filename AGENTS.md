@@ -78,3 +78,11 @@ After every implementation step:
 1. Update `docs/memory/changes.md` with the smallest useful record.
 2. Add a new decision only when behavior or architecture becomes durable.
 3. Commit the step separately.
+
+## Step Planning Rules
+
+For every implementation step:
+
+1. State the current phase and task from `docs/PROJECT_PLAN.md` before editing.
+2. Complete the smallest useful change.
+3. After commit, provide one recommended next step.

@@ -4,3 +4,4 @@
 
 - Initialized repository framework.
 - Added project memory mechanism.
+- Added rule: each step must state plan position before work and provide one next-step suggestion after completion.
