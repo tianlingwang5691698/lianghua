@@ -1,5 +1,6 @@
 from dataclasses import dataclass, field
 
+from packages.backtest.costs import CostModel
 from packages.core.entities import Bar, Order, Position, Side
 from packages.risk.basic import BasicRiskManager
 from packages.strategies.base import Strategy
@@ -13,9 +14,15 @@ class BacktestResult:
 
 
 class BacktestEngine:
-    def __init__(self, strategy: Strategy, initial_cash: float = 100000.0) -> None:
+    def __init__(
+        self,
+        strategy: Strategy,
+        initial_cash: float = 100000.0,
+        cost_model: CostModel | None = None,
+    ) -> None:
         self.strategy = strategy
         self.initial_cash = initial_cash
+        self.cost_model = cost_model or CostModel()
         self.risk = BasicRiskManager()
 
     def run(self, bars: list[Bar]) -> BacktestResult:
@@ -26,23 +33,25 @@ class BacktestEngine:
 
         for bar in bars:
             for signal in self.strategy.on_bar(bar, history):
-                order = Order(signal.symbol, signal.side, signal.quantity, bar.close)
+                price = self.cost_model.execution_price(signal.side, bar.close)
+                order = Order(signal.symbol, signal.side, signal.quantity, price)
                 if not self.risk.approve(order):
                     continue
 
-                amount = order.quantity * bar.close
+                amount = order.quantity * price
+                fees = self.cost_model.fees(order.side, order.quantity, price)
                 position = positions.setdefault(order.symbol, Position(order.symbol))
 
-                if order.side == Side.BUY and cash >= amount:
+                if order.side == Side.BUY and cash >= amount + fees:
                     total_cost = position.avg_cost * position.quantity + amount
                     position.quantity += order.quantity
                     position.avg_cost = total_cost / position.quantity
-                    cash -= amount
+                    cash -= amount + fees
                     orders.append(order)
 
                 if order.side == Side.SELL and position.quantity >= order.quantity:
                     position.quantity -= order.quantity
-                    cash += amount
+                    cash += amount - fees
                     orders.append(order)
 
             history.append(bar)
