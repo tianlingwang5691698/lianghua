@@ -1,4 +1,6 @@
 import { ExecuteSignalButton } from "../components/ExecuteSignalButton";
+import { KlineControls } from "../components/KlineControls";
+import { MarketMonitor } from "../components/MarketMonitor";
 import { ManualStopButton } from "../components/ManualStopButton";
 import { RunSampleButton } from "../components/RunSampleButton";
 import { SymbolSearchForm } from "../components/SymbolSearchForm";
@@ -168,7 +170,7 @@ type QmtChecklistItem = {
 const apiBase = process.env.API_BASE_URL ?? process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:18082";
 
 type TradingPageProps = {
-  searchParams?: Promise<{ symbol?: string; period?: string; ma?: string }>;
+  searchParams?: Promise<{ symbol?: string; period?: string; ma?: string; indicators?: string }>;
 };
 
 async function fetchJson<T>(path: string, fallback: T): Promise<T> {
@@ -251,9 +253,10 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
   const activePeriod = normalizePeriod(params?.period);
   const maWindows = normalizeMa(params?.ma);
   const maQuery = maWindows.join(",");
-  const bars = await fetchJson<Bar[]>(`/data/bars?symbol=${activeSymbol}&period=${activePeriod}&limit=160`, []);
+  const indicators = normalizeIndicators(params?.indicators);
+  const bars = await fetchJson<Bar[]>(`/data/bars?symbol=${activeSymbol}&period=${activePeriod}&limit=5000`, []);
   const strategySignals = await fetchJson<StrategySignal[]>(
-    `/signals/status?symbol=${activeSymbol}&period=${activePeriod}&limit=160&strategy=moving_average_cross`,
+    `/signals/status?symbol=${activeSymbol}&period=${activePeriod}&limit=5000&strategy=moving_average_cross`,
     [],
   );
   const latestBar = bars.at(-1);
@@ -321,21 +324,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
             <span>指数 / 板块 / 个股</span>
           </div>
           <SymbolSearchForm symbol={activeSymbol} />
-          <div className="marketMonitorGroups">
-            {marketMonitor.map((group) => (
-              <div key={group.id} className="marketGroup">
-                <div className="marketGroupHeader"><strong>{group.name}</strong><span>{group.mode === "index" ? "INDEX" : "SECTOR"}</span></div>
-                <div className="watchlist">
-                  {group.symbols.map((row) => (
-                    <a key={row.symbol} className={row.symbol === activeSymbol ? "active" : ""} href={`/trading?symbol=${encodeURIComponent(row.symbol)}`}>
-                      <strong>{row.symbol}</strong><em>{row.name}</em><small>{row.source}</small>
-                    </a>
-                  ))}
-                </div>
-              </div>
-            ))}
-            {marketMonitor.length === 0 && <span>暂无市场监控分组</span>}
-          </div>
+          <MarketMonitor activeSymbol={activeSymbol} focusSymbols={symbols} groups={marketMonitor} />
           <div className="marketStats">
             <div><span>开盘</span><strong>{money(dayOpen)}</strong></div>
             <div><span>最高</span><strong className="upText">{money(dayHigh)}</strong></div>
@@ -365,23 +354,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
             <h2>K线 / 策略监控</h2>
             <span>{activeSymbol} {activeName}</span>
           </div>
-          <div className="periodTabs">
-            {["1m", "5m", "15m", "30m", "60m", "day", "week", "month", "year"].map((period) => (
-              <a
-                key={period}
-                className={period === activePeriod ? "active" : ""}
-                href={`/trading?symbol=${encodeURIComponent(activeSymbol)}&period=${period}&ma=${encodeURIComponent(maQuery)}`}
-              >
-                {periodLabel(period)}
-              </a>
-            ))}
-          </div>
-          <form className="maSettings" action="/trading">
-            <input type="hidden" name="symbol" value={activeSymbol} />
-            <input type="hidden" name="period" value={activePeriod} />
-            <label>均线<input name="ma" defaultValue={maQuery} /></label>
-            <button type="submit">应用</button>
-          </form>
+          <KlineControls activeSymbol={activeSymbol} activePeriod={activePeriod} maQuery={maQuery} indicators={indicators} />
           <div className="tickerTape">
             <strong>{activeSymbol}</strong>
             <span>{activeName}</span>
@@ -406,7 +379,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
           </div>
           <div className="miniKline">
             <div className="panelTitle"><h3>{periodLabel(activePeriod)} K线</h3><span>{bars.length} BARS</span></div>
-            {bars.length > 0 ? <TradingChart bars={bars} markers={signalMarkers} maWindows={maWindows} /> : <div className="emptyChart">暂无K线数据</div>}
+            {bars.length > 0 ? <TradingChart bars={bars} markers={signalMarkers} maWindows={maWindows} indicators={indicators} /> : <div className="emptyChart">暂无K线数据</div>}
           </div>
           <RunSampleButton />
         </section>
@@ -618,6 +591,15 @@ function normalizeMa(value: string | undefined): number[] {
     .filter((item) => Number.isFinite(item) && item > 1 && item <= 250);
   const unique = [...new Set(windows)].slice(0, 5);
   return unique.length > 0 ? unique : [5, 10, 20];
+}
+
+function normalizeIndicators(value: string | undefined): string[] {
+  const allowed = new Set(["ma", "boll", "macd", "volume"]);
+  const rows = (value ?? "ma,volume")
+    .split(",")
+    .map((item) => item.trim().toLowerCase())
+    .filter((item) => allowed.has(item));
+  return [...new Set(rows)].length > 0 ? [...new Set(rows)] : ["ma", "volume"];
 }
 
 function symbolName(symbol: string, symbols: DataSymbol[], positions: Position[]): string {

@@ -9,7 +9,7 @@ import {
   createSeriesMarkers,
   type Time,
 } from "lightweight-charts";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 type Bar = {
   symbol: string;
@@ -31,13 +31,16 @@ type TradingChartProps = {
   bars: Bar[];
   markers: SignalMarker[];
   maWindows: number[];
+  indicators: string[];
 };
 
 const maColors = ["#d9a441", "#5aa9ff", "#d975ff", "#8df0b2", "#ff9a8d"];
 
-export function TradingChart({ bars, markers, maWindows }: TradingChartProps) {
+export function TradingChart({ bars, markers, maWindows, indicators }: TradingChartProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const chartData = useMemo(() => bars.map(toChartBar), [bars]);
+  const [hoverBar, setHoverBar] = useState<ReturnType<typeof toChartBar> | null>(null);
+  const visibleIndicators = useMemo(() => new Set(indicators), [indicators]);
   const maLines = useMemo(
     () => maWindows.map((windowSize, index) => ({
       color: maColors[index % maColors.length],
@@ -74,23 +77,44 @@ export function TradingChart({ bars, markers, maWindows }: TradingChartProps) {
     });
     candleSeries.setData(chartData);
 
-    for (const line of maLines) {
-      chart.addSeries(LineSeries, { color: line.color, lineWidth: 1, priceLineVisible: false }).setData(line.data);
+    if (visibleIndicators.has("ma")) {
+      for (const line of maLines) {
+        chart.addSeries(LineSeries, { color: line.color, lineWidth: 1, priceLineVisible: false }).setData(line.data);
+      }
     }
 
-    const volumeSeries = chart.addSeries(
-      HistogramSeries,
-      { priceFormat: { type: "volume" }, priceScaleId: "volume", priceLineVisible: false },
-      1,
-    );
-    volumeSeries.setData(
-      chartData.map((bar) => ({
-        time: bar.time,
-        value: bar.volume,
-        color: bar.close >= bar.open ? "rgba(240, 90, 79, 0.55)" : "rgba(40, 181, 123, 0.55)",
-      })),
-    );
-    volumeSeries.priceScale().applyOptions({ scaleMargins: { top: 0.78, bottom: 0 } });
+    if (visibleIndicators.has("boll")) {
+      const boll = bollingerBands(chartData);
+      chart.addSeries(LineSeries, { color: "#d9a441", lineWidth: 1, priceLineVisible: false }).setData(boll.upper);
+      chart.addSeries(LineSeries, { color: "#8c96a3", lineWidth: 1, priceLineVisible: false }).setData(boll.middle);
+      chart.addSeries(LineSeries, { color: "#d9a441", lineWidth: 1, priceLineVisible: false }).setData(boll.lower);
+    }
+
+    if (visibleIndicators.has("volume")) {
+      const volumeSeries = chart.addSeries(
+        HistogramSeries,
+        { priceFormat: { type: "volume" }, priceScaleId: "volume", priceLineVisible: false },
+        1,
+      );
+      volumeSeries.setData(
+        chartData.map((bar) => ({
+          time: bar.time,
+          value: bar.volume,
+          color: bar.close >= bar.open ? "rgba(240, 90, 79, 0.55)" : "rgba(40, 181, 123, 0.55)",
+        })),
+      );
+      volumeSeries.priceScale().applyOptions({ scaleMargins: { top: 0.78, bottom: 0 } });
+    }
+
+    if (visibleIndicators.has("macd")) {
+      const macdSeries = chart.addSeries(
+        HistogramSeries,
+        { priceScaleId: "macd", priceLineVisible: false },
+        1,
+      );
+      macdSeries.setData(macdHistogram(chartData));
+      macdSeries.priceScale().applyOptions({ scaleMargins: { top: 0.86, bottom: 0.02 } });
+    }
 
     if (markers.length > 0) {
       createSeriesMarkers(
@@ -105,16 +129,33 @@ export function TradingChart({ bars, markers, maWindows }: TradingChartProps) {
       );
     }
 
+    setHoverBar(chartData.at(-1) ?? null);
+    chart.subscribeCrosshairMove((param) => {
+      if (!param.time) return;
+      const row = chartData.find((bar) => String(bar.time) === String(param.time));
+      if (row) setHoverBar(row);
+    });
+
     chart.timeScale().fitContent();
     return () => chart.remove();
-  }, [chartData, maLines, markers]);
+  }, [chartData, maLines, markers, visibleIndicators]);
 
   return (
     <div className="tvChartWrap">
+      <div className="ohlcTape">
+        <span>{hoverBar ? formatTimeLabel(hoverBar.time) : "--"}</span>
+        <span>开 {hoverBar ? formatNumber(hoverBar.open) : "--"}</span>
+        <span>高 {hoverBar ? formatNumber(hoverBar.high) : "--"}</span>
+        <span>低 {hoverBar ? formatNumber(hoverBar.low) : "--"}</span>
+        <span>收 {hoverBar ? formatNumber(hoverBar.close) : "--"}</span>
+        <span>量 {hoverBar ? formatVolume(hoverBar.volume) : "--"}</span>
+      </div>
       <div ref={containerRef} className="tvChart" />
       <div className="chartLegend">
-        {maLines.map((line) => <span key={line.windowSize} style={{ color: line.color }}>MA{line.windowSize}</span>)}
-        <span>成交量</span>
+        {visibleIndicators.has("ma") && maLines.map((line) => <span key={line.windowSize} style={{ color: line.color }}>MA{line.windowSize}</span>)}
+        {visibleIndicators.has("boll") && <span>BOLL</span>}
+        {visibleIndicators.has("macd") && <span>MACD</span>}
+        {visibleIndicators.has("volume") && <span>成交量</span>}
       </div>
     </div>
   );
@@ -149,4 +190,57 @@ function movingAverage(data: ReturnType<typeof toChartBar>[], windowSize: number
       };
     })
     .filter((row): row is { time: Time; value: number } => row !== null);
+}
+
+function bollingerBands(data: ReturnType<typeof toChartBar>[], windowSize = 20) {
+  const rows = data
+    .map((bar, index) => {
+      if (index + 1 < windowSize) return null;
+      const slice = data.slice(index + 1 - windowSize, index + 1);
+      const middle = slice.reduce((total, row) => total + row.close, 0) / windowSize;
+      const variance = slice.reduce((total, row) => total + (row.close - middle) ** 2, 0) / windowSize;
+      const band = Math.sqrt(variance) * 2;
+      return { time: bar.time, upper: middle + band, middle, lower: middle - band };
+    })
+    .filter((row): row is { time: Time; upper: number; middle: number; lower: number } => row !== null);
+  return {
+    upper: rows.map((row) => ({ time: row.time, value: row.upper })),
+    middle: rows.map((row) => ({ time: row.time, value: row.middle })),
+    lower: rows.map((row) => ({ time: row.time, value: row.lower })),
+  };
+}
+
+function macdHistogram(data: ReturnType<typeof toChartBar>[]) {
+  const closes = data.map((row) => row.close);
+  const ema12 = ema(closes, 12);
+  const ema26 = ema(closes, 26);
+  const dif = ema12.map((value, index) => value - ema26[index]);
+  const dea = ema(dif, 9);
+  return data.map((bar, index) => ({
+    time: bar.time,
+    value: (dif[index] - dea[index]) * 2,
+    color: dif[index] >= dea[index] ? "rgba(240, 90, 79, 0.6)" : "rgba(40, 181, 123, 0.6)",
+  }));
+}
+
+function ema(values: number[], period: number) {
+  const multiplier = 2 / (period + 1);
+  return values.reduce<number[]>((rows, value, index) => {
+    rows.push(index === 0 ? value : value * multiplier + rows[index - 1] * (1 - multiplier));
+    return rows;
+  }, []);
+}
+
+function formatNumber(value: number) {
+  return value.toFixed(2);
+}
+
+function formatVolume(value: number) {
+  if (value >= 100000000) return `${(value / 100000000).toFixed(2)}亿`;
+  if (value >= 10000) return `${(value / 10000).toFixed(1)}万`;
+  return String(value);
+}
+
+function formatTimeLabel(value: Time) {
+  return String(value);
 }

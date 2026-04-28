@@ -129,3 +129,7 @@
 - Added Windows QMT setup documentation and safe .env guidance for future simulation.
 
 - Changed market monitor from a flat watchlist to index and theme-sector groups for AI, robotics, defense, Tesla EV chain, and China EV leaders.
+
+- Kept focus watchlist and added in-page K-line controls with MA, BOLL, MACD, and volume toggles.
+
+- Expanded K-line history to 5000 bars, added OHLCV crosshair tape, and changed market/focus symbol selection to same-page buttons.

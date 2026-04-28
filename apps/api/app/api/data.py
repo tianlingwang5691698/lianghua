@@ -183,7 +183,7 @@ def bars(
     limit: int = 60,
     period: str = "day",
 ) -> list[dict[str, object]]:
-    safe_limit = min(max(limit, 1), 240)
+    safe_limit = min(max(limit, 1), 5000)
     provider = _market_data_provider()
     normalized_period = period.lower()
     cache_key = _cache_key(symbol, normalized_period)
