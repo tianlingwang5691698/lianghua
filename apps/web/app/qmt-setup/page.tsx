@@ -23,6 +23,7 @@ export default function QmtSetupPage() {
           <h1>QMT 配置向导</h1>
         </div>
         <div className="modeStack">
+          <a className="statusPill muted" href="/qmt-roadmap">模拟路线</a>
           <a className="statusPill muted" href="/qmt-preflight">接入检查</a>
           <a className="statusPill muted" href="/trading">返回交易面板</a>
         </div>

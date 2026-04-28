@@ -169,3 +169,5 @@
 - Added a QMT preflight page that displays environment checks, checklist readiness, and QMT status without enabling QMT order execution.
 
 - Added a QMT Windows setup guide page with safe .env values, future simulation values, and guardrails linked from QMT preflight.
+
+- Added a QMT simulation roadmap page covering account query, position sync, order sync, simulated order flow, and fill sync without enabling QMT execution.

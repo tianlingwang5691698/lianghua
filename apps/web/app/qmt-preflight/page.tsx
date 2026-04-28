@@ -54,6 +54,7 @@ export default async function QmtPreflightPage() {
           <h1>QMT 接入准备页</h1>
         </div>
         <div className="modeStack">
+          <a className="statusPill muted" href="/qmt-roadmap">模拟路线</a>
           <a className="statusPill muted" href="/qmt-setup">配置向导</a>
           <a className="statusPill muted" href="/trading">返回交易面板</a>
         </div>

@@ -686,6 +686,46 @@ th {
   color: rgba(238, 244, 219, 0.62);
 }
 
+.qmtRoadmapPanel {
+  margin-top: 10px;
+}
+
+.roadmapSteps {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.roadmapStep {
+  border: 1px solid rgba(238, 244, 219, 0.1);
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+}
+
+.roadmapStep span,
+.roadmapStep em {
+  color: #d9a441;
+  font-style: normal;
+}
+
+.roadmapStep strong {
+  color: #eef4db;
+}
+
+.roadmapStep p {
+  color: rgba(238, 244, 219, 0.62);
+  margin: 0;
+}
+
+.roadmapStep.blocked {
+  border-color: rgba(255, 154, 141, 0.28);
+}
+
+.roadmapStep.blocked em {
+  color: #ff9a8d;
+}
+
 .terminalPanel {
   border-radius: 6px;
   margin-top: 10px;
