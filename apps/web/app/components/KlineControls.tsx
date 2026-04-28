@@ -36,7 +36,7 @@ export function KlineControls({ activeSymbol, activePeriod, maQuery, indicators 
     <div className="klineControls">
       <div className="periodTabs">
         {periods.map((period) => (
-          <button key={period} className={period === activePeriod ? "active" : ""} onClick={() => update({ period })}>
+          <button key={period} type="button" className={period === activePeriod ? "active" : ""} onClick={() => update({ period })}>
             {periodLabel(period)}
           </button>
         ))}
@@ -44,7 +44,7 @@ export function KlineControls({ activeSymbol, activePeriod, maQuery, indicators 
       <div className="indicatorControls">
         <label>均线<input value={maValue} onChange={(event) => setMaValue(event.target.value)} onBlur={() => update({ ma: maValue })} /></label>
         {indicatorOptions.map((item) => (
-          <button key={item} className={indicators.includes(item) ? "active" : ""} onClick={() => toggleIndicator(item)}>
+          <button key={item} type="button" className={indicators.includes(item) ? "active" : ""} onClick={() => toggleIndicator(item)}>
             {item.toUpperCase()}
           </button>
         ))}

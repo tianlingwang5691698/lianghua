@@ -69,7 +69,7 @@ function MarketGroup({
       <div className="marketGroupHeader"><strong>{title}</strong><span>{modeLabel(mode)}</span></div>
       <div className="watchlist">
         {symbols.map((row) => (
-          <button key={row.symbol} className={row.symbol === activeSymbol ? "active" : ""} onClick={() => onSelect(row.symbol)}>
+          <button key={row.symbol} type="button" className={row.symbol === activeSymbol ? "active" : ""} onClick={() => onSelect(row.symbol)}>
             <strong>{row.symbol}</strong><em>{row.name}</em><small>{row.source}</small>
           </button>
         ))}

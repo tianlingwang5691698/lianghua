@@ -321,7 +321,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
         <aside className="terminalPanel marketRail">
           <div className="panelTitle">
             <h2>市场监控</h2>
-            <span>指数 / 板块 / 个股</span>
+            <span>点击切换 / 不滚动跳页</span>
           </div>
           <SymbolSearchForm symbol={activeSymbol} />
           <MarketMonitor activeSymbol={activeSymbol} focusSymbols={symbols} groups={marketMonitor} />
