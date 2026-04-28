@@ -204,6 +204,12 @@ function signedPercent(value: number): string {
   return `${sign}${(value * 100).toFixed(2)}%`;
 }
 
+function compactNumber(value: number): string {
+  if (value >= 100000000) return `${(value / 100000000).toFixed(2)}亿`;
+  if (value >= 10000) return `${(value / 10000).toFixed(2)}万`;
+  return value.toLocaleString("zh-CN");
+}
+
 function normalizeSymbol(value: string | undefined): string | undefined {
   const text = value?.trim().toUpperCase();
   if (!text) return undefined;
@@ -276,10 +282,13 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
   const previousBar = bars.at(-2);
   const referencePrice = latestBar?.close ?? fills[0]?.price ?? positions[0]?.avg_cost ?? 12;
   const quoteChange = previousBar ? (referencePrice - previousBar.close) / previousBar.close : latestRun?.return_rate ?? 0;
+  const quoteDelta = previousBar ? referencePrice - previousBar.close : 0;
   const dayHigh = latestBar?.high ?? referencePrice;
   const dayLow = latestBar?.low ?? referencePrice;
   const dayOpen = latestBar?.open ?? referencePrice;
   const dayVolume = latestBar?.volume ?? 0;
+  const previousClose = previousBar?.close ?? referencePrice;
+  const estimatedAmount = referencePrice * dayVolume;
   const signalMarkers = strategySignals.map((signal) => ({
     time: signal.time,
     side: signal.side,
@@ -372,24 +381,20 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
           <div className="tickerTape">
             <strong>{activeSymbol}</strong>
             <span>{activeName}</span>
+            <span className={quoteChange >= 0 ? "upText" : "downText"}>{money(referencePrice)}</span>
+            <span className={quoteChange >= 0 ? "upText" : "downText"}>{quoteDelta >= 0 ? "+" : ""}{money(quoteDelta)}</span>
             <span className={quoteChange >= 0 ? "upText" : "downText"}>{signedPercent(quoteChange)}</span>
-            <span>最新 {money(referencePrice)}</span>
+            <span>{dataStatus.provider.toUpperCase()}</span>
           </div>
           <div className="quoteBoard">
-            <div>
-              <span>标的</span>
-              <strong>{activeSymbol} {activeName}</strong>
-            </div>
-            <div>
-              <span>策略</span>
-              <strong>{latestRun?.strategy ?? "等待运行"}</strong>
-            </div>
-            <div>
-              <span>收益率</span>
-              <strong className={(latestRun?.return_rate ?? 0) >= 0 ? "upText" : "downText"}>
-                {latestRun ? `${(latestRun.return_rate * 100).toFixed(2)}%` : "--"}
-              </strong>
-            </div>
+            <QuoteCell label="今开" value={money(dayOpen)} className={dayOpen >= previousClose ? "upText" : "downText"} />
+            <QuoteCell label="昨收" value={money(previousClose)} />
+            <QuoteCell label="最高" value={money(dayHigh)} className="upText" />
+            <QuoteCell label="最低" value={money(dayLow)} className="downText" />
+            <QuoteCell label="成交量" value={compactNumber(dayVolume)} />
+            <QuoteCell label="成交额" value={compactNumber(estimatedAmount)} />
+            <QuoteCell label="K线数量" value={`${bars.length}`} />
+            <QuoteCell label="策略收益" value={latestRun ? signedPercent(latestRun.return_rate) : "--"} className={(latestRun?.return_rate ?? 0) >= 0 ? "upText" : "downText"} />
           </div>
           <div className="miniKline">
             <div className="panelTitle"><h3>{periodLabel(activePeriod)} K线</h3><span>{bars.length} BARS</span></div>
@@ -422,6 +427,15 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
         runs={runs}
       />
     </main>
+  );
+}
+
+function QuoteCell({ label, value, className }: { label: string; value: string; className?: string }) {
+  return (
+    <div>
+      <span>{label}</span>
+      <strong className={className}>{value}</strong>
+    </div>
   );
 }
 

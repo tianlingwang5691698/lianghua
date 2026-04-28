@@ -147,3 +147,5 @@
 - Added a manual market cache warmer for dashboard quotes and K-line cache, with network providers blocked unless explicitly allowed.
 
 - Added dashboard cache status and a manual active-symbol cache refresh action through guarded API endpoints.
+
+- Expanded the central quote header with operator-style fields for open, previous close, high, low, volume, amount, bar count, and strategy return.

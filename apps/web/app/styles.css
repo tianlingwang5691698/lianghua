@@ -594,7 +594,7 @@ th {
 .quoteBoard {
   display: grid;
   gap: 8px;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 .tickerTape {
@@ -786,13 +786,13 @@ th {
 .quoteBoard div {
   background: rgba(238, 244, 219, 0.06);
   border-radius: 14px;
-  padding: 16px;
+  padding: 10px 12px;
 }
 
 .quoteBoard strong {
   display: block;
-  font-size: 24px;
-  margin-top: 8px;
+  font-size: 18px;
+  margin-top: 5px;
 }
 
 .orderBook {
