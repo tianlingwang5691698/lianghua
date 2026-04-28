@@ -119,3 +119,5 @@
 - Added disabled QMT market data provider stub for the future real-time source without QMT client calls.
 
 - Added read-only QMT market data status to the API and trading dashboard.
+
+- Reworked QMT environment preflight into a tested Python checker used by the shell script.
