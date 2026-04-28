@@ -153,3 +153,5 @@
 - Relabeled the right-side order book as estimated depth and added a warning that real Level-2 market depth is not connected.
 
 - Made the chart crosshair read OHLC from the candlestick series and pinned a visible cursor OHLCV tape over the chart.
+
+- Added a K-line data coverage strip showing active period, first bar date, latest bar date, and data source.

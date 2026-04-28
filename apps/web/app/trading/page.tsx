@@ -279,6 +279,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
     [],
   );
   const latestBar = bars.at(-1);
+  const firstBar = bars.at(0);
   const previousBar = bars.at(-2);
   const referencePrice = latestBar?.close ?? fills[0]?.price ?? positions[0]?.avg_cost ?? 12;
   const quoteChange = previousBar ? (referencePrice - previousBar.close) / previousBar.close : latestRun?.return_rate ?? 0;
@@ -398,6 +399,12 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
           </div>
           <div className="miniKline">
             <div className="panelTitle"><h3>{periodLabel(activePeriod)} K线</h3><span>{bars.length} BARS</span></div>
+            <div className="dataCoverage">
+              <span>周期 {periodLabel(activePeriod)}</span>
+              <span>起始 {firstBar?.trade_date ?? "--"}</span>
+              <span>结束 {latestBar?.trade_date ?? "--"}</span>
+              <span>来源 {dataStatus.provider}</span>
+            </div>
             {bars.length > 0 ? <TradingChart bars={bars} markers={signalMarkers} maWindows={maWindows} indicators={indicators} /> : <div className="emptyChart">暂无K线数据</div>}
           </div>
           <RunSampleButton />

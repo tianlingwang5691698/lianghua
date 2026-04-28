@@ -783,6 +783,23 @@ th {
   color: rgba(238, 244, 219, 0.68);
 }
 
+.dataCoverage {
+  background: rgba(238, 244, 219, 0.035);
+  border: 1px solid rgba(238, 244, 219, 0.08);
+  color: rgba(238, 244, 219, 0.62);
+  display: grid;
+  gap: 4px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-bottom: 6px;
+  padding: 5px 7px;
+}
+
+.dataCoverage span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .quoteBoard div {
   background: rgba(238, 244, 219, 0.06);
   border-radius: 14px;
@@ -1175,6 +1192,7 @@ th {
 .marketViewTabs button,
 .cachePanel,
 .cacheStats span,
+.dataCoverage,
 .tvChartWrap,
 .emptyChart,
 .ticketTabs,
