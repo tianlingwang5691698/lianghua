@@ -18,6 +18,7 @@ type Account = {
   cash: number;
   market_value: number;
   total_assets: number;
+  unrealized_pnl: number;
 };
 
 type Position = {
@@ -151,7 +152,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
       max_total_position_ratio: 0,
       daily_loss_limit: 0,
     }),
-    fetchJson<Account>("/paper/account", { cash: 100000, market_value: 0, total_assets: 100000 }),
+    fetchJson<Account>("/paper/account", { cash: 100000, market_value: 0, total_assets: 100000, unrealized_pnl: 0 }),
     fetchJson<Position[]>("/paper/positions", []),
     fetchJson<Order[]>("/paper/orders", []),
     fetchJson<Fill[]>("/paper/fills", []),
@@ -226,9 +227,9 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
         <article><span>总资产</span><strong>{money(account.total_assets)}</strong></article>
         <article><span>可用</span><strong>{money(account.cash)}</strong></article>
         <article><span>持仓市值</span><strong>{money(account.market_value)}</strong></article>
+        <article><span>浮动盈亏</span><strong className={account.unrealized_pnl >= 0 ? "upText" : "downText"}>{money(account.unrealized_pnl)}</strong></article>
         <article><span>行情源</span><strong>{dataStatus.provider}</strong></article>
         <article><span>当日高低</span><strong>{money(dayHigh)} / {money(dayLow)}</strong></article>
-        <article><span>成交量</span><strong>{dayVolume.toLocaleString("zh-CN")}</strong></article>
       </section>
 
       <section className="proDeskGrid">

@@ -101,3 +101,4 @@
 - Added signal execution status endpoint and dashboard badges for pending, executed, and risk rejected signals.
 - Added paper execution timeline API and dashboard log stream for signals, risk, orders, and fills.
 - Replaced fixed dashboard cash display with computed paper account cash, market value, and total assets.
+- Marked paper positions with latest market close and exposed unrealized PnL on the dashboard.

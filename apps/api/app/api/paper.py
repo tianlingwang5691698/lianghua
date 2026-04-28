@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
+from app.api.data import bars as market_bars
 from app.core.database import get_db
 from app.models import AuditLogRecord, FillRecord, OrderRecord, PaperRunResultRecord, PositionRecord
 from app.services.paper_signal_executor import execute_latest_signal
@@ -16,9 +17,15 @@ def account(db: Session = Depends(get_db)) -> dict[str, float]:
     positions = db.query(PositionRecord).all()
     buy_amount = sum(float(row.price) * row.quantity for row in fills if row.side == "buy")
     sell_amount = sum(float(row.price) * row.quantity for row in fills if row.side == "sell")
-    market_value = sum(float(row.avg_cost) * row.quantity for row in positions)
+    cost_value = sum(float(row.avg_cost) * row.quantity for row in positions)
+    market_value = sum(_latest_price(row.symbol, float(row.avg_cost)) * row.quantity for row in positions)
     cash = PAPER_INITIAL_CASH - buy_amount + sell_amount
-    return {"cash": cash, "market_value": market_value, "total_assets": cash + market_value}
+    return {
+        "cash": cash,
+        "market_value": market_value,
+        "total_assets": cash + market_value,
+        "unrealized_pnl": market_value - cost_value,
+    }
 
 
 @router.get("/positions")
@@ -199,6 +206,16 @@ def _audit_event_title(action: str) -> str:
         "sample_paper_run_completed": "样例模拟盘完成",
         "sample_paper_run_blocked": "样例模拟盘拦截",
     }.get(action, action)
+
+
+def _latest_price(symbol: str, fallback: float) -> float:
+    rows = market_bars(symbol=symbol, limit=1)
+    if not rows:
+        return fallback
+    try:
+        return float(rows[-1]["close"])
+    except (KeyError, TypeError, ValueError):
+        return fallback
 
 
 @router.post("/run-sample")
