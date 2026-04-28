@@ -477,42 +477,52 @@ th {
   margin-top: 12px;
 }
 
-.providerList div:not(.panelTitle) {
+.providerMatrix {
+  display: grid;
+  gap: 6px;
+}
+
+.providerMatrix div {
   background: rgba(238, 244, 219, 0.04);
   border: 1px solid rgba(238, 244, 219, 0.08);
   border-radius: 3px;
   display: grid;
   gap: 3px;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: 1fr auto auto auto;
   padding: 7px 8px;
 }
 
 .providerList .providerConfig {
+  background: rgba(238, 244, 219, 0.04);
+  border: 1px solid rgba(217, 164, 65, 0.28);
+  border-radius: 3px;
   border-color: rgba(217, 164, 65, 0.28);
-  grid-template-columns: 1fr;
+  display: grid;
+  gap: 3px;
+  padding: 7px 8px;
 }
 
-.providerList div.active {
+.providerMatrix div.active {
   background: rgba(217, 164, 65, 0.12);
   border-color: rgba(217, 164, 65, 0.42);
 }
 
-.providerList strong {
+.providerMatrix strong {
   font-size: 12px;
 }
 
-.providerList span {
+.providerMatrix span,
+.providerConfig span {
   color: #d7e2d1;
   font-size: 11px;
 }
 
-.providerList em {
-  color: #8df0b2;
+.providerMatrix em {
   font-size: 11px;
   font-style: normal;
 }
 
-.providerList small {
+.providerMatrix small {
   color: rgba(238, 244, 219, 0.45);
   font-size: 10px;
   grid-column: 1 / -1;

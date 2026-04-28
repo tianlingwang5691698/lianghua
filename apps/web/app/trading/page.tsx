@@ -377,20 +377,8 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
             <div><span>昨收</span><strong>{previousBar ? money(previousBar.close) : "--"}</strong></div>
           </div>
           <div className="providerList">
-            <div className="panelTitle subTitle"><h3>行情源方案</h3><a href="/data-sources">能力页</a></div>
-            {providers.map((row) => (
-              <div key={row.id} className={row.id === dataStatus.provider ? "active" : ""}>
-                <strong>{row.name}</strong>
-                <span>{row.role}</span>
-                <em>{providerBadges(row)}</em>
-                <small>{row.note}</small>
-              </div>
-            ))}
-            <div className="providerConfig">
-              <span>当前：{dataStatus.provider}</span>
-              <span>路径：{dataStatus.path}</span>
-              <span>Tushare：{dataStatus.tushare_enabled ? "启用" : "关闭"} / Token {dataStatus.tushare_token_set ? "已配置" : "未配置"}</span>
-            </div>
+            <div className="panelTitle subTitle"><h3>行情源状态</h3><a href="/data-sources">能力页</a></div>
+            <ProviderStatusMatrix dataStatus={dataStatus} providers={providers} qmt={qmt} />
           </div>
         </aside>
 
@@ -561,10 +549,51 @@ function providerRecommendation(provider: string, providers: DataProviderOption[
   return providers.find((row) => row.id === provider)?.role ?? "未配置";
 }
 
-function providerBadges(row: DataProviderOption): string {
-  const stability = row.stability === "high" ? "稳定" : "中等";
-  const fit = row.realtime_fit === "primary" ? "实时主线" : row.realtime_fit === "backup" ? "备用" : "研究";
-  const enabled = row.enabled ? "启用" : "关闭";
-  const configured = row.configured ? "已配置" : "未配置";
-  return `P${row.priority} / ${fit} / ${stability} / ${enabled} / ${configured}`;
+function ProviderStatusMatrix({ dataStatus, providers, qmt }: { dataStatus: DataStatus; providers: DataProviderOption[]; qmt: QmtStatus }) {
+  const rows = providers.filter((row) => row.id !== "joinquant").map((row) => ({
+    ...row,
+    connected: providerConnected(row, dataStatus, qmt),
+    detail: providerDetail(row, dataStatus, qmt),
+  }));
+  return (
+    <>
+      <div className="providerMatrix">
+        {rows.map((row) => (
+          <div key={row.id} className={row.id === dataStatus.provider ? "active" : ""}>
+            <strong>{row.name}</strong>
+            <span>{providerMode(row)}</span>
+            <em className={row.enabled ? "upText" : "mutedText"}>{row.enabled ? "启用" : "关闭"}</em>
+            <em className={row.configured ? "upText" : "downText"}>{row.configured ? "已配置" : "未配置"}</em>
+            <em className={row.connected ? "upText" : "mutedText"}>{row.connected ? "连接" : "未连接"}</em>
+            <small>{row.detail}</small>
+          </div>
+        ))}
+      </div>
+      <div className="providerConfig">
+        <span>当前源：{dataStatus.provider}</span>
+        <span>路径：{dataStatus.path}</span>
+        <span>用途：AkShare验证/缓存，Tushare研究，QMT交易时主线</span>
+      </div>
+    </>
+  );
+}
+
+function providerMode(row: DataProviderOption): string {
+  if (row.realtime_fit === "primary") return "交易时主线";
+  if (row.realtime_fit === "backup") return "验证/备用";
+  return "研究/回测";
+}
+
+function providerConnected(row: DataProviderOption, dataStatus: DataStatus, qmt: QmtStatus): boolean {
+  if (row.id === "akshare") return dataStatus.provider === "akshare" && dataStatus.ready_for_real_market;
+  if (row.id === "tushare") return dataStatus.provider === "tushare" && dataStatus.tushare_enabled && dataStatus.tushare_token_set;
+  if (row.id === "qmt") return qmt.market_data.connected;
+  return false;
+}
+
+function providerDetail(row: DataProviderOption, dataStatus: DataStatus, qmt: QmtStatus): string {
+  if (row.id === "akshare") return `包 ${dataStatus.akshare_installed ? "已安装" : "缺失"} / ${dataStatus.akshare_enabled ? "允许联网" : "未启用"}`;
+  if (row.id === "tushare") return `Token ${dataStatus.tushare_token_set ? "已配置" : "缺失"} / ${dataStatus.tushare_enabled ? "启用" : "关闭"}`;
+  if (row.id === "qmt") return `行情 ${qmt.market_data.status} / 客户端 ${qmt.client_path_set ? "已配置" : "缺失"}`;
+  return row.note;
 }
