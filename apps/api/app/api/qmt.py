@@ -7,10 +7,17 @@ router = APIRouter(prefix="/qmt", tags=["qmt"])
 
 @router.get("/status")
 def qmt_status() -> dict[str, object]:
+    configured = bool(settings.qmt_account_id and settings.qmt_client_path)
     return {
         "enabled": settings.qmt_enabled,
-        "configured": bool(settings.qmt_account_id and settings.qmt_client_path),
+        "configured": configured,
         "account_id_set": bool(settings.qmt_account_id),
         "client_path_set": bool(settings.qmt_client_path),
         "live_trading_enabled": settings.live_trading_enabled,
+        "market_data": {
+            "enabled": settings.qmt_enabled and settings.market_data_provider == "qmt",
+            "configured": configured,
+            "connected": False,
+            "status": "disabled" if not settings.qmt_enabled else "not_connected",
+        },
     }

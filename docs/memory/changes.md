@@ -117,3 +117,5 @@
 - Locked market data provider route: QMT real-time primary, Tushare research, AkShare fallback, JoinQuant research reference.
 
 - Added disabled QMT market data provider stub for the future real-time source without QMT client calls.
+
+- Added read-only QMT market data status to the API and trading dashboard.

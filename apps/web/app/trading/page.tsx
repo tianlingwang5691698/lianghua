@@ -136,6 +136,20 @@ type StrategySignal = {
   order_id?: number | null;
 };
 
+type QmtStatus = {
+  enabled: boolean;
+  configured: boolean;
+  account_id_set: boolean;
+  client_path_set: boolean;
+  live_trading_enabled: boolean;
+  market_data: {
+    enabled: boolean;
+    configured: boolean;
+    connected: boolean;
+    status: string;
+  };
+};
+
 const apiBase = process.env.API_BASE_URL ?? process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:18082";
 
 type TradingPageProps = {
@@ -171,7 +185,7 @@ function normalizeSymbol(value: string | undefined): string | undefined {
 
 export default async function TradingPage({ searchParams }: TradingPageProps) {
   const params = await searchParams;
-  const [risk, account, positions, closedPositions, orders, fills, timeline, report, runs, symbols, dataStatus, providers] = await Promise.all([
+  const [risk, account, positions, closedPositions, orders, fills, timeline, report, runs, symbols, dataStatus, providers, qmt] = await Promise.all([
     fetchJson<RiskStatus>("/risk/status", {
       trading_mode: "paper",
       live_trading_enabled: false,
@@ -204,6 +218,14 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
       tushare_token_set: false,
     }),
     fetchJson<DataProviderOption[]>("/data/providers", []),
+    fetchJson<QmtStatus>("/qmt/status", {
+      enabled: false,
+      configured: false,
+      account_id_set: false,
+      client_path_set: false,
+      live_trading_enabled: false,
+      market_data: { enabled: false, configured: false, connected: false, status: "disabled" },
+    }),
   ]);
   const latestRun = runs[0];
   const activeSymbol = normalizeSymbol(params?.symbol ?? latestRun?.symbol ?? positions[0]?.symbol) ?? "000001.SZ";
@@ -403,6 +425,12 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
             <span>总仓 {(risk.max_total_position_ratio * 100).toFixed(0)}%</span>
             <span>日亏损 {(risk.daily_loss_limit * 100).toFixed(0)}%</span>
           </div>
+          <div className="panelTitle subTitle"><h3>QMT 实时行情</h3><span>{qmtMarketStatusLabel(qmt.market_data.status)}</span></div>
+          <div className="riskItems">
+            <span>启用 {qmt.market_data.enabled ? "ON" : "OFF"}</span>
+            <span>配置 {qmt.market_data.configured ? "完整" : "缺失"}</span>
+            <span>连接 {qmt.market_data.connected ? "已连接" : "未连接"}</span>
+          </div>
           <ManualStopButton enabled={risk.manual_stop} />
         </aside>
       </section>
@@ -570,6 +598,12 @@ function providerBadges(row: DataProviderOption): string {
   const enabled = row.enabled ? "启用" : "关闭";
   const configured = row.configured ? "已配置" : "未配置";
   return `P${row.priority} / ${fit} / ${stability} / ${enabled} / ${configured}`;
+}
+
+function qmtMarketStatusLabel(value: string): string {
+  if (value === "disabled") return "未启用";
+  if (value === "not_connected") return "未连接";
+  return value;
 }
 
 function signalStatusLabel(value: string | undefined): string {
