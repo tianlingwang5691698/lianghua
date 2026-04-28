@@ -98,3 +98,4 @@
 - Added standard strategy signal API and connected chart markers to backend signals.
 - Fixed trading page symbol normalization and chart volume scale rendering.
 - Connected standard strategy signals to risk-checked Paper Broker execution.
+- Added signal execution status endpoint and dashboard badges for pending, executed, and risk rejected signals.

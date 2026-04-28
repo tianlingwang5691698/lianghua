@@ -1,5 +1,10 @@
 from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
+from sqlalchemy.pool import StaticPool
 
+from app.core.database import get_db
+from app.models import Base, OrderRecord
 from apps.api.app.main import app
 
 
@@ -26,3 +31,61 @@ def test_standard_signals_endpoint_returns_empty_for_unsupported_strategy() -> N
 
     assert response.status_code == 200
     assert response.json() == []
+
+
+def test_signal_status_endpoint_marks_executed_signal() -> None:
+    session = make_session()
+    session.add(OrderRecord(symbol="000001.SZ", side="buy", quantity=100, price=10, status="filled"))
+    session.commit()
+
+    def override_db():
+        yield session
+
+    app.dependency_overrides[get_db] = override_db
+
+    response = TestClient(app).get("/signals/status?symbol=000001.SZ&strategy=buy_and_hold&limit=5")
+
+    assert response.status_code == 200
+    assert response.json()[0]["execution_status"] == "executed"
+    assert response.json()[0]["order_id"] == 1
+
+    app.dependency_overrides.clear()
+    session.close()
+
+
+def test_signal_status_endpoint_marks_risk_rejected_signal() -> None:
+    session = make_session()
+    session.add(
+        OrderRecord(
+            symbol="000001.SZ",
+            side="buy",
+            quantity=100,
+            price=10,
+            status="rejected",
+            reason="risk rejected signal order",
+        )
+    )
+    session.commit()
+
+    def override_db():
+        yield session
+
+    app.dependency_overrides[get_db] = override_db
+
+    response = TestClient(app).get("/signals/status?symbol=000001.SZ&strategy=buy_and_hold&limit=5")
+
+    assert response.status_code == 200
+    assert response.json()[0]["execution_status"] == "risk_rejected"
+
+    app.dependency_overrides.clear()
+    session.close()
+
+
+def make_session() -> Session:
+    engine = create_engine(
+        "sqlite:///:memory:",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(bind=engine)
+    return Session(engine)

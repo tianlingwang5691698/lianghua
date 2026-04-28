@@ -1,8 +1,11 @@
 from datetime import date
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
+from sqlalchemy.orm import Session
 
 from app.api.data import bars as market_bars
+from app.core.database import get_db
+from app.models import OrderRecord
 from packages.core.entities import Bar, Signal, Side
 from packages.strategies.moving_average import MovingAverageCrossStrategy
 
@@ -43,6 +46,19 @@ def standard_signals(
     return output
 
 
+@router.get("/status")
+def signal_status(
+    symbol: str = "000001.SZ",
+    period: str = "day",
+    limit: int = 160,
+    strategy: str = "moving_average_cross",
+    db: Session = Depends(get_db),
+) -> list[dict[str, object]]:
+    signals = standard_signals(symbol=symbol, period=period, limit=limit, strategy=strategy)
+    orders = db.query(OrderRecord).filter(OrderRecord.symbol == symbol).order_by(OrderRecord.id.desc()).all()
+    return [{**signal, **_execution_status(signal, orders)} for signal in signals]
+
+
 def _to_bar(row: dict[str, object]) -> Bar | None:
     trade_date = str(row.get("trade_date", ""))
     if " " in trade_date:
@@ -72,3 +88,19 @@ def _format_signal(signal: Signal, bar: Bar, strategy: str) -> dict[str, object]
         "reason": signal.reason,
         "strategy": strategy,
     }
+
+
+def _execution_status(signal: dict[str, object], orders: list[OrderRecord]) -> dict[str, object]:
+    for order in orders:
+        if (
+            order.side == signal["side"]
+            and order.quantity == signal["quantity"]
+            and order.price is not None
+            and float(order.price) == float(signal["price"])
+        ):
+            if order.status == "rejected" and order.reason == "risk rejected signal order":
+                return {"execution_status": "risk_rejected", "order_id": order.id}
+            if order.status == "filled":
+                return {"execution_status": "executed", "order_id": order.id}
+            return {"execution_status": order.status, "order_id": order.id}
+    return {"execution_status": "pending", "order_id": None}

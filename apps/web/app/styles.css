@@ -163,6 +163,47 @@ th {
   padding: 8px 12px;
 }
 
+.signalList {
+  display: grid;
+  gap: 8px;
+}
+
+.signalList div {
+  align-items: center;
+  background: rgba(238, 244, 219, 0.045);
+  border: 1px solid rgba(238, 244, 219, 0.08);
+  border-radius: 12px;
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 12px;
+}
+
+.signalList strong {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.signalBadge {
+  border-radius: 999px;
+  font-size: 12px;
+  padding: 5px 8px;
+}
+
+.signalBadge.executed {
+  background: rgba(60, 171, 113, 0.18);
+  color: #8df0b2;
+}
+
+.signalBadge.rejected {
+  background: rgba(224, 86, 74, 0.18);
+  color: #ff9a8d;
+}
+
+.signalBadge.pending,
+.signalEmpty {
+  color: rgba(238, 244, 219, 0.58);
+}
+
 .qmtPanel {
   border-color: rgba(23, 32, 23, 0.22);
 }
