@@ -21,7 +21,7 @@ class WarmCacheRequest(BaseModel):
     symbol: str
     provider: str | None = None
     allow_network: bool = False
-    limit: int = 5000
+    limit: int = 20000
 
 DEFAULT_A_SHARE_SYMBOLS = [
     "000001.SZ",
@@ -317,7 +317,7 @@ def warm_cache(request: WarmCacheRequest) -> dict[str, object]:
         provider,
         _format_symbol(request.symbol.upper()),
         settings.market_data_cache_path,
-        limit=min(max(request.limit, 1), 5000),
+        limit=min(max(request.limit, 1), 20000),
     )
     return {"status": "ok", "provider": provider_name, "result": result}
 
@@ -447,13 +447,16 @@ def _monitor_symbols() -> list[str]:
 
 
 def _cache_symbol_status(symbol: str) -> dict[str, object]:
-    rows = _read_cache(_cache_key(symbol, "day"), 1)
+    full_rows = _read_cache(_cache_key(symbol, "day"), 20000)
+    rows = full_rows[-1:]
+    first = full_rows[0] if full_rows else {}
     latest = rows[-1] if rows else {}
     return {
         "symbol": symbol,
         "name": symbol_name(symbol),
         "cached": bool(rows),
-        "rows": len(_read_cache(_cache_key(symbol, "day"), 5000)),
+        "rows": len(full_rows),
+        "first_date": first.get("trade_date"),
         "latest_date": latest.get("trade_date"),
         "latest_close": latest.get("close"),
     }

@@ -117,6 +117,9 @@ def test_cache_status_endpoint_reports_cached_symbols(monkeypatch, tmp_path) -> 
     assert payload["ready"] >= 1
     cached = next(row for row in payload["symbols"] if row["symbol"] == "000001.SZ")
     assert cached["cached"] is True
+    assert cached["rows"] == 1
+    assert cached["first_date"] == "2026-01-05"
+    assert cached["latest_date"] == "2026-01-05"
     assert cached["latest_close"] == 13.0
 
 
@@ -135,6 +138,8 @@ def test_cache_warm_accepts_csv_provider(monkeypatch, tmp_path) -> None:
 
     assert response.status_code == 200
     assert response.json()["result"]["rows"] == 5
+    assert response.json()["result"]["start"] == "2026-01-01"
+    assert response.json()["result"]["end"] == "2026-01-05"
     assert (tmp_path / "000001_SZ_day.json").exists()
 
 

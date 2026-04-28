@@ -142,6 +142,10 @@ type CacheStatus = {
   symbols: {
     symbol: string;
     cached: boolean;
+    rows?: number;
+    first_date?: string | null;
+    latest_date?: string | null;
+    latest_close?: number | null;
   }[];
 };
 

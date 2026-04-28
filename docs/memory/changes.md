@@ -179,3 +179,5 @@
 - Added the read-only QMT entrust sync contract at /qmt/orders with disabled empty snapshots and tests; no real QMT connection or execution enabled.
 
 - Expanded long-period K-line requests to full available history, added AkShare index history support, and changed market monitor to HuShen/sector/watchlist tabs; current AkShare network may still fall back to old cache when proxy fails.
+
+- Added full-history cache refresh visibility by exposing cache row count, first/latest dates, latest close, and returning warm-cache start/end metadata with a 20000-row default limit.

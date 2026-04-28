@@ -13,7 +13,7 @@ def warm_symbol_cache(
     *,
     start: date | None = None,
     end: date | None = None,
-    limit: int = 5000,
+    limit: int = 20000,
     period: str = "day",
 ) -> dict[str, object]:
     rows = provider.get_bars(symbol=symbol, start=start, end=end)
@@ -21,7 +21,14 @@ def warm_symbol_cache(
     path = Path(cache_dir) / cache_key(symbol, period)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
-    return {"symbol": symbol, "period": period, "rows": len(payload), "path": str(path)}
+    return {
+        "symbol": symbol,
+        "period": period,
+        "rows": len(payload),
+        "start": payload[0]["trade_date"] if payload else None,
+        "end": payload[-1]["trade_date"] if payload else None,
+        "path": str(path),
+    }
 
 
 def cache_key(symbol: str, period: str) -> str:

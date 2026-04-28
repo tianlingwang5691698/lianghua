@@ -927,14 +927,21 @@ th {
 .cacheStats {
   display: grid;
   gap: 5px;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: 0.8fr 0.8fr 1.6fr;
 }
 
-.cacheStats span {
+.cacheStats span,
+.cacheMeta span {
   background: rgba(238, 244, 219, 0.04);
   border: 1px solid rgba(238, 244, 219, 0.08);
   color: rgba(238, 244, 219, 0.7);
   padding: 5px 6px;
+}
+
+.cacheMeta {
+  display: grid;
+  gap: 5px;
+  grid-template-columns: repeat(3, 1fr);
 }
 
 .cachePanel small {
