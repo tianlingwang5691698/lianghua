@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 type KlineControlsProps = {
   activeSymbol: string;
@@ -17,6 +17,10 @@ export function KlineControls({ activeSymbol, activePeriod, maQuery, indicators 
   const router = useRouter();
   const searchParams = useSearchParams();
   const [maValue, setMaValue] = useState(maQuery);
+
+  useEffect(() => {
+    setMaValue(maQuery);
+  }, [maQuery]);
 
   function update(next: Record<string, string>) {
     const params = new URLSearchParams(searchParams.toString());

@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 
 type Position = {
@@ -76,18 +77,36 @@ type BottomTerminalTabsProps = {
 };
 
 const tabs = ["持仓", "委托", "成交", "清仓", "日志", "K线", "策略"] as const;
+const tabQuery: Record<(typeof tabs)[number], string> = {
+  持仓: "positions",
+  委托: "orders",
+  成交: "fills",
+  清仓: "closed",
+  日志: "logs",
+  K线: "bars",
+  策略: "runs",
+};
 
 export function BottomTerminalTabs(props: BottomTerminalTabsProps) {
-  const [activeTab, setActiveTab] = useState<(typeof tabs)[number]>("持仓");
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const activeTab = tabFromQuery(searchParams.get("bottom"));
   const [filter, setFilter] = useState("");
   const normalizedFilter = filter.trim().toLowerCase();
+
+  function selectTab(tab: (typeof tabs)[number]) {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("symbol", props.activeSymbol);
+    params.set("bottom", tabQuery[tab]);
+    router.replace(`/trading?${params.toString()}`, { scroll: false });
+  }
 
   return (
     <section className="terminalPanel bottomTerminal">
       <div className="bottomTerminalHead">
         <div className="bottomTabs">
           {tabs.map((tab) => (
-            <button key={tab} type="button" className={tab === activeTab ? "active" : ""} onClick={() => setActiveTab(tab)}>
+            <button key={tab} type="button" className={tab === activeTab ? "active" : ""} onClick={() => selectTab(tab)}>
               {tab}<span>{tabCount(tab, props)}</span>
             </button>
           ))}
@@ -105,6 +124,16 @@ export function BottomTerminalTabs(props: BottomTerminalTabsProps) {
       </div>
     </section>
   );
+}
+
+function tabFromQuery(value: string | null): (typeof tabs)[number] {
+  if (value === "orders") return "委托";
+  if (value === "fills") return "成交";
+  if (value === "closed") return "清仓";
+  if (value === "logs") return "日志";
+  if (value === "bars") return "K线";
+  if (value === "runs") return "策略";
+  return "持仓";
 }
 
 function PositionsTable({ rows }: { rows: Position[] }) {
