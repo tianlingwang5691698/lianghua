@@ -143,3 +143,5 @@
 - Changed the left market monitor into filterable, collapsible groups for indices, sectors, and watchlist symbols.
 
 - Added cached/local quote fields to market monitor symbols and displayed latest price, change percent, and volume in the left tree.
+
+- Added a manual market cache warmer for dashboard quotes and K-line cache, with network providers blocked unless explicitly allowed.

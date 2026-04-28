@@ -1,4 +1,4 @@
-.PHONY: help dev test check migrate api real-market-api backtest memory config guardrails qmt-env paper-report acceptance
+.PHONY: help dev test check migrate api real-market-api backtest memory config guardrails qmt-env paper-report acceptance warm-market-cache
 
 help:
 	@echo "make dev       Start local development stack"
@@ -14,6 +14,7 @@ help:
 	@echo "make qmt-env   Check local QMT/xtquant environment"
 	@echo "make paper-report Export paper report JSON"
 	@echo "make acceptance Run local paper acceptance workflow"
+	@echo "make warm-market-cache Warm local dashboard market cache"
 
 dev:
 	./scripts/dev.sh
@@ -53,3 +54,6 @@ paper-report:
 
 acceptance:
 	./scripts/acceptance_local.sh
+
+warm-market-cache:
+	./scripts/warm_market_cache.sh
