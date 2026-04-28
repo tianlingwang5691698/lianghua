@@ -175,3 +175,5 @@
 - Added the read-only QMT account query contract at /qmt/account with disabled/not-connected snapshots and tests; no real QMT connection or order execution enabled.
 
 - Added the read-only QMT positions sync contract at /qmt/positions with disabled empty snapshots and tests; no real QMT connection or order execution enabled.
+
+- Added the read-only QMT entrust sync contract at /qmt/orders with disabled empty snapshots and tests; no real QMT connection or execution enabled.

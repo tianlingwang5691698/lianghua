@@ -42,6 +42,26 @@ class QmtPositionsSnapshot:
     message: str = ""
 
 
+@dataclass(frozen=True)
+class QmtOrderSnapshot:
+    order_id: str
+    symbol: str
+    side: str
+    quantity: int
+    price: float
+    filled_quantity: int
+    status: str
+    reason: str = ""
+
+
+@dataclass(frozen=True)
+class QmtOrdersSnapshot:
+    connected: bool
+    status: str
+    orders: list[QmtOrderSnapshot]
+    message: str = ""
+
+
 class QmtBroker(Broker):
     def __init__(self, config: QmtConfig | None = None) -> None:
         self.config = config or QmtConfig()
@@ -85,4 +105,19 @@ class QmtBroker(Broker):
             status="not_connected",
             positions=[],
             message="qmt positions query not implemented",
+        )
+
+    def query_orders(self) -> QmtOrdersSnapshot:
+        if not self.config.enabled:
+            return QmtOrdersSnapshot(
+                connected=False,
+                status="disabled",
+                orders=[],
+                message="qmt adapter disabled",
+            )
+        return QmtOrdersSnapshot(
+            connected=False,
+            status="not_connected",
+            orders=[],
+            message="qmt entrust sync not implemented",
         )

@@ -48,3 +48,14 @@ def test_qmt_positions_endpoint_is_read_only_disabled_contract() -> None:
     assert data["status"] == "disabled"
     assert data["positions"] == []
     assert data["message"] == "qmt adapter disabled"
+
+
+def test_qmt_orders_endpoint_is_read_only_disabled_contract() -> None:
+    response = TestClient(app).get("/qmt/orders")
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["connected"] is False
+    assert data["status"] == "disabled"
+    assert data["orders"] == []
+    assert data["message"] == "qmt adapter disabled"

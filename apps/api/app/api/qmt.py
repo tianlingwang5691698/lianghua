@@ -114,3 +114,33 @@ def qmt_positions() -> dict[str, object]:
         ],
         "message": snapshot.message,
     }
+
+
+@router.get("/orders")
+def qmt_orders() -> dict[str, object]:
+    broker = QmtBroker(
+        QmtConfig(
+            account_id=settings.qmt_account_id,
+            client_path=settings.qmt_client_path,
+            enabled=settings.qmt_enabled,
+        )
+    )
+    snapshot = broker.query_orders()
+    return {
+        "connected": snapshot.connected,
+        "status": snapshot.status,
+        "orders": [
+            {
+                "order_id": order.order_id,
+                "symbol": order.symbol,
+                "side": order.side,
+                "quantity": order.quantity,
+                "price": order.price,
+                "filled_quantity": order.filled_quantity,
+                "status": order.status,
+                "reason": order.reason,
+            }
+            for order in snapshot.orders
+        ],
+        "message": snapshot.message,
+    }
