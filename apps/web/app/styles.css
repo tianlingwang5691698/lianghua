@@ -631,6 +631,27 @@ th {
 .safeItem { color: #8df0b2; }
 .blockedItem { color: #ff9a8d; }
 
+.qmtPreflightGrid {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: 0.9fr 1.2fr 1fr;
+}
+
+.qmtSummary,
+.qmtChecklistPanel,
+.qmtEnvPanel {
+  align-self: start;
+}
+
+.largeChecklist {
+  display: grid;
+  gap: 6px;
+}
+
+.qmtEnvPanel table th {
+  width: 180px;
+}
+
 .terminalPanel {
   border-radius: 6px;
   margin-top: 10px;

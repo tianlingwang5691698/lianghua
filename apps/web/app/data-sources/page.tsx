@@ -29,7 +29,10 @@ export default async function DataSourcesPage() {
           <p className="terminalEyebrow">REAL MARKET CAPABILITY</p>
           <h1>行情源能力页</h1>
         </div>
-        <div className="modeStack"><a className="statusPill muted" href="/trading">返回交易面板</a></div>
+        <div className="modeStack">
+          <a className="statusPill muted" href="/qmt-preflight">QMT准备</a>
+          <a className="statusPill muted" href="/trading">返回交易面板</a>
+        </div>
       </section>
       <section className="capabilityGrid">
         {rows.map((row) => (

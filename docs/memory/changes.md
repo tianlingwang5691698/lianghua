@@ -165,3 +165,5 @@
 - Added a browser-side CSV export button for the bottom K-line detail table.
 
 - Added a data source capability endpoint and dashboard page that separates connected, planned, and missing AkShare/Tushare/QMT functions.
+
+- Added a QMT preflight page that displays environment checks, checklist readiness, and QMT status without enabling QMT order execution.
