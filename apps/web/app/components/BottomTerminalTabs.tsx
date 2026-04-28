@@ -189,7 +189,10 @@ function BarsTable({ symbol, rows }: { symbol: string; rows: Bar[] }) {
 
   return (
     <div className="klineTableWrap">
-      <div className="tableMeta"><span>{symbol}</span><span>{rows.length} BARS</span><span>按日期倒序</span></div>
+      <div className="tableMeta">
+        <span>{symbol}</span><span>{rows.length} BARS</span><span>按日期倒序</span>
+        <button type="button" onClick={() => exportBarsCsv(symbol, rows)}>导出 CSV</button>
+      </div>
       <table>
         <thead><tr><th>日期</th><th>开</th><th>高</th><th>低</th><th>收</th><th>涨跌额</th><th>涨跌幅</th><th>振幅</th><th>量</th><th>额</th></tr></thead>
         <tbody>
@@ -264,6 +267,18 @@ function compactNumber(value: number): string {
   if (value >= 100000000) return `${(value / 100000000).toFixed(2)}亿`;
   if (value >= 10000) return `${(value / 10000).toFixed(2)}万`;
   return value.toLocaleString("zh-CN");
+}
+
+function exportBarsCsv(symbol: string, rows: Bar[]) {
+  const header = ["symbol", "trade_date", "open", "high", "low", "close", "volume"];
+  const body = rows.map((row) => [symbol, row.trade_date, row.open, row.high, row.low, row.close, row.volume].join(","));
+  const blob = new Blob([[header.join(","), ...body].join("\n")], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `${symbol.replace(".", "_")}_kline.csv`;
+  link.click();
+  URL.revokeObjectURL(url);
 }
 
 function formatTime(value: string | null): string {

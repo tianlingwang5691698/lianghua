@@ -567,10 +567,21 @@ th {
 }
 
 .tableMeta {
+  align-items: center;
   color: rgba(238, 244, 219, 0.58);
   display: flex;
   gap: 12px;
   margin-bottom: 6px;
+}
+
+.tableMeta button {
+  background: rgba(217, 164, 65, 0.16);
+  border: 1px solid rgba(217, 164, 65, 0.35);
+  color: #d9a441;
+  cursor: pointer;
+  font: inherit;
+  margin-left: auto;
+  padding: 4px 8px;
 }
 
 .klineTableWrap {
