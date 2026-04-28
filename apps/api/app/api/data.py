@@ -9,6 +9,7 @@ from fastapi import APIRouter
 from app.core.config import settings
 from packages.data.akshare_provider import AkShareConfig, AkShareProvider
 from packages.data.csv_provider import CsvMarketDataProvider
+from packages.data.qmt_provider import QmtMarketDataConfig, QmtMarketDataProvider
 from packages.data.tushare_provider import TushareConfig, TushareProvider
 
 router = APIRouter(prefix="/data", tags=["data"])
@@ -168,6 +169,14 @@ def _market_data_provider():
         return AkShareProvider(AkShareConfig(enabled=settings.akshare_enabled, adjust=settings.akshare_adjust))
     if settings.market_data_provider == "tushare":
         return TushareProvider(TushareConfig(token=settings.tushare_token, enabled=settings.tushare_enabled))
+    if settings.market_data_provider == "qmt":
+        return QmtMarketDataProvider(
+            QmtMarketDataConfig(
+                account_id=settings.qmt_account_id,
+                client_path=settings.qmt_client_path,
+                enabled=settings.qmt_enabled,
+            )
+        )
     return CsvMarketDataProvider(settings.market_data_path)
 
 

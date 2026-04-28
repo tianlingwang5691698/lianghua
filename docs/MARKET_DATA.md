@@ -88,6 +88,27 @@ Trading panel shows REAL MARKET only when AkShare is enabled and installed.
 Successful `/data/bars` responses are cached locally and reused when provider calls fail.
 ```
 
+### QMT / xtquant
+
+Status: disabled market data stub.
+
+```text
+MARKET_DATA_PROVIDER=qmt
+QMT_ENABLED=false
+QMT_ACCOUNT_ID=
+QMT_CLIENT_PATH=
+```
+
+Current behavior:
+
+```text
+No QMT client calls.
+No quote subscription.
+Returns empty data while disabled.
+Raises NotImplementedError if enabled before real adapter implementation.
+Reserved as P1 real-time source for QMT simulation and future live trading.
+```
+
 ## Rules
 
 - Do not make market data adapters perform network calls by default.
