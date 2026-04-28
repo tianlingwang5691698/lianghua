@@ -35,6 +35,17 @@ def test_data_providers_endpoint_lists_production_candidates() -> None:
     assert tushare["configured"] is False
 
 
+def test_data_capabilities_endpoint_lists_connected_and_missing_parts() -> None:
+    response = TestClient(app).get("/data/capabilities")
+
+    assert response.status_code == 200
+    rows = response.json()
+    qmt = next(row for row in rows if row["id"] == "qmt")
+    akshare = next(row for row in rows if row["id"] == "akshare")
+    assert "真实五档未接入" in qmt["not_connected"]
+    assert "A股日K" in akshare["available"]
+
+
 def test_data_bars_endpoint_reads_csv() -> None:
     response = TestClient(app).get("/data/bars?symbol=000001.SZ&limit=2")
 

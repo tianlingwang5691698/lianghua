@@ -184,6 +184,37 @@ def providers() -> list[dict[str, object]]:
     ]
 
 
+@router.get("/capabilities")
+def data_capabilities() -> list[dict[str, object]]:
+    provider_rows = {row["id"]: row for row in providers()}
+    return [
+        {
+            "id": "akshare",
+            "name": "AkShare",
+            "status": _provider_status(provider_rows["akshare"]),
+            "available": ["A股日K", "A股分钟K", "指数/个股历史行情"],
+            "not_connected": ["稳定实时盘口", "真实五档/Level-2", "账户/委托/成交"],
+            "use_for": "验证、补缓存、备用行情源",
+        },
+        {
+            "id": "tushare",
+            "name": "Tushare Pro",
+            "status": _provider_status(provider_rows["tushare"]),
+            "available": ["日线历史行情", "财务数据", "基础资料"],
+            "not_connected": ["交易时实时行情", "五档盘口", "账户/委托/成交"],
+            "use_for": "研究、回测、财务因子",
+        },
+        {
+            "id": "qmt",
+            "name": "QMT / xtquant",
+            "status": _provider_status(provider_rows["qmt"]),
+            "available": ["未来接入：实时行情", "未来接入：账户查询", "未来接入：委托/成交同步"],
+            "not_connected": ["当前 Mac 环境未连接 QMT", "当前未开启 QMT 交易执行", "真实五档未接入"],
+            "use_for": "QMT模拟盘、后续小资金实盘前置通道",
+        },
+    ]
+
+
 @router.get("/bars")
 def bars(
     symbol: str = "000001.SZ",
@@ -293,6 +324,16 @@ def warm_cache(request: WarmCacheRequest) -> dict[str, object]:
 
 def symbol_name(symbol: str) -> str:
     return DEFAULT_A_SHARE_NAMES.get(_format_symbol(symbol), _format_symbol(symbol))
+
+
+def _provider_status(row: dict[str, object]) -> str:
+    if row["active"] and row["enabled"] and row["configured"]:
+        return "active"
+    if row["enabled"] and row["configured"]:
+        return "ready"
+    if row["enabled"]:
+        return "enabled_not_configured"
+    return "disabled"
 
 
 def _market_data_provider():

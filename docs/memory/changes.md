@@ -163,3 +163,5 @@
 - Expanded the bottom K-line tab into a full OHLCV detail table with change, change percent, amplitude, volume, and amount columns.
 
 - Added a browser-side CSV export button for the bottom K-line detail table.
+
+- Added a data source capability endpoint and dashboard page that separates connected, planned, and missing AkShare/Tushare/QMT functions.

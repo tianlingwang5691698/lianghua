@@ -357,7 +357,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
             <div><span>昨收</span><strong>{previousBar ? money(previousBar.close) : "--"}</strong></div>
           </div>
           <div className="providerList">
-            <div className="panelTitle subTitle"><h3>行情源方案</h3><span>PROVIDER</span></div>
+            <div className="panelTitle subTitle"><h3>行情源方案</h3><a href="/data-sources">能力页</a></div>
             {providers.map((row) => (
               <div key={row.id} className={row.id === dataStatus.provider ? "active" : ""}>
                 <strong>{row.name}</strong>

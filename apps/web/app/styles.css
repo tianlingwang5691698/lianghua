@@ -518,6 +518,12 @@ th {
   grid-column: 1 / -1;
 }
 
+.providerList a,
+.modeStack a {
+  color: #d9a441;
+  text-decoration: none;
+}
+
 .subTitle {
   margin-bottom: 10px;
   margin-top: 16px;
@@ -587,6 +593,43 @@ th {
 .klineTableWrap {
   min-width: 980px;
 }
+
+.capabilityGrid {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.capabilityCard p {
+  color: rgba(238, 244, 219, 0.62);
+  margin: 0 0 10px;
+}
+
+.capabilityColumns {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.capabilityColumns div {
+  display: grid;
+  gap: 5px;
+}
+
+.capabilityColumns h3 {
+  color: rgba(238, 244, 219, 0.58);
+  font-size: 11px;
+  margin: 0;
+}
+
+.safeItem,
+.blockedItem {
+  border: 1px solid rgba(238, 244, 219, 0.1);
+  padding: 5px 6px;
+}
+
+.safeItem { color: #8df0b2; }
+.blockedItem { color: #ff9a8d; }
 
 .terminalPanel {
   border-radius: 6px;
