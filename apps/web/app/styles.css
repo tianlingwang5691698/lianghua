@@ -566,6 +566,17 @@ th {
   overflow: auto;
 }
 
+.tableMeta {
+  color: rgba(238, 244, 219, 0.58);
+  display: flex;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
+.klineTableWrap {
+  min-width: 980px;
+}
+
 .terminalPanel {
   border-radius: 6px;
   margin-top: 10px;

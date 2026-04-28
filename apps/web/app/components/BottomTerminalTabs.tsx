@@ -185,19 +185,34 @@ function TimelineList({ rows }: { rows: TimelineEvent[] }) {
 }
 
 function BarsTable({ symbol, rows }: { symbol: string; rows: Bar[] }) {
+  const reversed = rows.map((row, index) => ({ row, previous: rows[index - 1] })).reverse();
+
   return (
-    <table>
-      <thead><tr><th>标的</th><th>日期</th><th>开</th><th>高</th><th>低</th><th>收</th><th>量</th></tr></thead>
-      <tbody>
-        {rows.slice(-20).reverse().map((row) => (
-          <tr key={row.trade_date}>
-            <td>{symbol}</td><td>{row.trade_date}</td><td>{money(row.open)}</td><td>{money(row.high)}</td><td>{money(row.low)}</td>
-            <td className={row.close >= row.open ? "upText" : "downText"}>{money(row.close)}</td><td>{row.volume}</td>
-          </tr>
-        ))}
-        {rows.length === 0 && <tr><td colSpan={7}>暂无K线数据</td></tr>}
-      </tbody>
-    </table>
+    <div className="klineTableWrap">
+      <div className="tableMeta"><span>{symbol}</span><span>{rows.length} BARS</span><span>按日期倒序</span></div>
+      <table>
+        <thead><tr><th>日期</th><th>开</th><th>高</th><th>低</th><th>收</th><th>涨跌额</th><th>涨跌幅</th><th>振幅</th><th>量</th><th>额</th></tr></thead>
+        <tbody>
+          {reversed.map(({ row, previous }) => {
+            const delta = previous ? row.close - previous.close : 0;
+            const change = previous && previous.close ? delta / previous.close : 0;
+            const amplitude = previous && previous.close ? (row.high - row.low) / previous.close : 0;
+            return (
+              <tr key={row.trade_date}>
+                <td>{row.trade_date}</td><td>{money(row.open)}</td><td>{money(row.high)}</td><td>{money(row.low)}</td>
+                <td className={row.close >= row.open ? "upText" : "downText"}>{money(row.close)}</td>
+                <td className={delta >= 0 ? "upText" : "downText"}>{signedAmount(delta)}</td>
+                <td className={change >= 0 ? "upText" : "downText"}>{signedPercent(change)}</td>
+                <td>{signedPercent(amplitude).replace("+", "")}</td>
+                <td>{compactNumber(row.volume)}</td>
+                <td>{compactNumber(row.volume * row.close)}</td>
+              </tr>
+            );
+          })}
+          {rows.length === 0 && <tr><td colSpan={10}>暂无K线数据</td></tr>}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -238,6 +253,17 @@ function money(value: number): string {
 function signedPercent(value: number): string {
   const sign = value > 0 ? "+" : "";
   return `${sign}${(value * 100).toFixed(2)}%`;
+}
+
+function signedAmount(value: number): string {
+  const sign = value > 0 ? "+" : "";
+  return `${sign}${money(value)}`;
+}
+
+function compactNumber(value: number): string {
+  if (value >= 100000000) return `${(value / 100000000).toFixed(2)}亿`;
+  if (value >= 10000) return `${(value / 10000).toFixed(2)}万`;
+  return value.toLocaleString("zh-CN");
 }
 
 function formatTime(value: string | null): string {

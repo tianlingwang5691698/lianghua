@@ -159,3 +159,5 @@
 - Added a K-line data gap indicator for daily and higher periods, while skipping minute-period gap checks to avoid lunch and overnight false positives.
 
 - Added expandable K-line data gap details with from/to dates and gap day counts.
+
+- Expanded the bottom K-line tab into a full OHLCV detail table with change, change percent, amplitude, volume, and amount columns.
