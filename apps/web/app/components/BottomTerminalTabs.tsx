@@ -79,24 +79,29 @@ const tabs = ["持仓", "委托", "成交", "清仓", "日志", "K线", "策略"
 
 export function BottomTerminalTabs(props: BottomTerminalTabsProps) {
   const [activeTab, setActiveTab] = useState<(typeof tabs)[number]>("持仓");
+  const [filter, setFilter] = useState("");
+  const normalizedFilter = filter.trim().toLowerCase();
 
   return (
     <section className="terminalPanel bottomTerminal">
-      <div className="bottomTabs">
-        {tabs.map((tab) => (
-          <button key={tab} type="button" className={tab === activeTab ? "active" : ""} onClick={() => setActiveTab(tab)}>
-            {tab}<span>{tabCount(tab, props)}</span>
-          </button>
-        ))}
+      <div className="bottomTerminalHead">
+        <div className="bottomTabs">
+          {tabs.map((tab) => (
+            <button key={tab} type="button" className={tab === activeTab ? "active" : ""} onClick={() => setActiveTab(tab)}>
+              {tab}<span>{tabCount(tab, props)}</span>
+            </button>
+          ))}
+        </div>
+        <label className="blotterFilter">过滤<input value={filter} onChange={(event) => setFilter(event.target.value)} placeholder="代码 / 状态 / 方向" /></label>
       </div>
       <div className="bottomTerminalBody">
-        {activeTab === "持仓" && <PositionsTable rows={props.positions} />}
-        {activeTab === "委托" && <OrdersTable rows={props.orders} />}
-        {activeTab === "成交" && <FillsTable rows={props.fills} />}
-        {activeTab === "清仓" && <ClosedTable rows={props.closedPositions} />}
-        {activeTab === "日志" && <TimelineList rows={props.timeline} />}
+        {activeTab === "持仓" && <PositionsTable rows={filterRows(props.positions, normalizedFilter)} />}
+        {activeTab === "委托" && <OrdersTable rows={filterRows(props.orders, normalizedFilter)} />}
+        {activeTab === "成交" && <FillsTable rows={filterRows(props.fills, normalizedFilter)} />}
+        {activeTab === "清仓" && <ClosedTable rows={filterRows(props.closedPositions, normalizedFilter)} />}
+        {activeTab === "日志" && <TimelineList rows={filterRows(props.timeline, normalizedFilter)} />}
         {activeTab === "K线" && <BarsTable symbol={props.activeSymbol} rows={props.bars} />}
-        {activeTab === "策略" && <RunsTable rows={props.runs} />}
+        {activeTab === "策略" && <RunsTable rows={filterRows(props.runs, normalizedFilter)} />}
       </div>
     </section>
   );
@@ -109,8 +114,8 @@ function PositionsTable({ rows }: { rows: Position[] }) {
       <tbody>
         {rows.map((row) => (
           <tr key={row.symbol}>
-            <td>{row.symbol}</td><td>{row.name}</td><td>{row.quantity}</td><td>{row.available_quantity}</td><td>{money(row.avg_cost)}</td><td>{money(row.latest_price)}</td>
-            <td>{money(row.market_value)}</td><td className={row.unrealized_pnl >= 0 ? "upText" : "downText"}>{money(row.unrealized_pnl)}</td>
+            <td>{row.symbol}</td><td>{row.name}</td><td className="numCell">{row.quantity}</td><td className="numCell">{row.available_quantity}</td><td className="numCell">{money(row.avg_cost)}</td><td className="numCell">{money(row.latest_price)}</td>
+            <td className="numCell">{money(row.market_value)}</td><td className={row.unrealized_pnl >= 0 ? "upText numCell" : "downText numCell"}>{money(row.unrealized_pnl)}</td>
             <td className={row.pnl_rate >= 0 ? "upText" : "downText"}>{signedPercent(row.pnl_rate)}</td>
           </tr>
         ))}
@@ -127,8 +132,8 @@ function OrdersTable({ rows }: { rows: Order[] }) {
       <tbody>
         {rows.map((row) => (
           <tr key={row.id}>
-            <td>{row.id}</td><td>{row.symbol}</td><td>{row.side}</td><td>{row.quantity}</td><td>{row.price === null ? "--" : money(row.price)}</td>
-            <td>{row.source}</td><td><span className="tableBadge">{row.status}</span></td><td>{row.reason ?? "--"}</td>
+            <td>{row.id}</td><td>{row.symbol}</td><td><span className={`sideBadge ${row.side}`}>{row.side}</span></td><td className="numCell">{row.quantity}</td><td className="numCell">{row.price === null ? "--" : money(row.price)}</td>
+            <td>{row.source}</td><td><span className={`tableBadge ${statusClass(row.status)}`}>{row.status}</span></td><td>{row.reason ?? "--"}</td>
           </tr>
         ))}
         {rows.length === 0 && <tr><td colSpan={8}>暂无订单</td></tr>}
@@ -144,8 +149,8 @@ function FillsTable({ rows }: { rows: Fill[] }) {
       <tbody>
         {rows.map((row) => (
           <tr key={row.id}>
-            <td>{row.id}</td><td>{row.order_id ?? "--"}</td><td>{row.symbol}</td><td>{row.side}</td><td>{row.quantity}</td>
-            <td>{money(row.price)}</td><td>{money(row.amount)}</td><td>{formatTime(row.created_at)}</td>
+            <td>{row.id}</td><td>{row.order_id ?? "--"}</td><td>{row.symbol}</td><td><span className={`sideBadge ${row.side}`}>{row.side}</span></td><td className="numCell">{row.quantity}</td>
+            <td className="numCell">{money(row.price)}</td><td className="numCell">{money(row.amount)}</td><td>{formatTime(row.created_at)}</td>
           </tr>
         ))}
         {rows.length === 0 && <tr><td colSpan={8}>暂无成交</td></tr>}
@@ -160,7 +165,7 @@ function ClosedTable({ rows }: { rows: Position[] }) {
       <thead><tr><th>代码</th><th>名称</th><th>最终持仓</th><th>成本</th><th>最新</th><th>状态</th></tr></thead>
       <tbody>
         {rows.map((row) => (
-          <tr key={row.symbol}><td>{row.symbol}</td><td>{row.name}</td><td>{row.quantity}</td><td>{money(row.avg_cost)}</td><td>{money(row.latest_price)}</td><td><span className="tableBadge">已清仓</span></td></tr>
+          <tr key={row.symbol}><td>{row.symbol}</td><td>{row.name}</td><td className="numCell">{row.quantity}</td><td className="numCell">{money(row.avg_cost)}</td><td className="numCell">{money(row.latest_price)}</td><td><span className="tableBadge filled">已清仓</span></td></tr>
         ))}
         {rows.length === 0 && <tr><td colSpan={6}>暂无清仓记录</td></tr>}
       </tbody>
@@ -202,13 +207,13 @@ function BarsTable({ symbol, rows }: { symbol: string; rows: Bar[] }) {
             const amplitude = previous && previous.close ? (row.high - row.low) / previous.close : 0;
             return (
               <tr key={row.trade_date}>
-                <td>{row.trade_date}</td><td>{money(row.open)}</td><td>{money(row.high)}</td><td>{money(row.low)}</td>
-                <td className={row.close >= row.open ? "upText" : "downText"}>{money(row.close)}</td>
-                <td className={delta >= 0 ? "upText" : "downText"}>{signedAmount(delta)}</td>
-                <td className={change >= 0 ? "upText" : "downText"}>{signedPercent(change)}</td>
-                <td>{signedPercent(amplitude).replace("+", "")}</td>
-                <td>{compactNumber(row.volume)}</td>
-                <td>{compactNumber(row.volume * row.close)}</td>
+                <td>{row.trade_date}</td><td className="numCell">{money(row.open)}</td><td className="numCell">{money(row.high)}</td><td className="numCell">{money(row.low)}</td>
+                <td className={row.close >= row.open ? "upText numCell" : "downText numCell"}>{money(row.close)}</td>
+                <td className={delta >= 0 ? "upText numCell" : "downText numCell"}>{signedAmount(delta)}</td>
+                <td className={change >= 0 ? "upText numCell" : "downText numCell"}>{signedPercent(change)}</td>
+                <td className="numCell">{signedPercent(amplitude).replace("+", "")}</td>
+                <td className="numCell">{compactNumber(row.volume)}</td>
+                <td className="numCell">{compactNumber(row.volume * row.close)}</td>
               </tr>
             );
           })}
@@ -227,8 +232,8 @@ function RunsTable({ rows }: { rows: PaperRun[] }) {
         {rows.map((row) => (
           <tr key={row.id}>
             <td>{row.id}</td><td>{row.strategy}</td><td>{row.symbol}</td>
-            <td className={row.return_rate >= 0 ? "upText" : "downText"}>{(row.return_rate * 100).toFixed(2)}%</td>
-            <td>{row.filled_order_count}/{row.rejected_order_count}</td><td><span className="tableBadge">{row.evaluation_status}</span></td>
+            <td className={row.return_rate >= 0 ? "upText numCell" : "downText numCell"}>{(row.return_rate * 100).toFixed(2)}%</td>
+            <td className="numCell">{row.filled_order_count}/{row.rejected_order_count}</td><td><span className={`tableBadge ${statusClass(row.evaluation_status)}`}>{row.evaluation_status}</span></td>
           </tr>
         ))}
         {rows.length === 0 && <tr><td colSpan={6}>暂无运行记录</td></tr>}
@@ -247,6 +252,11 @@ function tabCount(tab: (typeof tabs)[number], props: BottomTerminalTabsProps) {
     K线: props.bars.length,
     策略: props.runs.length,
   }[tab];
+}
+
+function filterRows<T>(rows: T[], filter: string): T[] {
+  if (!filter) return rows;
+  return rows.filter((row) => JSON.stringify(row).toLowerCase().includes(filter));
 }
 
 function money(value: number): string {
@@ -295,4 +305,11 @@ function timelineClass(type: string, status: string): string {
   if (type === "fill" || status === "filled") return "filled";
   if (type === "order") return "order";
   return "info";
+}
+
+function statusClass(value: string): string {
+  if (["filled", "pass", "已清仓"].includes(value)) return "filled";
+  if (["rejected", "fail"].includes(value)) return "rejected";
+  if (["new", "pending"].includes(value)) return "pending";
+  return "";
 }

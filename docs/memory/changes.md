@@ -187,3 +187,5 @@
 - Upgraded the execution rail ticket UI to an operator-style paper ticket with buy/sell/cancel zones, price ladders, quantity shortcuts, and risk limit context while keeping manual order execution disabled.
 
 - Upgraded the quote tab into a paper quote and tape panel with simulated order imbalance, bid/ask volume bars, inside/outside volume, and estimated tick prints while clearly marking it as non-Level-2 data.
+
+- Upgraded the bottom blotter with a shared filter, sticky table headers, numeric alignment, row hover states, and clearer side/status badges across positions, orders, fills, bars, and strategy runs.

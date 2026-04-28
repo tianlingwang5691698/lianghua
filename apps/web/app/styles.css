@@ -537,6 +537,13 @@ th {
   min-height: 260px;
 }
 
+.bottomTerminalHead {
+  align-items: center;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: 1fr 230px;
+}
+
 .bottomTabs {
   background: rgba(238, 244, 219, 0.035);
   border: 1px solid rgba(238, 244, 219, 0.08);
@@ -567,9 +574,71 @@ th {
   margin-left: 5px;
 }
 
+.blotterFilter {
+  color: rgba(238, 244, 219, 0.48);
+  display: grid;
+  gap: 3px;
+  grid-template-columns: 36px 1fr;
+}
+
+.blotterFilter input {
+  background: #07100d;
+  border: 1px solid rgba(238, 244, 219, 0.14);
+  color: #eef4db;
+  font: inherit;
+  padding: 5px 6px;
+}
+
 .bottomTerminalBody {
   max-height: 300px;
   overflow: auto;
+}
+
+.bottomTerminalBody table {
+  font-variant-numeric: tabular-nums;
+}
+
+.bottomTerminalBody thead {
+  background: #101913;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+
+.bottomTerminalBody tbody tr:hover {
+  background: rgba(217, 164, 65, 0.08);
+}
+
+.numCell {
+  text-align: right;
+}
+
+.sideBadge {
+  border: 1px solid rgba(238, 244, 219, 0.12);
+  padding: 2px 5px;
+}
+
+.sideBadge.buy {
+  color: #ff9a8d;
+}
+
+.sideBadge.sell {
+  color: #8df0b2;
+}
+
+.tableBadge.filled {
+  border-color: rgba(141, 240, 178, 0.3);
+  color: #8df0b2;
+}
+
+.tableBadge.rejected {
+  border-color: rgba(255, 154, 141, 0.3);
+  color: #ff9a8d;
+}
+
+.tableBadge.pending {
+  border-color: rgba(217, 164, 65, 0.35);
+  color: #d9a441;
 }
 
 .tableMeta {
