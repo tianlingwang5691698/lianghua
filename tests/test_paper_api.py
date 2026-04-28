@@ -53,7 +53,12 @@ def test_paper_query_endpoints() -> None:
     app.dependency_overrides[get_db] = override_db
     client = TestClient(app)
 
-    assert client.get("/paper/positions").json()[0]["symbol"] == "000001.SZ"
+    position = client.get("/paper/positions").json()[0]
+    assert position["symbol"] == "000001.SZ"
+    assert position["latest_price"] == 13.0
+    assert position["market_value"] == 1300.0
+    assert position["unrealized_pnl"] == 300.0
+    assert position["pnl_rate"] == 0.3
     assert client.get("/paper/orders").json()[0]["status"] == "filled"
     assert client.get("/paper/fills").json()[0]["quantity"] == 100
     account = client.get("/paper/account").json()

@@ -26,6 +26,10 @@ type Position = {
   quantity: number;
   available_quantity: number;
   avg_cost: number;
+  latest_price: number;
+  market_value: number;
+  unrealized_pnl: number;
+  pnl_rate: number;
 };
 
 type Order = {
@@ -346,12 +350,16 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
         <section className="terminalPanel">
           <div className="panelTitle"><h2>持仓</h2><span>{positions.length} POS</span></div>
           <table>
-            <thead><tr><th>代码</th><th>持仓</th><th>可用</th><th>成本</th><th>市值</th></tr></thead>
+            <thead><tr><th>代码</th><th>持仓</th><th>可用</th><th>成本</th><th>最新</th><th>市值</th><th>浮盈亏</th><th>盈亏率</th></tr></thead>
             <tbody>
               {positions.map((row) => (
-                <tr key={row.symbol}><td>{row.symbol}</td><td>{row.quantity}</td><td>{row.available_quantity}</td><td>{money(row.avg_cost)}</td><td>{money(row.quantity * row.avg_cost)}</td></tr>
+                <tr key={row.symbol}>
+                  <td>{row.symbol}</td><td>{row.quantity}</td><td>{row.available_quantity}</td><td>{money(row.avg_cost)}</td><td>{money(row.latest_price)}</td>
+                  <td>{money(row.market_value)}</td><td className={row.unrealized_pnl >= 0 ? "upText" : "downText"}>{money(row.unrealized_pnl)}</td>
+                  <td className={row.pnl_rate >= 0 ? "upText" : "downText"}>{signedPercent(row.pnl_rate)}</td>
+                </tr>
               ))}
-              {positions.length === 0 && <tr><td colSpan={5}>暂无持仓</td></tr>}
+              {positions.length === 0 && <tr><td colSpan={8}>暂无持仓</td></tr>}
             </tbody>
           </table>
         </section>
