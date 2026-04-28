@@ -56,7 +56,10 @@ def test_paper_query_endpoints() -> None:
     assert client.get("/paper/positions").json()[0]["symbol"] == "000001.SZ"
     assert client.get("/paper/orders").json()[0]["status"] == "filled"
     assert client.get("/paper/fills").json()[0]["quantity"] == 100
-    assert client.get("/paper/account").json()["cash"] == 0.0
+    account = client.get("/paper/account").json()
+    assert account["cash"] == 99000.0
+    assert account["market_value"] == 1000.0
+    assert account["total_assets"] == 100000.0
     timeline = client.get("/paper/timeline").json()
     assert {event["type"] for event in timeline} >= {"audit", "order", "fill"}
     run = client.get("/paper/runs").json()[0]

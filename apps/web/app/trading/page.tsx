@@ -14,6 +14,12 @@ type RiskStatus = {
   daily_loss_limit: number;
 };
 
+type Account = {
+  cash: number;
+  market_value: number;
+  total_assets: number;
+};
+
 type Position = {
   symbol: string;
   quantity: number;
@@ -135,7 +141,7 @@ function normalizeSymbol(value: string | undefined): string | undefined {
 
 export default async function TradingPage({ searchParams }: TradingPageProps) {
   const params = await searchParams;
-  const [risk, positions, orders, fills, timeline, report, runs, symbols, dataStatus] = await Promise.all([
+  const [risk, account, positions, orders, fills, timeline, report, runs, symbols, dataStatus] = await Promise.all([
     fetchJson<RiskStatus>("/risk/status", {
       trading_mode: "paper",
       live_trading_enabled: false,
@@ -145,6 +151,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
       max_total_position_ratio: 0,
       daily_loss_limit: 0,
     }),
+    fetchJson<Account>("/paper/account", { cash: 100000, market_value: 0, total_assets: 100000 }),
     fetchJson<Position[]>("/paper/positions", []),
     fetchJson<Order[]>("/paper/orders", []),
     fetchJson<Fill[]>("/paper/fills", []),
@@ -162,8 +169,6 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
       ready_for_real_market: false,
     }),
   ]);
-  const positionValue = positions.reduce((total, row) => total + row.quantity * row.avg_cost, 0);
-  const availableCash = 100000 - positionValue;
   const latestRun = runs[0];
   const activeSymbol = normalizeSymbol(params?.symbol ?? latestRun?.symbol ?? positions[0]?.symbol) ?? "000001.SZ";
   const activePeriod = normalizePeriod(params?.period);
@@ -218,9 +223,9 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
       </section>
 
       <section className="accountStrip proAccountStrip">
-        <article><span>总资产</span><strong>{money(100000)}</strong></article>
-        <article><span>可用</span><strong>{money(availableCash)}</strong></article>
-        <article><span>持仓市值</span><strong>{money(positionValue)}</strong></article>
+        <article><span>总资产</span><strong>{money(account.total_assets)}</strong></article>
+        <article><span>可用</span><strong>{money(account.cash)}</strong></article>
+        <article><span>持仓市值</span><strong>{money(account.market_value)}</strong></article>
         <article><span>行情源</span><strong>{dataStatus.provider}</strong></article>
         <article><span>当日高低</span><strong>{money(dayHigh)} / {money(dayLow)}</strong></article>
         <article><span>成交量</span><strong>{dayVolume.toLocaleString("zh-CN")}</strong></article>

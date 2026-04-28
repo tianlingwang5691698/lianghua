@@ -7,11 +7,18 @@ from app.services.paper_signal_executor import execute_latest_signal
 from app.services.paper_runner import run_sample_paper_trading
 
 router = APIRouter(prefix="/paper", tags=["paper"])
+PAPER_INITIAL_CASH = 100000.0
 
 
 @router.get("/account")
-def account() -> dict[str, float]:
-    return {"cash": 0.0, "market_value": 0.0, "total_assets": 0.0}
+def account(db: Session = Depends(get_db)) -> dict[str, float]:
+    fills = db.query(FillRecord).all()
+    positions = db.query(PositionRecord).all()
+    buy_amount = sum(float(row.price) * row.quantity for row in fills if row.side == "buy")
+    sell_amount = sum(float(row.price) * row.quantity for row in fills if row.side == "sell")
+    market_value = sum(float(row.avg_cost) * row.quantity for row in positions)
+    cash = PAPER_INITIAL_CASH - buy_amount + sell_amount
+    return {"cash": cash, "market_value": market_value, "total_assets": cash + market_value}
 
 
 @router.get("/positions")
