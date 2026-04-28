@@ -135,3 +135,5 @@
 - Expanded K-line history to 5000 bars, added OHLCV crosshair tape, and changed market/focus symbol selection to same-page buttons.
 
 - Tuned the trading page toward a real terminal layout with sticky market/trade rails and a larger central chart.
+
+- Consolidated bottom trading records into a terminal-style tab panel for positions, orders, fills, logs, bars, and strategy runs.

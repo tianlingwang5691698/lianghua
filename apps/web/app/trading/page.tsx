@@ -1,3 +1,4 @@
+import { BottomTerminalTabs } from "../components/BottomTerminalTabs";
 import { ExecuteSignalButton } from "../components/ExecuteSignalButton";
 import { KlineControls } from "../components/KlineControls";
 import { MarketMonitor } from "../components/MarketMonitor";
@@ -447,119 +448,16 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
         </aside>
       </section>
 
-      <section className="terminalSplit proBlotter">
-        <section className="terminalPanel">
-          <div className="panelTitle"><h2>持仓</h2><span>{positions.length} POS</span></div>
-          <table>
-            <thead><tr><th>代码</th><th>名称</th><th>持仓</th><th>可用</th><th>成本</th><th>最新</th><th>市值</th><th>浮盈亏</th><th>盈亏率</th></tr></thead>
-            <tbody>
-              {positions.map((row) => (
-                <tr key={row.symbol}>
-                  <td>{row.symbol}</td><td>{row.name}</td><td>{row.quantity}</td><td>{row.available_quantity}</td><td>{money(row.avg_cost)}</td><td>{money(row.latest_price)}</td>
-                  <td>{money(row.market_value)}</td><td className={row.unrealized_pnl >= 0 ? "upText" : "downText"}>{money(row.unrealized_pnl)}</td>
-                  <td className={row.pnl_rate >= 0 ? "upText" : "downText"}>{signedPercent(row.pnl_rate)}</td>
-                </tr>
-              ))}
-              {positions.length === 0 && <tr><td colSpan={9}>暂无持仓</td></tr>}
-            </tbody>
-          </table>
-        </section>
-
-        <section className="terminalPanel">
-          <div className="panelTitle"><h2>委托</h2><span>{orders.length} ORDERS</span></div>
-          <table>
-            <thead><tr><th>ID</th><th>代码</th><th>方向</th><th>数量</th><th>价格</th><th>来源</th><th>状态</th><th>原因</th></tr></thead>
-            <tbody>
-              {orders.map((row) => (
-                <tr key={row.id}>
-                  <td>{row.id}</td><td>{row.symbol}</td><td>{row.side}</td><td>{row.quantity}</td><td>{row.price === null ? "--" : money(row.price)}</td>
-                  <td>{row.source}</td><td><span className="tableBadge">{row.status}</span></td><td>{row.reason ?? "--"}</td>
-                </tr>
-              ))}
-              {orders.length === 0 && <tr><td colSpan={8}>暂无订单</td></tr>}
-            </tbody>
-          </table>
-        </section>
-
-        <section className="terminalPanel">
-          <div className="panelTitle"><h2>成交</h2><span>{fills.length} FILLS</span></div>
-          <table>
-            <thead><tr><th>ID</th><th>订单</th><th>代码</th><th>方向</th><th>数量</th><th>价格</th><th>金额</th><th>时间</th></tr></thead>
-            <tbody>
-              {fills.map((row) => (
-                <tr key={row.id}>
-                  <td>{row.id}</td><td>{row.order_id ?? "--"}</td><td>{row.symbol}</td><td>{row.side}</td><td>{row.quantity}</td>
-                  <td>{money(row.price)}</td><td>{money(row.amount)}</td><td>{formatTime(row.created_at)}</td>
-                </tr>
-              ))}
-              {fills.length === 0 && <tr><td colSpan={8}>暂无成交</td></tr>}
-            </tbody>
-          </table>
-        </section>
-      </section>
-
-      <section className="terminalSplit proBlotter">
-        <section className="terminalPanel timelinePanel">
-          <div className="panelTitle"><h2>清仓历史</h2><span>{closedPositions.length} CLOSED</span></div>
-          <table>
-            <thead><tr><th>代码</th><th>名称</th><th>最终持仓</th><th>成本</th><th>最新</th><th>状态</th></tr></thead>
-            <tbody>
-              {closedPositions.map((row) => (
-                <tr key={row.symbol}><td>{row.symbol}</td><td>{row.name}</td><td>{row.quantity}</td><td>{money(row.avg_cost)}</td><td>{money(row.latest_price)}</td><td><span className="tableBadge">已清仓</span></td></tr>
-              ))}
-              {closedPositions.length === 0 && <tr><td colSpan={6}>暂无清仓记录</td></tr>}
-            </tbody>
-          </table>
-        </section>
-      </section>
-
-      <section className="terminalSplit proBlotter">
-        <section className="terminalPanel timelinePanel">
-          <div className="panelTitle"><h2>执行日志流</h2><span>{timeline.length} EVENTS</span></div>
-          <div className="timelineList">
-            {timeline.map((event) => (
-              <div key={event.id} className={`timelineItem ${timelineClass(event.type, event.status)}`}>
-                <span>{timelineLabel(event.type)}</span>
-                <strong>{event.title}</strong>
-                <em>{event.detail ?? "--"}</em>
-                <small>{formatTime(event.created_at)}</small>
-              </div>
-            ))}
-            {timeline.length === 0 && <span className="signalEmpty">暂无执行日志</span>}
-          </div>
-        </section>
-
-        <div className="panelTitle"><h2>历史K线</h2><span>{activeSymbol}</span></div>
-        <table>
-          <thead><tr><th>日期</th><th>开</th><th>高</th><th>低</th><th>收</th><th>量</th></tr></thead>
-          <tbody>
-            {bars.slice(-8).reverse().map((row) => (
-              <tr key={row.trade_date}>
-                <td>{row.trade_date}</td><td>{money(row.open)}</td><td>{money(row.high)}</td><td>{money(row.low)}</td>
-                <td className={row.close >= row.open ? "upText" : "downText"}>{money(row.close)}</td><td>{row.volume}</td>
-              </tr>
-            ))}
-            {bars.length === 0 && <tr><td colSpan={6}>暂无K线数据</td></tr>}
-          </tbody>
-        </table>
-
-        <section className="terminalPanel">
-          <div className="panelTitle"><h2>策略运行</h2><span>{report.summary.run_count} RUNS</span></div>
-          <table>
-            <thead><tr><th>ID</th><th>策略</th><th>标的</th><th>收益率</th><th>成功/拒单</th><th>评估</th></tr></thead>
-            <tbody>
-              {runs.map((row) => (
-                <tr key={row.id}>
-                  <td>{row.id}</td><td>{row.strategy}</td><td>{row.symbol}</td>
-                  <td className={row.return_rate >= 0 ? "upText" : "downText"}>{(row.return_rate * 100).toFixed(2)}%</td>
-                  <td>{row.filled_order_count}/{row.rejected_order_count}</td><td><span className="tableBadge">{row.evaluation_status}</span></td>
-                </tr>
-              ))}
-              {runs.length === 0 && <tr><td colSpan={6}>暂无运行记录</td></tr>}
-            </tbody>
-          </table>
-        </section>
-      </section>
+      <BottomTerminalTabs
+        activeSymbol={activeSymbol}
+        positions={positions}
+        closedPositions={closedPositions}
+        orders={orders}
+        fills={fills}
+        timeline={timeline}
+        bars={bars}
+        runs={runs}
+      />
     </main>
   );
 }
@@ -637,26 +535,4 @@ function signalStatusClass(value: string | undefined): string {
   if (value === "executed") return "executed";
   if (value === "risk_rejected") return "rejected";
   return "pending";
-}
-
-function timelineLabel(value: string): string {
-  return {
-    signal: "信号",
-    risk: "风控",
-    order: "委托",
-    fill: "成交",
-    audit: "审计",
-  }[value] ?? value;
-}
-
-function timelineClass(type: string, status: string): string {
-  if (type === "risk" || status === "rejected") return "rejected";
-  if (type === "fill" || status === "filled") return "filled";
-  if (type === "order") return "order";
-  return "info";
-}
-
-function formatTime(value: string | null): string {
-  if (!value) return "--";
-  return value.replace("T", " ").slice(0, 19);
 }

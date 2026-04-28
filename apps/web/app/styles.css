@@ -527,6 +527,45 @@ th {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
+.bottomTerminal {
+  min-height: 260px;
+}
+
+.bottomTabs {
+  background: rgba(238, 244, 219, 0.035);
+  border: 1px solid rgba(238, 244, 219, 0.08);
+  display: flex;
+  gap: 2px;
+  margin-bottom: 8px;
+  overflow-x: auto;
+  padding: 3px;
+}
+
+.bottomTabs button {
+  background: transparent;
+  border: 0;
+  color: rgba(238, 244, 219, 0.62);
+  cursor: pointer;
+  font: inherit;
+  padding: 6px 10px;
+  white-space: nowrap;
+}
+
+.bottomTabs button.active {
+  background: rgba(217, 164, 65, 0.22);
+  color: #d9a441;
+}
+
+.bottomTabs span {
+  color: rgba(238, 244, 219, 0.45);
+  margin-left: 5px;
+}
+
+.bottomTerminalBody {
+  max-height: 300px;
+  overflow: auto;
+}
+
 .terminalPanel {
   border-radius: 6px;
   margin-top: 10px;

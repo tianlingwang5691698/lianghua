@@ -1,0 +1,257 @@
+"use client";
+
+import { useState } from "react";
+
+type Position = {
+  symbol: string;
+  name: string;
+  quantity: number;
+  available_quantity: number;
+  avg_cost: number;
+  latest_price: number;
+  market_value: number;
+  unrealized_pnl: number;
+  pnl_rate: number;
+};
+
+type Order = {
+  id: number;
+  symbol: string;
+  side: string;
+  quantity: number;
+  price: number | null;
+  status: string;
+  source: string;
+  reason: string | null;
+};
+
+type Fill = {
+  id: number;
+  order_id: number | null;
+  symbol: string;
+  side: string;
+  quantity: number;
+  price: number;
+  amount: number;
+  created_at: string | null;
+};
+
+type TimelineEvent = {
+  id: string;
+  type: "signal" | "risk" | "order" | "fill" | "audit" | string;
+  title: string;
+  detail: string | null;
+  status: string;
+  created_at: string | null;
+};
+
+type Bar = {
+  trade_date: string;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  volume: number;
+};
+
+type PaperRun = {
+  id: number;
+  strategy: string;
+  symbol: string;
+  return_rate: number;
+  filled_order_count: number;
+  rejected_order_count: number;
+  evaluation_status: string;
+};
+
+type BottomTerminalTabsProps = {
+  activeSymbol: string;
+  positions: Position[];
+  closedPositions: Position[];
+  orders: Order[];
+  fills: Fill[];
+  timeline: TimelineEvent[];
+  bars: Bar[];
+  runs: PaperRun[];
+};
+
+const tabs = ["持仓", "委托", "成交", "清仓", "日志", "K线", "策略"] as const;
+
+export function BottomTerminalTabs(props: BottomTerminalTabsProps) {
+  const [activeTab, setActiveTab] = useState<(typeof tabs)[number]>("持仓");
+
+  return (
+    <section className="terminalPanel bottomTerminal">
+      <div className="bottomTabs">
+        {tabs.map((tab) => (
+          <button key={tab} type="button" className={tab === activeTab ? "active" : ""} onClick={() => setActiveTab(tab)}>
+            {tab}<span>{tabCount(tab, props)}</span>
+          </button>
+        ))}
+      </div>
+      <div className="bottomTerminalBody">
+        {activeTab === "持仓" && <PositionsTable rows={props.positions} />}
+        {activeTab === "委托" && <OrdersTable rows={props.orders} />}
+        {activeTab === "成交" && <FillsTable rows={props.fills} />}
+        {activeTab === "清仓" && <ClosedTable rows={props.closedPositions} />}
+        {activeTab === "日志" && <TimelineList rows={props.timeline} />}
+        {activeTab === "K线" && <BarsTable symbol={props.activeSymbol} rows={props.bars} />}
+        {activeTab === "策略" && <RunsTable rows={props.runs} />}
+      </div>
+    </section>
+  );
+}
+
+function PositionsTable({ rows }: { rows: Position[] }) {
+  return (
+    <table>
+      <thead><tr><th>代码</th><th>名称</th><th>持仓</th><th>可用</th><th>成本</th><th>最新</th><th>市值</th><th>浮盈亏</th><th>盈亏率</th></tr></thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr key={row.symbol}>
+            <td>{row.symbol}</td><td>{row.name}</td><td>{row.quantity}</td><td>{row.available_quantity}</td><td>{money(row.avg_cost)}</td><td>{money(row.latest_price)}</td>
+            <td>{money(row.market_value)}</td><td className={row.unrealized_pnl >= 0 ? "upText" : "downText"}>{money(row.unrealized_pnl)}</td>
+            <td className={row.pnl_rate >= 0 ? "upText" : "downText"}>{signedPercent(row.pnl_rate)}</td>
+          </tr>
+        ))}
+        {rows.length === 0 && <tr><td colSpan={9}>暂无持仓</td></tr>}
+      </tbody>
+    </table>
+  );
+}
+
+function OrdersTable({ rows }: { rows: Order[] }) {
+  return (
+    <table>
+      <thead><tr><th>ID</th><th>代码</th><th>方向</th><th>数量</th><th>价格</th><th>来源</th><th>状态</th><th>原因</th></tr></thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr key={row.id}>
+            <td>{row.id}</td><td>{row.symbol}</td><td>{row.side}</td><td>{row.quantity}</td><td>{row.price === null ? "--" : money(row.price)}</td>
+            <td>{row.source}</td><td><span className="tableBadge">{row.status}</span></td><td>{row.reason ?? "--"}</td>
+          </tr>
+        ))}
+        {rows.length === 0 && <tr><td colSpan={8}>暂无订单</td></tr>}
+      </tbody>
+    </table>
+  );
+}
+
+function FillsTable({ rows }: { rows: Fill[] }) {
+  return (
+    <table>
+      <thead><tr><th>ID</th><th>订单</th><th>代码</th><th>方向</th><th>数量</th><th>价格</th><th>金额</th><th>时间</th></tr></thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr key={row.id}>
+            <td>{row.id}</td><td>{row.order_id ?? "--"}</td><td>{row.symbol}</td><td>{row.side}</td><td>{row.quantity}</td>
+            <td>{money(row.price)}</td><td>{money(row.amount)}</td><td>{formatTime(row.created_at)}</td>
+          </tr>
+        ))}
+        {rows.length === 0 && <tr><td colSpan={8}>暂无成交</td></tr>}
+      </tbody>
+    </table>
+  );
+}
+
+function ClosedTable({ rows }: { rows: Position[] }) {
+  return (
+    <table>
+      <thead><tr><th>代码</th><th>名称</th><th>最终持仓</th><th>成本</th><th>最新</th><th>状态</th></tr></thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr key={row.symbol}><td>{row.symbol}</td><td>{row.name}</td><td>{row.quantity}</td><td>{money(row.avg_cost)}</td><td>{money(row.latest_price)}</td><td><span className="tableBadge">已清仓</span></td></tr>
+        ))}
+        {rows.length === 0 && <tr><td colSpan={6}>暂无清仓记录</td></tr>}
+      </tbody>
+    </table>
+  );
+}
+
+function TimelineList({ rows }: { rows: TimelineEvent[] }) {
+  return (
+    <div className="timelineList">
+      {rows.map((event) => (
+        <div key={event.id} className={`timelineItem ${timelineClass(event.type, event.status)}`}>
+          <span>{timelineLabel(event.type)}</span>
+          <strong>{event.title}</strong>
+          <em>{event.detail ?? "--"}</em>
+          <small>{formatTime(event.created_at)}</small>
+        </div>
+      ))}
+      {rows.length === 0 && <span className="signalEmpty">暂无执行日志</span>}
+    </div>
+  );
+}
+
+function BarsTable({ symbol, rows }: { symbol: string; rows: Bar[] }) {
+  return (
+    <table>
+      <thead><tr><th>标的</th><th>日期</th><th>开</th><th>高</th><th>低</th><th>收</th><th>量</th></tr></thead>
+      <tbody>
+        {rows.slice(-20).reverse().map((row) => (
+          <tr key={row.trade_date}>
+            <td>{symbol}</td><td>{row.trade_date}</td><td>{money(row.open)}</td><td>{money(row.high)}</td><td>{money(row.low)}</td>
+            <td className={row.close >= row.open ? "upText" : "downText"}>{money(row.close)}</td><td>{row.volume}</td>
+          </tr>
+        ))}
+        {rows.length === 0 && <tr><td colSpan={7}>暂无K线数据</td></tr>}
+      </tbody>
+    </table>
+  );
+}
+
+function RunsTable({ rows }: { rows: PaperRun[] }) {
+  return (
+    <table>
+      <thead><tr><th>ID</th><th>策略</th><th>标的</th><th>收益率</th><th>成功/拒单</th><th>评估</th></tr></thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr key={row.id}>
+            <td>{row.id}</td><td>{row.strategy}</td><td>{row.symbol}</td>
+            <td className={row.return_rate >= 0 ? "upText" : "downText"}>{(row.return_rate * 100).toFixed(2)}%</td>
+            <td>{row.filled_order_count}/{row.rejected_order_count}</td><td><span className="tableBadge">{row.evaluation_status}</span></td>
+          </tr>
+        ))}
+        {rows.length === 0 && <tr><td colSpan={6}>暂无运行记录</td></tr>}
+      </tbody>
+    </table>
+  );
+}
+
+function tabCount(tab: (typeof tabs)[number], props: BottomTerminalTabsProps) {
+  return {
+    持仓: props.positions.length,
+    委托: props.orders.length,
+    成交: props.fills.length,
+    清仓: props.closedPositions.length,
+    日志: props.timeline.length,
+    K线: props.bars.length,
+    策略: props.runs.length,
+  }[tab];
+}
+
+function money(value: number): string {
+  return value.toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function signedPercent(value: number): string {
+  const sign = value > 0 ? "+" : "";
+  return `${sign}${(value * 100).toFixed(2)}%`;
+}
+
+function formatTime(value: string | null): string {
+  if (!value) return "--";
+  return value.replace("T", " ").slice(0, 19);
+}
+
+function timelineLabel(value: string): string {
+  return { signal: "信号", risk: "风控", order: "委托", fill: "成交", audit: "审计" }[value] ?? value;
+}
+
+function timelineClass(type: string, status: string): string {
+  if (type === "risk" || status === "rejected") return "rejected";
+  if (type === "fill" || status === "filled") return "filled";
+  if (type === "order") return "order";
+  return "info";
+}
