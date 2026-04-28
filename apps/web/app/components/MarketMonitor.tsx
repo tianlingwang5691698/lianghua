@@ -28,12 +28,12 @@ type MarketMonitorProps = {
   groups: MarketMonitorGroup[];
 };
 
-const views = ["全部", "指数", "板块", "自选"] as const;
+const views = ["沪深", "板块", "自选"] as const;
 
 export function MarketMonitor({ activeSymbol, focusSymbols, groups }: MarketMonitorProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [activeView, setActiveView] = useState<(typeof views)[number]>("全部");
+  const [activeView, setActiveView] = useState<(typeof views)[number]>("沪深");
   const allGroups = useMemo(() => {
     const focusGroup: MarketMonitorGroup[] = focusSymbols.length > 0
       ? [{ id: "focus", name: "自选股", mode: "focus", symbols: focusSymbols }]
@@ -41,10 +41,10 @@ export function MarketMonitor({ activeSymbol, focusSymbols, groups }: MarketMoni
     return [...focusGroup, ...groups];
   }, [focusSymbols, groups]);
   const visibleGroups = allGroups.filter((group) => {
-    if (activeView === "指数") return group.mode === "index";
+    if (activeView === "沪深") return group.mode === "index";
     if (activeView === "板块") return group.mode === "sector";
     if (activeView === "自选") return group.mode === "focus";
-    return true;
+    return false;
   });
 
   function selectSymbol(symbol: string) {
@@ -72,7 +72,7 @@ export function MarketMonitor({ activeSymbol, focusSymbols, groups }: MarketMoni
           onSelect={selectSymbol}
         />
       ))}
-      {visibleGroups.length === 0 && <span>暂无市场监控分组</span>}
+      {visibleGroups.length === 0 && <span>暂无{activeView}分组</span>}
     </div>
   );
 }
@@ -99,6 +99,7 @@ function MarketGroup({
         <strong>{open ? "▾" : "▸"} {title}</strong>
         <span>{modeLabel(mode)} / {symbols.length}{activeCount > 0 ? " / ACTIVE" : ""}</span>
       </button>
+      {mode === "sector" && open && <div className="marketGroupMeta">板块内个股，点击代码直接切换同页 K 线</div>}
       {open && (
         <div className="watchlist">
           {symbols.map((row) => (

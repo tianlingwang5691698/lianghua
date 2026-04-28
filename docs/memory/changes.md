@@ -177,3 +177,5 @@
 - Added the read-only QMT positions sync contract at /qmt/positions with disabled empty snapshots and tests; no real QMT connection or order execution enabled.
 
 - Added the read-only QMT entrust sync contract at /qmt/orders with disabled empty snapshots and tests; no real QMT connection or execution enabled.
+
+- Expanded long-period K-line requests to full available history, added AkShare index history support, and changed market monitor to HuShen/sector/watchlist tabs; current AkShare network may still fall back to old cache when proxy fails.

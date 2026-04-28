@@ -96,9 +96,38 @@ def test_akshare_provider_uses_default_date_range(monkeypatch: pytest.MonkeyPatc
 
     AkShareProvider(AkShareConfig(enabled=True)).get_bars("600519.SH")
 
-    assert len(calls["start_date"]) == 8
+    assert calls["start_date"] == "19900101"
     assert len(calls["end_date"]) == 8
     assert calls["start_date"] < calls["end_date"]
+
+
+def test_akshare_provider_reads_index_history(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: dict[str, str] = {}
+
+    class FakeAkShare:
+        @staticmethod
+        def stock_zh_index_daily_em(symbol: str) -> pd.DataFrame:
+            calls["symbol"] = symbol
+            return pd.DataFrame(
+                [
+                    {
+                        "date": "2026-01-02",
+                        "open": 3000,
+                        "high": 3010,
+                        "low": 2990,
+                        "close": 3005,
+                        "volume": 123456,
+                    }
+                ]
+            )
+
+    monkeypatch.setattr("packages.data.akshare_provider.import_module", lambda _: FakeAkShare)
+
+    bars = AkShareProvider(AkShareConfig(enabled=True)).get_bars("000001.SH")
+
+    assert calls == {"symbol": "sh000001"}
+    assert bars[0].symbol == "000001.SH"
+    assert bars[0].close == 3005.0
 
 
 def test_akshare_provider_maps_minute_rows(monkeypatch: pytest.MonkeyPatch) -> None:

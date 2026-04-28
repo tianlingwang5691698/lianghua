@@ -93,7 +93,7 @@ def test_market_monitor_endpoint_returns_indices_and_theme_groups() -> None:
     assert response.status_code == 200
     rows = response.json()
     assert rows[0]["id"] == "indices"
-    assert rows[0]["name"] == "沪深指数"
+    assert rows[0]["name"] == "沪深主要指数"
     assert any(row["id"] == "ai" for row in rows)
     ev_group = next(row for row in rows if row["id"] == "china_ev_leaders")
     byd = next(row for row in ev_group["symbols"] if row["symbol"] == "002594.SZ")

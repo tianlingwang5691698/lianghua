@@ -75,7 +75,7 @@ DEFAULT_A_SHARE_NAMES = {
 MARKET_MONITOR_GROUPS = [
     {
         "id": "indices",
-        "name": "沪深指数",
+        "name": "沪深主要指数",
         "mode": "index",
         "symbols": ["000001.SH", "399001.SZ", "399006.SZ", "000300.SH", "000905.SH", "000852.SH"],
     },
@@ -223,7 +223,7 @@ def bars(
     limit: int = 60,
     period: str = "day",
 ) -> list[dict[str, object]]:
-    safe_limit = min(max(limit, 1), 5000)
+    safe_limit = min(max(limit, 1), 20000)
     provider = _market_data_provider()
     normalized_period = period.lower()
     cache_key = _cache_key(symbol, normalized_period)

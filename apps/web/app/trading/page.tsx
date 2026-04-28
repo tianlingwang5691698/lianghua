@@ -273,7 +273,8 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
   const maWindows = normalizeMa(params?.ma);
   const maQuery = maWindows.join(",");
   const indicators = normalizeIndicators(params?.indicators);
-  const bars = await fetchJson<Bar[]>(`/data/bars?symbol=${activeSymbol}&period=${activePeriod}&limit=5000`, []);
+  const barLimit = historyLimit(activePeriod);
+  const bars = await fetchJson<Bar[]>(`/data/bars?symbol=${activeSymbol}&period=${activePeriod}&limit=${barLimit}`, []);
   const strategySignals = await fetchJson<StrategySignal[]>(
     `/signals/status?symbol=${activeSymbol}&period=${activePeriod}&limit=5000&strategy=moving_average_cross`,
     [],
@@ -480,6 +481,10 @@ function normalizePeriod(value: string | undefined): string {
   const period = value?.toLowerCase();
   if (period && ["1m", "5m", "15m", "30m", "60m", "day", "week", "month", "year"].includes(period)) return period;
   return "day";
+}
+
+function historyLimit(period: string): number {
+  return ["day", "week", "month", "year"].includes(period) ? 20000 : 5000;
 }
 
 function periodLabel(value: string): string {

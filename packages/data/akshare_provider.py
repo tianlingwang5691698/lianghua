@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date
 from importlib import import_module
 from typing import Any
 
@@ -23,7 +23,9 @@ class AkShareProvider(MarketDataProvider):
 
         akshare = self._load_akshare()
         end_date = end or date.today()
-        start_date = start or end_date - timedelta(days=365)
+        start_date = start or date(1990, 1, 1)
+        if self._is_index_symbol(symbol):
+            return self._get_index_bars(akshare, symbol, start_date, end_date)
         frame = akshare.stock_zh_a_hist(
             symbol=self._normalize_symbol(symbol),
             period="daily",
@@ -44,6 +46,26 @@ class AkShareProvider(MarketDataProvider):
             )
             for _, row in frame.iterrows()
         ]
+
+    def _get_index_bars(self, akshare: Any, symbol: str, start: date, end: date) -> list[Bar]:
+        frame = akshare.stock_zh_index_daily_em(symbol=self._index_symbol(symbol))
+        rows = []
+        for _, row in frame.iterrows():
+            trade_date = self._parse_date(row.get("date", row.get("日期")))
+            if trade_date < start or trade_date > end:
+                continue
+            rows.append(
+                Bar(
+                    symbol=self._format_symbol(symbol),
+                    trade_date=trade_date,
+                    open=float(row.get("open", row.get("开盘"))),
+                    high=float(row.get("high", row.get("最高"))),
+                    low=float(row.get("low", row.get("最低"))),
+                    close=float(row.get("close", row.get("收盘"))),
+                    volume=int(float(row.get("volume", row.get("成交量", 0)))),
+                )
+            )
+        return rows
 
     def get_minute_bars(self, symbol: str, period: str, limit: int = 120) -> list[dict[str, object]]:
         if not self.config.enabled:
@@ -87,6 +109,16 @@ class AkShareProvider(MarketDataProvider):
         if symbol.startswith(("6", "9")):
             return f"{symbol}.SH"
         return f"{symbol}.SZ"
+
+    @staticmethod
+    def _is_index_symbol(symbol: str) -> bool:
+        return symbol.upper() in {"000001.SH", "399001.SZ", "399006.SZ", "000300.SH", "000905.SH", "000852.SH"}
+
+    @staticmethod
+    def _index_symbol(symbol: str) -> str:
+        code, market = symbol.upper().split(".", maxsplit=1)
+        prefix = "sh" if market == "SH" else "sz"
+        return f"{prefix}{code}"
 
     @staticmethod
     def _format_date(value: date | None) -> str:
