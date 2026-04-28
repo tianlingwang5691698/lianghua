@@ -183,3 +183,5 @@
 - Added full-history cache refresh visibility by exposing cache row count, first/latest dates, latest close, and returning warm-cache start/end metadata with a 20000-row default limit.
 
 - Added operator-grade trading page keyboard interactions for K-line periods, market monitor views, and execution rail tabs with URL-synced state and a compact hotkey bar.
+
+- Upgraded the execution rail ticket UI to an operator-style paper ticket with buy/sell/cancel zones, price ladders, quantity shortcuts, and risk limit context while keeping manual order execution disabled.

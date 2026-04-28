@@ -103,14 +103,45 @@ function OrderBook({ rows }: { rows: readonly (readonly [string, number, number]
 }
 
 function OrderTicket(props: ExecutionRailTabsProps) {
+  const quantity = typeof props.orderQuantity === "number" ? props.orderQuantity : 100;
+  const priceRows = [
+    ["涨停", props.referencePrice * 1.1],
+    ["卖一", props.referencePrice + 0.01],
+    ["最新", props.referencePrice],
+    ["买一", props.referencePrice - 0.01],
+    ["跌停", props.referencePrice * 0.9],
+  ] as const;
+  const quantityRows = [100, 200, 500, 1000];
+
   return (
     <>
-      <div className="ticketTabs"><span className="active">买入</span><span>卖出</span><span>撤单</span></div>
-      <label>证券代码<input value={props.activeSymbol} readOnly /></label>
-      <label>委托价格<input value={money(props.referencePrice)} readOnly /></label>
-      <label>委托数量<input value={props.orderQuantity} readOnly /></label>
-      <label>执行通道<input value="Paper Broker" readOnly /></label>
-      <p>策略只产生信号，订单必须经过风控后进入 Paper Broker。</p>
+      <div className="ticketTabs">
+        <span className="active buyTab">买入</span>
+        <span className="sellTab">卖出</span>
+        <span>撤单</span>
+      </div>
+      <div className="operatorTicket">
+        <div className="ticketRow"><span>代码</span><strong>{props.activeSymbol}</strong></div>
+        <div className="ticketRow"><span>通道</span><strong>Paper Broker</strong></div>
+        <div className="ticketRow"><span>价格</span><strong>{money(props.referencePrice)}</strong></div>
+        <div className="ticketRow"><span>数量</span><strong>{props.orderQuantity}</strong></div>
+      </div>
+      <div className="quickGrid priceGrid">
+        {priceRows.map(([label, price]) => (
+          <span key={label}><em>{label}</em><strong>{money(price)}</strong></span>
+        ))}
+      </div>
+      <div className="quickGrid qtyGrid">
+        {quantityRows.map((row) => <span key={row}>{row}</span>)}
+        <span>{Math.min(props.risk.max_order_quantity, quantity * 2)}</span>
+        <span>全仓禁用</span>
+      </div>
+      <div className="ticketRiskLine">
+        <span>最大单笔 {props.risk.max_order_quantity}</span>
+        <span>单票上限 {(props.risk.max_single_position_ratio * 100).toFixed(0)}%</span>
+        <span>{props.risk.manual_stop ? "手动停止 ON" : "风控待检"}</span>
+      </div>
+      <p>手工下单未开放；当前按钮只执行“最新策略信号”，并经过风控后进入 Paper Broker。</p>
       <ExecuteSignalButton symbol={props.activeSymbol} period={props.activePeriod} />
       <div className="panelTitle subTitle"><h3>策略信号</h3><span>{props.strategySignals.length} SIGNALS</span></div>
       <div className="signalList">

@@ -1244,6 +1244,91 @@ th {
   font-weight: 700;
 }
 
+.ticketTabs .buyTab {
+  background: rgba(240, 90, 79, 0.18);
+  color: #ff9a8d;
+}
+
+.ticketTabs .buyTab.active {
+  background: #f05a4f;
+  color: #101713;
+}
+
+.ticketTabs .sellTab {
+  color: #8df0b2;
+}
+
+.operatorTicket {
+  border: 1px solid rgba(238, 244, 219, 0.1);
+  display: grid;
+  gap: 1px;
+}
+
+.ticketRow {
+  align-items: center;
+  background: rgba(238, 244, 219, 0.035);
+  display: grid;
+  grid-template-columns: 58px 1fr;
+  padding: 6px 7px;
+}
+
+.ticketRow span {
+  color: rgba(238, 244, 219, 0.46);
+}
+
+.ticketRow strong {
+  color: #eef4db;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.quickGrid {
+  display: grid;
+  gap: 4px;
+}
+
+.priceGrid {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.qtyGrid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.quickGrid span {
+  background: rgba(238, 244, 219, 0.04);
+  border: 1px solid rgba(238, 244, 219, 0.1);
+  color: rgba(238, 244, 219, 0.72);
+  padding: 5px 6px;
+  text-align: center;
+}
+
+.quickGrid em {
+  color: rgba(238, 244, 219, 0.42);
+  display: block;
+  font-style: normal;
+  margin-bottom: 2px;
+}
+
+.quickGrid strong {
+  color: #eef4db;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ticketRiskLine {
+  display: grid;
+  gap: 4px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.ticketRiskLine span {
+  background: rgba(217, 164, 65, 0.08);
+  border: 1px solid rgba(217, 164, 65, 0.16);
+  color: rgba(238, 244, 219, 0.62);
+  padding: 5px 6px;
+}
+
 .railTabs {
   background: rgba(238, 244, 219, 0.035);
   border: 1px solid rgba(238, 244, 219, 0.08);
