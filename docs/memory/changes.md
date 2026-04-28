@@ -171,3 +171,5 @@
 - Added a QMT Windows setup guide page with safe .env values, future simulation values, and guardrails linked from QMT preflight.
 
 - Added a QMT simulation roadmap page covering account query, position sync, order sync, simulated order flow, and fill sync without enabling QMT execution.
+
+- Added the read-only QMT account query contract at /qmt/account with disabled/not-connected snapshots and tests; no real QMT connection or order execution enabled.

@@ -16,3 +16,15 @@ def test_qmt_broker_has_query_placeholders() -> None:
 
     assert broker.get_cash() == 0.0
     assert broker.get_positions() == {}
+
+
+def test_qmt_account_query_is_disabled_snapshot() -> None:
+    broker = QmtBroker(QmtConfig(account_id="paper-qmt", enabled=False))
+
+    snapshot = broker.query_account()
+
+    assert snapshot.account_id == "paper-qmt"
+    assert snapshot.connected is False
+    assert snapshot.status == "disabled"
+    assert snapshot.cash == 0.0
+    assert snapshot.message == "qmt adapter disabled"

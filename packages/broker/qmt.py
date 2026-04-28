@@ -11,6 +11,18 @@ class QmtConfig:
     enabled: bool = False
 
 
+@dataclass(frozen=True)
+class QmtAccountSnapshot:
+    account_id: str
+    connected: bool
+    status: str
+    cash: float = 0.0
+    market_value: float = 0.0
+    total_assets: float = 0.0
+    frozen_cash: float = 0.0
+    message: str = ""
+
+
 class QmtBroker(Broker):
     def __init__(self, config: QmtConfig | None = None) -> None:
         self.config = config or QmtConfig()
@@ -25,3 +37,18 @@ class QmtBroker(Broker):
 
     def get_positions(self) -> dict[str, Position]:
         return {}
+
+    def query_account(self) -> QmtAccountSnapshot:
+        if not self.config.enabled:
+            return QmtAccountSnapshot(
+                account_id=self.config.account_id,
+                connected=False,
+                status="disabled",
+                message="qmt adapter disabled",
+            )
+        return QmtAccountSnapshot(
+            account_id=self.config.account_id,
+            connected=False,
+            status="not_connected",
+            message="qmt account query not implemented",
+        )

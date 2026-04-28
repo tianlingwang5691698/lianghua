@@ -24,3 +24,16 @@ def test_qmt_checklist_endpoint_marks_required_items() -> None:
     assert {row["key"] for row in rows} == {"windows", "client_path", "account", "xtquant", "simulation_guard"}
     simulation_guard = next(row for row in rows if row["key"] == "simulation_guard")
     assert simulation_guard["ready"] is True
+
+
+def test_qmt_account_endpoint_is_read_only_disabled_contract() -> None:
+    response = TestClient(app).get("/qmt/account")
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["connected"] is False
+    assert data["status"] == "disabled"
+    assert data["cash"] == 0.0
+    assert data["market_value"] == 0.0
+    assert data["total_assets"] == 0.0
+    assert data["message"] == "qmt adapter disabled"

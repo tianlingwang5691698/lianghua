@@ -2,6 +2,7 @@ from fastapi import APIRouter
 
 from app.core.config import settings
 from app.core.qmt_env_check import run_qmt_env_checks
+from packages.broker.qmt import QmtBroker, QmtConfig
 
 router = APIRouter(prefix="/qmt", tags=["qmt"])
 
@@ -61,3 +62,26 @@ def qmt_checklist() -> list[dict[str, object]]:
             "detail": "LIVE_ORDER_EXECUTION=disabled_by_project_rule",
         },
     ]
+
+
+@router.get("/account")
+def qmt_account() -> dict[str, object]:
+    broker = QmtBroker(
+        QmtConfig(
+            account_id=settings.qmt_account_id,
+            client_path=settings.qmt_client_path,
+            enabled=settings.qmt_enabled,
+        )
+    )
+    snapshot = broker.query_account()
+    return {
+        "account_id_set": bool(settings.qmt_account_id),
+        "client_path_set": bool(settings.qmt_client_path),
+        "connected": snapshot.connected,
+        "status": snapshot.status,
+        "cash": snapshot.cash,
+        "market_value": snapshot.market_value,
+        "total_assets": snapshot.total_assets,
+        "frozen_cash": snapshot.frozen_cash,
+        "message": snapshot.message,
+    }
