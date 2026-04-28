@@ -104,3 +104,4 @@
 - Marked paper positions with latest market close and exposed unrealized PnL on the dashboard.
 - Added latest price, market value, unrealized PnL, and PnL rate to paper positions and dashboard holdings.
 - Filtered zero-quantity records from current paper positions.
+- Added closed paper positions endpoint and dashboard closed-position history.

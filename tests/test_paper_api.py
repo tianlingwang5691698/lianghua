@@ -62,6 +62,9 @@ def test_paper_query_endpoints() -> None:
     session.add(PositionRecord(symbol="600519.SH", quantity=0, available_quantity=0, avg_cost=Decimal("1400")))
     session.commit()
     assert all(row["quantity"] != 0 for row in client.get("/paper/positions").json())
+    closed = client.get("/paper/closed-positions").json()
+    assert closed[0]["symbol"] == "600519.SH"
+    assert closed[0]["quantity"] == 0
     assert client.get("/paper/orders").json()[0]["status"] == "filled"
     assert client.get("/paper/fills").json()[0]["quantity"] == 100
     account = client.get("/paper/account").json()

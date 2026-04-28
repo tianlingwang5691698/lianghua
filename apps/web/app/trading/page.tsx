@@ -146,7 +146,7 @@ function normalizeSymbol(value: string | undefined): string | undefined {
 
 export default async function TradingPage({ searchParams }: TradingPageProps) {
   const params = await searchParams;
-  const [risk, account, positions, orders, fills, timeline, report, runs, symbols, dataStatus] = await Promise.all([
+  const [risk, account, positions, closedPositions, orders, fills, timeline, report, runs, symbols, dataStatus] = await Promise.all([
     fetchJson<RiskStatus>("/risk/status", {
       trading_mode: "paper",
       live_trading_enabled: false,
@@ -158,6 +158,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
     }),
     fetchJson<Account>("/paper/account", { cash: 100000, market_value: 0, total_assets: 100000, unrealized_pnl: 0 }),
     fetchJson<Position[]>("/paper/positions", []),
+    fetchJson<Position[]>("/paper/closed-positions", []),
     fetchJson<Order[]>("/paper/orders", []),
     fetchJson<Fill[]>("/paper/fills", []),
     fetchJson<TimelineEvent[]>("/paper/timeline?limit=18", []),
@@ -386,6 +387,21 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
                 <tr key={row.id}><td>{row.id}</td><td>{row.symbol}</td><td>{row.side}</td><td>{row.quantity}</td><td>{money(row.price)}</td></tr>
               ))}
               {fills.length === 0 && <tr><td colSpan={5}>暂无成交</td></tr>}
+            </tbody>
+          </table>
+        </section>
+      </section>
+
+      <section className="terminalSplit proBlotter">
+        <section className="terminalPanel timelinePanel">
+          <div className="panelTitle"><h2>清仓历史</h2><span>{closedPositions.length} CLOSED</span></div>
+          <table>
+            <thead><tr><th>代码</th><th>最终持仓</th><th>成本</th><th>最新</th><th>状态</th></tr></thead>
+            <tbody>
+              {closedPositions.map((row) => (
+                <tr key={row.symbol}><td>{row.symbol}</td><td>{row.quantity}</td><td>{money(row.avg_cost)}</td><td>{money(row.latest_price)}</td><td><span className="tableBadge">已清仓</span></td></tr>
+              ))}
+              {closedPositions.length === 0 && <tr><td colSpan={5}>暂无清仓记录</td></tr>}
             </tbody>
           </table>
         </section>

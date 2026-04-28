@@ -31,26 +31,31 @@ def account(db: Session = Depends(get_db)) -> dict[str, float]:
 @router.get("/positions")
 def positions(db: Session = Depends(get_db)) -> list[dict[str, object]]:
     rows = db.query(PositionRecord).filter(PositionRecord.quantity != 0).order_by(PositionRecord.symbol).all()
-    output: list[dict[str, object]] = []
-    for row in rows:
-        avg_cost = float(row.avg_cost)
-        latest_price = _latest_price(row.symbol, avg_cost)
-        market_value = latest_price * row.quantity
-        cost_value = avg_cost * row.quantity
-        unrealized_pnl = market_value - cost_value
-        output.append(
-            {
-                "symbol": row.symbol,
-                "quantity": row.quantity,
-                "available_quantity": row.available_quantity,
-                "avg_cost": avg_cost,
-                "latest_price": latest_price,
-                "market_value": market_value,
-                "unrealized_pnl": unrealized_pnl,
-                "pnl_rate": unrealized_pnl / cost_value if cost_value else 0.0,
-            }
-        )
-    return output
+    return [_position_payload(row) for row in rows]
+
+
+@router.get("/closed-positions")
+def closed_positions(db: Session = Depends(get_db)) -> list[dict[str, object]]:
+    rows = db.query(PositionRecord).filter(PositionRecord.quantity == 0).order_by(PositionRecord.symbol).all()
+    return [_position_payload(row) for row in rows]
+
+
+def _position_payload(row: PositionRecord) -> dict[str, object]:
+    avg_cost = float(row.avg_cost)
+    latest_price = _latest_price(row.symbol, avg_cost)
+    market_value = latest_price * row.quantity
+    cost_value = avg_cost * row.quantity
+    unrealized_pnl = market_value - cost_value
+    return {
+        "symbol": row.symbol,
+        "quantity": row.quantity,
+        "available_quantity": row.available_quantity,
+        "avg_cost": avg_cost,
+        "latest_price": latest_price,
+        "market_value": market_value,
+        "unrealized_pnl": unrealized_pnl,
+        "pnl_rate": unrealized_pnl / cost_value if cost_value else 0.0,
+    }
 
 
 @router.get("/orders")
