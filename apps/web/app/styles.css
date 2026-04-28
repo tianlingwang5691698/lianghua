@@ -800,6 +800,29 @@ th {
   white-space: nowrap;
 }
 
+.dataGapDetails {
+  background: rgba(238, 244, 219, 0.025);
+  border: 1px solid rgba(238, 244, 219, 0.08);
+  color: rgba(238, 244, 219, 0.6);
+  margin-bottom: 6px;
+  padding: 5px 7px;
+}
+
+.dataGapDetails summary {
+  color: #d9a441;
+  cursor: pointer;
+}
+
+.dataGapDetails div {
+  display: grid;
+  gap: 4px;
+  margin-top: 5px;
+}
+
+.dataGapDetails span {
+  color: rgba(238, 244, 219, 0.66);
+}
+
 .quoteBoard div {
   background: rgba(238, 244, 219, 0.06);
   border-radius: 14px;
@@ -1193,6 +1216,7 @@ th {
 .cachePanel,
 .cacheStats span,
 .dataCoverage,
+.dataGapDetails,
 .tvChartWrap,
 .emptyChart,
 .ticketTabs,

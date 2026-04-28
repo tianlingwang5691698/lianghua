@@ -406,6 +406,14 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
               <span>结束 {latestBar?.trade_date ?? "--"}</span>
               <span className={dataGap.hasGap ? "downText" : "upText"}>{dataGap.label}</span>
             </div>
+            <details className="dataGapDetails">
+              <summary>查看数据明细</summary>
+              <div>
+                {dataGap.gaps.length > 0 ? dataGap.gaps.slice(0, 8).map((gap) => (
+                  <span key={`${gap.from}-${gap.to}`}>{gap.from} → {gap.to} / {gap.days}天</span>
+                )) : <span>无异常区间</span>}
+              </div>
+            </details>
             {bars.length > 0 ? <TradingChart bars={bars} markers={signalMarkers} maWindows={maWindows} indicators={indicators} /> : <div className="emptyChart">暂无K线数据</div>}
           </div>
           <RunSampleButton />
@@ -447,23 +455,24 @@ function QuoteCell({ label, value, className }: { label: string; value: string; 
   );
 }
 
-function detectDataGap(bars: Bar[], period: string): { hasGap: boolean; label: string } {
-  if (bars.length < 2) return { hasGap: false, label: "缺口 --" };
-  if (["1m", "5m", "15m", "30m", "60m"].includes(period)) return { hasGap: false, label: "缺口 未检测" };
+function detectDataGap(bars: Bar[], period: string): { hasGap: boolean; label: string; gaps: { from: string; to: string; days: number }[] } {
+  if (bars.length < 2) return { hasGap: false, label: "缺口 --", gaps: [] };
+  if (["1m", "5m", "15m", "30m", "60m"].includes(period)) return { hasGap: false, label: "缺口 未检测", gaps: [] };
   const threshold = period === "day" ? 7 : period === "week" ? 14 : period === "month" ? 45 : 370;
   let maxGap = 0;
-  let gapCount = 0;
+  const gaps: { from: string; to: string; days: number }[] = [];
   for (let index = 1; index < bars.length; index += 1) {
     const previous = Date.parse(bars[index - 1].trade_date);
     const current = Date.parse(bars[index].trade_date);
     if (!Number.isFinite(previous) || !Number.isFinite(current)) continue;
     const days = Math.round((current - previous) / 86400000);
-    if (days > threshold) gapCount += 1;
+    if (days > threshold) gaps.push({ from: bars[index - 1].trade_date, to: bars[index].trade_date, days });
     maxGap = Math.max(maxGap, days);
   }
   return {
-    hasGap: gapCount > 0,
-    label: gapCount > 0 ? `缺口 ${gapCount}处 最大${maxGap}天` : `缺口 0 最大${maxGap}天`,
+    hasGap: gaps.length > 0,
+    label: gaps.length > 0 ? `缺口 ${gaps.length}处 最大${maxGap}天` : `缺口 0 最大${maxGap}天`,
+    gaps,
   };
 }
 
