@@ -30,7 +30,7 @@ def account(db: Session = Depends(get_db)) -> dict[str, float]:
 
 @router.get("/positions")
 def positions(db: Session = Depends(get_db)) -> list[dict[str, object]]:
-    rows = db.query(PositionRecord).order_by(PositionRecord.symbol).all()
+    rows = db.query(PositionRecord).filter(PositionRecord.quantity != 0).order_by(PositionRecord.symbol).all()
     output: list[dict[str, object]] = []
     for row in rows:
         avg_cost = float(row.avg_cost)

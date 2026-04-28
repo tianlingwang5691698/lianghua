@@ -59,6 +59,9 @@ def test_paper_query_endpoints() -> None:
     assert position["market_value"] == 1300.0
     assert position["unrealized_pnl"] == 300.0
     assert position["pnl_rate"] == 0.3
+    session.add(PositionRecord(symbol="600519.SH", quantity=0, available_quantity=0, avg_cost=Decimal("1400")))
+    session.commit()
+    assert all(row["quantity"] != 0 for row in client.get("/paper/positions").json())
     assert client.get("/paper/orders").json()[0]["status"] == "filled"
     assert client.get("/paper/fills").json()[0]["quantity"] == 100
     account = client.get("/paper/account").json()
