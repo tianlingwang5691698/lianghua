@@ -24,11 +24,83 @@ DEFAULT_A_SHARE_SYMBOLS = [
 
 DEFAULT_A_SHARE_NAMES = {
     "000001.SZ": "平安银行",
+    "000001.SH": "上证指数",
+    "399001.SZ": "深证成指",
+    "399006.SZ": "创业板指",
+    "000300.SH": "沪深300",
+    "000905.SH": "中证500",
+    "000852.SH": "中证1000",
+    "002050.SZ": "三花智控",
+    "002179.SZ": "中航光电",
+    "002230.SZ": "科大讯飞",
+    "002594.SZ": "比亚迪",
+    "002747.SZ": "埃斯顿",
+    "002896.SZ": "中大力德",
+    "000625.SZ": "长安汽车",
+    "000768.SZ": "中航西飞",
+    "000977.SZ": "浪潮信息",
+    "300014.SZ": "亿纬锂能",
+    "300124.SZ": "汇川技术",
+    "300607.SZ": "拓斯达",
     "600519.SH": "贵州茅台",
+    "600699.SH": "均胜电子",
+    "600760.SH": "中航沈飞",
+    "600893.SH": "航发动力",
+    "601127.SH": "赛力斯",
     "300750.SZ": "宁德时代",
+    "601238.SH": "广汽集团",
     "601318.SH": "中国平安",
+    "601689.SH": "拓普集团",
+    "601857.SH": "中国石油",
+    "601888.SH": "中国中免",
+    "601398.SH": "工商银行",
+    "601899.SH": "紫金矿业",
     "000858.SZ": "五粮液",
+    "603019.SH": "中科曙光",
+    "603305.SH": "旭升集团",
+    "601138.SH": "工业富联",
+    "688017.SH": "绿的谐波",
+    "688256.SH": "寒武纪",
 }
+
+MARKET_MONITOR_GROUPS = [
+    {
+        "id": "indices",
+        "name": "沪深指数",
+        "mode": "index",
+        "symbols": ["000001.SH", "399001.SZ", "399006.SZ", "000300.SH", "000905.SH", "000852.SH"],
+    },
+    {
+        "id": "ai",
+        "name": "AI 算力/应用",
+        "mode": "sector",
+        "symbols": ["002230.SZ", "603019.SH", "000977.SZ", "688256.SH", "601138.SH"],
+    },
+    {
+        "id": "robotics",
+        "name": "机器人",
+        "mode": "sector",
+        "symbols": ["300124.SZ", "002747.SZ", "688017.SH", "002896.SZ", "300607.SZ"],
+    },
+    {
+        "id": "defense",
+        "name": "军工",
+        "mode": "sector",
+        "symbols": ["600760.SH", "600893.SH", "000768.SZ", "002179.SZ"],
+    },
+    {
+        "id": "tesla_ev",
+        "name": "特斯拉/电动车链",
+        "mode": "sector",
+        "symbols": ["601689.SH", "002050.SZ", "603305.SH", "600699.SH"],
+    },
+    {
+        "id": "china_ev_leaders",
+        "name": "国内头部电动车",
+        "mode": "sector",
+        "symbols": ["002594.SZ", "300750.SZ", "601127.SH", "000625.SZ", "300014.SZ"],
+    },
+]
 
 
 @router.get("/status")
@@ -158,6 +230,22 @@ def symbols() -> list[dict[str, str]]:
         symbol = _read_csv_symbol(path) or _format_symbol(path.stem)
         rows.append({"symbol": symbol, "name": symbol_name(symbol), "source": "csv"})
     return rows
+
+
+@router.get("/market-monitor")
+def market_monitor() -> list[dict[str, object]]:
+    return [
+        {
+            "id": group["id"],
+            "name": group["name"],
+            "mode": group["mode"],
+            "symbols": [
+                {"symbol": symbol, "name": symbol_name(symbol), "source": settings.market_data_provider}
+                for symbol in group["symbols"]
+            ],
+        }
+        for group in MARKET_MONITOR_GROUPS
+    ]
 
 
 def symbol_name(symbol: str) -> str:

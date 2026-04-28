@@ -634,6 +634,35 @@ th {
   color: #d9a441;
 }
 
+.marketMonitorGroups {
+  display: grid;
+  gap: 8px;
+}
+
+.marketGroup {
+  border: 1px solid rgba(238, 244, 219, 0.08);
+  border-radius: 3px;
+  padding: 6px;
+}
+
+.marketGroupHeader {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 5px;
+}
+
+.marketGroupHeader strong {
+  color: #eef4db;
+  font-size: 11px;
+}
+
+.marketGroupHeader span {
+  color: #d9a441;
+  font-size: 9px;
+  letter-spacing: 0.16em;
+}
+
 .tickerTape strong {
   font-size: 30px;
   letter-spacing: -0.04em;

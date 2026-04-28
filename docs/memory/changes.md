@@ -127,3 +127,5 @@
 - Added read-only QMT integration checklist API and dashboard panel for simulation prerequisites.
 
 - Added Windows QMT setup documentation and safe .env guidance for future simulation.
+
+- Changed market monitor from a flat watchlist to index and theme-sector groups for AI, robotics, defense, Tesla EV chain, and China EV leaders.

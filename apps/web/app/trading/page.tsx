@@ -99,6 +99,13 @@ type DataSymbol = {
   source: string;
 };
 
+type MarketMonitorGroup = {
+  id: string;
+  name: string;
+  mode: string;
+  symbols: DataSymbol[];
+};
+
 type DataStatus = {
   provider: string;
   path: string;
@@ -193,7 +200,7 @@ function normalizeSymbol(value: string | undefined): string | undefined {
 
 export default async function TradingPage({ searchParams }: TradingPageProps) {
   const params = await searchParams;
-  const [risk, account, positions, closedPositions, orders, fills, timeline, report, runs, symbols, dataStatus, providers, qmt, qmtChecklist] = await Promise.all([
+  const [risk, account, positions, closedPositions, orders, fills, timeline, report, runs, symbols, marketMonitor, dataStatus, providers, qmt, qmtChecklist] = await Promise.all([
     fetchJson<RiskStatus>("/risk/status", {
       trading_mode: "paper",
       live_trading_enabled: false,
@@ -214,6 +221,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
     }),
     fetchJson<PaperRun[]>("/paper/runs", []),
     fetchJson<DataSymbol[]>("/data/symbols", []),
+    fetchJson<MarketMonitorGroup[]>("/data/market-monitor", []),
     fetchJson<DataStatus>("/data/status", {
       provider: "csv",
       path: "data/sample",
@@ -310,16 +318,23 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
         <aside className="terminalPanel marketRail">
           <div className="panelTitle">
             <h2>市场监控</h2>
-            <span>{dataStatus.ready_for_real_market ? "REAL MARKET" : "LOCAL DATA"}</span>
+            <span>指数 / 板块 / 个股</span>
           </div>
           <SymbolSearchForm symbol={activeSymbol} />
-          <div className="watchlist">
-            {symbols.map((row) => (
-              <a key={row.symbol} className={row.symbol === activeSymbol ? "active" : ""} href={`/trading?symbol=${encodeURIComponent(row.symbol)}`}>
-                <strong>{row.symbol}</strong><em>{row.name}</em><small>{row.source}</small>
-              </a>
+          <div className="marketMonitorGroups">
+            {marketMonitor.map((group) => (
+              <div key={group.id} className="marketGroup">
+                <div className="marketGroupHeader"><strong>{group.name}</strong><span>{group.mode === "index" ? "INDEX" : "SECTOR"}</span></div>
+                <div className="watchlist">
+                  {group.symbols.map((row) => (
+                    <a key={row.symbol} className={row.symbol === activeSymbol ? "active" : ""} href={`/trading?symbol=${encodeURIComponent(row.symbol)}`}>
+                      <strong>{row.symbol}</strong><em>{row.name}</em><small>{row.source}</small>
+                    </a>
+                  ))}
+                </div>
+              </div>
             ))}
-            {symbols.length === 0 && <span>暂无本地自选股</span>}
+            {marketMonitor.length === 0 && <span>暂无市场监控分组</span>}
           </div>
           <div className="marketStats">
             <div><span>开盘</span><strong>{money(dayOpen)}</strong></div>

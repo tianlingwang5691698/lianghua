@@ -76,6 +76,18 @@ def test_data_symbols_endpoint_returns_akshare_watchlist(monkeypatch) -> None:
     assert {"symbol": "600519.SH", "name": "贵州茅台", "source": "akshare"} in response.json()
 
 
+def test_market_monitor_endpoint_returns_indices_and_theme_groups() -> None:
+    response = TestClient(app).get("/data/market-monitor")
+
+    assert response.status_code == 200
+    rows = response.json()
+    assert rows[0]["id"] == "indices"
+    assert rows[0]["name"] == "沪深指数"
+    assert any(row["id"] == "ai" for row in rows)
+    ev_group = next(row for row in rows if row["id"] == "china_ev_leaders")
+    assert {"symbol": "002594.SZ", "name": "比亚迪", "source": "csv"} in ev_group["symbols"]
+
+
 def test_data_bars_endpoint_reads_cache_on_provider_failure(monkeypatch, tmp_path) -> None:
     cache_dir = tmp_path / "market"
     cache_dir.mkdir()
