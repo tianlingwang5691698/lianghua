@@ -30,14 +30,22 @@ type SignalMarker = {
 type TradingChartProps = {
   bars: Bar[];
   markers: SignalMarker[];
+  maWindows: number[];
 };
 
-export function TradingChart({ bars, markers }: TradingChartProps) {
+const maColors = ["#d9a441", "#5aa9ff", "#d975ff", "#8df0b2", "#ff9a8d"];
+
+export function TradingChart({ bars, markers, maWindows }: TradingChartProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const chartData = useMemo(() => bars.map(toChartBar), [bars]);
-  const ma5 = useMemo(() => movingAverage(chartData, 5), [chartData]);
-  const ma10 = useMemo(() => movingAverage(chartData, 10), [chartData]);
-  const ma20 = useMemo(() => movingAverage(chartData, 20), [chartData]);
+  const maLines = useMemo(
+    () => maWindows.map((windowSize, index) => ({
+      color: maColors[index % maColors.length],
+      data: movingAverage(chartData, windowSize),
+      windowSize,
+    })),
+    [chartData, maWindows],
+  );
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -66,9 +74,9 @@ export function TradingChart({ bars, markers }: TradingChartProps) {
     });
     candleSeries.setData(chartData);
 
-    chart.addSeries(LineSeries, { color: "#d9a441", lineWidth: 1, priceLineVisible: false }).setData(ma5);
-    chart.addSeries(LineSeries, { color: "#5aa9ff", lineWidth: 1, priceLineVisible: false }).setData(ma10);
-    chart.addSeries(LineSeries, { color: "#d975ff", lineWidth: 1, priceLineVisible: false }).setData(ma20);
+    for (const line of maLines) {
+      chart.addSeries(LineSeries, { color: line.color, lineWidth: 1, priceLineVisible: false }).setData(line.data);
+    }
 
     const volumeSeries = chart.addSeries(
       HistogramSeries,
@@ -99,15 +107,13 @@ export function TradingChart({ bars, markers }: TradingChartProps) {
 
     chart.timeScale().fitContent();
     return () => chart.remove();
-  }, [chartData, ma5, ma10, ma20, markers]);
+  }, [chartData, maLines, markers]);
 
   return (
     <div className="tvChartWrap">
       <div ref={containerRef} className="tvChart" />
       <div className="chartLegend">
-        <span className="ma5">MA5</span>
-        <span className="ma10">MA10</span>
-        <span className="ma20">MA20</span>
+        {maLines.map((line) => <span key={line.windowSize} style={{ color: line.color }}>MA{line.windowSize}</span>)}
         <span>成交量</span>
       </div>
     </div>

@@ -108,3 +108,4 @@
 - Expanded dashboard order blotter with price, source, status, and rejection reason fields.
 - Expanded dashboard fill blotter with order id, amount, and fill timestamp.
 - Restyled the trading dashboard into a denser operator-terminal layout with compact typography and controls.
+- Added A-share names, live-style K-line periods, and configurable moving average windows to the trading dashboard.

@@ -946,9 +946,44 @@ th {
 
 .symbolSearch input,
 .symbolSearch button,
+.maSettings input,
+.maSettings button,
 .orderTicket input {
   margin-top: 3px;
   padding: 6px 7px;
+}
+
+.maSettings {
+  align-items: end;
+  display: grid;
+  gap: 6px;
+  grid-template-columns: 1fr auto;
+  margin-bottom: 8px;
+}
+
+.maSettings label {
+  color: rgba(238, 244, 219, 0.58);
+  font-size: 10px;
+}
+
+.maSettings input {
+  background: #07100d;
+  border: 1px solid rgba(238, 244, 219, 0.18);
+  border-radius: 3px;
+  color: #d7e2d1;
+  display: block;
+  font: inherit;
+  width: 100%;
+}
+
+.maSettings button {
+  background: rgba(217, 164, 65, 0.92);
+  border: 0;
+  border-radius: 3px;
+  color: #101713;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
 }
 
 .executionRail label {
@@ -978,6 +1013,17 @@ th {
 .watchlist span,
 .periodTabs a {
   padding: 4px 7px;
+}
+
+.watchlist a {
+  display: grid;
+  grid-template-columns: 74px 1fr auto;
+  width: 100%;
+}
+
+.watchlist a em {
+  color: #d7e2d1;
+  font-style: normal;
 }
 
 .orderBook {

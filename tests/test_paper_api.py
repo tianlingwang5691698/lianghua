@@ -55,6 +55,7 @@ def test_paper_query_endpoints() -> None:
 
     position = client.get("/paper/positions").json()[0]
     assert position["symbol"] == "000001.SZ"
+    assert position["name"] == "平安银行"
     assert position["latest_price"] == 13.0
     assert position["market_value"] == 1300.0
     assert position["unrealized_pnl"] == 300.0

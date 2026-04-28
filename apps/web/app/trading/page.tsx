@@ -23,6 +23,7 @@ type Account = {
 
 type Position = {
   symbol: string;
+  name: string;
   quantity: number;
   available_quantity: number;
   avg_cost: number;
@@ -94,6 +95,7 @@ type Bar = {
 
 type DataSymbol = {
   symbol: string;
+  name: string;
   source: string;
 };
 
@@ -120,7 +122,7 @@ type StrategySignal = {
 const apiBase = process.env.API_BASE_URL ?? process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:18082";
 
 type TradingPageProps = {
-  searchParams?: Promise<{ symbol?: string; period?: string }>;
+  searchParams?: Promise<{ symbol?: string; period?: string; ma?: string }>;
 };
 
 async function fetchJson<T>(path: string, fallback: T): Promise<T> {
@@ -183,7 +185,10 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
   ]);
   const latestRun = runs[0];
   const activeSymbol = normalizeSymbol(params?.symbol ?? latestRun?.symbol ?? positions[0]?.symbol) ?? "000001.SZ";
+  const activeName = symbolName(activeSymbol, symbols, positions);
   const activePeriod = normalizePeriod(params?.period);
+  const maWindows = normalizeMa(params?.ma);
+  const maQuery = maWindows.join(",");
   const bars = await fetchJson<Bar[]>(`/data/bars?symbol=${activeSymbol}&period=${activePeriod}&limit=160`, []);
   const strategySignals = await fetchJson<StrategySignal[]>(
     `/signals/status?symbol=${activeSymbol}&period=${activePeriod}&limit=160&strategy=moving_average_cross`,
@@ -253,7 +258,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
           <div className="watchlist">
             {symbols.map((row) => (
               <a key={row.symbol} className={row.symbol === activeSymbol ? "active" : ""} href={`/trading?symbol=${encodeURIComponent(row.symbol)}`}>
-                {row.symbol}<small>{row.source}</small>
+                <strong>{row.symbol}</strong><em>{row.name}</em><small>{row.source}</small>
               </a>
             ))}
             {symbols.length === 0 && <span>暂无本地自选股</span>}
@@ -269,28 +274,35 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
         <section className="terminalPanel chartDeck">
           <div className="panelTitle">
             <h2>K线 / 策略监控</h2>
-            <span>{activeSymbol}</span>
+            <span>{activeSymbol} {activeName}</span>
           </div>
           <div className="periodTabs">
-            {["30m", "60m", "day", "week", "month", "year"].map((period) => (
+            {["1m", "5m", "15m", "30m", "60m", "day", "week", "month", "year"].map((period) => (
               <a
                 key={period}
                 className={period === activePeriod ? "active" : ""}
-                href={`/trading?symbol=${encodeURIComponent(activeSymbol)}&period=${period}`}
+                href={`/trading?symbol=${encodeURIComponent(activeSymbol)}&period=${period}&ma=${encodeURIComponent(maQuery)}`}
               >
                 {periodLabel(period)}
               </a>
             ))}
           </div>
+          <form className="maSettings" action="/trading">
+            <input type="hidden" name="symbol" value={activeSymbol} />
+            <input type="hidden" name="period" value={activePeriod} />
+            <label>均线<input name="ma" defaultValue={maQuery} /></label>
+            <button type="submit">应用</button>
+          </form>
           <div className="tickerTape">
             <strong>{activeSymbol}</strong>
+            <span>{activeName}</span>
             <span className={quoteChange >= 0 ? "upText" : "downText"}>{signedPercent(quoteChange)}</span>
             <span>最新 {money(referencePrice)}</span>
           </div>
           <div className="quoteBoard">
             <div>
               <span>标的</span>
-              <strong>{activeSymbol}</strong>
+              <strong>{activeSymbol} {activeName}</strong>
             </div>
             <div>
               <span>策略</span>
@@ -305,7 +317,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
           </div>
           <div className="miniKline">
             <div className="panelTitle"><h3>{periodLabel(activePeriod)} K线</h3><span>{bars.length} BARS</span></div>
-            {bars.length > 0 ? <TradingChart bars={bars} markers={signalMarkers} /> : <div className="emptyChart">暂无K线数据</div>}
+            {bars.length > 0 ? <TradingChart bars={bars} markers={signalMarkers} maWindows={maWindows} /> : <div className="emptyChart">暂无K线数据</div>}
           </div>
           <RunSampleButton />
         </section>
@@ -357,16 +369,16 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
         <section className="terminalPanel">
           <div className="panelTitle"><h2>持仓</h2><span>{positions.length} POS</span></div>
           <table>
-            <thead><tr><th>代码</th><th>持仓</th><th>可用</th><th>成本</th><th>最新</th><th>市值</th><th>浮盈亏</th><th>盈亏率</th></tr></thead>
+            <thead><tr><th>代码</th><th>名称</th><th>持仓</th><th>可用</th><th>成本</th><th>最新</th><th>市值</th><th>浮盈亏</th><th>盈亏率</th></tr></thead>
             <tbody>
               {positions.map((row) => (
                 <tr key={row.symbol}>
-                  <td>{row.symbol}</td><td>{row.quantity}</td><td>{row.available_quantity}</td><td>{money(row.avg_cost)}</td><td>{money(row.latest_price)}</td>
+                  <td>{row.symbol}</td><td>{row.name}</td><td>{row.quantity}</td><td>{row.available_quantity}</td><td>{money(row.avg_cost)}</td><td>{money(row.latest_price)}</td>
                   <td>{money(row.market_value)}</td><td className={row.unrealized_pnl >= 0 ? "upText" : "downText"}>{money(row.unrealized_pnl)}</td>
                   <td className={row.pnl_rate >= 0 ? "upText" : "downText"}>{signedPercent(row.pnl_rate)}</td>
                 </tr>
               ))}
-              {positions.length === 0 && <tr><td colSpan={8}>暂无持仓</td></tr>}
+              {positions.length === 0 && <tr><td colSpan={9}>暂无持仓</td></tr>}
             </tbody>
           </table>
         </section>
@@ -408,12 +420,12 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
         <section className="terminalPanel timelinePanel">
           <div className="panelTitle"><h2>清仓历史</h2><span>{closedPositions.length} CLOSED</span></div>
           <table>
-            <thead><tr><th>代码</th><th>最终持仓</th><th>成本</th><th>最新</th><th>状态</th></tr></thead>
+            <thead><tr><th>代码</th><th>名称</th><th>最终持仓</th><th>成本</th><th>最新</th><th>状态</th></tr></thead>
             <tbody>
               {closedPositions.map((row) => (
-                <tr key={row.symbol}><td>{row.symbol}</td><td>{row.quantity}</td><td>{money(row.avg_cost)}</td><td>{money(row.latest_price)}</td><td><span className="tableBadge">已清仓</span></td></tr>
+                <tr key={row.symbol}><td>{row.symbol}</td><td>{row.name}</td><td>{row.quantity}</td><td>{money(row.avg_cost)}</td><td>{money(row.latest_price)}</td><td><span className="tableBadge">已清仓</span></td></tr>
               ))}
-              {closedPositions.length === 0 && <tr><td colSpan={5}>暂无清仓记录</td></tr>}
+              {closedPositions.length === 0 && <tr><td colSpan={6}>暂无清仓记录</td></tr>}
             </tbody>
           </table>
         </section>
@@ -472,12 +484,15 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
 
 function normalizePeriod(value: string | undefined): string {
   const period = value?.toLowerCase();
-  if (period && ["30m", "60m", "day", "week", "month", "year"].includes(period)) return period;
+  if (period && ["1m", "5m", "15m", "30m", "60m", "day", "week", "month", "year"].includes(period)) return period;
   return "day";
 }
 
 function periodLabel(value: string): string {
   return {
+    "1m": "1分",
+    "5m": "5分",
+    "15m": "15分",
     "30m": "30分钟",
     "60m": "小时",
     day: "日K",
@@ -485,6 +500,20 @@ function periodLabel(value: string): string {
     month: "月K",
     year: "年K",
   }[value] ?? "日K";
+}
+
+function normalizeMa(value: string | undefined): number[] {
+  const windows = (value ?? "5,10,20")
+    .split(",")
+    .map((item) => Number.parseInt(item.trim(), 10))
+    .filter((item) => Number.isFinite(item) && item > 1 && item <= 250);
+  return [...new Set(windows)].slice(0, 5);
+}
+
+function symbolName(symbol: string, symbols: DataSymbol[], positions: Position[]): string {
+  return symbols.find((row) => row.symbol === symbol)?.name
+    ?? positions.find((row) => row.symbol === symbol)?.name
+    ?? symbol;
 }
 
 function signalStatusLabel(value: string | undefined): string {

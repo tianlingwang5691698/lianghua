@@ -46,7 +46,7 @@ def test_data_symbols_endpoint_reads_csv_symbols() -> None:
     response = TestClient(app).get("/data/symbols")
 
     assert response.status_code == 200
-    assert {"symbol": "000001.SZ", "source": "csv"} in response.json()
+    assert {"symbol": "000001.SZ", "name": "平安银行", "source": "csv"} in response.json()
 
 
 def test_data_symbols_endpoint_returns_akshare_watchlist(monkeypatch) -> None:
@@ -56,7 +56,7 @@ def test_data_symbols_endpoint_returns_akshare_watchlist(monkeypatch) -> None:
     response = TestClient(app).get("/data/symbols")
 
     assert response.status_code == 200
-    assert {"symbol": "600519.SH", "source": "akshare"} in response.json()
+    assert {"symbol": "600519.SH", "name": "贵州茅台", "source": "akshare"} in response.json()
 
 
 def test_data_bars_endpoint_reads_cache_on_provider_failure(monkeypatch, tmp_path) -> None:

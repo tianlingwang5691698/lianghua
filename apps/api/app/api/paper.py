@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from app.api.data import bars as market_bars
+from app.api.data import bars as market_bars, symbol_name
 from app.core.database import get_db
 from app.models import AuditLogRecord, FillRecord, OrderRecord, PaperRunResultRecord, PositionRecord
 from app.services.paper_signal_executor import execute_latest_signal
@@ -48,6 +48,7 @@ def _position_payload(row: PositionRecord) -> dict[str, object]:
     unrealized_pnl = market_value - cost_value
     return {
         "symbol": row.symbol,
+        "name": symbol_name(row.symbol),
         "quantity": row.quantity,
         "available_quantity": row.available_quantity,
         "avg_cost": avg_cost,

@@ -21,6 +21,14 @@ DEFAULT_A_SHARE_SYMBOLS = [
     "000858.SZ",
 ]
 
+DEFAULT_A_SHARE_NAMES = {
+    "000001.SZ": "平安银行",
+    "600519.SH": "贵州茅台",
+    "300750.SZ": "宁德时代",
+    "601318.SH": "中国平安",
+    "000858.SZ": "五粮液",
+}
+
 
 @router.get("/status")
 def data_status() -> dict[str, object]:
@@ -61,8 +69,9 @@ def bars(
 
 
 def _bars(symbol: str, start: date | None, end: date | None, safe_limit: int, period: str, provider) -> list[dict[str, object]]:
-    if isinstance(provider, AkShareProvider) and period in {"30m", "60m"}:
-        return provider.get_minute_bars(symbol=symbol, period="30" if period == "30m" else "60", limit=safe_limit)
+    minute_periods = {"1m": "1", "5m": "5", "15m": "15", "30m": "30", "60m": "60"}
+    if isinstance(provider, AkShareProvider) and period in minute_periods:
+        return provider.get_minute_bars(symbol=symbol, period=minute_periods[period], limit=safe_limit)
 
     rows = provider.get_bars(symbol=symbol, start=start, end=end)
     if period in {"week", "month", "year"}:
@@ -85,14 +94,18 @@ def _bars(symbol: str, start: date | None, end: date | None, safe_limit: int, pe
 @router.get("/symbols")
 def symbols() -> list[dict[str, str]]:
     if settings.market_data_provider == "akshare" and settings.akshare_enabled:
-        return [{"symbol": symbol, "source": "akshare"} for symbol in DEFAULT_A_SHARE_SYMBOLS]
+        return [{"symbol": symbol, "name": symbol_name(symbol), "source": "akshare"} for symbol in DEFAULT_A_SHARE_SYMBOLS]
     if settings.market_data_provider != "csv":
         return []
     rows: list[dict[str, str]] = []
     for path in sorted(Path(settings.market_data_path).glob("*.csv")):
         symbol = _read_csv_symbol(path) or _format_symbol(path.stem)
-        rows.append({"symbol": symbol, "source": "csv"})
+        rows.append({"symbol": symbol, "name": symbol_name(symbol), "source": "csv"})
     return rows
+
+
+def symbol_name(symbol: str) -> str:
+    return DEFAULT_A_SHARE_NAMES.get(_format_symbol(symbol), _format_symbol(symbol))
 
 
 def _market_data_provider():
