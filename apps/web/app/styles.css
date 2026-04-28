@@ -797,6 +797,273 @@ th {
   color: rgba(238, 244, 219, 0.64);
 }
 
+/* Dense operator terminal overrides. Keep this block late so it wins over the earlier presentation-style shell. */
+.terminalShell {
+  background:
+    linear-gradient(90deg, rgba(70, 92, 78, 0.12) 1px, transparent 1px),
+    linear-gradient(rgba(70, 92, 78, 0.1) 1px, transparent 1px),
+    #07100d;
+  background-size: 18px 18px;
+  color: #d7e2d1;
+  font-family: "SF Mono", "Cascadia Mono", "Menlo", "Consolas", "Noto Sans Mono CJK SC", monospace;
+  font-size: 12px;
+  line-height: 1.25;
+  padding: 10px 12px 28px;
+}
+
+.terminalShell h1 {
+  font-family: inherit;
+  font-size: 22px;
+  letter-spacing: 0;
+  margin: 2px 0 0;
+}
+
+.terminalShell h2,
+.terminalShell h3 {
+  font-family: inherit;
+  letter-spacing: 0;
+}
+
+.terminalTopbar,
+.accountStrip,
+.deskGrid,
+.terminalSplit,
+.proDeskGrid,
+.quoteBoard,
+.marketStats,
+.signalList,
+.timelineList {
+  gap: 8px;
+}
+
+.terminalTopbar,
+.accountStrip,
+.panelTitle,
+.tickerTape,
+.symbolSearch,
+.watchlist,
+.periodTabs {
+  margin-bottom: 8px;
+}
+
+.terminalPanel,
+.accountStrip article,
+.marketStats div,
+.quoteBoard div,
+.tickerTape,
+.symbolSearch input,
+.symbolSearch button,
+.watchlist a,
+.watchlist span,
+.orderBook,
+.periodTabs a,
+.tvChartWrap,
+.emptyChart,
+.ticketTabs,
+.ticketTabs span,
+.orderTicket input,
+.signalList div,
+.timelineItem,
+.primaryButton,
+.statusPill,
+.tableBadge,
+.signalBadge {
+  border-radius: 3px;
+}
+
+.terminalPanel {
+  box-shadow: none;
+  margin-top: 8px;
+  padding: 9px;
+}
+
+.accountStrip article {
+  box-shadow: none;
+  padding: 7px 9px;
+}
+
+.accountStrip strong {
+  font-size: 15px;
+  margin-top: 3px;
+}
+
+.terminalEyebrow,
+.panelTitle span,
+.accountStrip span,
+.quoteBoard span,
+.marketStats span,
+.terminalShell label,
+.terminalShell p {
+  font-size: 10px;
+}
+
+.statusPill,
+.tableBadge,
+.signalBadge {
+  font-size: 10px;
+  line-height: 1;
+  padding: 4px 6px;
+}
+
+.panelTitle h2 {
+  font-size: 13px;
+}
+
+.panelTitle h3 {
+  font-size: 12px;
+}
+
+.proDeskGrid {
+  grid-template-columns: 230px minmax(560px, 1fr) 300px;
+}
+
+.chartDeck {
+  min-height: 420px;
+}
+
+.tickerTape {
+  padding: 7px 9px;
+}
+
+.tickerTape strong {
+  font-size: 17px;
+  letter-spacing: 0;
+}
+
+.quoteBoard div,
+.marketStats div {
+  padding: 6px 7px;
+}
+
+.quoteBoard strong {
+  font-size: 14px;
+  margin-top: 3px;
+}
+
+.symbolSearch {
+  gap: 6px;
+}
+
+.symbolSearch input,
+.symbolSearch button,
+.orderTicket input {
+  margin-top: 3px;
+  padding: 6px 7px;
+}
+
+.executionRail label {
+  color: rgba(238, 244, 219, 0.58);
+  display: block;
+  font-size: 10px;
+  margin-top: 5px;
+}
+
+.executionRail input {
+  background: #07100d;
+  border: 1px solid rgba(238, 244, 219, 0.18);
+  border-radius: 3px;
+  color: #d7e2d1;
+  display: block;
+  font: inherit;
+  margin-top: 3px;
+  padding: 5px 6px;
+  width: 100%;
+}
+
+.watchlist {
+  gap: 5px;
+}
+
+.watchlist a,
+.watchlist span,
+.periodTabs a {
+  padding: 4px 7px;
+}
+
+.orderBook {
+  margin-top: 7px;
+}
+
+.orderBook div {
+  grid-template-columns: 42px 1fr 54px;
+  padding: 4px 6px;
+}
+
+.ticketTabs {
+  gap: 3px;
+  padding: 3px;
+}
+
+.ticketTabs span {
+  padding: 5px 6px;
+}
+
+.subTitle,
+.miniKline {
+  margin-top: 8px;
+}
+
+.tvChart,
+.emptyChart {
+  height: 360px;
+}
+
+.chartLegend {
+  gap: 10px;
+  padding: 5px 7px;
+}
+
+.riskMeter {
+  height: 6px;
+  margin-bottom: 8px;
+}
+
+.riskItems {
+  gap: 6px;
+}
+
+.riskItems span {
+  border-radius: 3px;
+  font-size: 10px;
+  padding: 5px 7px;
+}
+
+.signalList div {
+  padding: 6px 7px;
+}
+
+.signalList strong {
+  font-size: 11px;
+}
+
+.timelineItem {
+  grid-template-columns: 46px minmax(110px, 1fr) minmax(180px, 1.5fr) 132px;
+  padding: 6px 7px;
+}
+
+.timelineItem span {
+  border-radius: 3px;
+  font-size: 10px;
+  padding: 4px 5px;
+}
+
+.timelineItem strong,
+.timelineItem em,
+.timelineItem small {
+  font-size: 11px;
+}
+
+.terminalPanel table th,
+.terminalPanel table td {
+  font-size: 11px;
+  padding: 5px 6px;
+  white-space: nowrap;
+}
+
+.terminalShell .primaryButton {
+  padding: 7px 10px;
+}
+
 @media (max-width: 900px) {
   .tradingHero { align-items: flex-start; flex-direction: column; }
   .tradingGrid { grid-template-columns: 1fr; }

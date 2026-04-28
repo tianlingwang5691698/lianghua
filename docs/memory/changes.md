@@ -107,3 +107,4 @@
 - Added closed paper positions endpoint and dashboard closed-position history.
 - Expanded dashboard order blotter with price, source, status, and rejection reason fields.
 - Expanded dashboard fill blotter with order id, amount, and fill timestamp.
+- Restyled the trading dashboard into a denser operator-terminal layout with compact typography and controls.
