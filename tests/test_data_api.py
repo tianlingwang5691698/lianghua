@@ -1,7 +1,7 @@
 from fastapi.testclient import TestClient
 
-from apps.api.app.api import data
-from apps.api.app.main import app
+from app.api import data
+from app.main import app
 
 
 def test_data_status_endpoint() -> None:
@@ -141,6 +141,19 @@ def test_cache_warm_accepts_csv_provider(monkeypatch, tmp_path) -> None:
     assert response.json()["result"]["start"] == "2026-01-01"
     assert response.json()["result"]["end"] == "2026-01-05"
     assert (tmp_path / "000001_SZ_day.json").exists()
+
+
+def test_cache_warm_reports_provider_failure(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr(data.settings, "market_data_cache_path", str(tmp_path))
+    monkeypatch.setattr(data, "_provider_by_name", lambda *args, **kwargs: BrokenProvider())
+
+    response = TestClient(app).post("/data/cache/warm", json={"symbol": "000001.SZ", "provider": "csv"})
+
+    assert response.status_code == 502
+    detail = response.json()["detail"]
+    assert detail["status"] == "failed"
+    assert detail["provider"] == "csv"
+    assert detail["error_type"] == "RuntimeError"
 
 
 def test_data_bars_endpoint_reads_cache_on_provider_failure(monkeypatch, tmp_path) -> None:

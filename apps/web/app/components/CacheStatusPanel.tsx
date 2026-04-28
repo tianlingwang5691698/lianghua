@@ -25,14 +25,25 @@ type CacheStatusPanelProps = {
   status: CacheStatus;
 };
 
+type WarmResult = {
+  status: "ok" | "failed";
+  provider: string;
+  rows?: number;
+  start?: string | null;
+  end?: string | null;
+  path?: string;
+  errorType?: string;
+  message?: string;
+};
+
 export function CacheStatusPanel({ activeSymbol, provider, status }: CacheStatusPanelProps) {
   const [pending, setPending] = useState(false);
-  const [message, setMessage] = useState("");
+  const [result, setResult] = useState<WarmResult | null>(null);
   const active = status.symbols.find((row) => row.symbol === activeSymbol);
 
   async function warmCache() {
     setPending(true);
-    setMessage("");
+    setResult(null);
     try {
       const response = await fetch("/api/data/cache/warm", {
         method: "POST",
@@ -40,11 +51,24 @@ export function CacheStatusPanel({ activeSymbol, provider, status }: CacheStatus
         body: JSON.stringify({ symbol: activeSymbol, provider, allow_network: provider !== "csv", limit: 20000 }),
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data?.detail ?? "warm failed");
-      setMessage(`已缓存 ${data.result.rows} 根：${data.result.start ?? "--"} 至 ${data.result.end ?? "--"}`);
-      window.location.reload();
-    } catch {
-      setMessage("刷新失败：检查行情源或网络");
+      if (!response.ok) {
+        const detail = typeof data?.detail === "object" ? data.detail : { message: data?.detail ?? "warm failed" };
+        setResult({
+          status: "failed",
+          provider: detail.provider ?? provider,
+          errorType: detail.error_type ?? "Error",
+          message: detail.message ?? "刷新失败：检查行情源或网络",
+        });
+        return;
+      }
+      setResult({
+        status: "ok",
+        provider: data.provider,
+        rows: data.result.rows,
+        start: data.result.start,
+        end: data.result.end,
+        path: data.result.path,
+      });
     } finally {
       setPending(false);
     }
@@ -66,7 +90,23 @@ export function CacheStatusPanel({ activeSymbol, provider, status }: CacheStatus
       <button type="button" className="primaryButton" disabled={pending} onClick={warmCache}>
         {pending ? "刷新中..." : "刷新当前标的全历史缓存"}
       </button>
-      {message && <small>{message}</small>}
+      {result && (
+        <div className={`cacheResult ${result.status}`}>
+          <strong>{result.status === "ok" ? "刷新成功" : "刷新失败"}</strong>
+          {result.status === "ok" ? (
+            <>
+              <span>{result.provider} / {result.rows ?? 0} 根</span>
+              <span>{result.start ?? "--"} → {result.end ?? "--"}</span>
+              <small>{result.path}</small>
+            </>
+          ) : (
+            <>
+              <span>{result.provider} / {result.errorType}</span>
+              <small>{result.message}</small>
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 }

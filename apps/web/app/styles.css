@@ -1017,6 +1017,36 @@ th {
   color: rgba(238, 244, 219, 0.58);
 }
 
+.cacheResult {
+  border: 1px solid rgba(238, 244, 219, 0.12);
+  display: grid;
+  gap: 3px;
+  padding: 6px 7px;
+}
+
+.cacheResult.ok {
+  background: rgba(141, 240, 178, 0.08);
+  border-color: rgba(141, 240, 178, 0.22);
+}
+
+.cacheResult.failed {
+  background: rgba(255, 154, 141, 0.08);
+  border-color: rgba(255, 154, 141, 0.24);
+}
+
+.cacheResult strong {
+  color: #8df0b2;
+}
+
+.cacheResult.failed strong {
+  color: #ff9a8d;
+}
+
+.cacheResult span,
+.cacheResult small {
+  color: rgba(238, 244, 219, 0.62);
+}
+
 .tickerTape strong {
   font-size: 30px;
   letter-spacing: -0.04em;

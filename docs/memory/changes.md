@@ -191,3 +191,5 @@
 - Upgraded the bottom blotter with a shared filter, sticky table headers, numeric alignment, row hover states, and clearer side/status badges across positions, orders, fills, bars, and strategy runs.
 
 - Added a read-only K-line data quality endpoint and chart warning banner for missing cache, short history, minute-window limits, AkShare readiness issues, and possible cache fallback.
+
+- Added structured full-history cache refresh result handling with backend 502 failure details and a frontend success/failure result panel showing rows, date range, path, provider, and error type.

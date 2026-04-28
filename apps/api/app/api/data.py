@@ -337,12 +337,24 @@ def warm_cache(request: WarmCacheRequest) -> dict[str, object]:
     if provider_name in {"akshare", "tushare"} and not request.allow_network:
         raise HTTPException(status_code=400, detail="allow_network required")
     provider = _provider_by_name(provider_name, force_enabled=True)
-    result = warm_symbol_cache(
-        provider,
-        _format_symbol(request.symbol.upper()),
-        settings.market_data_cache_path,
-        limit=min(max(request.limit, 1), 20000),
-    )
+    try:
+        result = warm_symbol_cache(
+            provider,
+            _format_symbol(request.symbol.upper()),
+            settings.market_data_cache_path,
+            limit=min(max(request.limit, 1), 20000),
+        )
+    except Exception as exc:
+        raise HTTPException(
+            status_code=502,
+            detail={
+                "status": "failed",
+                "provider": provider_name,
+                "symbol": _format_symbol(request.symbol.upper()),
+                "error_type": exc.__class__.__name__,
+                "message": str(exc)[:240],
+            },
+        ) from exc
     return {"status": "ok", "provider": provider_name, "result": result}
 
 
