@@ -1,0 +1,178 @@
+"use client";
+
+import { useState } from "react";
+
+import { ExecuteSignalButton } from "./ExecuteSignalButton";
+import { ManualStopButton } from "./ManualStopButton";
+
+type RiskStatus = {
+  live_trading_enabled: boolean;
+  manual_stop: boolean;
+  max_order_quantity: number;
+  max_single_position_ratio: number;
+  max_total_position_ratio: number;
+  daily_loss_limit: number;
+};
+
+type StrategySignal = {
+  time: string;
+  side: "buy" | "sell";
+  price: number;
+  execution_status?: "pending" | "executed" | "risk_rejected" | string;
+};
+
+type QmtStatus = {
+  market_data: {
+    enabled: boolean;
+    configured: boolean;
+    connected: boolean;
+    status: string;
+  };
+  environment: Record<string, string>;
+};
+
+type QmtChecklistItem = {
+  key: string;
+  label: string;
+  ready: boolean;
+  detail: string;
+};
+
+type ExecutionRailTabsProps = {
+  activeSymbol: string;
+  activePeriod: string;
+  referencePrice: number;
+  orderQuantity: number | string;
+  bidAskRows: readonly (readonly [string, number, number])[];
+  strategySignals: StrategySignal[];
+  risk: RiskStatus;
+  qmt: QmtStatus;
+  qmtChecklist: QmtChecklistItem[];
+};
+
+const tabs = ["盘口", "下单", "风控", "QMT"] as const;
+
+export function ExecutionRailTabs(props: ExecutionRailTabsProps) {
+  const [activeTab, setActiveTab] = useState<(typeof tabs)[number]>("盘口");
+
+  return (
+    <aside className="terminalPanel executionRail">
+      <div className="panelTitle"><h2>交易执行</h2><span>SIM ONLY</span></div>
+      <div className="railTabs">
+        {tabs.map((tab) => (
+          <button key={tab} type="button" className={tab === activeTab ? "active" : ""} onClick={() => setActiveTab(tab)}>{tab}</button>
+        ))}
+      </div>
+      {activeTab === "盘口" && <OrderBook rows={props.bidAskRows} />}
+      {activeTab === "下单" && <OrderTicket {...props} />}
+      {activeTab === "风控" && <RiskPanel risk={props.risk} />}
+      {activeTab === "QMT" && <QmtPanel qmt={props.qmt} qmtChecklist={props.qmtChecklist} />}
+    </aside>
+  );
+}
+
+function OrderBook({ rows }: { rows: readonly (readonly [string, number, number])[] }) {
+  return (
+    <>
+      <div className="panelTitle subTitle"><h3>五档盘口</h3><span>DERIVED</span></div>
+      <div className="orderBook">
+        {rows.map(([level, price, quantity]) => (
+          <div key={level} className={level.startsWith("买") ? "bidRow" : "askRow"}>
+            <span>{level}</span>
+            <strong>{money(price)}</strong>
+            <em>{quantity}</em>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function OrderTicket(props: ExecutionRailTabsProps) {
+  return (
+    <>
+      <div className="ticketTabs"><span className="active">买入</span><span>卖出</span><span>撤单</span></div>
+      <label>证券代码<input value={props.activeSymbol} readOnly /></label>
+      <label>委托价格<input value={money(props.referencePrice)} readOnly /></label>
+      <label>委托数量<input value={props.orderQuantity} readOnly /></label>
+      <label>执行通道<input value="Paper Broker" readOnly /></label>
+      <p>策略只产生信号，订单必须经过风控后进入 Paper Broker。</p>
+      <ExecuteSignalButton symbol={props.activeSymbol} period={props.activePeriod} />
+      <div className="panelTitle subTitle"><h3>策略信号</h3><span>{props.strategySignals.length} SIGNALS</span></div>
+      <div className="signalList">
+        {props.strategySignals.slice(-4).reverse().map((signal) => (
+          <div key={`${signal.time}-${signal.side}`}>
+            <strong>{signal.time} {signal.side === "buy" ? "买入" : "卖出"} {money(signal.price)}</strong>
+            <span className={`signalBadge ${signalStatusClass(signal.execution_status)}`}>{signalStatusLabel(signal.execution_status)}</span>
+          </div>
+        ))}
+        {props.strategySignals.length === 0 && <span className="signalEmpty">暂无标准信号</span>}
+      </div>
+    </>
+  );
+}
+
+function RiskPanel({ risk }: { risk: RiskStatus }) {
+  return (
+    <>
+      <div className="panelTitle subTitle"><h3>风控台</h3><span>{risk.live_trading_enabled ? "LIVE ENABLED" : "LIVE BLOCKED"}</span></div>
+      <div className="riskMeter"><span style={{ width: `${Math.min(100, risk.max_total_position_ratio * 100)}%` }} /></div>
+      <div className="riskItems">
+        <span>最大单笔 {risk.max_order_quantity}</span>
+        <span>单票 {(risk.max_single_position_ratio * 100).toFixed(0)}%</span>
+        <span>总仓 {(risk.max_total_position_ratio * 100).toFixed(0)}%</span>
+        <span>日亏损 {(risk.daily_loss_limit * 100).toFixed(0)}%</span>
+      </div>
+      <ManualStopButton enabled={risk.manual_stop} />
+    </>
+  );
+}
+
+function QmtPanel({ qmt, qmtChecklist }: { qmt: QmtStatus; qmtChecklist: QmtChecklistItem[] }) {
+  return (
+    <>
+      <div className="panelTitle subTitle"><h3>QMT 实时行情</h3><span>{qmtMarketStatusLabel(qmt.market_data.status)}</span></div>
+      <div className="riskItems">
+        <span>启用 {qmt.market_data.enabled ? "ON" : "OFF"}</span>
+        <span>配置 {qmt.market_data.configured ? "完整" : "缺失"}</span>
+        <span>连接 {qmt.market_data.connected ? "已连接" : "未连接"}</span>
+        <span>系统 {qmt.environment.OS ?? "--"}</span>
+        <span>xtquant {qmt.environment.XTQUANT ?? "--"}</span>
+        <span>客户端 {qmt.environment.QMT_CLIENT_PATH ?? "--"}</span>
+      </div>
+      <p className="qmtEnvNote">{qmt.environment.OS_NOTE ?? "QMT 状态未读取"}</p>
+      <div className="panelTitle subTitle"><h3>QMT 接入清单</h3><span>{qmtChecklist.filter((item) => item.ready).length}/{qmtChecklist.length}</span></div>
+      <div className="qmtChecklist">
+        {qmtChecklist.map((item) => (
+          <div key={item.key} className={item.ready ? "ready" : "blocked"}>
+            <strong>{item.label}</strong>
+            <span>{item.ready ? "READY" : "WAIT"}</span>
+            <small>{item.detail}</small>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function money(value: number): string {
+  return value.toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function signalStatusLabel(value: string | undefined): string {
+  if (value === "executed") return "已执行";
+  if (value === "risk_rejected") return "风控拒绝";
+  return "未执行";
+}
+
+function signalStatusClass(value: string | undefined): string {
+  if (value === "executed") return "executed";
+  if (value === "risk_rejected") return "rejected";
+  return "pending";
+}
+
+function qmtMarketStatusLabel(value: string): string {
+  if (value === "disabled") return "未启用";
+  if (value === "not_connected") return "未连接";
+  return value;
+}

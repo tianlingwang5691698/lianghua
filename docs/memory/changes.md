@@ -137,3 +137,5 @@
 - Tuned the trading page toward a real terminal layout with sticky market/trade rails and a larger central chart.
 
 - Consolidated bottom trading records into a terminal-style tab panel for positions, orders, fills, logs, bars, and strategy runs.
+
+- Split the right execution rail into order book, order ticket, risk, and QMT status tabs.

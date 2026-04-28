@@ -1,8 +1,7 @@
 import { BottomTerminalTabs } from "../components/BottomTerminalTabs";
-import { ExecuteSignalButton } from "../components/ExecuteSignalButton";
+import { ExecutionRailTabs } from "../components/ExecutionRailTabs";
 import { KlineControls } from "../components/KlineControls";
 import { MarketMonitor } from "../components/MarketMonitor";
-import { ManualStopButton } from "../components/ManualStopButton";
 import { RunSampleButton } from "../components/RunSampleButton";
 import { SymbolSearchForm } from "../components/SymbolSearchForm";
 import { TradingChart } from "../components/TradingChart";
@@ -385,67 +384,17 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
           <RunSampleButton />
         </section>
 
-        <aside className="terminalPanel executionRail">
-          <div className="panelTitle"><h2>交易执行</h2><span>SIM ONLY</span></div>
-          <div className="ticketTabs"><span className="active">买入</span><span>卖出</span><span>撤单</span></div>
-          <label>证券代码<input value={activeSymbol} readOnly /></label>
-          <label>委托价格<input value={money(referencePrice)} readOnly /></label>
-          <label>委托数量<input value={orders[0]?.quantity ?? "策略信号自动生成"} readOnly /></label>
-          <label>执行通道<input value="Paper Broker" readOnly /></label>
-          <p>策略只产生信号，订单必须经过风控后进入 Paper Broker。</p>
-          <ExecuteSignalButton symbol={activeSymbol} period={activePeriod} />
-          <div className="panelTitle subTitle"><h3>五档盘口</h3><span>DERIVED</span></div>
-          <div className="orderBook">
-            {bidAskRows.map(([level, price, quantity]) => (
-              <div key={level} className={level.startsWith("买") ? "bidRow" : "askRow"}>
-                <span>{level}</span>
-                <strong>{money(price)}</strong>
-                <em>{quantity}</em>
-              </div>
-            ))}
-          </div>
-          <div className="panelTitle subTitle"><h3>策略信号</h3><span>{strategySignals.length} SIGNALS</span></div>
-          <div className="signalList">
-            {strategySignals.slice(-4).reverse().map((signal) => (
-              <div key={`${signal.time}-${signal.side}`}>
-                <strong>{signal.time} {signal.side === "buy" ? "买入" : "卖出"} {money(signal.price)}</strong>
-                <span className={`signalBadge ${signalStatusClass(signal.execution_status)}`}>{signalStatusLabel(signal.execution_status)}</span>
-              </div>
-            ))}
-            {strategySignals.length === 0 && <span className="signalEmpty">暂无标准信号</span>}
-          </div>
-          <div className="panelTitle subTitle"><h3>风控台</h3><span>{risk.live_trading_enabled ? "LIVE ENABLED" : "LIVE BLOCKED"}</span></div>
-          <div className="riskMeter">
-            <span style={{ width: `${Math.min(100, risk.max_total_position_ratio * 100)}%` }} />
-          </div>
-          <div className="riskItems">
-            <span>最大单笔 {risk.max_order_quantity}</span>
-            <span>单票 {(risk.max_single_position_ratio * 100).toFixed(0)}%</span>
-            <span>总仓 {(risk.max_total_position_ratio * 100).toFixed(0)}%</span>
-            <span>日亏损 {(risk.daily_loss_limit * 100).toFixed(0)}%</span>
-          </div>
-          <div className="panelTitle subTitle"><h3>QMT 实时行情</h3><span>{qmtMarketStatusLabel(qmt.market_data.status)}</span></div>
-          <div className="riskItems">
-            <span>启用 {qmt.market_data.enabled ? "ON" : "OFF"}</span>
-            <span>配置 {qmt.market_data.configured ? "完整" : "缺失"}</span>
-            <span>连接 {qmt.market_data.connected ? "已连接" : "未连接"}</span>
-            <span>系统 {qmt.environment.OS ?? "--"}</span>
-            <span>xtquant {qmt.environment.XTQUANT ?? "--"}</span>
-            <span>客户端 {qmt.environment.QMT_CLIENT_PATH ?? "--"}</span>
-          </div>
-          <p className="qmtEnvNote">{qmt.environment.OS_NOTE ?? "QMT 状态未读取"}</p>
-          <div className="panelTitle subTitle"><h3>QMT 接入清单</h3><span>{qmtChecklist.filter((item) => item.ready).length}/{qmtChecklist.length}</span></div>
-          <div className="qmtChecklist">
-            {qmtChecklist.map((item) => (
-              <div key={item.key} className={item.ready ? "ready" : "blocked"}>
-                <strong>{item.label}</strong>
-                <span>{item.ready ? "READY" : "WAIT"}</span>
-                <small>{item.detail}</small>
-              </div>
-            ))}
-          </div>
-          <ManualStopButton enabled={risk.manual_stop} />
-        </aside>
+        <ExecutionRailTabs
+          activeSymbol={activeSymbol}
+          activePeriod={activePeriod}
+          referencePrice={referencePrice}
+          orderQuantity={orders[0]?.quantity ?? "策略信号自动生成"}
+          bidAskRows={bidAskRows}
+          strategySignals={strategySignals}
+          risk={risk}
+          qmt={qmt}
+          qmtChecklist={qmtChecklist}
+        />
       </section>
 
       <BottomTerminalTabs
@@ -517,22 +466,4 @@ function providerBadges(row: DataProviderOption): string {
   const enabled = row.enabled ? "启用" : "关闭";
   const configured = row.configured ? "已配置" : "未配置";
   return `P${row.priority} / ${fit} / ${stability} / ${enabled} / ${configured}`;
-}
-
-function qmtMarketStatusLabel(value: string): string {
-  if (value === "disabled") return "未启用";
-  if (value === "not_connected") return "未连接";
-  return value;
-}
-
-function signalStatusLabel(value: string | undefined): string {
-  if (value === "executed") return "已执行";
-  if (value === "risk_rejected") return "风控拒绝";
-  return "未执行";
-}
-
-function signalStatusClass(value: string | undefined): string {
-  if (value === "executed") return "executed";
-  if (value === "risk_rejected") return "rejected";
-  return "pending";
 }
