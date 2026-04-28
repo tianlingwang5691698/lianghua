@@ -6,6 +6,7 @@ import { MarketMonitor } from "../components/MarketMonitor";
 import { RunSampleButton } from "../components/RunSampleButton";
 import { SymbolSearchForm } from "../components/SymbolSearchForm";
 import { TradingChart } from "../components/TradingChart";
+import { TradingHotkeys } from "../components/TradingHotkeys";
 
 type RiskStatus = {
   trading_mode: string;
@@ -345,6 +346,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
         </article>
         <article><span>当日高低</span><strong>{money(dayHigh)} / {money(dayLow)}</strong></article>
       </section>
+      <TradingHotkeys activeSymbol={activeSymbol} />
 
       <section className="proDeskGrid">
         <aside className="terminalPanel marketRail">

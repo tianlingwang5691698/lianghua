@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 
 import { ExecuteSignalButton } from "./ExecuteSignalButton";
 import { ManualStopButton } from "./ManualStopButton";
@@ -51,16 +51,26 @@ type ExecutionRailTabsProps = {
 };
 
 const tabs = ["盘口", "下单", "风控", "QMT"] as const;
+const tabQuery: Record<(typeof tabs)[number], string> = { 盘口: "book", 下单: "ticket", 风控: "risk", QMT: "qmt" };
 
 export function ExecutionRailTabs(props: ExecutionRailTabsProps) {
-  const [activeTab, setActiveTab] = useState<(typeof tabs)[number]>("盘口");
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const activeTab = tabFromQuery(searchParams.get("rail"));
+
+  function selectTab(tab: (typeof tabs)[number]) {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("symbol", props.activeSymbol);
+    params.set("rail", tabQuery[tab]);
+    router.replace(`/trading?${params.toString()}`, { scroll: false });
+  }
 
   return (
     <aside className="terminalPanel executionRail">
       <div className="panelTitle"><h2>交易执行</h2><span>SIM ONLY</span></div>
       <div className="railTabs">
         {tabs.map((tab) => (
-          <button key={tab} type="button" className={tab === activeTab ? "active" : ""} onClick={() => setActiveTab(tab)}>{tab}</button>
+          <button key={tab} type="button" className={tab === activeTab ? "active" : ""} onClick={() => selectTab(tab)}>{tab}</button>
         ))}
       </div>
       {activeTab === "盘口" && <OrderBook rows={props.bidAskRows} />}
@@ -179,4 +189,11 @@ function qmtMarketStatusLabel(value: string): string {
   if (value === "disabled") return "未启用";
   if (value === "not_connected") return "未连接";
   return value;
+}
+
+function tabFromQuery(value: string | null): (typeof tabs)[number] {
+  if (value === "ticket") return "下单";
+  if (value === "risk") return "风控";
+  if (value === "qmt") return "QMT";
+  return "盘口";
 }

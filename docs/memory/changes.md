@@ -181,3 +181,5 @@
 - Expanded long-period K-line requests to full available history, added AkShare index history support, and changed market monitor to HuShen/sector/watchlist tabs; current AkShare network may still fall back to old cache when proxy fails.
 
 - Added full-history cache refresh visibility by exposing cache row count, first/latest dates, latest close, and returning warm-cache start/end metadata with a 20000-row default limit.
+
+- Added operator-grade trading page keyboard interactions for K-line periods, market monitor views, and execution rail tabs with URL-synced state and a compact hotkey bar.

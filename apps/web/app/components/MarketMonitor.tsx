@@ -29,11 +29,12 @@ type MarketMonitorProps = {
 };
 
 const views = ["沪深", "板块", "自选"] as const;
+const viewQuery: Record<(typeof views)[number], string> = { 沪深: "hushen", 板块: "sector", 自选: "focus" };
 
 export function MarketMonitor({ activeSymbol, focusSymbols, groups }: MarketMonitorProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [activeView, setActiveView] = useState<(typeof views)[number]>("沪深");
+  const activeView = viewFromQuery(searchParams.get("view"));
   const allGroups = useMemo(() => {
     const focusGroup: MarketMonitorGroup[] = focusSymbols.length > 0
       ? [{ id: "focus", name: "自选股", mode: "focus", symbols: focusSymbols }]
@@ -53,11 +54,18 @@ export function MarketMonitor({ activeSymbol, focusSymbols, groups }: MarketMoni
     router.replace(`/trading?${params.toString()}`, { scroll: false });
   }
 
+  function selectView(view: (typeof views)[number]) {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("symbol", activeSymbol);
+    params.set("view", viewQuery[view]);
+    router.replace(`/trading?${params.toString()}`, { scroll: false });
+  }
+
   return (
     <div className="marketMonitorGroups">
       <div className="marketViewTabs">
         {views.map((view) => (
-          <button key={view} type="button" className={view === activeView ? "active" : ""} onClick={() => setActiveView(view)}>
+          <button key={view} type="button" className={view === activeView ? "active" : ""} onClick={() => selectView(view)}>
             {view}
           </button>
         ))}
@@ -121,6 +129,12 @@ function modeLabel(value: string): string {
   if (value === "index") return "INDEX";
   if (value === "focus") return "FOCUS";
   return "SECTOR";
+}
+
+function viewFromQuery(value: string | null): (typeof views)[number] {
+  if (value === "sector") return "板块";
+  if (value === "focus") return "自选";
+  return "沪深";
 }
 
 function money(value: number | null | undefined): string {
