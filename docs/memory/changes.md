@@ -125,3 +125,5 @@
 - Surfaced QMT environment preflight results in the QMT status API and trading dashboard.
 
 - Added read-only QMT integration checklist API and dashboard panel for simulation prerequisites.
+
+- Added Windows QMT setup documentation and safe .env guidance for future simulation.

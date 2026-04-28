@@ -2,6 +2,12 @@
 
 ## Local Environment Check
 
+Windows setup:
+
+```bash
+docs/QMT_WINDOWS_SETUP.md
+```
+
 ```bash
 make qmt-env
 ```
