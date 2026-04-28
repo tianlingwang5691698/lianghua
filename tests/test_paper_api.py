@@ -65,7 +65,11 @@ def test_paper_query_endpoints() -> None:
     closed = client.get("/paper/closed-positions").json()
     assert closed[0]["symbol"] == "600519.SH"
     assert closed[0]["quantity"] == 0
-    assert client.get("/paper/orders").json()[0]["status"] == "filled"
+    order = client.get("/paper/orders").json()[0]
+    assert order["status"] == "filled"
+    assert order["price"] == 10.0
+    assert order["source"] == "paper"
+    assert "reason" in order
     assert client.get("/paper/fills").json()[0]["quantity"] == 100
     account = client.get("/paper/account").json()
     assert account["cash"] == 99000.0

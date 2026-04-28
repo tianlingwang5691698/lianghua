@@ -37,7 +37,10 @@ type Order = {
   symbol: string;
   side: string;
   quantity: number;
+  price: number | null;
   status: string;
+  source: string;
+  reason: string | null;
 };
 
 type Fill = {
@@ -368,12 +371,15 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
         <section className="terminalPanel">
           <div className="panelTitle"><h2>委托</h2><span>{orders.length} ORDERS</span></div>
           <table>
-            <thead><tr><th>ID</th><th>代码</th><th>方向</th><th>数量</th><th>状态</th></tr></thead>
+            <thead><tr><th>ID</th><th>代码</th><th>方向</th><th>数量</th><th>价格</th><th>来源</th><th>状态</th><th>原因</th></tr></thead>
             <tbody>
               {orders.map((row) => (
-                <tr key={row.id}><td>{row.id}</td><td>{row.symbol}</td><td>{row.side}</td><td>{row.quantity}</td><td><span className="tableBadge">{row.status}</span></td></tr>
+                <tr key={row.id}>
+                  <td>{row.id}</td><td>{row.symbol}</td><td>{row.side}</td><td>{row.quantity}</td><td>{row.price === null ? "--" : money(row.price)}</td>
+                  <td>{row.source}</td><td><span className="tableBadge">{row.status}</span></td><td>{row.reason ?? "--"}</td>
+                </tr>
               ))}
-              {orders.length === 0 && <tr><td colSpan={5}>暂无订单</td></tr>}
+              {orders.length === 0 && <tr><td colSpan={8}>暂无订单</td></tr>}
             </tbody>
           </table>
         </section>

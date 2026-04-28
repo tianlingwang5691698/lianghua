@@ -105,3 +105,4 @@
 - Added latest price, market value, unrealized PnL, and PnL rate to paper positions and dashboard holdings.
 - Filtered zero-quantity records from current paper positions.
 - Added closed paper positions endpoint and dashboard closed-position history.
+- Expanded dashboard order blotter with price, source, status, and rejection reason fields.
