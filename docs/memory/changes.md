@@ -99,3 +99,4 @@
 - Fixed trading page symbol normalization and chart volume scale rendering.
 - Connected standard strategy signals to risk-checked Paper Broker execution.
 - Added signal execution status endpoint and dashboard badges for pending, executed, and risk rejected signals.
+- Added paper execution timeline API and dashboard log stream for signals, risk, orders, and fills.

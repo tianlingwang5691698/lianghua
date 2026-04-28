@@ -62,6 +62,53 @@ def fills(db: Session = Depends(get_db)) -> list[dict[str, object]]:
     ]
 
 
+@router.get("/timeline")
+def timeline(limit: int = 30, db: Session = Depends(get_db)) -> list[dict[str, object]]:
+    safe_limit = min(max(limit, 1), 100)
+    events: list[dict[str, object]] = []
+    audit_rows = db.query(AuditLogRecord).order_by(AuditLogRecord.id.desc()).limit(safe_limit).all()
+    order_rows = db.query(OrderRecord).order_by(OrderRecord.id.desc()).limit(safe_limit).all()
+    fill_rows = db.query(FillRecord).order_by(FillRecord.id.desc()).limit(safe_limit).all()
+
+    for row in audit_rows:
+        events.append(
+            {
+                "id": f"audit-{row.id}",
+                "type": _audit_event_type(row.action),
+                "title": _audit_event_title(row.action),
+                "detail": row.detail,
+                "status": "info",
+                "created_at": row.created_at.isoformat() if row.created_at else None,
+            }
+        )
+
+    for row in order_rows:
+        events.append(
+            {
+                "id": f"order-{row.id}",
+                "type": "order",
+                "title": f"委托 {row.side} {row.symbol}",
+                "detail": f"数量={row.quantity};价格={float(row.price) if row.price is not None else '--'}",
+                "status": row.status,
+                "created_at": row.created_at.isoformat() if row.created_at else None,
+            }
+        )
+
+    for row in fill_rows:
+        events.append(
+            {
+                "id": f"fill-{row.id}",
+                "type": "fill",
+                "title": f"成交 {row.side} {row.symbol}",
+                "detail": f"数量={row.quantity};价格={float(row.price)}",
+                "status": "filled",
+                "created_at": row.created_at.isoformat() if row.created_at else None,
+            }
+        )
+
+    return sorted(events, key=lambda item: str(item["created_at"] or ""), reverse=True)[:safe_limit]
+
+
 @router.get("/runs")
 def runs(limit: int = 20, db: Session = Depends(get_db)) -> list[dict[str, object]]:
     safe_limit = min(max(limit, 1), 100)
@@ -127,6 +174,24 @@ def report(limit: int = 20, db: Session = Depends(get_db)) -> dict[str, object]:
             for row in audit_rows
         ],
     }
+
+
+def _audit_event_type(action: str) -> str:
+    if "risk" in action or "blocked" in action or "rejected" in action:
+        return "risk"
+    if "signal" in action:
+        return "signal"
+    return "audit"
+
+
+def _audit_event_title(action: str) -> str:
+    return {
+        "paper_signal_executed": "策略信号处理",
+        "paper_signal_blocked": "策略信号拦截",
+        "paper_order_rejected": "风控/券商拒单",
+        "sample_paper_run_completed": "样例模拟盘完成",
+        "sample_paper_run_blocked": "样例模拟盘拦截",
+    }.get(action, action)
 
 
 @router.post("/run-sample")

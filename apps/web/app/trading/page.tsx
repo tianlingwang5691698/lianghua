@@ -37,6 +37,15 @@ type Fill = {
   price: number;
 };
 
+type TimelineEvent = {
+  id: string;
+  type: "signal" | "risk" | "order" | "fill" | "audit" | string;
+  title: string;
+  detail: string | null;
+  status: string;
+  created_at: string | null;
+};
+
 type PaperReport = {
   summary: {
     run_count: number;
@@ -126,7 +135,7 @@ function normalizeSymbol(value: string | undefined): string | undefined {
 
 export default async function TradingPage({ searchParams }: TradingPageProps) {
   const params = await searchParams;
-  const [risk, positions, orders, fills, report, runs, symbols, dataStatus] = await Promise.all([
+  const [risk, positions, orders, fills, timeline, report, runs, symbols, dataStatus] = await Promise.all([
     fetchJson<RiskStatus>("/risk/status", {
       trading_mode: "paper",
       live_trading_enabled: false,
@@ -139,6 +148,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
     fetchJson<Position[]>("/paper/positions", []),
     fetchJson<Order[]>("/paper/orders", []),
     fetchJson<Fill[]>("/paper/fills", []),
+    fetchJson<TimelineEvent[]>("/paper/timeline?limit=18", []),
     fetchJson<PaperReport>("/paper/report", {
       summary: { run_count: 0, passed: 0, failed: 0, latest_evaluation: "none" },
     }),
@@ -368,6 +378,21 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
       </section>
 
       <section className="terminalSplit proBlotter">
+        <section className="terminalPanel timelinePanel">
+          <div className="panelTitle"><h2>执行日志流</h2><span>{timeline.length} EVENTS</span></div>
+          <div className="timelineList">
+            {timeline.map((event) => (
+              <div key={event.id} className={`timelineItem ${timelineClass(event.type, event.status)}`}>
+                <span>{timelineLabel(event.type)}</span>
+                <strong>{event.title}</strong>
+                <em>{event.detail ?? "--"}</em>
+                <small>{formatTime(event.created_at)}</small>
+              </div>
+            ))}
+            {timeline.length === 0 && <span className="signalEmpty">暂无执行日志</span>}
+          </div>
+        </section>
+
         <div className="panelTitle"><h2>历史K线</h2><span>{activeSymbol}</span></div>
         <table>
           <thead><tr><th>日期</th><th>开</th><th>高</th><th>低</th><th>收</th><th>量</th></tr></thead>
@@ -430,4 +455,26 @@ function signalStatusClass(value: string | undefined): string {
   if (value === "executed") return "executed";
   if (value === "risk_rejected") return "rejected";
   return "pending";
+}
+
+function timelineLabel(value: string): string {
+  return {
+    signal: "信号",
+    risk: "风控",
+    order: "委托",
+    fill: "成交",
+    audit: "审计",
+  }[value] ?? value;
+}
+
+function timelineClass(type: string, status: string): string {
+  if (type === "risk" || status === "rejected") return "rejected";
+  if (type === "fill" || status === "filled") return "filled";
+  if (type === "order") return "order";
+  return "info";
+}
+
+function formatTime(value: string | null): string {
+  if (!value) return "--";
+  return value.replace("T", " ").slice(0, 19);
 }

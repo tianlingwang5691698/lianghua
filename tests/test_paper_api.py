@@ -57,6 +57,8 @@ def test_paper_query_endpoints() -> None:
     assert client.get("/paper/orders").json()[0]["status"] == "filled"
     assert client.get("/paper/fills").json()[0]["quantity"] == 100
     assert client.get("/paper/account").json()["cash"] == 0.0
+    timeline = client.get("/paper/timeline").json()
+    assert {event["type"] for event in timeline} >= {"audit", "order", "fill"}
     run = client.get("/paper/runs").json()[0]
     assert run["strategy"] == "moving_average_cross"
     assert run["filled_order_count"] == 1

@@ -204,6 +204,50 @@ th {
   color: rgba(238, 244, 219, 0.58);
 }
 
+.timelinePanel {
+  grid-column: 1 / -1;
+}
+
+.timelineList {
+  display: grid;
+  gap: 10px;
+}
+
+.timelineItem {
+  align-items: center;
+  background: rgba(238, 244, 219, 0.04);
+  border: 1px solid rgba(238, 244, 219, 0.08);
+  border-radius: 14px;
+  display: grid;
+  gap: 10px;
+  grid-template-columns: 58px minmax(120px, 1fr) minmax(180px, 1.5fr) 150px;
+  padding: 11px 12px;
+}
+
+.timelineItem span {
+  border-radius: 999px;
+  color: #101713;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 5px 8px;
+  text-align: center;
+}
+
+.timelineItem strong {
+  font-size: 14px;
+}
+
+.timelineItem em,
+.timelineItem small {
+  color: rgba(238, 244, 219, 0.58);
+  font-style: normal;
+}
+
+.timelineItem.filled span { background: #8df0b2; }
+.timelineItem.rejected span { background: #ff9a8d; }
+.timelineItem.order span { background: #d9a441; }
+.timelineItem.info span { background: rgba(238, 244, 219, 0.64); }
+
 .qmtPanel {
   border-color: rgba(23, 32, 23, 0.22);
 }
@@ -772,4 +816,5 @@ th {
   .quoteBoard { grid-template-columns: 1fr; }
   .tickerTape { align-items: flex-start; flex-direction: column; }
   .symbolSearch { grid-template-columns: 1fr; }
+  .timelineItem { grid-template-columns: 1fr; }
 }
