@@ -750,6 +750,30 @@ th {
   padding: 4px;
 }
 
+.cachePanel {
+  border: 1px solid rgba(238, 244, 219, 0.08);
+  display: grid;
+  gap: 7px;
+  padding: 7px;
+}
+
+.cacheStats {
+  display: grid;
+  gap: 5px;
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.cacheStats span {
+  background: rgba(238, 244, 219, 0.04);
+  border: 1px solid rgba(238, 244, 219, 0.08);
+  color: rgba(238, 244, 219, 0.7);
+  padding: 5px 6px;
+}
+
+.cachePanel small {
+  color: rgba(238, 244, 219, 0.58);
+}
+
 .tickerTape strong {
   font-size: 30px;
   letter-spacing: -0.04em;
@@ -1119,6 +1143,8 @@ th {
 .periodTabs button,
 .marketViewTabs,
 .marketViewTabs button,
+.cachePanel,
+.cacheStats span,
 .tvChartWrap,
 .emptyChart,
 .ticketTabs,

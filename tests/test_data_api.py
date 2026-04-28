@@ -91,6 +91,42 @@ def test_market_monitor_endpoint_returns_indices_and_theme_groups() -> None:
     assert set(byd["quote"]) == {"latest", "change_pct", "volume", "source"}
 
 
+def test_cache_status_endpoint_reports_cached_symbols(monkeypatch, tmp_path) -> None:
+    cache_file = tmp_path / "000001_SZ_day.json"
+    cache_file.write_text(
+        '[{"symbol":"000001.SZ","trade_date":"2026-01-05","open":13.0,"high":13.0,"low":13.0,"close":13.0,"volume":10000}]',
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(data.settings, "market_data_cache_path", str(tmp_path))
+
+    response = TestClient(app).get("/data/cache/status")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["ready"] >= 1
+    cached = next(row for row in payload["symbols"] if row["symbol"] == "000001.SZ")
+    assert cached["cached"] is True
+    assert cached["latest_close"] == 13.0
+
+
+def test_cache_warm_blocks_network_without_explicit_allow(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr(data.settings, "market_data_cache_path", str(tmp_path))
+
+    response = TestClient(app).post("/data/cache/warm", json={"symbol": "000001.SZ", "provider": "akshare"})
+
+    assert response.status_code == 400
+
+
+def test_cache_warm_accepts_csv_provider(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr(data.settings, "market_data_cache_path", str(tmp_path))
+
+    response = TestClient(app).post("/data/cache/warm", json={"symbol": "000001.SZ", "provider": "csv"})
+
+    assert response.status_code == 200
+    assert response.json()["result"]["rows"] == 5
+    assert (tmp_path / "000001_SZ_day.json").exists()
+
+
 def test_data_bars_endpoint_reads_cache_on_provider_failure(monkeypatch, tmp_path) -> None:
     cache_dir = tmp_path / "market"
     cache_dir.mkdir()

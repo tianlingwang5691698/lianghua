@@ -4,15 +4,24 @@ import json
 from importlib.util import find_spec
 from pathlib import Path
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel
 
 from app.core.config import settings
 from packages.data.akshare_provider import AkShareConfig, AkShareProvider
+from packages.data.cache_warmer import warm_symbol_cache
 from packages.data.csv_provider import CsvMarketDataProvider
 from packages.data.qmt_provider import QmtMarketDataConfig, QmtMarketDataProvider
 from packages.data.tushare_provider import TushareConfig, TushareProvider
 
 router = APIRouter(prefix="/data", tags=["data"])
+
+
+class WarmCacheRequest(BaseModel):
+    symbol: str
+    provider: str | None = None
+    allow_network: bool = False
+    limit: int = 5000
 
 DEFAULT_A_SHARE_SYMBOLS = [
     "000001.SZ",
@@ -253,16 +262,49 @@ def market_monitor() -> list[dict[str, object]]:
     ]
 
 
+@router.get("/cache/status")
+def cache_status() -> dict[str, object]:
+    symbols = _monitor_symbols()
+    rows = [_cache_symbol_status(symbol) for symbol in symbols]
+    ready = sum(1 for row in rows if row["cached"])
+    return {
+        "path": settings.market_data_cache_path,
+        "total": len(rows),
+        "ready": ready,
+        "missing": len(rows) - ready,
+        "symbols": rows,
+    }
+
+
+@router.post("/cache/warm")
+def warm_cache(request: WarmCacheRequest) -> dict[str, object]:
+    provider_name = request.provider or settings.market_data_provider
+    if provider_name in {"akshare", "tushare"} and not request.allow_network:
+        raise HTTPException(status_code=400, detail="allow_network required")
+    provider = _provider_by_name(provider_name, force_enabled=True)
+    result = warm_symbol_cache(
+        provider,
+        _format_symbol(request.symbol.upper()),
+        settings.market_data_cache_path,
+        limit=min(max(request.limit, 1), 5000),
+    )
+    return {"status": "ok", "provider": provider_name, "result": result}
+
+
 def symbol_name(symbol: str) -> str:
     return DEFAULT_A_SHARE_NAMES.get(_format_symbol(symbol), _format_symbol(symbol))
 
 
 def _market_data_provider():
-    if settings.market_data_provider == "akshare":
-        return AkShareProvider(AkShareConfig(enabled=settings.akshare_enabled, adjust=settings.akshare_adjust))
-    if settings.market_data_provider == "tushare":
-        return TushareProvider(TushareConfig(token=settings.tushare_token, enabled=settings.tushare_enabled))
-    if settings.market_data_provider == "qmt":
+    return _provider_by_name(settings.market_data_provider)
+
+
+def _provider_by_name(name: str, force_enabled: bool = False):
+    if name == "akshare":
+        return AkShareProvider(AkShareConfig(enabled=settings.akshare_enabled or force_enabled, adjust=settings.akshare_adjust))
+    if name == "tushare":
+        return TushareProvider(TushareConfig(token=settings.tushare_token, enabled=settings.tushare_enabled or force_enabled))
+    if name == "qmt":
         return QmtMarketDataProvider(
             QmtMarketDataConfig(
                 account_id=settings.qmt_account_id,
@@ -354,6 +396,26 @@ def _read_cache(cache_key: str, safe_limit: int) -> list[dict[str, object]]:
     except (OSError, json.JSONDecodeError):
         return []
     return rows[-safe_limit:] if isinstance(rows, list) else []
+
+
+def _monitor_symbols() -> list[str]:
+    rows = list(DEFAULT_A_SHARE_SYMBOLS)
+    for group in MARKET_MONITOR_GROUPS:
+        rows.extend(group["symbols"])
+    return list(dict.fromkeys(rows))
+
+
+def _cache_symbol_status(symbol: str) -> dict[str, object]:
+    rows = _read_cache(_cache_key(symbol, "day"), 1)
+    latest = rows[-1] if rows else {}
+    return {
+        "symbol": symbol,
+        "name": symbol_name(symbol),
+        "cached": bool(rows),
+        "rows": len(_read_cache(_cache_key(symbol, "day"), 5000)),
+        "latest_date": latest.get("trade_date"),
+        "latest_close": latest.get("close"),
+    }
 
 
 def _symbol_quote(symbol: str) -> dict[str, object]:

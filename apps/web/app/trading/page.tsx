@@ -1,4 +1,5 @@
 import { BottomTerminalTabs } from "../components/BottomTerminalTabs";
+import { CacheStatusPanel } from "../components/CacheStatusPanel";
 import { ExecutionRailTabs } from "../components/ExecutionRailTabs";
 import { KlineControls } from "../components/KlineControls";
 import { MarketMonitor } from "../components/MarketMonitor";
@@ -133,6 +134,17 @@ type DataProviderOption = {
   note: string;
 };
 
+type CacheStatus = {
+  path: string;
+  total: number;
+  ready: number;
+  missing: number;
+  symbols: {
+    symbol: string;
+    cached: boolean;
+  }[];
+};
+
 type StrategySignal = {
   symbol: string;
   time: string;
@@ -202,7 +214,7 @@ function normalizeSymbol(value: string | undefined): string | undefined {
 
 export default async function TradingPage({ searchParams }: TradingPageProps) {
   const params = await searchParams;
-  const [risk, account, positions, closedPositions, orders, fills, timeline, report, runs, symbols, marketMonitor, dataStatus, providers, qmt, qmtChecklist] = await Promise.all([
+  const [risk, account, positions, closedPositions, orders, fills, timeline, report, runs, symbols, marketMonitor, cacheStatus, dataStatus, providers, qmt, qmtChecklist] = await Promise.all([
     fetchJson<RiskStatus>("/risk/status", {
       trading_mode: "paper",
       live_trading_enabled: false,
@@ -224,6 +236,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
     fetchJson<PaperRun[]>("/paper/runs", []),
     fetchJson<DataSymbol[]>("/data/symbols", []),
     fetchJson<MarketMonitorGroup[]>("/data/market-monitor", []),
+    fetchJson<CacheStatus>("/data/cache/status", { path: "", total: 0, ready: 0, missing: 0, symbols: [] }),
     fetchJson<DataStatus>("/data/status", {
       provider: "csv",
       path: "data/sample",
@@ -325,6 +338,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
           </div>
           <SymbolSearchForm symbol={activeSymbol} />
           <MarketMonitor activeSymbol={activeSymbol} focusSymbols={symbols} groups={marketMonitor} />
+          <CacheStatusPanel activeSymbol={activeSymbol} provider={dataStatus.provider} status={cacheStatus} />
           <div className="marketStats">
             <div><span>开盘</span><strong>{money(dayOpen)}</strong></div>
             <div><span>最高</span><strong className="upText">{money(dayHigh)}</strong></div>
