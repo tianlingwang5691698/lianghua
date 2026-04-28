@@ -652,6 +652,40 @@ th {
   width: 180px;
 }
 
+.setupGuideGrid {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.setupCard {
+  align-self: start;
+}
+
+.wideSetupCard {
+  grid-column: 1 / -1;
+}
+
+.setupCard ul,
+.forbiddenList {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+}
+
+.setupCard li,
+.forbiddenList span {
+  border: 1px solid rgba(238, 244, 219, 0.1);
+  color: rgba(238, 244, 219, 0.72);
+  list-style: none;
+  padding: 6px 7px;
+}
+
+.setupCard p {
+  color: rgba(238, 244, 219, 0.62);
+}
+
 .terminalPanel {
   border-radius: 6px;
   margin-top: 10px;

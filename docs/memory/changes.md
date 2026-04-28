@@ -167,3 +167,5 @@
 - Added a data source capability endpoint and dashboard page that separates connected, planned, and missing AkShare/Tushare/QMT functions.
 
 - Added a QMT preflight page that displays environment checks, checklist readiness, and QMT status without enabling QMT order execution.
+
+- Added a QMT Windows setup guide page with safe .env values, future simulation values, and guardrails linked from QMT preflight.
