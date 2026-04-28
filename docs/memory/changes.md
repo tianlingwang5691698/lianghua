@@ -123,3 +123,5 @@
 - Reworked QMT environment preflight into a tested Python checker used by the shell script.
 
 - Surfaced QMT environment preflight results in the QMT status API and trading dashboard.
+
+- Added read-only QMT integration checklist API and dashboard panel for simulation prerequisites.

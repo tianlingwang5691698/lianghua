@@ -151,6 +151,13 @@ type QmtStatus = {
   environment: Record<string, string>;
 };
 
+type QmtChecklistItem = {
+  key: string;
+  label: string;
+  ready: boolean;
+  detail: string;
+};
+
 const apiBase = process.env.API_BASE_URL ?? process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:18082";
 
 type TradingPageProps = {
@@ -186,7 +193,7 @@ function normalizeSymbol(value: string | undefined): string | undefined {
 
 export default async function TradingPage({ searchParams }: TradingPageProps) {
   const params = await searchParams;
-  const [risk, account, positions, closedPositions, orders, fills, timeline, report, runs, symbols, dataStatus, providers, qmt] = await Promise.all([
+  const [risk, account, positions, closedPositions, orders, fills, timeline, report, runs, symbols, dataStatus, providers, qmt, qmtChecklist] = await Promise.all([
     fetchJson<RiskStatus>("/risk/status", {
       trading_mode: "paper",
       live_trading_enabled: false,
@@ -228,6 +235,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
       market_data: { enabled: false, configured: false, connected: false, status: "disabled" },
       environment: {},
     }),
+    fetchJson<QmtChecklistItem[]>("/qmt/checklist", []),
   ]);
   const latestRun = runs[0];
   const activeSymbol = normalizeSymbol(params?.symbol ?? latestRun?.symbol ?? positions[0]?.symbol) ?? "000001.SZ";
@@ -437,6 +445,16 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
             <span>客户端 {qmt.environment.QMT_CLIENT_PATH ?? "--"}</span>
           </div>
           <p className="qmtEnvNote">{qmt.environment.OS_NOTE ?? "QMT 状态未读取"}</p>
+          <div className="panelTitle subTitle"><h3>QMT 接入清单</h3><span>{qmtChecklist.filter((item) => item.ready).length}/{qmtChecklist.length}</span></div>
+          <div className="qmtChecklist">
+            {qmtChecklist.map((item) => (
+              <div key={item.key} className={item.ready ? "ready" : "blocked"}>
+                <strong>{item.label}</strong>
+                <span>{item.ready ? "READY" : "WAIT"}</span>
+                <small>{item.detail}</small>
+              </div>
+            ))}
+          </div>
           <ManualStopButton enabled={risk.manual_stop} />
         </aside>
       </section>

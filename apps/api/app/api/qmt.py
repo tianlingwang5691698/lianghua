@@ -24,3 +24,40 @@ def qmt_status() -> dict[str, object]:
         },
         "environment": env_checks,
     }
+
+
+@router.get("/checklist")
+def qmt_checklist() -> list[dict[str, object]]:
+    env_checks = dict(run_qmt_env_checks(settings))
+    return [
+        {
+            "key": "windows",
+            "label": "Windows / QMT 环境",
+            "ready": env_checks.get("OS", "").startswith("Windows"),
+            "detail": env_checks.get("OS_NOTE", "unknown"),
+        },
+        {
+            "key": "client_path",
+            "label": "QMT 客户端路径",
+            "ready": env_checks.get("QMT_CLIENT_PATH") == "exists",
+            "detail": env_checks.get("QMT_CLIENT_PATH", "missing"),
+        },
+        {
+            "key": "account",
+            "label": "QMT 账号",
+            "ready": env_checks.get("QMT_ACCOUNT_ID") == "set",
+            "detail": env_checks.get("QMT_ACCOUNT_ID", "missing"),
+        },
+        {
+            "key": "xtquant",
+            "label": "xtquant Python 包",
+            "ready": env_checks.get("XTQUANT") == "installed",
+            "detail": env_checks.get("XTQUANT", "missing"),
+        },
+        {
+            "key": "simulation_guard",
+            "label": "实盘执行关闭",
+            "ready": not settings.live_trading_enabled,
+            "detail": "LIVE_ORDER_EXECUTION=disabled_by_project_rule",
+        },
+    ]
