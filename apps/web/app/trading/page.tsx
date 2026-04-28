@@ -339,6 +339,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
           <span className={dataStatus.ready_for_real_market ? "statusPill safe" : "statusPill muted"}>
             {dataStatus.ready_for_real_market ? "REAL MARKET" : "LOCAL DATA"}
           </span>
+          <span className="statusPill muted">非实时 / 非Level2</span>
           <span className="statusPill muted">API {apiBase.replace("http://", "")}</span>
           <span className={risk.manual_stop ? "statusPill danger" : "statusPill safe"}>
             {risk.manual_stop ? "手动停止 ON" : "模拟交易 ON"}
@@ -552,7 +553,7 @@ function providerRecommendation(provider: string, providers: DataProviderOption[
 function ProviderStatusMatrix({ dataStatus, providers, qmt }: { dataStatus: DataStatus; providers: DataProviderOption[]; qmt: QmtStatus }) {
   const rows = providers.filter((row) => row.id !== "joinquant").map((row) => ({
     ...row,
-    connected: providerConnected(row, dataStatus, qmt),
+    ready: providerReady(row, dataStatus, qmt),
     detail: providerDetail(row, dataStatus, qmt),
   }));
   return (
@@ -564,7 +565,7 @@ function ProviderStatusMatrix({ dataStatus, providers, qmt }: { dataStatus: Data
             <span>{providerMode(row)}</span>
             <em className={row.enabled ? "upText" : "mutedText"}>{row.enabled ? "启用" : "关闭"}</em>
             <em className={row.configured ? "upText" : "downText"}>{row.configured ? "已配置" : "未配置"}</em>
-            <em className={row.connected ? "upText" : "mutedText"}>{row.connected ? "连接" : "未连接"}</em>
+            <em className={row.ready ? "upText" : "mutedText"}>{providerReadyLabel(row.id, row.ready)}</em>
             <small>{row.detail}</small>
           </div>
         ))}
@@ -584,11 +585,16 @@ function providerMode(row: DataProviderOption): string {
   return "研究/回测";
 }
 
-function providerConnected(row: DataProviderOption, dataStatus: DataStatus, qmt: QmtStatus): boolean {
+function providerReady(row: DataProviderOption, dataStatus: DataStatus, qmt: QmtStatus): boolean {
   if (row.id === "akshare") return dataStatus.provider === "akshare" && dataStatus.ready_for_real_market;
   if (row.id === "tushare") return dataStatus.provider === "tushare" && dataStatus.tushare_enabled && dataStatus.tushare_token_set;
   if (row.id === "qmt") return qmt.market_data.connected;
   return false;
+}
+
+function providerReadyLabel(id: string, ready: boolean): string {
+  if (id === "qmt") return ready ? "已连接" : "未连接";
+  return ready ? "就绪" : "未就绪";
 }
 
 function providerDetail(row: DataProviderOption, dataStatus: DataStatus, qmt: QmtStatus): string {

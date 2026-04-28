@@ -197,3 +197,5 @@
 - Replaced the trading page provider list with a consolidated market data source status matrix showing AkShare, Tushare, and QMT purpose, enabled/configured/connected state, and source-specific readiness details.
 
 - Added a final operator-density CSS pass that compresses the trading shell, account strip, hotkeys, market rail, K-line controls, chart area, execution rail, and bottom blotter for a denser desk layout.
+
+- Clarified trading page market-data wording by adding a non-realtime/non-Level-2 status pill and changing AkShare/Tushare provider status from connection language to readiness language while keeping QMT as the only connection-oriented source.
