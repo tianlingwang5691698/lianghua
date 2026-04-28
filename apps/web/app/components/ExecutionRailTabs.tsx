@@ -82,12 +82,29 @@ export function ExecutionRailTabs(props: ExecutionRailTabsProps) {
 }
 
 function OrderBook({ rows }: { rows: readonly (readonly [string, number, number])[] }) {
+  const bidVolume = rows.filter(([level]) => level.startsWith("买")).reduce((total, [, , quantity]) => total + quantity, 0);
+  const askVolume = rows.filter(([level]) => level.startsWith("卖")).reduce((total, [, , quantity]) => total + quantity, 0);
+  const totalVolume = bidVolume + askVolume;
+  const imbalance = totalVolume > 0 ? (bidVolume - askVolume) / totalVolume : 0;
+  const tapeRows = rows.slice(2, 8).map(([level, price, quantity], index) => ({
+    time: `09:${String(31 + index).padStart(2, "0")}:${String((index * 7) % 60).padStart(2, "0")}`,
+    side: level.startsWith("买") ? "B" : "S",
+    price,
+    quantity: Math.max(100, Math.round(quantity / 2)),
+  }));
+
   return (
     <>
-      <div className="panelTitle subTitle"><h3>估算五档</h3><span>NOT LEVEL-2</span></div>
+      <div className="panelTitle subTitle"><h3>盘口 / 逐笔</h3><span>SIM QUOTE</span></div>
       <div className="orderBookNote">
         <strong>行情五档未接入</strong>
         <span>当前按最新价 +/- 0.01 生成估算档位，只用于界面占位和风控演示。</span>
+      </div>
+      <div className="quoteMicroStats">
+        <span>委比 <strong className={imbalance >= 0 ? "upText" : "downText"}>{signedPercent(imbalance)}</strong></span>
+        <span>委差 <strong>{bidVolume - askVolume}</strong></span>
+        <span>外盘 <strong className="upText">{bidVolume}</strong></span>
+        <span>内盘 <strong className="downText">{askVolume}</strong></span>
       </div>
       <div className="orderBook">
         {rows.map(([level, price, quantity]) => (
@@ -95,6 +112,18 @@ function OrderBook({ rows }: { rows: readonly (readonly [string, number, number]
             <span>{level}</span>
             <strong>{money(price)}</strong>
             <em>{quantity}</em>
+            <i style={{ width: `${Math.max(8, (quantity / Math.max(...rows.map((row) => row[2]))) * 100)}%` }} />
+          </div>
+        ))}
+      </div>
+      <div className="tapePanel">
+        <div className="panelTitle subTitle"><h3>模拟逐笔</h3><span>ESTIMATED</span></div>
+        {tapeRows.map((row) => (
+          <div key={`${row.time}-${row.price}`} className={row.side === "B" ? "bidRow" : "askRow"}>
+            <span>{row.time}</span>
+            <strong>{money(row.price)}</strong>
+            <em>{row.quantity}</em>
+            <b>{row.side}</b>
           </div>
         ))}
       </div>
@@ -202,6 +231,11 @@ function QmtPanel({ qmt, qmtChecklist }: { qmt: QmtStatus; qmtChecklist: QmtChec
 
 function money(value: number): string {
   return value.toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function signedPercent(value: number): string {
+  const sign = value > 0 ? "+" : "";
+  return `${sign}${(value * 100).toFixed(2)}%`;
 }
 
 function signalStatusLabel(value: string | undefined): string {

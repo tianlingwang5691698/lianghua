@@ -1037,26 +1037,87 @@ th {
   font-size: 10px;
 }
 
+.quoteMicroStats {
+  display: grid;
+  gap: 4px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 7px;
+}
+
+.quoteMicroStats span {
+  background: rgba(238, 244, 219, 0.035);
+  border: 1px solid rgba(238, 244, 219, 0.08);
+  color: rgba(238, 244, 219, 0.5);
+  display: flex;
+  justify-content: space-between;
+  padding: 5px 6px;
+}
+
+.quoteMicroStats strong {
+  color: #eef4db;
+}
+
 .orderBook div {
   align-items: center;
   background: rgba(238, 244, 219, 0.035);
   display: grid;
   grid-template-columns: 60px 1fr 70px;
   padding: 8px 10px;
+  position: relative;
 }
 
 .orderBook strong {
   font-variant-numeric: tabular-nums;
+  position: relative;
+  z-index: 1;
 }
 
 .orderBook em {
   color: rgba(238, 244, 219, 0.48);
   font-style: normal;
+  position: relative;
   text-align: right;
+  z-index: 1;
+}
+
+.orderBook i {
+  bottom: 2px;
+  opacity: 0.18;
+  position: absolute;
+  right: 0;
+  top: 2px;
 }
 
 .askRow strong { color: #ff9a8d; }
 .bidRow strong { color: #8df0b2; }
+.askRow i { background: #ff9a8d; }
+.bidRow i { background: #8df0b2; }
+
+.tapePanel {
+  display: grid;
+  gap: 2px;
+  margin-top: 8px;
+}
+
+.tapePanel div:not(.panelTitle) {
+  align-items: center;
+  background: rgba(238, 244, 219, 0.035);
+  display: grid;
+  grid-template-columns: 72px 1fr 54px 24px;
+  padding: 4px 6px;
+}
+
+.tapePanel span,
+.tapePanel em {
+  color: rgba(238, 244, 219, 0.48);
+  font-style: normal;
+}
+
+.tapePanel b {
+  color: #d9a441;
+  font-weight: 700;
+  text-align: right;
+}
 
 .miniKline {
   margin-top: 14px;
