@@ -2043,3 +2043,224 @@ th {
   .symbolSearch { grid-template-columns: 1fr; }
   .timelineItem { grid-template-columns: 1fr; }
 }
+
+/* Final operator-density pass for the trading desk. */
+.terminalShell {
+  padding: 6px 8px 18px;
+}
+
+.terminalTopbar {
+  align-items: end;
+  margin-bottom: 5px;
+}
+
+.terminalShell h1 {
+  font-size: 18px;
+  line-height: 1;
+}
+
+.terminalEyebrow {
+  font-size: 9px;
+  letter-spacing: 0.24em;
+}
+
+.modeStack {
+  gap: 5px;
+}
+
+.statusPill {
+  padding: 3px 5px;
+}
+
+.proAccountStrip {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.accountStrip article {
+  min-height: 0;
+  padding: 5px 7px;
+}
+
+.accountStrip strong {
+  font-size: 13px;
+}
+
+.hotkeyBar {
+  gap: 4px;
+  margin-top: 5px;
+  padding: 3px 5px;
+}
+
+.hotkeyBar span {
+  font-size: 10px;
+}
+
+.proDeskGrid {
+  gap: 6px;
+  grid-template-columns: 220px minmax(620px, 1fr) 280px;
+}
+
+.terminalPanel {
+  margin-top: 6px;
+  padding: 7px;
+}
+
+.panelTitle {
+  margin-bottom: 5px;
+}
+
+.panelTitle h2 {
+  font-size: 12px;
+}
+
+.panelTitle h3 {
+  font-size: 11px;
+}
+
+.symbolSearch,
+.marketMonitorGroups,
+.providerList,
+.cachePanel,
+.klineControls,
+.orderTicket,
+.quickGrid,
+.riskItems,
+.qmtChecklist,
+.signalList {
+  gap: 4px;
+}
+
+.symbolSearch input,
+.symbolSearch button,
+.marketViewTabs button,
+.watchlist button,
+.cacheStats span,
+.cacheMeta span,
+.cacheResult,
+.providerMatrix div,
+.providerConfig,
+.marketStats div,
+.quoteBoard div,
+.dataCoverage,
+.dataGapDetails,
+.dataQualityAlert,
+.operatorTicket,
+.ticketRow,
+.quickGrid span,
+.ticketRiskLine span,
+.riskItems span,
+.qmtChecklist div,
+.signalList div {
+  padding: 4px 5px;
+}
+
+.marketGroupHeader {
+  padding: 4px 5px;
+}
+
+.watchlist button {
+  grid-template-columns: 72px 1fr 54px 48px;
+}
+
+.providerMatrix div {
+  grid-template-columns: 1fr auto auto auto;
+}
+
+.tickerTape {
+  margin-bottom: 5px;
+  padding: 5px 7px;
+}
+
+.tickerTape strong {
+  font-size: 15px;
+}
+
+.quoteBoard {
+  gap: 5px;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+}
+
+.quoteBoard strong {
+  font-size: 12px;
+}
+
+.periodTabs {
+  gap: 4px;
+  margin-bottom: 5px;
+}
+
+.periodTabs button,
+.indicatorControls button {
+  padding: 4px 6px;
+}
+
+.indicatorControls {
+  gap: 4px;
+  margin-bottom: 5px;
+}
+
+.indicatorControls input {
+  padding: 4px 5px;
+}
+
+.miniKline {
+  margin-top: 7px;
+}
+
+.tvChart,
+.emptyChart {
+  height: 330px;
+}
+
+.ohlcTape {
+  gap: 7px;
+  left: 4px;
+  padding: 3px 5px;
+  right: 4px;
+  top: 4px;
+}
+
+.chartLegend {
+  padding: 4px 6px;
+}
+
+.railTabs {
+  margin-bottom: 5px;
+}
+
+.railTabs button,
+.ticketTabs span {
+  padding: 4px 5px;
+}
+
+.orderBookNote,
+.quoteMicroStats span,
+.orderBook div,
+.tapePanel div:not(.panelTitle) {
+  padding: 4px 5px;
+}
+
+.bottomTerminalHead {
+  gap: 5px;
+  grid-template-columns: 1fr 200px;
+}
+
+.bottomTabs {
+  margin-bottom: 5px;
+}
+
+.bottomTabs button,
+.blotterFilter input,
+.tableMeta button {
+  padding: 4px 6px;
+}
+
+.bottomTerminalBody {
+  max-height: 245px;
+}
+
+.terminalPanel table th,
+.terminalPanel table td {
+  font-size: 10px;
+  padding: 4px 5px;
+}

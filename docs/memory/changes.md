@@ -195,3 +195,5 @@
 - Added structured full-history cache refresh result handling with backend 502 failure details and a frontend success/failure result panel showing rows, date range, path, provider, and error type.
 
 - Replaced the trading page provider list with a consolidated market data source status matrix showing AkShare, Tushare, and QMT purpose, enabled/configured/connected state, and source-specific readiness details.
+
+- Added a final operator-density CSS pass that compresses the trading shell, account strip, hotkeys, market rail, K-line controls, chart area, execution rail, and bottom blotter for a denser desk layout.
