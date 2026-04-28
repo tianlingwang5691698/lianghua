@@ -45,10 +45,13 @@ type Order = {
 
 type Fill = {
   id: number;
+  order_id: number | null;
   symbol: string;
   side: string;
   quantity: number;
   price: number;
+  amount: number;
+  created_at: string | null;
 };
 
 type TimelineEvent = {
@@ -387,12 +390,15 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
         <section className="terminalPanel">
           <div className="panelTitle"><h2>成交</h2><span>{fills.length} FILLS</span></div>
           <table>
-            <thead><tr><th>ID</th><th>代码</th><th>方向</th><th>数量</th><th>价格</th></tr></thead>
+            <thead><tr><th>ID</th><th>订单</th><th>代码</th><th>方向</th><th>数量</th><th>价格</th><th>金额</th><th>时间</th></tr></thead>
             <tbody>
               {fills.map((row) => (
-                <tr key={row.id}><td>{row.id}</td><td>{row.symbol}</td><td>{row.side}</td><td>{row.quantity}</td><td>{money(row.price)}</td></tr>
+                <tr key={row.id}>
+                  <td>{row.id}</td><td>{row.order_id ?? "--"}</td><td>{row.symbol}</td><td>{row.side}</td><td>{row.quantity}</td>
+                  <td>{money(row.price)}</td><td>{money(row.amount)}</td><td>{formatTime(row.created_at)}</td>
+                </tr>
               ))}
-              {fills.length === 0 && <tr><td colSpan={5}>暂无成交</td></tr>}
+              {fills.length === 0 && <tr><td colSpan={8}>暂无成交</td></tr>}
             </tbody>
           </table>
         </section>

@@ -70,7 +70,11 @@ def test_paper_query_endpoints() -> None:
     assert order["price"] == 10.0
     assert order["source"] == "paper"
     assert "reason" in order
-    assert client.get("/paper/fills").json()[0]["quantity"] == 100
+    fill = client.get("/paper/fills").json()[0]
+    assert fill["quantity"] == 100
+    assert fill["order_id"] == 1
+    assert fill["amount"] == 1000.0
+    assert "created_at" in fill
     account = client.get("/paper/account").json()
     assert account["cash"] == 99000.0
     assert account["market_value"] == 1300.0

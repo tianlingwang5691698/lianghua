@@ -106,3 +106,4 @@
 - Filtered zero-quantity records from current paper positions.
 - Added closed paper positions endpoint and dashboard closed-position history.
 - Expanded dashboard order blotter with price, source, status, and rejection reason fields.
+- Expanded dashboard fill blotter with order id, amount, and fill timestamp.

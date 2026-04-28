@@ -87,6 +87,8 @@ def fills(db: Session = Depends(get_db)) -> list[dict[str, object]]:
             "side": row.side,
             "quantity": row.quantity,
             "price": float(row.price),
+            "amount": float(row.price) * row.quantity,
+            "created_at": row.created_at.isoformat() if row.created_at else None,
         }
         for row in rows
     ]
