@@ -151,3 +151,5 @@
 - Expanded the central quote header with operator-style fields for open, previous close, high, low, volume, amount, bar count, and strategy return.
 
 - Relabeled the right-side order book as estimated depth and added a warning that real Level-2 market depth is not connected.
+
+- Made the chart crosshair read OHLC from the candlestick series and pinned a visible cursor OHLCV tape over the chart.

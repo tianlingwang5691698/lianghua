@@ -39,6 +39,7 @@ const maColors = ["#d9a441", "#5aa9ff", "#d975ff", "#8df0b2", "#ff9a8d"];
 export function TradingChart({ bars, markers, maWindows, indicators }: TradingChartProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const chartData = useMemo(() => bars.map(toChartBar), [bars]);
+  const chartDataByTime = useMemo(() => new Map(chartData.map((bar) => [String(bar.time), bar])), [chartData]);
   const [hoverBar, setHoverBar] = useState<ReturnType<typeof toChartBar> | null>(null);
   const visibleIndicators = useMemo(() => new Set(indicators), [indicators]);
   const maLines = useMemo(
@@ -132,17 +133,30 @@ export function TradingChart({ bars, markers, maWindows, indicators }: TradingCh
     setHoverBar(chartData.at(-1) ?? null);
     chart.subscribeCrosshairMove((param) => {
       if (!param.time) return;
-      const row = chartData.find((bar) => String(bar.time) === String(param.time));
-      if (row) setHoverBar(row);
+      const seriesRow = param.seriesData.get(candleSeries) as Partial<ReturnType<typeof toChartBar>> | undefined;
+      const cachedRow = chartDataByTime.get(String(param.time));
+      if (seriesRow?.open !== undefined && seriesRow.high !== undefined && seriesRow.low !== undefined && seriesRow.close !== undefined) {
+        setHoverBar({
+          time: param.time,
+          open: Number(seriesRow.open),
+          high: Number(seriesRow.high),
+          low: Number(seriesRow.low),
+          close: Number(seriesRow.close),
+          volume: cachedRow?.volume ?? 0,
+        });
+        return;
+      }
+      if (cachedRow) setHoverBar(cachedRow);
     });
 
     chart.timeScale().fitContent();
     return () => chart.remove();
-  }, [chartData, maLines, markers, visibleIndicators]);
+  }, [chartData, chartDataByTime, maLines, markers, visibleIndicators]);
 
   return (
     <div className="tvChartWrap">
       <div className="ohlcTape">
+        <strong>光标K线</strong>
         <span>{hoverBar ? formatTimeLabel(hoverBar.time) : "--"}</span>
         <span>开 {hoverBar ? formatNumber(hoverBar.open) : "--"}</span>
         <span>高 {hoverBar ? formatNumber(hoverBar.high) : "--"}</span>
