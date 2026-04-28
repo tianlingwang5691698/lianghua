@@ -121,3 +121,5 @@
 - Added read-only QMT market data status to the API and trading dashboard.
 
 - Reworked QMT environment preflight into a tested Python checker used by the shell script.
+
+- Surfaced QMT environment preflight results in the QMT status API and trading dashboard.

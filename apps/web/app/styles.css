@@ -1059,6 +1059,14 @@ th {
   width: 100%;
 }
 
+.qmtEnvNote {
+  border-left: 2px solid rgba(217, 164, 65, 0.75);
+  color: rgba(238, 244, 219, 0.58);
+  font-size: 10px;
+  margin: 7px 0 0;
+  padding-left: 7px;
+}
+
 .watchlist {
   gap: 5px;
 }

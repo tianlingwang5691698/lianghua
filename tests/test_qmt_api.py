@@ -12,3 +12,5 @@ def test_qmt_status_endpoint_is_disabled_by_default() -> None:
     assert response.json()["market_data"]["enabled"] is False
     assert response.json()["market_data"]["connected"] is False
     assert response.json()["market_data"]["status"] == "disabled"
+    assert "OS_NOTE" in response.json()["environment"]
+    assert response.json()["environment"]["LIVE_ORDER_EXECUTION"] == "disabled_by_project_rule"

@@ -148,6 +148,7 @@ type QmtStatus = {
     connected: boolean;
     status: string;
   };
+  environment: Record<string, string>;
 };
 
 const apiBase = process.env.API_BASE_URL ?? process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:18082";
@@ -225,6 +226,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
       client_path_set: false,
       live_trading_enabled: false,
       market_data: { enabled: false, configured: false, connected: false, status: "disabled" },
+      environment: {},
     }),
   ]);
   const latestRun = runs[0];
@@ -430,7 +432,11 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
             <span>启用 {qmt.market_data.enabled ? "ON" : "OFF"}</span>
             <span>配置 {qmt.market_data.configured ? "完整" : "缺失"}</span>
             <span>连接 {qmt.market_data.connected ? "已连接" : "未连接"}</span>
+            <span>系统 {qmt.environment.OS ?? "--"}</span>
+            <span>xtquant {qmt.environment.XTQUANT ?? "--"}</span>
+            <span>客户端 {qmt.environment.QMT_CLIENT_PATH ?? "--"}</span>
           </div>
+          <p className="qmtEnvNote">{qmt.environment.OS_NOTE ?? "QMT 状态未读取"}</p>
           <ManualStopButton enabled={risk.manual_stop} />
         </aside>
       </section>

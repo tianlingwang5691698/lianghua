@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from app.core.config import settings
+from app.core.qmt_env_check import run_qmt_env_checks
 
 router = APIRouter(prefix="/qmt", tags=["qmt"])
 
@@ -8,6 +9,7 @@ router = APIRouter(prefix="/qmt", tags=["qmt"])
 @router.get("/status")
 def qmt_status() -> dict[str, object]:
     configured = bool(settings.qmt_account_id and settings.qmt_client_path)
+    env_checks = dict(run_qmt_env_checks(settings))
     return {
         "enabled": settings.qmt_enabled,
         "configured": configured,
@@ -20,4 +22,5 @@ def qmt_status() -> dict[str, object]:
             "connected": False,
             "status": "disabled" if not settings.qmt_enabled else "not_connected",
         },
+        "environment": env_checks,
     }
