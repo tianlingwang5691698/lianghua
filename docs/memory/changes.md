@@ -111,3 +111,5 @@
 - Added A-share names, live-style K-line periods, and configurable moving average windows to the trading dashboard.
 
 - Added a market data provider recommendation endpoint and dashboard panel for AkShare, Tushare, QMT, and JoinQuant.
+
+- Added provider readiness flags and showed Tushare token/config status on the trading dashboard without enabling network data.

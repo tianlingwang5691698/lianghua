@@ -48,13 +48,17 @@ def data_status() -> dict[str, object]:
 
 
 @router.get("/providers")
-def providers() -> list[dict[str, str]]:
+def providers() -> list[dict[str, object]]:
+    akshare_installed = find_spec("akshare") is not None
     return [
         {
             "id": "akshare",
             "name": "AkShare",
             "role": "免费验证/备用源",
             "stability": "medium",
+            "active": settings.market_data_provider == "akshare",
+            "enabled": settings.akshare_enabled,
+            "configured": akshare_installed,
             "note": "无账号门槛，但接口受上游网页变化影响，适合验证和缓存兜底。",
         },
         {
@@ -62,6 +66,9 @@ def providers() -> list[dict[str, str]]:
             "name": "Tushare Pro",
             "role": "研究/回测主数据源",
             "stability": "high",
+            "active": settings.market_data_provider == "tushare",
+            "enabled": settings.tushare_enabled,
+            "configured": bool(settings.tushare_token),
             "note": "有积分和频率控制，适合日线、财务、基础数据和研究回测。",
         },
         {
@@ -69,6 +76,9 @@ def providers() -> list[dict[str, str]]:
             "name": "QMT / xtquant",
             "role": "模拟/实盘行情源",
             "stability": "high",
+            "active": False,
+            "enabled": settings.qmt_enabled,
+            "configured": bool(settings.qmt_account_id and settings.qmt_client_path),
             "note": "依赖券商 QMT 客户端，适合交易时行情、账户、委托和成交同步。",
         },
         {
@@ -76,6 +86,9 @@ def providers() -> list[dict[str, str]]:
             "name": "JoinQuant",
             "role": "研究/回测平台源",
             "stability": "high",
+            "active": False,
+            "enabled": False,
+            "configured": False,
             "note": "适合研究、因子、历史行情和回测环境，接入方式不同于本地券商通道。",
         },
     ]

@@ -485,6 +485,11 @@ th {
   padding: 7px 8px;
 }
 
+.providerList .providerConfig {
+  border-color: rgba(217, 164, 65, 0.28);
+  grid-template-columns: 1fr;
+}
+
 .providerList div.active {
   background: rgba(217, 164, 65, 0.12);
   border-color: rgba(217, 164, 65, 0.42);

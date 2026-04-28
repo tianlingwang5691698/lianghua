@@ -101,10 +101,14 @@ type DataSymbol = {
 
 type DataStatus = {
   provider: string;
+  path: string;
+  live: boolean;
   real_market_enabled: boolean;
   akshare_enabled: boolean;
   akshare_installed: boolean;
   ready_for_real_market: boolean;
+  tushare_enabled: boolean;
+  tushare_token_set: boolean;
 };
 
 type DataProviderOption = {
@@ -112,6 +116,9 @@ type DataProviderOption = {
   name: string;
   role: string;
   stability: string;
+  active: boolean;
+  enabled: boolean;
+  configured: boolean;
   note: string;
 };
 
@@ -185,10 +192,14 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
     fetchJson<DataSymbol[]>("/data/symbols", []),
     fetchJson<DataStatus>("/data/status", {
       provider: "csv",
+      path: "data/sample",
+      live: false,
       real_market_enabled: false,
       akshare_enabled: false,
       akshare_installed: false,
       ready_for_real_market: false,
+      tushare_enabled: false,
+      tushare_token_set: false,
     }),
     fetchJson<DataProviderOption[]>("/data/providers", []),
   ]);
@@ -288,10 +299,15 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
               <div key={row.id} className={row.id === dataStatus.provider ? "active" : ""}>
                 <strong>{row.name}</strong>
                 <span>{row.role}</span>
-                <em>{providerStabilityLabel(row.stability)}</em>
+                <em>{providerBadges(row)}</em>
                 <small>{row.note}</small>
               </div>
             ))}
+            <div className="providerConfig">
+              <span>当前：{dataStatus.provider}</span>
+              <span>路径：{dataStatus.path}</span>
+              <span>Tushare：{dataStatus.tushare_enabled ? "启用" : "关闭"} / Token {dataStatus.tushare_token_set ? "已配置" : "未配置"}</span>
+            </div>
           </div>
         </aside>
 
@@ -546,10 +562,11 @@ function providerRecommendation(provider: string, providers: DataProviderOption[
   return providers.find((row) => row.id === provider)?.role ?? "未配置";
 }
 
-function providerStabilityLabel(value: string): string {
-  if (value === "high") return "稳定";
-  if (value === "medium") return "中等";
-  return value;
+function providerBadges(row: DataProviderOption): string {
+  const stability = row.stability === "high" ? "稳定" : "中等";
+  const enabled = row.enabled ? "启用" : "关闭";
+  const configured = row.configured ? "已配置" : "未配置";
+  return `${stability} / ${enabled} / ${configured}`;
 }
 
 function signalStatusLabel(value: string | undefined): string {

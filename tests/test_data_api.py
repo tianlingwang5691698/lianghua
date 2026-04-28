@@ -26,6 +26,9 @@ def test_data_providers_endpoint_lists_production_candidates() -> None:
     assert any(row["id"] == "akshare" and row["stability"] == "medium" for row in rows)
     assert any(row["id"] == "tushare" and row["stability"] == "high" for row in rows)
     assert any(row["id"] == "qmt" and row["stability"] == "high" for row in rows)
+    tushare = next(row for row in rows if row["id"] == "tushare")
+    assert tushare["enabled"] is False
+    assert tushare["configured"] is False
 
 
 def test_data_bars_endpoint_reads_csv() -> None:
