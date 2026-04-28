@@ -685,18 +685,47 @@ th {
   gap: 8px;
 }
 
+.marketViewTabs {
+  background: rgba(238, 244, 219, 0.035);
+  border: 1px solid rgba(238, 244, 219, 0.08);
+  display: grid;
+  gap: 2px;
+  grid-template-columns: repeat(4, 1fr);
+  padding: 3px;
+}
+
+.marketViewTabs button {
+  background: transparent;
+  border: 0;
+  color: rgba(238, 244, 219, 0.62);
+  cursor: pointer;
+  font: inherit;
+  padding: 5px 3px;
+}
+
+.marketViewTabs button.active {
+  background: rgba(217, 164, 65, 0.2);
+  color: #d9a441;
+}
+
 .marketGroup {
   border: 1px solid rgba(238, 244, 219, 0.08);
   border-radius: 3px;
   background: rgba(10, 15, 13, 0.42);
-  padding: 6px;
+  overflow: hidden;
 }
 
 .marketGroupHeader {
   align-items: center;
+  background: rgba(238, 244, 219, 0.035);
+  border: 0;
+  color: inherit;
+  cursor: pointer;
   display: flex;
+  font: inherit;
   justify-content: space-between;
-  margin-bottom: 5px;
+  padding: 6px 7px;
+  width: 100%;
 }
 
 .marketGroupHeader strong {
@@ -708,6 +737,11 @@ th {
   color: #d9a441;
   font-size: 9px;
   letter-spacing: 0.16em;
+}
+
+.marketGroup .watchlist {
+  margin: 0;
+  padding: 4px;
 }
 
 .tickerTape strong {
@@ -1076,6 +1110,8 @@ th {
 .orderBook,
 .periodTabs a,
 .periodTabs button,
+.marketViewTabs,
+.marketViewTabs button,
 .tvChartWrap,
 .emptyChart,
 .ticketTabs,

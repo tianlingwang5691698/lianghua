@@ -139,3 +139,5 @@
 - Consolidated bottom trading records into a terminal-style tab panel for positions, orders, fills, logs, bars, and strategy runs.
 
 - Split the right execution rail into order book, order ticket, risk, and QMT status tabs.
+
+- Changed the left market monitor into filterable, collapsible groups for indices, sectors, and watchlist symbols.
