@@ -33,11 +33,15 @@ type MarketMonitorProps = {
 
 const views = ["沪深", "板块", "自选"] as const;
 const viewQuery: Record<(typeof views)[number], string> = { 沪深: "hushen", 板块: "sector", 自选: "focus" };
+const sortOptions = ["默认", "涨幅", "跌幅", "成交量"] as const;
+const sortQuery: Record<(typeof sortOptions)[number], string> = { 默认: "default", 涨幅: "change_desc", 跌幅: "change_asc", 成交量: "volume_desc" };
 
 export function MarketMonitor({ activeSymbol, focusSymbols, groups }: MarketMonitorProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const activeView = viewFromQuery(searchParams.get("view"));
+  const activeSort = sortFromQuery(searchParams.get("market_sort"));
+  const coreOnly = searchParams.get("core") === "1";
   const allGroups = useMemo(() => {
     const focusGroup: MarketMonitorGroup[] = focusSymbols.length > 0
       ? [{ id: "focus", name: "自选股", mode: "focus", code: "FOCUS", description: "研究后重点跟踪标的", symbols: focusSymbols }]
@@ -64,6 +68,21 @@ export function MarketMonitor({ activeSymbol, focusSymbols, groups }: MarketMoni
     router.replace(`/trading?${params.toString()}`, { scroll: false });
   }
 
+  function selectSort(sort: (typeof sortOptions)[number]) {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("symbol", activeSymbol);
+    params.set("market_sort", sortQuery[sort]);
+    router.replace(`/trading?${params.toString()}`, { scroll: false });
+  }
+
+  function toggleCoreOnly() {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("symbol", activeSymbol);
+    if (coreOnly) params.delete("core");
+    else params.set("core", "1");
+    router.replace(`/trading?${params.toString()}`, { scroll: false });
+  }
+
   return (
     <div className="marketMonitorGroups">
       <div className="marketViewTabs">
@@ -73,6 +92,14 @@ export function MarketMonitor({ activeSymbol, focusSymbols, groups }: MarketMoni
           </button>
         ))}
       </div>
+      <div className="marketSortTabs">
+        {sortOptions.map((sort) => (
+          <button key={sort} type="button" className={sort === activeSort ? "active" : ""} onClick={() => selectSort(sort)}>
+            {sort}
+          </button>
+        ))}
+        <button type="button" className={coreOnly ? "active" : ""} onClick={toggleCoreOnly}>核心</button>
+      </div>
       {visibleGroups.map((group) => (
         <MarketGroup
           key={group.id}
@@ -81,6 +108,8 @@ export function MarketMonitor({ activeSymbol, focusSymbols, groups }: MarketMoni
           code={group.code}
           description={group.description}
           symbols={group.symbols}
+          sort={activeSort}
+          coreOnly={coreOnly}
           activeSymbol={activeSymbol}
           onSelect={selectSymbol}
         />
@@ -96,6 +125,8 @@ function MarketGroup({
   code,
   description,
   symbols,
+  sort,
+  coreOnly,
   activeSymbol,
   onSelect,
 }: {
@@ -104,22 +135,25 @@ function MarketGroup({
   code?: string;
   description?: string;
   symbols: DataSymbol[];
+  sort: (typeof sortOptions)[number];
+  coreOnly: boolean;
   activeSymbol: string;
   onSelect: (symbol: string) => void;
 }) {
   const [open, setOpen] = useState(true);
-  const activeCount = symbols.filter((row) => row.symbol === activeSymbol).length;
+  const rows = sortSymbols(coreOnly ? symbols.filter((row) => row.leader) : symbols, sort);
+  const activeCount = rows.filter((row) => row.symbol === activeSymbol).length;
 
   return (
     <div className={`marketGroup ${mode}`}>
       <button type="button" className="marketGroupHeader" onClick={() => setOpen((value) => !value)}>
         <strong><b>{open ? "▾" : "▸"} {code ?? modeLabel(mode)}</b>{title}</strong>
-        <span>{modeLabel(mode)} / {symbols.length}{activeCount > 0 ? " / ACTIVE" : ""}</span>
+        <span>{modeLabel(mode)} / {rows.length}{activeCount > 0 ? " / ACTIVE" : ""}</span>
       </button>
       {open && <div className="marketGroupMeta">{description ?? "点击代码直接切换同页 K 线"}</div>}
       {open && (
         <div className="watchlist">
-          {symbols.map((row) => (
+          {rows.map((row) => (
             <button key={row.symbol} type="button" className={row.symbol === activeSymbol ? "active" : ""} onClick={() => onSelect(row.symbol)}>
               <strong>{row.symbol}</strong>
               <em>{row.name}{row.leader ? <i>核心</i> : null}</em>
@@ -128,10 +162,25 @@ function MarketGroup({
               <small>{volume(row.quote?.volume)}</small>
             </button>
           ))}
+          {rows.length === 0 && <span>暂无匹配标的</span>}
         </div>
       )}
     </div>
   );
+}
+
+function sortSymbols(rows: DataSymbol[], sort: (typeof sortOptions)[number]): DataSymbol[] {
+  if (sort === "默认") return rows;
+  return [...rows].sort((left, right) => {
+    if (sort === "成交量") return nullableNumber(right.quote?.volume) - nullableNumber(left.quote?.volume);
+    const leftChange = nullableNumber(left.quote?.change_pct);
+    const rightChange = nullableNumber(right.quote?.change_pct);
+    return sort === "涨幅" ? rightChange - leftChange : leftChange - rightChange;
+  });
+}
+
+function nullableNumber(value: number | null | undefined): number {
+  return value ?? Number.NEGATIVE_INFINITY;
 }
 
 function modeLabel(value: string): string {
@@ -144,6 +193,13 @@ function viewFromQuery(value: string | null): (typeof views)[number] {
   if (value === "sector") return "板块";
   if (value === "focus") return "自选";
   return "沪深";
+}
+
+function sortFromQuery(value: string | null): (typeof sortOptions)[number] {
+  if (value === "change_desc") return "涨幅";
+  if (value === "change_asc") return "跌幅";
+  if (value === "volume_desc") return "成交量";
+  return "默认";
 }
 
 function money(value: number | null | undefined): string {

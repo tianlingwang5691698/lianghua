@@ -953,6 +953,27 @@ th {
   color: #d9a441;
 }
 
+.marketSortTabs {
+  display: grid;
+  gap: 3px;
+  grid-template-columns: repeat(5, 1fr);
+}
+
+.marketSortTabs button {
+  background: rgba(238, 244, 219, 0.025);
+  border: 1px solid rgba(238, 244, 219, 0.08);
+  color: rgba(238, 244, 219, 0.55);
+  cursor: pointer;
+  font: inherit;
+  padding: 4px 3px;
+}
+
+.marketSortTabs button.active {
+  background: rgba(133, 239, 172, 0.12);
+  border-color: rgba(133, 239, 172, 0.32);
+  color: #85efac;
+}
+
 .marketGroup {
   border: 1px solid rgba(238, 244, 219, 0.08);
   border-radius: 3px;
@@ -1684,6 +1705,8 @@ th {
 .periodTabs a,
 .periodTabs button,
 .marketViewTabs,
+.marketSortTabs,
+.marketSortTabs button,
 .marketViewTabs button,
 .cachePanel,
 .cacheStats span,
