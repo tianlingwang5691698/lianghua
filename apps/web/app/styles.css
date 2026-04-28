@@ -805,6 +805,24 @@ th {
   overflow: hidden;
 }
 
+.orderBookNote {
+  background: rgba(217, 164, 65, 0.08);
+  border: 1px solid rgba(217, 164, 65, 0.18);
+  color: rgba(238, 244, 219, 0.66);
+  display: grid;
+  gap: 4px;
+  padding: 7px 8px;
+}
+
+.orderBookNote strong {
+  color: #d9a441;
+  font-size: 11px;
+}
+
+.orderBookNote span {
+  font-size: 10px;
+}
+
 .orderBook div {
   align-items: center;
   background: rgba(238, 244, 219, 0.035);
@@ -1139,6 +1157,7 @@ th {
 .watchlist button,
 .watchlist span,
 .orderBook,
+.orderBookNote,
 .periodTabs a,
 .periodTabs button,
 .marketViewTabs,

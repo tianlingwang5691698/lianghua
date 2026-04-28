@@ -74,7 +74,11 @@ export function ExecutionRailTabs(props: ExecutionRailTabsProps) {
 function OrderBook({ rows }: { rows: readonly (readonly [string, number, number])[] }) {
   return (
     <>
-      <div className="panelTitle subTitle"><h3>五档盘口</h3><span>DERIVED</span></div>
+      <div className="panelTitle subTitle"><h3>估算五档</h3><span>NOT LEVEL-2</span></div>
+      <div className="orderBookNote">
+        <strong>行情五档未接入</strong>
+        <span>当前按最新价 +/- 0.01 生成估算档位，只用于界面占位和风控演示。</span>
+      </div>
       <div className="orderBook">
         {rows.map(([level, price, quantity]) => (
           <div key={level} className={level.startsWith("买") ? "bidRow" : "askRow"}>
