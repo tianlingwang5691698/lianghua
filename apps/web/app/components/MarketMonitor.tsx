@@ -7,6 +7,7 @@ type DataSymbol = {
   symbol: string;
   name: string;
   source: string;
+  leader?: boolean;
   quote?: {
     latest: number | null;
     change_pct: number | null;
@@ -19,6 +20,8 @@ type MarketMonitorGroup = {
   id: string;
   name: string;
   mode: string;
+  code?: string;
+  description?: string;
   symbols: DataSymbol[];
 };
 
@@ -37,7 +40,7 @@ export function MarketMonitor({ activeSymbol, focusSymbols, groups }: MarketMoni
   const activeView = viewFromQuery(searchParams.get("view"));
   const allGroups = useMemo(() => {
     const focusGroup: MarketMonitorGroup[] = focusSymbols.length > 0
-      ? [{ id: "focus", name: "自选股", mode: "focus", symbols: focusSymbols }]
+      ? [{ id: "focus", name: "自选股", mode: "focus", code: "FOCUS", description: "研究后重点跟踪标的", symbols: focusSymbols }]
       : [];
     return [...focusGroup, ...groups];
   }, [focusSymbols, groups]);
@@ -75,6 +78,8 @@ export function MarketMonitor({ activeSymbol, focusSymbols, groups }: MarketMoni
           key={group.id}
           title={group.name}
           mode={group.mode}
+          code={group.code}
+          description={group.description}
           symbols={group.symbols}
           activeSymbol={activeSymbol}
           onSelect={selectSymbol}
@@ -88,12 +93,16 @@ export function MarketMonitor({ activeSymbol, focusSymbols, groups }: MarketMoni
 function MarketGroup({
   title,
   mode,
+  code,
+  description,
   symbols,
   activeSymbol,
   onSelect,
 }: {
   title: string;
   mode: string;
+  code?: string;
+  description?: string;
   symbols: DataSymbol[];
   activeSymbol: string;
   onSelect: (symbol: string) => void;
@@ -104,16 +113,16 @@ function MarketGroup({
   return (
     <div className={`marketGroup ${mode}`}>
       <button type="button" className="marketGroupHeader" onClick={() => setOpen((value) => !value)}>
-        <strong>{open ? "▾" : "▸"} {title}</strong>
+        <strong><b>{open ? "▾" : "▸"} {code ?? modeLabel(mode)}</b>{title}</strong>
         <span>{modeLabel(mode)} / {symbols.length}{activeCount > 0 ? " / ACTIVE" : ""}</span>
       </button>
-      {mode === "sector" && open && <div className="marketGroupMeta">板块内个股，点击代码直接切换同页 K 线</div>}
+      {open && <div className="marketGroupMeta">{description ?? "点击代码直接切换同页 K 线"}</div>}
       {open && (
         <div className="watchlist">
           {symbols.map((row) => (
             <button key={row.symbol} type="button" className={row.symbol === activeSymbol ? "active" : ""} onClick={() => onSelect(row.symbol)}>
               <strong>{row.symbol}</strong>
-              <em>{row.name}</em>
+              <em>{row.name}{row.leader ? <i>核心</i> : null}</em>
               <span className="quoteLast">{money(row.quote?.latest)}</span>
               <span className={quoteClass(row.quote?.change_pct)}>{percent(row.quote?.change_pct)}</span>
               <small>{volume(row.quote?.volume)}</small>

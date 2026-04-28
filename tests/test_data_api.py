@@ -94,11 +94,16 @@ def test_market_monitor_endpoint_returns_indices_and_theme_groups() -> None:
     rows = response.json()
     assert rows[0]["id"] == "indices"
     assert rows[0]["name"] == "沪深主要指数"
+    assert rows[0]["code"] == "INDEX"
     assert any(row["id"] == "ai" for row in rows)
+    ai_group = next(row for row in rows if row["id"] == "ai")
+    assert ai_group["description"] == "算力、服务器、国产芯片、AI应用"
+    assert next(row for row in ai_group["symbols"] if row["symbol"] == "688256.SH")["leader"] is True
     ev_group = next(row for row in rows if row["id"] == "china_ev_leaders")
     byd = next(row for row in ev_group["symbols"] if row["symbol"] == "002594.SZ")
     assert byd["name"] == "比亚迪"
     assert byd["source"] == "csv"
+    assert byd["leader"] is True
     assert set(byd["quote"]) == {"latest", "change_pct", "volume", "source"}
 
 

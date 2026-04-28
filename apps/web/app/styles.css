@@ -974,8 +974,20 @@ th {
 }
 
 .marketGroupHeader strong {
+  align-items: center;
   color: #eef4db;
+  display: flex;
   font-size: 11px;
+  gap: 6px;
+}
+
+.marketGroupHeader b {
+  border: 1px solid rgba(217, 164, 65, 0.45);
+  color: #d9a441;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  padding: 1px 4px;
 }
 
 .marketGroupHeader span {
@@ -1930,12 +1942,24 @@ th {
 
 .watchlist a em,
 .watchlist button em {
+  align-items: center;
   color: #d7e2d1;
+  display: flex;
+  gap: 5px;
   font-style: normal;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.watchlist button em i {
+  border: 1px solid rgba(133, 239, 172, 0.32);
+  color: #85efac;
+  font-size: 8px;
+  font-style: normal;
+  line-height: 1;
+  padding: 1px 3px;
 }
 
 .orderBook {

@@ -193,7 +193,7 @@ type QmtChecklistItem = {
   detail: string;
 };
 
-const apiBase = process.env.API_BASE_URL ?? process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:18082";
+const apiBase = process.env.API_BASE_URL ?? process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:18082";
 
 type TradingPageProps = {
   searchParams?: Promise<{ symbol?: string; period?: string; ma?: string; indicators?: string }>;
