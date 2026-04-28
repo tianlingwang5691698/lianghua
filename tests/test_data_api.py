@@ -85,7 +85,10 @@ def test_market_monitor_endpoint_returns_indices_and_theme_groups() -> None:
     assert rows[0]["name"] == "沪深指数"
     assert any(row["id"] == "ai" for row in rows)
     ev_group = next(row for row in rows if row["id"] == "china_ev_leaders")
-    assert {"symbol": "002594.SZ", "name": "比亚迪", "source": "csv"} in ev_group["symbols"]
+    byd = next(row for row in ev_group["symbols"] if row["symbol"] == "002594.SZ")
+    assert byd["name"] == "比亚迪"
+    assert byd["source"] == "csv"
+    assert set(byd["quote"]) == {"latest", "change_pct", "volume", "source"}
 
 
 def test_data_bars_endpoint_reads_cache_on_provider_failure(monkeypatch, tmp_path) -> None:

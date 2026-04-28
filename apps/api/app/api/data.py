@@ -240,7 +240,12 @@ def market_monitor() -> list[dict[str, object]]:
             "name": group["name"],
             "mode": group["mode"],
             "symbols": [
-                {"symbol": symbol, "name": symbol_name(symbol), "source": settings.market_data_provider}
+                {
+                    "symbol": symbol,
+                    "name": symbol_name(symbol),
+                    "source": settings.market_data_provider,
+                    "quote": _symbol_quote(symbol),
+                }
                 for symbol in group["symbols"]
             ],
         }
@@ -349,3 +354,32 @@ def _read_cache(cache_key: str, safe_limit: int) -> list[dict[str, object]]:
     except (OSError, json.JSONDecodeError):
         return []
     return rows[-safe_limit:] if isinstance(rows, list) else []
+
+
+def _symbol_quote(symbol: str) -> dict[str, object]:
+    rows = _read_cache(_cache_key(symbol, "day"), 2)
+    quote_source = "cache" if rows else "none"
+    if not rows and settings.market_data_provider == "csv":
+        try:
+            rows = [
+                {
+                    "close": row.close,
+                    "volume": row.volume,
+                }
+                for row in CsvMarketDataProvider(settings.market_data_path).get_bars(symbol=symbol)
+            ][-2:]
+            quote_source = settings.market_data_provider if rows else "none"
+        except Exception:
+            rows = []
+    if not rows:
+        return {"latest": None, "change_pct": None, "volume": None, "source": "none"}
+
+    latest = float(rows[-1]["close"])
+    previous = float(rows[-2]["close"]) if len(rows) > 1 else latest
+    change_pct = (latest - previous) / previous if previous else 0
+    return {
+        "latest": latest,
+        "change_pct": change_pct,
+        "volume": int(float(rows[-1].get("volume", 0))),
+        "source": quote_source,
+    }

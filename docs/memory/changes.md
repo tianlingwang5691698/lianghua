@@ -141,3 +141,5 @@
 - Split the right execution rail into order book, order ticket, risk, and QMT status tabs.
 
 - Changed the left market monitor into filterable, collapsible groups for indices, sectors, and watchlist symbols.
+
+- Added cached/local quote fields to market monitor symbols and displayed latest price, change percent, and volume in the left tree.

@@ -673,6 +673,12 @@ th {
   text-transform: uppercase;
 }
 
+.watchlist .quoteLast {
+  color: #eef4db;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
 .watchlist a.active,
 .watchlist button.active {
   background: rgba(217, 164, 65, 0.18);
@@ -1037,6 +1043,7 @@ th {
 
 .upText { color: #8df0b2 !important; }
 .downText { color: #ff9a8d !important; }
+.mutedText { color: rgba(238, 244, 219, 0.44) !important; }
 
 .terminalShell .primaryButton {
   background: #d9a441;
@@ -1324,7 +1331,7 @@ th {
 .watchlist a,
 .watchlist button {
   display: grid;
-  grid-template-columns: 74px 1fr auto;
+  grid-template-columns: 72px 1fr 48px 58px 48px;
   text-align: left;
   width: 100%;
 }
@@ -1333,6 +1340,10 @@ th {
 .watchlist button em {
   color: #d7e2d1;
   font-style: normal;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .orderBook {

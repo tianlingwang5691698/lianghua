@@ -7,6 +7,12 @@ type DataSymbol = {
   symbol: string;
   name: string;
   source: string;
+  quote?: {
+    latest: number | null;
+    change_pct: number | null;
+    volume: number | null;
+    source: string;
+  };
 };
 
 type MarketMonitorGroup = {
@@ -97,7 +103,11 @@ function MarketGroup({
         <div className="watchlist">
           {symbols.map((row) => (
             <button key={row.symbol} type="button" className={row.symbol === activeSymbol ? "active" : ""} onClick={() => onSelect(row.symbol)}>
-              <strong>{row.symbol}</strong><em>{row.name}</em><small>{row.source}</small>
+              <strong>{row.symbol}</strong>
+              <em>{row.name}</em>
+              <span className="quoteLast">{money(row.quote?.latest)}</span>
+              <span className={quoteClass(row.quote?.change_pct)}>{percent(row.quote?.change_pct)}</span>
+              <small>{volume(row.quote?.volume)}</small>
             </button>
           ))}
         </div>
@@ -110,4 +120,28 @@ function modeLabel(value: string): string {
   if (value === "index") return "INDEX";
   if (value === "focus") return "FOCUS";
   return "SECTOR";
+}
+
+function money(value: number | null | undefined): string {
+  if (value === null || value === undefined) return "--";
+  return value.toFixed(2);
+}
+
+function percent(value: number | null | undefined): string {
+  if (value === null || value === undefined) return "--";
+  const sign = value > 0 ? "+" : "";
+  return `${sign}${(value * 100).toFixed(2)}%`;
+}
+
+function volume(value: number | null | undefined): string {
+  if (value === null || value === undefined) return "--";
+  if (value >= 100000000) return `${(value / 100000000).toFixed(1)}亿`;
+  if (value >= 10000) return `${(value / 10000).toFixed(1)}万`;
+  return `${value}`;
+}
+
+function quoteClass(value: number | null | undefined): string {
+  if ((value ?? 0) > 0) return "upText";
+  if ((value ?? 0) < 0) return "downText";
+  return "mutedText";
 }
