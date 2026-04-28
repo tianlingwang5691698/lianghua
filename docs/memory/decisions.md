@@ -63,3 +63,11 @@ Date: 2026-04-27
 
 Decision:
 Use Alembic migrations for normal database schema setup and changes. `init_db.sh` is development-only.
+
+## D009: Market data provider route
+
+Status: accepted
+Date: 2026-04-28
+
+Decision:
+Use QMT/xtquant as the future real-time primary source for QMT simulation and live trading, Tushare Pro as the research/backtest data source, AkShare as validation/cache fallback, and JoinQuant as research reference only.

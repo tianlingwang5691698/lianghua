@@ -113,3 +113,5 @@
 - Added a market data provider recommendation endpoint and dashboard panel for AkShare, Tushare, QMT, and JoinQuant.
 
 - Added provider readiness flags and showed Tushare token/config status on the trading dashboard without enabling network data.
+
+- Locked market data provider route: QMT real-time primary, Tushare research, AkShare fallback, JoinQuant research reference.

@@ -116,6 +116,8 @@ type DataProviderOption = {
   name: string;
   role: string;
   stability: string;
+  priority: number;
+  realtime_fit: string;
   active: boolean;
   enabled: boolean;
   configured: boolean;
@@ -564,9 +566,10 @@ function providerRecommendation(provider: string, providers: DataProviderOption[
 
 function providerBadges(row: DataProviderOption): string {
   const stability = row.stability === "high" ? "稳定" : "中等";
+  const fit = row.realtime_fit === "primary" ? "实时主线" : row.realtime_fit === "backup" ? "备用" : "研究";
   const enabled = row.enabled ? "启用" : "关闭";
   const configured = row.configured ? "已配置" : "未配置";
-  return `${stability} / ${enabled} / ${configured}`;
+  return `P${row.priority} / ${fit} / ${stability} / ${enabled} / ${configured}`;
 }
 
 function signalStatusLabel(value: string | undefined): string {

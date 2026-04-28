@@ -26,7 +26,11 @@ def test_data_providers_endpoint_lists_production_candidates() -> None:
     assert any(row["id"] == "akshare" and row["stability"] == "medium" for row in rows)
     assert any(row["id"] == "tushare" and row["stability"] == "high" for row in rows)
     assert any(row["id"] == "qmt" and row["stability"] == "high" for row in rows)
+    qmt = next(row for row in rows if row["id"] == "qmt")
+    assert qmt["priority"] == 1
+    assert qmt["realtime_fit"] == "primary"
     tushare = next(row for row in rows if row["id"] == "tushare")
+    assert tushare["realtime_fit"] == "research"
     assert tushare["enabled"] is False
     assert tushare["configured"] is False
 

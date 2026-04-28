@@ -2,6 +2,22 @@
 
 ## Current Providers
 
+## Target Route
+
+```text
+P1 QMT / xtquant: real-time primary source for QMT simulation and future live trading.
+P2 Tushare Pro: research, daily bars, fundamentals, and backtest data.
+P3 AkShare: free validation source and local cache fallback.
+P4 JoinQuant / JQData: research and platform backtest reference.
+```
+
+Rules:
+
+- Do not use AkShare as the production real-time trading source.
+- Do not use Tushare as the primary low-latency order-time quote source.
+- QMT real-time data remains disabled until QMT simulation integration starts.
+- Provider tokens and account secrets must never be logged or exposed.
+
 ### CSV
 
 Status: active local provider.
