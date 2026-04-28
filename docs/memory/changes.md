@@ -189,3 +189,5 @@
 - Upgraded the quote tab into a paper quote and tape panel with simulated order imbalance, bid/ask volume bars, inside/outside volume, and estimated tick prints while clearly marking it as non-Level-2 data.
 
 - Upgraded the bottom blotter with a shared filter, sticky table headers, numeric alignment, row hover states, and clearer side/status badges across positions, orders, fills, bars, and strategy runs.
+
+- Added a read-only K-line data quality endpoint and chart warning banner for missing cache, short history, minute-window limits, AkShare readiness issues, and possible cache fallback.

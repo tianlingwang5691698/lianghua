@@ -236,6 +236,30 @@ def bars(
         return _read_cache(cache_key, safe_limit)
 
 
+@router.get("/bars/quality")
+def bars_quality(
+    symbol: str = "000001.SZ",
+    period: str = "day",
+) -> dict[str, object]:
+    normalized_period = period.lower()
+    rows = _read_cache(_cache_key(symbol, normalized_period), 20000)
+    first = rows[0] if rows else {}
+    latest = rows[-1] if rows else {}
+    issues = _data_quality_issues(rows, normalized_period)
+    severity = "danger" if any(row["level"] == "danger" for row in issues) else "warning" if issues else "ok"
+    return {
+        "symbol": _format_symbol(symbol),
+        "period": normalized_period,
+        "provider": settings.market_data_provider,
+        "source": "cache" if rows else "none",
+        "severity": severity,
+        "rows": len(rows),
+        "first_date": first.get("trade_date"),
+        "latest_date": latest.get("trade_date"),
+        "issues": issues,
+    }
+
+
 def _bars(symbol: str, start: date | None, end: date | None, safe_limit: int, period: str, provider) -> list[dict[str, object]]:
     minute_periods = {"1m": "1", "5m": "5", "15m": "15", "30m": "30", "60m": "60"}
     if isinstance(provider, AkShareProvider) and period in minute_periods:
@@ -489,3 +513,20 @@ def _symbol_quote(symbol: str) -> dict[str, object]:
         "volume": int(float(rows[-1].get("volume", 0))),
         "source": quote_source,
     }
+
+
+def _data_quality_issues(rows: list[dict[str, object]], period: str) -> list[dict[str, str]]:
+    issues: list[dict[str, str]] = []
+    if not rows:
+        issues.append({"level": "danger", "code": "no_cache", "message": "当前周期没有本地缓存，K线可能为空。"})
+    if settings.market_data_provider == "akshare" and not settings.akshare_enabled:
+        issues.append({"level": "danger", "code": "akshare_disabled", "message": "AkShare 未启用，无法刷新真实行情。"})
+    if settings.market_data_provider == "akshare" and find_spec("akshare") is None:
+        issues.append({"level": "danger", "code": "akshare_missing", "message": "AkShare Python 包未安装。"})
+    if period in {"1m", "5m", "15m", "30m", "60m"}:
+        issues.append({"level": "warning", "code": "minute_window", "message": "分钟K通常只保留近期窗口，不能代表完整历史。"})
+    if period in {"day", "week", "month", "year"} and 0 < len(rows) < 500:
+        issues.append({"level": "warning", "code": "short_history", "message": "当前K线数量偏少，可能仍在使用旧缓存或历史未拉全。"})
+    if settings.market_data_provider == "akshare" and rows:
+        issues.append({"level": "warning", "code": "cache_fallback_possible", "message": "AkShare 失败时会回落到缓存；如日期未更新，请刷新全历史缓存。"})
+    return issues

@@ -1043,6 +1043,37 @@ th {
   white-space: nowrap;
 }
 
+.dataQualityAlert {
+  border: 1px solid rgba(217, 164, 65, 0.25);
+  display: grid;
+  gap: 3px;
+  margin-bottom: 6px;
+  padding: 6px 7px;
+}
+
+.dataQualityAlert.warning {
+  background: rgba(217, 164, 65, 0.08);
+}
+
+.dataQualityAlert.danger {
+  background: rgba(255, 154, 141, 0.08);
+  border-color: rgba(255, 154, 141, 0.28);
+}
+
+.dataQualityAlert strong {
+  color: #d9a441;
+}
+
+.dataQualityAlert.danger strong {
+  color: #ff9a8d;
+}
+
+.dataQualityAlert span,
+.dataQualityAlert em {
+  color: rgba(238, 244, 219, 0.62);
+  font-style: normal;
+}
+
 .dataGapDetails {
   background: rgba(238, 244, 219, 0.025);
   border: 1px solid rgba(238, 244, 219, 0.08);

@@ -150,6 +150,15 @@ type CacheStatus = {
   }[];
 };
 
+type DataQuality = {
+  severity: "ok" | "warning" | "danger" | string;
+  source: string;
+  rows: number;
+  first_date: string | null;
+  latest_date: string | null;
+  issues: { level: string; code: string; message: string }[];
+};
+
 type StrategySignal = {
   symbol: string;
   time: string;
@@ -280,6 +289,10 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
   const indicators = normalizeIndicators(params?.indicators);
   const barLimit = historyLimit(activePeriod);
   const bars = await fetchJson<Bar[]>(`/data/bars?symbol=${activeSymbol}&period=${activePeriod}&limit=${barLimit}`, []);
+  const dataQuality = await fetchJson<DataQuality>(
+    `/data/bars/quality?symbol=${activeSymbol}&period=${activePeriod}`,
+    { severity: "warning", source: "unknown", rows: 0, first_date: null, latest_date: null, issues: [{ level: "warning", code: "unavailable", message: "数据质量状态读取失败。" }] },
+  );
   const strategySignals = await fetchJson<StrategySignal[]>(
     `/signals/status?symbol=${activeSymbol}&period=${activePeriod}&limit=5000&strategy=moving_average_cross`,
     [],
@@ -407,6 +420,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
           </div>
           <div className="miniKline">
             <div className="panelTitle"><h3>{periodLabel(activePeriod)} K线</h3><span>{bars.length} BARS</span></div>
+            <DataQualityAlert quality={dataQuality} />
             <div className="dataCoverage">
               <span>周期 {periodLabel(activePeriod)}</span>
               <span>起始 {firstBar?.trade_date ?? "--"}</span>
@@ -458,6 +472,17 @@ function QuoteCell({ label, value, className }: { label: string; value: string; 
     <div>
       <span>{label}</span>
       <strong className={className}>{value}</strong>
+    </div>
+  );
+}
+
+function DataQualityAlert({ quality }: { quality: DataQuality }) {
+  if (quality.severity === "ok") return null;
+  return (
+    <div className={`dataQualityAlert ${quality.severity === "danger" ? "danger" : "warning"}`}>
+      <strong>{quality.severity === "danger" ? "数据风险" : "数据提醒"}</strong>
+      <span>来源 {quality.source} / {quality.rows} 根 / {quality.first_date ?? "--"} → {quality.latest_date ?? "--"}</span>
+      {quality.issues.slice(0, 3).map((issue) => <em key={issue.code}>{issue.message}</em>)}
     </div>
   );
 }

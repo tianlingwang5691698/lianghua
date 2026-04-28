@@ -160,6 +160,26 @@ def test_data_bars_endpoint_reads_cache_on_provider_failure(monkeypatch, tmp_pat
     assert response.json()[0]["close"] == 13.0
 
 
+def test_data_bars_quality_reports_short_cache(monkeypatch, tmp_path) -> None:
+    cache_dir = tmp_path / "market"
+    cache_dir.mkdir()
+    cache_file = cache_dir / "000001_SZ_day.json"
+    cache_file.write_text(
+        '[{"symbol":"000001.SZ","trade_date":"2026-01-05","open":13.0,"high":13.0,"low":13.0,"close":13.0,"volume":10000}]',
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(data.settings, "market_data_cache_path", str(cache_dir))
+
+    response = TestClient(app).get("/data/bars/quality?symbol=000001.SZ&period=day")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["severity"] == "warning"
+    assert payload["rows"] == 1
+    assert payload["first_date"] == "2026-01-05"
+    assert any(row["code"] == "short_history" for row in payload["issues"])
+
+
 class BrokenProvider:
     def get_bars(self, *args, **kwargs):
         raise RuntimeError("provider down")
