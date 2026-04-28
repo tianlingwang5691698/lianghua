@@ -155,3 +155,5 @@
 - Made the chart crosshair read OHLC from the candlestick series and pinned a visible cursor OHLCV tape over the chart.
 
 - Added a K-line data coverage strip showing active period, first bar date, latest bar date, and data source.
+
+- Added a K-line data gap indicator for daily and higher periods, while skipping minute-period gap checks to avoid lunch and overnight false positives.

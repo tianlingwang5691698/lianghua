@@ -290,6 +290,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
   const dayVolume = latestBar?.volume ?? 0;
   const previousClose = previousBar?.close ?? referencePrice;
   const estimatedAmount = referencePrice * dayVolume;
+  const dataGap = detectDataGap(bars, activePeriod);
   const signalMarkers = strategySignals.map((signal) => ({
     time: signal.time,
     side: signal.side,
@@ -403,7 +404,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
               <span>周期 {periodLabel(activePeriod)}</span>
               <span>起始 {firstBar?.trade_date ?? "--"}</span>
               <span>结束 {latestBar?.trade_date ?? "--"}</span>
-              <span>来源 {dataStatus.provider}</span>
+              <span className={dataGap.hasGap ? "downText" : "upText"}>{dataGap.label}</span>
             </div>
             {bars.length > 0 ? <TradingChart bars={bars} markers={signalMarkers} maWindows={maWindows} indicators={indicators} /> : <div className="emptyChart">暂无K线数据</div>}
           </div>
@@ -444,6 +445,26 @@ function QuoteCell({ label, value, className }: { label: string; value: string; 
       <strong className={className}>{value}</strong>
     </div>
   );
+}
+
+function detectDataGap(bars: Bar[], period: string): { hasGap: boolean; label: string } {
+  if (bars.length < 2) return { hasGap: false, label: "缺口 --" };
+  if (["1m", "5m", "15m", "30m", "60m"].includes(period)) return { hasGap: false, label: "缺口 未检测" };
+  const threshold = period === "day" ? 7 : period === "week" ? 14 : period === "month" ? 45 : 370;
+  let maxGap = 0;
+  let gapCount = 0;
+  for (let index = 1; index < bars.length; index += 1) {
+    const previous = Date.parse(bars[index - 1].trade_date);
+    const current = Date.parse(bars[index].trade_date);
+    if (!Number.isFinite(previous) || !Number.isFinite(current)) continue;
+    const days = Math.round((current - previous) / 86400000);
+    if (days > threshold) gapCount += 1;
+    maxGap = Math.max(maxGap, days);
+  }
+  return {
+    hasGap: gapCount > 0,
+    label: gapCount > 0 ? `缺口 ${gapCount}处 最大${maxGap}天` : `缺口 0 最大${maxGap}天`,
+  };
 }
 
 function normalizePeriod(value: string | undefined): string {
