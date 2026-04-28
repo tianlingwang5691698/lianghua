@@ -47,6 +47,40 @@ def data_status() -> dict[str, object]:
     }
 
 
+@router.get("/providers")
+def providers() -> list[dict[str, str]]:
+    return [
+        {
+            "id": "akshare",
+            "name": "AkShare",
+            "role": "免费验证/备用源",
+            "stability": "medium",
+            "note": "无账号门槛，但接口受上游网页变化影响，适合验证和缓存兜底。",
+        },
+        {
+            "id": "tushare",
+            "name": "Tushare Pro",
+            "role": "研究/回测主数据源",
+            "stability": "high",
+            "note": "有积分和频率控制，适合日线、财务、基础数据和研究回测。",
+        },
+        {
+            "id": "qmt",
+            "name": "QMT / xtquant",
+            "role": "模拟/实盘行情源",
+            "stability": "high",
+            "note": "依赖券商 QMT 客户端，适合交易时行情、账户、委托和成交同步。",
+        },
+        {
+            "id": "joinquant",
+            "name": "JoinQuant",
+            "role": "研究/回测平台源",
+            "stability": "high",
+            "note": "适合研究、因子、历史行情和回测环境，接入方式不同于本地券商通道。",
+        },
+    ]
+
+
 @router.get("/bars")
 def bars(
     symbol: str = "000001.SZ",

@@ -107,6 +107,14 @@ type DataStatus = {
   ready_for_real_market: boolean;
 };
 
+type DataProviderOption = {
+  id: string;
+  name: string;
+  role: string;
+  stability: string;
+  note: string;
+};
+
 type StrategySignal = {
   symbol: string;
   time: string;
@@ -154,7 +162,7 @@ function normalizeSymbol(value: string | undefined): string | undefined {
 
 export default async function TradingPage({ searchParams }: TradingPageProps) {
   const params = await searchParams;
-  const [risk, account, positions, closedPositions, orders, fills, timeline, report, runs, symbols, dataStatus] = await Promise.all([
+  const [risk, account, positions, closedPositions, orders, fills, timeline, report, runs, symbols, dataStatus, providers] = await Promise.all([
     fetchJson<RiskStatus>("/risk/status", {
       trading_mode: "paper",
       live_trading_enabled: false,
@@ -182,6 +190,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
       akshare_installed: false,
       ready_for_real_market: false,
     }),
+    fetchJson<DataProviderOption[]>("/data/providers", []),
   ]);
   const latestRun = runs[0];
   const activeSymbol = normalizeSymbol(params?.symbol ?? latestRun?.symbol ?? positions[0]?.symbol) ?? "000001.SZ";
@@ -244,7 +253,11 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
         <article><span>可用</span><strong>{money(account.cash)}</strong></article>
         <article><span>持仓市值</span><strong>{money(account.market_value)}</strong></article>
         <article><span>浮动盈亏</span><strong className={account.unrealized_pnl >= 0 ? "upText" : "downText"}>{money(account.unrealized_pnl)}</strong></article>
-        <article><span>行情源</span><strong>{dataStatus.provider}</strong></article>
+        <article className="providerSummary">
+          <span>行情源</span>
+          <strong>{dataStatus.provider}</strong>
+          <small>{providerRecommendation(dataStatus.provider, providers)}</small>
+        </article>
         <article><span>当日高低</span><strong>{money(dayHigh)} / {money(dayLow)}</strong></article>
       </section>
 
@@ -268,6 +281,17 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
             <div><span>最高</span><strong className="upText">{money(dayHigh)}</strong></div>
             <div><span>最低</span><strong className="downText">{money(dayLow)}</strong></div>
             <div><span>昨收</span><strong>{previousBar ? money(previousBar.close) : "--"}</strong></div>
+          </div>
+          <div className="providerList">
+            <div className="panelTitle subTitle"><h3>行情源方案</h3><span>PROVIDER</span></div>
+            {providers.map((row) => (
+              <div key={row.id} className={row.id === dataStatus.provider ? "active" : ""}>
+                <strong>{row.name}</strong>
+                <span>{row.role}</span>
+                <em>{providerStabilityLabel(row.stability)}</em>
+                <small>{row.note}</small>
+              </div>
+            ))}
           </div>
         </aside>
 
@@ -507,13 +531,25 @@ function normalizeMa(value: string | undefined): number[] {
     .split(",")
     .map((item) => Number.parseInt(item.trim(), 10))
     .filter((item) => Number.isFinite(item) && item > 1 && item <= 250);
-  return [...new Set(windows)].slice(0, 5);
+  const unique = [...new Set(windows)].slice(0, 5);
+  return unique.length > 0 ? unique : [5, 10, 20];
 }
 
 function symbolName(symbol: string, symbols: DataSymbol[], positions: Position[]): string {
   return symbols.find((row) => row.symbol === symbol)?.name
     ?? positions.find((row) => row.symbol === symbol)?.name
     ?? symbol;
+}
+
+function providerRecommendation(provider: string, providers: DataProviderOption[]): string {
+  if (provider === "akshare") return "验证/备用；生产建议 Tushare/QMT";
+  return providers.find((row) => row.id === provider)?.role ?? "未配置";
+}
+
+function providerStabilityLabel(value: string): string {
+  if (value === "high") return "稳定";
+  if (value === "medium") return "中等";
+  return value;
 }
 
 function signalStatusLabel(value: string | undefined): string {

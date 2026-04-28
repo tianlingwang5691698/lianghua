@@ -109,3 +109,5 @@
 - Expanded dashboard fill blotter with order id, amount, and fill timestamp.
 - Restyled the trading dashboard into a denser operator-terminal layout with compact typography and controls.
 - Added A-share names, live-style K-line periods, and configurable moving average windows to the trading dashboard.
+
+- Added a market data provider recommendation endpoint and dashboard panel for AkShare, Tushare, QMT, and JoinQuant.

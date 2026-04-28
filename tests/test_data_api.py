@@ -18,6 +18,16 @@ def test_data_status_endpoint() -> None:
     assert response.json()["tushare_token_set"] is False
 
 
+def test_data_providers_endpoint_lists_production_candidates() -> None:
+    response = TestClient(app).get("/data/providers")
+
+    assert response.status_code == 200
+    rows = response.json()
+    assert any(row["id"] == "akshare" and row["stability"] == "medium" for row in rows)
+    assert any(row["id"] == "tushare" and row["stability"] == "high" for row in rows)
+    assert any(row["id"] == "qmt" and row["stability"] == "high" for row in rows)
+
+
 def test_data_bars_endpoint_reads_csv() -> None:
     response = TestClient(app).get("/data/bars?symbol=000001.SZ&limit=2")
 
