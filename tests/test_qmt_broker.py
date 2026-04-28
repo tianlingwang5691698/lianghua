@@ -28,3 +28,14 @@ def test_qmt_account_query_is_disabled_snapshot() -> None:
     assert snapshot.status == "disabled"
     assert snapshot.cash == 0.0
     assert snapshot.message == "qmt adapter disabled"
+
+
+def test_qmt_positions_query_is_disabled_empty_snapshot() -> None:
+    broker = QmtBroker(QmtConfig(enabled=False))
+
+    snapshot = broker.query_positions()
+
+    assert snapshot.connected is False
+    assert snapshot.status == "disabled"
+    assert snapshot.positions == []
+    assert snapshot.message == "qmt adapter disabled"

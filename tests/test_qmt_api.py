@@ -37,3 +37,14 @@ def test_qmt_account_endpoint_is_read_only_disabled_contract() -> None:
     assert data["market_value"] == 0.0
     assert data["total_assets"] == 0.0
     assert data["message"] == "qmt adapter disabled"
+
+
+def test_qmt_positions_endpoint_is_read_only_disabled_contract() -> None:
+    response = TestClient(app).get("/qmt/positions")
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["connected"] is False
+    assert data["status"] == "disabled"
+    assert data["positions"] == []
+    assert data["message"] == "qmt adapter disabled"

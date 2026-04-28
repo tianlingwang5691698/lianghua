@@ -85,3 +85,32 @@ def qmt_account() -> dict[str, object]:
         "frozen_cash": snapshot.frozen_cash,
         "message": snapshot.message,
     }
+
+
+@router.get("/positions")
+def qmt_positions() -> dict[str, object]:
+    broker = QmtBroker(
+        QmtConfig(
+            account_id=settings.qmt_account_id,
+            client_path=settings.qmt_client_path,
+            enabled=settings.qmt_enabled,
+        )
+    )
+    snapshot = broker.query_positions()
+    return {
+        "connected": snapshot.connected,
+        "status": snapshot.status,
+        "positions": [
+            {
+                "symbol": position.symbol,
+                "quantity": position.quantity,
+                "available": position.available,
+                "avg_cost": position.avg_cost,
+                "last_price": position.last_price,
+                "market_value": position.market_value,
+                "unrealized_pnl": position.unrealized_pnl,
+            }
+            for position in snapshot.positions
+        ],
+        "message": snapshot.message,
+    }

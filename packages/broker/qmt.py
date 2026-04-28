@@ -23,6 +23,25 @@ class QmtAccountSnapshot:
     message: str = ""
 
 
+@dataclass(frozen=True)
+class QmtPositionSnapshot:
+    symbol: str
+    quantity: int
+    available: int
+    avg_cost: float
+    last_price: float
+    market_value: float
+    unrealized_pnl: float
+
+
+@dataclass(frozen=True)
+class QmtPositionsSnapshot:
+    connected: bool
+    status: str
+    positions: list[QmtPositionSnapshot]
+    message: str = ""
+
+
 class QmtBroker(Broker):
     def __init__(self, config: QmtConfig | None = None) -> None:
         self.config = config or QmtConfig()
@@ -51,4 +70,19 @@ class QmtBroker(Broker):
             connected=False,
             status="not_connected",
             message="qmt account query not implemented",
+        )
+
+    def query_positions(self) -> QmtPositionsSnapshot:
+        if not self.config.enabled:
+            return QmtPositionsSnapshot(
+                connected=False,
+                status="disabled",
+                positions=[],
+                message="qmt adapter disabled",
+            )
+        return QmtPositionsSnapshot(
+            connected=False,
+            status="not_connected",
+            positions=[],
+            message="qmt positions query not implemented",
         )
