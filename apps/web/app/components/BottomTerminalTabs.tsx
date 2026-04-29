@@ -87,13 +87,24 @@ const tabQuery: Record<(typeof tabs)[number], string> = {
   K线: "bars",
   策略: "runs",
 };
+const timelineFilters = ["全部", "行情", "风控", "委托", "成交", "审计"] as const;
+const timelineFilterType: Record<(typeof timelineFilters)[number], string | null> = {
+  全部: null,
+  行情: "market",
+  风控: "risk",
+  委托: "order",
+  成交: "fill",
+  审计: "audit",
+};
 
 export function BottomTerminalTabs(props: BottomTerminalTabsProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const activeTab = tabFromQuery(searchParams.get("bottom"));
   const [filter, setFilter] = useState("");
+  const [timelineFilter, setTimelineFilter] = useState<(typeof timelineFilters)[number]>("全部");
   const normalizedFilter = filter.trim().toLowerCase();
+  const timelineRows = filterTimeline(filterRows(props.timeline, normalizedFilter), timelineFilter);
 
   function selectTab(tab: (typeof tabs)[number]) {
     const params = new URLSearchParams(searchParams.toString());
@@ -112,14 +123,25 @@ export function BottomTerminalTabs(props: BottomTerminalTabsProps) {
             </button>
           ))}
         </div>
-        <label className="blotterFilter">过滤<input value={filter} onChange={(event) => setFilter(event.target.value)} placeholder="代码 / 状态 / 方向" /></label>
+        <div className="bottomFilters">
+          <label className="blotterFilter">过滤<input value={filter} onChange={(event) => setFilter(event.target.value)} placeholder="代码 / 状态 / 方向" /></label>
+          {activeTab === "日志" && (
+            <div className="timelineFilters">
+              {timelineFilters.map((item) => (
+                <button key={item} type="button" className={item === timelineFilter ? "active" : ""} onClick={() => setTimelineFilter(item)}>
+                  {item}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
       <div className="bottomTerminalBody">
         {activeTab === "持仓" && <PositionsTable rows={filterRows(props.positions, normalizedFilter)} />}
         {activeTab === "委托" && <OrdersTable rows={filterRows(props.orders, normalizedFilter)} />}
         {activeTab === "成交" && <FillsTable rows={filterRows(props.fills, normalizedFilter)} />}
         {activeTab === "清仓" && <ClosedTable rows={filterRows(props.closedPositions, normalizedFilter)} />}
-        {activeTab === "日志" && <TimelineList rows={filterRows(props.timeline, normalizedFilter)} />}
+        {activeTab === "日志" && <TimelineList rows={timelineRows} />}
         {activeTab === "K线" && <BarsTable symbol={props.activeSymbol} rows={props.bars} />}
         {activeTab === "策略" && <RunsTable rows={filterRows(props.runs, normalizedFilter)} />}
       </div>
@@ -287,6 +309,11 @@ function tabCount(tab: (typeof tabs)[number], props: BottomTerminalTabsProps) {
 function filterRows<T>(rows: T[], filter: string): T[] {
   if (!filter) return rows;
   return rows.filter((row) => JSON.stringify(row).toLowerCase().includes(filter));
+}
+
+function filterTimeline(rows: TimelineEvent[], filter: (typeof timelineFilters)[number]): TimelineEvent[] {
+  const type = timelineFilterType[filter];
+  return type === null ? rows : rows.filter((row) => row.type === type);
 }
 
 function money(value: number): string {
