@@ -317,6 +317,7 @@ function MarketGroup({
                 <span className="quoteLast">{money(row.quote?.latest)}</span>
                 <span className={quoteClass(row.quote?.change_pct)}>{percent(row.quote?.change_pct)}</span>
                 <small>{volume(row.quote?.volume)}</small>
+                <small className="quoteDate">{shortDate(row.quote?.latest_date)}</small>
                 <small className={`dataStatusBadge ${quoteStatusClass(row.quote?.source)}`}>{quoteSourceLabel(row.quote?.source)}</small>
               </button>
               {onRemove && row.userAdded ? <button type="button" className="removeFocus" onClick={() => onRemove(row.symbol)}>删</button> : null}
@@ -458,6 +459,11 @@ function volume(value: number | null | undefined): string {
   if (value >= 100000000) return `${(value / 100000000).toFixed(1)}亿`;
   if (value >= 10000) return `${(value / 10000).toFixed(1)}万`;
   return `${value}`;
+}
+
+function shortDate(value: string | null | undefined): string {
+  if (!value) return "--";
+  return value.length >= 10 ? value.slice(5, 10) : value;
 }
 
 function quoteClass(value: number | null | undefined): string {

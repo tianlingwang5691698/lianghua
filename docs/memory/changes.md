@@ -263,3 +263,5 @@
 - 2026-04-29: Added quote latest_date to market monitor data and surfaced per-group cache freshness with latest date, stale count, and unknown count.
 
 - 2026-04-29: Highlighted market groups by cache freshness status with FRESH, STALE, and UNKNOWN badges plus warning borders for stale or unknown rankings.
+
+- 2026-04-29: Added per-symbol quote date to ranked market rows so each sector/watchlist entry shows the data date used for ranking.
