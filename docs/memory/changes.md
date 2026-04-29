@@ -213,3 +213,5 @@
 - Added a main-chart sector context panel that links the focused sector to the active K-line with sector name, leader symbols, breadth counts, average change, and total volume.
 
 - Added a main-chart sector switch bar that lets users switch between focused sector symbols while preserving period, MA, indicators, sector, sort, and core filter URL state.
+
+- Added core/all mode links inside the main-chart sector switch bar so users can toggle sector constituents without using the left monitor filter.

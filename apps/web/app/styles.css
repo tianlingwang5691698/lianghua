@@ -923,6 +923,18 @@ th {
   color: #d9a441;
 }
 
+.sectorSwitchBar a.mode {
+  border-color: rgba(238, 244, 219, 0.14);
+  color: rgba(238, 244, 219, 0.58);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+}
+
+.sectorSwitchBar a.mode.active {
+  border-color: rgba(133, 239, 172, 0.36);
+  color: #85efac;
+}
+
 .sectorSwitchBar strong {
   color: #eef4db;
   font-size: 10px;

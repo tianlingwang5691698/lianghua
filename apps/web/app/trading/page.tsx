@@ -541,6 +541,8 @@ function SectorContextPanel({
       </div>
       <div className="sectorSwitchBar">
         <span>板块切换</span>
+        <a className={coreOnly ? "active mode" : "mode"} href={sectorModeHref(context.id, period, maQuery, indicators, marketSort, true, activeSymbol)}>核心</a>
+        <a className={!coreOnly ? "active mode" : "mode"} href={sectorModeHref(context.id, period, maQuery, indicators, marketSort, false, activeSymbol)}>全部</a>
         {switchRows.map((row) => (
           <a key={row.symbol} className={row.symbol === activeSymbol ? "active" : ""} href={sectorSwitchHref(row.symbol, context.id, period, maQuery, indicators, marketSort, coreOnly)}>
             <strong>{row.symbol}</strong>
@@ -551,6 +553,10 @@ function SectorContextPanel({
       </div>
     </div>
   );
+}
+
+function sectorModeHref(sectorId: string, period: string, maQuery: string, indicators: string[], marketSort: string | undefined, coreOnly: boolean, activeSymbol: string): string {
+  return sectorSwitchHref(activeSymbol, sectorId, period, maQuery, indicators, marketSort, coreOnly);
 }
 
 function sectorSwitchHref(symbol: string, sectorId: string, period: string, maQuery: string, indicators: string[], marketSort: string | undefined, coreOnly: boolean): string {
