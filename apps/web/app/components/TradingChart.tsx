@@ -77,6 +77,7 @@ export function TradingChart({ bars, markers, maWindows, indicators }: TradingCh
   const [showDataWindow, setShowDataWindow] = useState(false);
   const [chartMode, setChartMode] = useState<ChartMode>("k-volume-indicator");
   const visibleIndicators = useMemo(() => chartModeIndicators(indicators, chartMode), [chartMode, indicators]);
+  const activeModeLabel = chartModeOptions.find((option) => option.id === chartMode)?.label ?? "当前组合";
   const maLines = useMemo(
     () => maWindows.map((windowSize, index) => ({
       color: maColors[index % maColors.length],
@@ -143,7 +144,7 @@ export function TradingChart({ bars, markers, maWindows, indicators }: TradingCh
           color: bar.close >= bar.open ? "rgba(240, 90, 79, 0.55)" : "rgba(40, 181, 123, 0.55)",
         })),
       );
-      volumeSeries.priceScale().applyOptions({ scaleMargins: { top: 0.78, bottom: 0 } });
+      volumeSeries.priceScale().applyOptions({ scaleMargins: { top: 0.14, bottom: 0.04 } });
     }
 
     if (visibleIndicators.has("macd")) {
@@ -159,7 +160,7 @@ export function TradingChart({ bars, markers, maWindows, indicators }: TradingCh
         .setData(macd.map((row) => ({ time: row.time, value: row.dif })));
       chart.addSeries(LineSeries, { color: "#5aa9ff", lineWidth: 1, priceScaleId: "macd", priceLineVisible: false }, macdPane)
         .setData(macd.map((row) => ({ time: row.time, value: row.dea })));
-      macdSeries.priceScale().applyOptions({ scaleMargins: { top: 0.86, bottom: 0.02 } });
+      macdSeries.priceScale().applyOptions({ scaleMargins: { top: 0.12, bottom: 0.12 } });
     }
 
     if (markers.length > 0) {
@@ -236,7 +237,7 @@ export function TradingChart({ bars, markers, maWindows, indicators }: TradingCh
           <button type="button" className={showReadout ? "active" : ""} onClick={() => setShowReadout((value) => !value)}>顶栏</button>
           <button type="button" className={showDataWindow ? "active" : ""} onClick={() => setShowDataWindow((value) => !value)}>数据窗</button>
           <button type="button" className="chartMaxButton" onClick={() => setMaximized((value) => !value)}>
-            {maximized ? "还原窗口" : "最大化K线"}
+            {maximized ? `还原${activeModeLabel}` : `最大化${activeModeLabel}`}
           </button>
         </div>
       </div>
@@ -262,13 +263,20 @@ function chartModeIndicators(indicators: string[], chartMode: ChartMode) {
 function resizePanes(chart: IChartApi, visibleIndicators: Set<string>, maximized: boolean, showReadout: boolean, showDataWindow: boolean, chartMode: ChartMode) {
   const panes = chart.panes();
   const chromeHeight = (showReadout ? 58 : 0) + (showDataWindow ? 54 : 0) + 56;
-  const totalHeight = maximized ? Math.max(640, window.innerHeight - chromeHeight) : 640;
+  const totalHeight = maximized ? Math.max(640, window.innerHeight - chromeHeight) : 650;
   const indicatorCount = Number(visibleIndicators.has("volume")) + Number(visibleIndicators.has("macd"));
-  const mainRatio = chartMode === "k-volume" ? 0.7 : chartMode === "k-indicator" ? 0.6 : 0.5;
+  const mainRatio = chartModeMainRatio(chartMode);
   const mainHeight = Math.max(220, Math.round(totalHeight * (indicatorCount > 0 ? mainRatio : 1)));
-  const indicatorHeight = indicatorCount > 0 ? Math.max(130, Math.round((totalHeight - mainHeight) / indicatorCount)) : 0;
+  const indicatorHeight = indicatorCount > 0 ? Math.max(72, Math.round((totalHeight - mainHeight) / indicatorCount)) : 0;
   panes[0]?.setHeight(mainHeight);
   for (let index = 1; index < panes.length; index += 1) panes[index]?.setHeight(indicatorHeight);
+}
+
+function chartModeMainRatio(chartMode: ChartMode) {
+  if (chartMode === "k") return 1;
+  if (chartMode === "k-volume") return 0.84;
+  if (chartMode === "k-indicator") return 0.78;
+  return 0.74;
 }
 
 function applyVisibleRange(chart: IChartApi, data: ChartBar[], mode: RangeMode) {
