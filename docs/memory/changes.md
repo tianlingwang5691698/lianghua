@@ -239,3 +239,5 @@
 - Added bottom-log type filters for all, market, risk, order, fill, and audit events with combined text filtering.
 
 - Synced the bottom log type filter to the log_type query parameter so timeline filters persist across refreshes and shared URLs.
+
+- Synced the bottom text filter to the blotter_q query parameter so filtered blotter/log views persist across refreshes and shared URLs.

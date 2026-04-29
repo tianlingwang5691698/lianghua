@@ -1,7 +1,6 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
 
 type Position = {
   symbol: string;
@@ -108,7 +107,7 @@ export function BottomTerminalTabs(props: BottomTerminalTabsProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const activeTab = tabFromQuery(searchParams.get("bottom"));
-  const [filter, setFilter] = useState("");
+  const filter = searchParams.get("blotter_q") ?? "";
   const timelineFilter = timelineFilterFromQuery(searchParams.get("log_type"));
   const normalizedFilter = filter.trim().toLowerCase();
   const timelineRows = filterTimeline(filterRows(props.timeline, normalizedFilter), timelineFilter);
@@ -117,6 +116,14 @@ export function BottomTerminalTabs(props: BottomTerminalTabsProps) {
     const params = new URLSearchParams(searchParams.toString());
     params.set("symbol", props.activeSymbol);
     params.set("bottom", tabQuery[tab]);
+    router.replace(`/trading?${params.toString()}`, { scroll: false });
+  }
+
+  function updateFilter(value: string) {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("symbol", props.activeSymbol);
+    if (value.trim()) params.set("blotter_q", value);
+    else params.delete("blotter_q");
     router.replace(`/trading?${params.toString()}`, { scroll: false });
   }
 
@@ -141,7 +148,7 @@ export function BottomTerminalTabs(props: BottomTerminalTabsProps) {
           ))}
         </div>
         <div className="bottomFilters">
-          <label className="blotterFilter">过滤<input value={filter} onChange={(event) => setFilter(event.target.value)} placeholder="代码 / 状态 / 方向" /></label>
+          <label className="blotterFilter">过滤<input value={filter} onChange={(event) => updateFilter(event.target.value)} placeholder="代码 / 状态 / 方向" /></label>
           {activeTab === "日志" && (
             <div className="timelineFilters">
               {timelineFilters.map((item) => (
