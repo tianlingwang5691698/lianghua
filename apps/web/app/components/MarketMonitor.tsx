@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 
 type DataSymbol = {
@@ -39,6 +39,8 @@ const viewQuery: Record<(typeof views)[number], string> = { 沪深: "hushen", �
 const sortOptions = ["默认", "涨幅", "跌幅", "成交量"] as const;
 const sortQuery: Record<(typeof sortOptions)[number], string> = { 默认: "default", 涨幅: "change_desc", 跌幅: "change_asc", 成交量: "volume_desc" };
 const focusStorageKey = "quant.focus.symbols.v1";
+const layoutStorageKey = "quant.market.layout.v1";
+const layoutParamKeys = ["view", "market_sort", "core", "fresh"];
 type WarmProgress = {
   current: string;
   done: number;
@@ -49,6 +51,7 @@ type WarmProgress = {
 export function MarketMonitor({ activeSymbol, focusSymbols, groups, provider }: MarketMonitorProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const layoutReadyRef = useRef(false);
   const [focusInput, setFocusInput] = useState(activeSymbol);
   const [customFocusSymbols, setCustomFocusSymbols] = useState<string[]>([]);
   const activeView = viewFromQuery(searchParams.get("view"));
@@ -118,6 +121,34 @@ export function MarketMonitor({ activeSymbol, focusSymbols, groups, provider }: 
       setCustomFocusSymbols([]);
     }
   }, []);
+
+  useEffect(() => {
+    if (layoutReadyRef.current) return;
+    layoutReadyRef.current = true;
+    if (layoutParamKeys.some((key) => searchParams.has(key))) return;
+    try {
+      const layout = JSON.parse(window.localStorage.getItem(layoutStorageKey) ?? "{}");
+      const params = new URLSearchParams(searchParams.toString());
+      params.set("symbol", activeSymbol);
+      if (typeof layout.view === "string") params.set("view", layout.view);
+      if (typeof layout.market_sort === "string") params.set("market_sort", layout.market_sort);
+      if (layout.core) params.set("core", "1");
+      if (layout.fresh) params.set("fresh", "1");
+      if (params.toString() !== searchParams.toString()) router.replace(`/trading?${params.toString()}`, { scroll: false });
+    } catch {
+      // Ignore corrupt local layout state.
+    }
+  }, [activeSymbol, router, searchParams]);
+
+  useEffect(() => {
+    if (!layoutReadyRef.current) return;
+    window.localStorage.setItem(layoutStorageKey, JSON.stringify({
+      view: viewQuery[activeView],
+      market_sort: sortQuery[activeSort],
+      core: coreOnly,
+      fresh: freshOnly,
+    }));
+  }, [activeSort, activeView, coreOnly, freshOnly]);
 
   function addFocusSymbol(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

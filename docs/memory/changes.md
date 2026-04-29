@@ -267,3 +267,5 @@
 - 2026-04-29: Added per-symbol quote date to ranked market rows so each sector/watchlist entry shows the data date used for ranking.
 
 - 2026-04-29: Added a fresh-only market filter that keeps only symbols matching each group latest quote date and shows hidden stale/unknown counts.
+
+- 2026-04-29: Persisted market monitor layout preferences in localStorage and restored view, sort, core-only, and fresh-only settings when URL layout parameters are absent.
