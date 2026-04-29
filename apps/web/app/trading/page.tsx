@@ -398,7 +398,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
               <span>{bars.length} BARS</span>
               <CacheWarmAction activeSymbol={activeSymbol} provider={dataStatus.provider} label="刷新全量缓存" className="inlineCacheWarm" />
             </div>
-            {bars.length > 0 ? <TradingChart bars={bars} markers={signalMarkers} maWindows={maWindows} indicators={indicators} /> : <div className="emptyChart">暂无K线数据</div>}
+            {bars.length > 0 ? <TradingChart bars={bars} markers={signalMarkers} maWindows={maWindows} indicators={indicators} /> : <div className="emptyChart">该周期无原始行情，请刷新或接入更稳定数据源</div>}
           </div>
           <RunSampleButton />
         </section>

@@ -293,3 +293,5 @@
 - 2026-04-29: Replaced generic pane ratio buttons with trader-style chart modes: pure K, K plus volume, K plus indicator, and K plus volume plus indicator, each controlling visible lower panes on the same page.
 
 - 2026-04-29: Added backend bar fallbacks so empty 1m/5m periods are derived from larger minute caches and empty week/month/year periods can aggregate day cache, preventing blank K-line charts when switching periods.
+
+- 2026-04-29: Removed lower-minute K-line derivation so 1m/5m require original source/cache data; empty original minute periods now show an explicit no-original-market-data message.

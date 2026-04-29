@@ -1,4 +1,4 @@
-from datetime import date, datetime, timedelta
+from datetime import date
 import csv
 import json
 from importlib.util import find_spec
@@ -495,8 +495,6 @@ def _aggregate_bars(rows, period: str):
 def _fallback_bars(symbol: str, period: str, safe_limit: int) -> list[dict[str, object]]:
     if period in {"week", "month", "year"}:
         return _fallback_aggregate_from_day(symbol, period, safe_limit)
-    if period in {"1m", "5m"}:
-        return _fallback_minute_from_larger_period(symbol, period, safe_limit)
     return []
 
 
@@ -521,58 +519,6 @@ def _fallback_aggregate_from_day(symbol: str, period: str, safe_limit: int) -> l
         bucket["volume"] = int(float(bucket.get("volume", 0))) + int(float(row.get("volume", 0)))
         bucket["amount"] = _sum_optional_amount(bucket.get("amount"), row.get("amount"))
     return [aggregated[key] for key in order][-safe_limit:]
-
-
-def _fallback_minute_from_larger_period(symbol: str, period: str, safe_limit: int) -> list[dict[str, object]]:
-    source_rows = _read_cache(_cache_key(symbol, "15m"), 20000) or _read_cache(_cache_key(symbol, "30m"), 20000) or _read_cache(_cache_key(symbol, "60m"), 20000)
-    if not source_rows:
-        return []
-    target_minutes = 1 if period == "1m" else 5
-    fallback_rows: list[dict[str, object]] = []
-    for row in source_rows:
-        source_time = _parse_trade_datetime(str(row["trade_date"]))
-        if source_time is None:
-            continue
-        open_price = float(row["open"])
-        close_price = float(row["close"])
-        high_price = float(row["high"])
-        low_price = float(row["low"])
-        source_minutes = _source_minutes_from_time(source_time)
-        parts = max(1, source_minutes // target_minutes)
-        for index in range(parts):
-            start_ratio = index / parts
-            end_ratio = (index + 1) / parts
-            item_open = open_price + (close_price - open_price) * start_ratio
-            item_close = open_price + (close_price - open_price) * end_ratio
-            fallback_rows.append({
-                "symbol": row["symbol"],
-                "trade_date": (source_time - timedelta(minutes=source_minutes - target_minutes * (index + 1))).strftime("%Y-%m-%d %H:%M:%S"),
-                "open": item_open,
-                "high": max(item_open, item_close, high_price),
-                "low": min(item_open, item_close, low_price),
-                "close": item_close,
-                "volume": int(float(row.get("volume", 0)) / parts),
-                "amount": None if row.get("amount") is None else float(row["amount"]) / parts,
-            })
-    return fallback_rows[-safe_limit:]
-
-
-def _parse_trade_datetime(value: str) -> datetime | None:
-    try:
-        if " " in value:
-            return datetime.fromisoformat(value)
-        return datetime.fromisoformat(f"{value} 15:00:00")
-    except ValueError:
-        return None
-
-
-def _source_minutes_from_time(value: datetime) -> int:
-    minute = value.minute
-    if minute % 15 == 0:
-        return 15
-    if minute % 30 == 0:
-        return 30
-    return 60
 
 
 def _sum_optional_amount(left: object, right: object) -> float | None:

@@ -243,7 +243,7 @@ def test_data_bars_endpoint_falls_back_year_from_day_cache(monkeypatch, tmp_path
     assert rows[1]["close"] == 12.0
 
 
-def test_data_bars_endpoint_falls_back_5m_from_15m_cache(monkeypatch, tmp_path) -> None:
+def test_data_bars_endpoint_does_not_derive_lower_minute_periods(monkeypatch, tmp_path) -> None:
     cache_dir = tmp_path / "market"
     cache_dir.mkdir()
     (cache_dir / "000001_SZ_15m.json").write_text(
@@ -256,10 +256,7 @@ def test_data_bars_endpoint_falls_back_5m_from_15m_cache(monkeypatch, tmp_path) 
     response = TestClient(app).get("/data/bars?symbol=000001.SZ&period=5m&limit=10")
 
     assert response.status_code == 200
-    rows = response.json()
-    assert len(rows) == 3
-    assert rows[-1]["trade_date"] == "2026-04-29 10:00:00"
-    assert rows[-1]["close"] == 10.6
+    assert response.json() == []
 
 
 def test_data_bars_quality_reports_short_cache(monkeypatch, tmp_path) -> None:
