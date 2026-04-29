@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 type CacheSymbol = {
@@ -39,6 +40,7 @@ type WarmResult = {
   start?: string | null;
   end?: string | null;
   path?: string;
+  refreshed?: boolean;
   errorType?: string;
   message?: string;
 };
@@ -65,6 +67,7 @@ export function CacheStatusPanel({ activeSymbol, provider, status }: CacheStatus
 }
 
 export function CacheWarmAction({ activeSymbol, className = "", label = "刷新当前标的全历史缓存", provider }: CacheWarmActionProps) {
+  const router = useRouter();
   const [pending, setPending] = useState(false);
   const [result, setResult] = useState<WarmResult | null>(null);
 
@@ -95,7 +98,9 @@ export function CacheWarmAction({ activeSymbol, className = "", label = "刷新�
         start: data.result.start,
         end: data.result.end,
         path: data.result.path,
+        refreshed: true,
       });
+      router.refresh();
     } finally {
       setPending(false);
     }
@@ -113,6 +118,7 @@ export function CacheWarmAction({ activeSymbol, className = "", label = "刷新�
             <>
               <span>{result.provider} / {result.rows ?? 0} 根</span>
               <span>{result.start ?? "--"} → {result.end ?? "--"}</span>
+              {result.refreshed ? <span>页面已重载</span> : null}
               <small>{result.path}</small>
             </>
           ) : (

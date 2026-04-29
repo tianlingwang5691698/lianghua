@@ -225,3 +225,5 @@
 - Added optional real turnover amount to Bar data, AkShare parsing, cache serialization, API bar payloads, K-line readouts, quote board, and K-line exports with estimated turnover fallback when amount is missing.
 
 - Added a compact full-history cache refresh action directly in the main K-line panel while reusing the existing cache warmer result handling.
+
+- Made successful cache refresh actions call Next router refresh so the trading page reloads K-line data and quote fields immediately after cache writes.
