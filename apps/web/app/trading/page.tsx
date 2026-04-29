@@ -689,7 +689,7 @@ function periodLabel(value: string): string {
 
 function normalizeMa(value: string | undefined): number[] {
   const windows = (value ?? "5,10,20")
-    .split(",")
+    .split(/[,\uff0c]/)
     .map((item) => Number.parseInt(item.trim(), 10))
     .filter((item) => Number.isFinite(item) && item > 1 && item <= 250);
   const unique = [...new Set(windows)].slice(0, 5);
@@ -698,11 +698,11 @@ function normalizeMa(value: string | undefined): number[] {
 
 function normalizeIndicators(value: string | undefined): string[] {
   const allowed = new Set(["ma", "boll", "macd", "volume"]);
-  const rows = (value ?? "ma,volume")
+  const rows = (value ?? "ma,volume,macd")
     .split(",")
     .map((item) => item.trim().toLowerCase())
     .filter((item) => allowed.has(item));
-  return [...new Set(rows)].length > 0 ? [...new Set(rows)] : ["ma", "volume"];
+  return [...new Set(rows)].length > 0 ? [...new Set(rows)] : ["ma", "volume", "macd"];
 }
 
 function symbolName(symbol: string, symbols: DataSymbol[], positions: Position[]): string {

@@ -120,12 +120,17 @@ export function TradingChart({ bars, markers, maWindows, indicators }: TradingCh
     }
 
     if (visibleIndicators.has("macd")) {
-      const macdSeries = chart.addSeries(HistogramSeries, { priceScaleId: "macd", priceLineVisible: false }, 1);
-      macdSeries.setData(macdRows(chartData).map((row) => ({
+      const macd = macdRows(chartData);
+      const macdSeries = chart.addSeries(HistogramSeries, { priceScaleId: "macd", priceLineVisible: false }, 2);
+      macdSeries.setData(macd.map((row) => ({
         time: row.time,
         value: row.hist,
         color: row.hist >= 0 ? "rgba(240, 90, 79, 0.6)" : "rgba(40, 181, 123, 0.6)",
       })));
+      chart.addSeries(LineSeries, { color: "#d9a441", lineWidth: 1, priceScaleId: "macd", priceLineVisible: false }, 2)
+        .setData(macd.map((row) => ({ time: row.time, value: row.dif })));
+      chart.addSeries(LineSeries, { color: "#5aa9ff", lineWidth: 1, priceScaleId: "macd", priceLineVisible: false }, 2)
+        .setData(macd.map((row) => ({ time: row.time, value: row.dea })));
       macdSeries.priceScale().applyOptions({ scaleMargins: { top: 0.86, bottom: 0.02 } });
     }
 

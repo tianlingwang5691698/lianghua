@@ -247,3 +247,5 @@
 - Added fixed local trading panel service commands with API on 18082, web on 13001, hot reload, status/stop controls, and local service documentation.
 
 - 2026-04-29: Hardened fixed trading panel service startup by clearing stale Next cache and launching API/Web through explicit exec commands; verified /trading and CSS return 200 on localhost:13001.
+
+- 2026-04-29: Fixed chart controls by accepting Chinese commas in MA windows and rendering MACD on its own indicator pane with DIF/DEA lines; default indicators now include MACD.
