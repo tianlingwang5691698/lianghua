@@ -25,6 +25,13 @@ type CacheStatusPanelProps = {
   status: CacheStatus;
 };
 
+type CacheWarmActionProps = {
+  activeSymbol: string;
+  className?: string;
+  label?: string;
+  provider: string;
+};
+
 type WarmResult = {
   status: "ok" | "failed";
   provider: string;
@@ -37,9 +44,29 @@ type WarmResult = {
 };
 
 export function CacheStatusPanel({ activeSymbol, provider, status }: CacheStatusPanelProps) {
+  const active = status.symbols.find((row) => row.symbol === activeSymbol);
+
+  return (
+    <div className="cachePanel">
+      <div className="panelTitle subTitle"><h3>缓存状态</h3><span>{status.ready}/{status.total}</span></div>
+      <div className="cacheStats">
+        <span>当前 {active?.cached ? "已缓存" : "未缓存"}</span>
+        <span>行数 {active?.rows ?? 0}</span>
+        <span>{active?.first_date ?? "--"} → {active?.latest_date ?? "--"}</span>
+      </div>
+      <div className="cacheMeta">
+        <span>行情源 {provider}</span>
+        <span>缺失 {status.missing}</span>
+        <span>最新 {active?.latest_close?.toFixed(2) ?? "--"}</span>
+      </div>
+      <CacheWarmAction activeSymbol={activeSymbol} provider={provider} />
+    </div>
+  );
+}
+
+export function CacheWarmAction({ activeSymbol, className = "", label = "刷新当前标的全历史缓存", provider }: CacheWarmActionProps) {
   const [pending, setPending] = useState(false);
   const [result, setResult] = useState<WarmResult | null>(null);
-  const active = status.symbols.find((row) => row.symbol === activeSymbol);
 
   async function warmCache() {
     setPending(true);
@@ -75,20 +102,9 @@ export function CacheStatusPanel({ activeSymbol, provider, status }: CacheStatus
   }
 
   return (
-    <div className="cachePanel">
-      <div className="panelTitle subTitle"><h3>缓存状态</h3><span>{status.ready}/{status.total}</span></div>
-      <div className="cacheStats">
-        <span>当前 {active?.cached ? "已缓存" : "未缓存"}</span>
-        <span>行数 {active?.rows ?? 0}</span>
-        <span>{active?.first_date ?? "--"} → {active?.latest_date ?? "--"}</span>
-      </div>
-      <div className="cacheMeta">
-        <span>行情源 {provider}</span>
-        <span>缺失 {status.missing}</span>
-        <span>最新 {active?.latest_close?.toFixed(2) ?? "--"}</span>
-      </div>
+    <div className={`cacheWarmAction ${className}`}>
       <button type="button" className="primaryButton" disabled={pending} onClick={warmCache}>
-        {pending ? "刷新中..." : "刷新当前标的全历史缓存"}
+        {pending ? "刷新中..." : label}
       </button>
       {result && (
         <div className={`cacheResult ${result.status}`}>

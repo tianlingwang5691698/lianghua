@@ -1,5 +1,5 @@
 import { BottomTerminalTabs } from "../components/BottomTerminalTabs";
-import { CacheStatusPanel } from "../components/CacheStatusPanel";
+import { CacheStatusPanel, CacheWarmAction } from "../components/CacheStatusPanel";
 import { ExecutionRailTabs } from "../components/ExecutionRailTabs";
 import { KlineControls } from "../components/KlineControls";
 import { MarketMonitor } from "../components/MarketMonitor";
@@ -431,7 +431,11 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
             <QuoteCell label="策略收益" value={latestRun ? signedPercent(latestRun.return_rate) : "--"} className={(latestRun?.return_rate ?? 0) >= 0 ? "upText" : "downText"} />
           </div>
           <div className="miniKline">
-            <div className="panelTitle"><h3>{periodLabel(activePeriod)} K线</h3><span>{bars.length} BARS</span></div>
+            <div className="panelTitle klinePanelTitle">
+              <h3>{periodLabel(activePeriod)} K线</h3>
+              <span>{bars.length} BARS</span>
+              <CacheWarmAction activeSymbol={activeSymbol} provider={dataStatus.provider} label="刷新全量缓存" className="inlineCacheWarm" />
+            </div>
             <DataQualityAlert quality={dataQuality} />
             <div className="dataCoverage">
               <span>周期 {periodLabel(activePeriod)}</span>

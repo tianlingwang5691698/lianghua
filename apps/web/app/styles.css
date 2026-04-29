@@ -1269,6 +1269,36 @@ th {
   color: rgba(238, 244, 219, 0.62);
 }
 
+.cacheWarmAction {
+  display: grid;
+  gap: 5px;
+}
+
+.inlineCacheWarm {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.inlineCacheWarm .primaryButton {
+  border-radius: 3px;
+  font-size: 10px;
+  padding: 5px 8px;
+}
+
+.inlineCacheWarm .cacheResult {
+  align-items: center;
+  display: flex;
+  gap: 6px;
+  max-width: 520px;
+  padding: 4px 6px;
+}
+
+.inlineCacheWarm .cacheResult small {
+  display: none;
+}
+
 .tickerTape strong {
   font-size: 30px;
   letter-spacing: -0.04em;
