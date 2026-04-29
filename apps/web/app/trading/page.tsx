@@ -517,7 +517,7 @@ function SectorContextPanel({
   marketSort: string | undefined;
   period: string;
 }) {
-  const switchRows = coreOnly ? context.symbols.filter((row) => row.leader) : context.symbols;
+  const switchRows = sortSectorSymbols(coreOnly ? context.symbols.filter((row) => row.leader) : context.symbols, marketSort);
   return (
     <div className="sectorContextWrap">
       <div className="sectorContextPanel">
@@ -557,6 +557,17 @@ function SectorContextPanel({
 
 function sectorModeHref(sectorId: string, period: string, maQuery: string, indicators: string[], marketSort: string | undefined, coreOnly: boolean, activeSymbol: string): string {
   return sectorSwitchHref(activeSymbol, sectorId, period, maQuery, indicators, marketSort, coreOnly);
+}
+
+function sortSectorSymbols(rows: DataSymbol[], marketSort: string | undefined): DataSymbol[] {
+  if (marketSort === "volume_desc") return [...rows].sort((left, right) => nullableNumber(right.quote?.volume) - nullableNumber(left.quote?.volume));
+  if (marketSort === "change_desc") return [...rows].sort((left, right) => nullableNumber(right.quote?.change_pct) - nullableNumber(left.quote?.change_pct));
+  if (marketSort === "change_asc") return [...rows].sort((left, right) => nullableNumber(left.quote?.change_pct) - nullableNumber(right.quote?.change_pct));
+  return rows;
+}
+
+function nullableNumber(value: number | null | undefined): number {
+  return value ?? Number.NEGATIVE_INFINITY;
 }
 
 function sectorSwitchHref(symbol: string, sectorId: string, period: string, maQuery: string, indicators: string[], marketSort: string | undefined, coreOnly: boolean): string {
