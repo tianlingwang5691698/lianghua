@@ -4,10 +4,13 @@ import json
 from importlib.util import find_spec
 from pathlib import Path
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
+from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.database import get_db
+from app.services.audit_logger import record_audit_event
 from packages.data.akshare_provider import AkShareConfig, AkShareProvider
 from packages.data.cache_warmer import warm_symbol_cache
 from packages.data.csv_provider import CsvMarketDataProvider
@@ -361,29 +364,46 @@ def cache_status() -> dict[str, object]:
 
 
 @router.post("/cache/warm")
-def warm_cache(request: WarmCacheRequest) -> dict[str, object]:
+def warm_cache(request: WarmCacheRequest, db: Session = Depends(get_db)) -> dict[str, object]:
     provider_name = request.provider or settings.market_data_provider
+    symbol = _format_symbol(request.symbol.upper())
     if provider_name in {"akshare", "tushare"} and not request.allow_network:
         raise HTTPException(status_code=400, detail="allow_network required")
     provider = _provider_by_name(provider_name, force_enabled=True)
     try:
         result = warm_symbol_cache(
             provider,
-            _format_symbol(request.symbol.upper()),
+            symbol,
             settings.market_data_cache_path,
             limit=min(max(request.limit, 1), 20000),
         )
     except Exception as exc:
+        record_audit_event(
+            db,
+            action="market_cache_warm_failed",
+            target_type="market_data",
+            target_id=symbol,
+            detail=f"provider={provider_name}; error_type={exc.__class__.__name__}; message={str(exc)[:160]}",
+        )
+        db.commit()
         raise HTTPException(
             status_code=502,
             detail={
                 "status": "failed",
                 "provider": provider_name,
-                "symbol": _format_symbol(request.symbol.upper()),
+                "symbol": symbol,
                 "error_type": exc.__class__.__name__,
                 "message": str(exc)[:240],
             },
         ) from exc
+    record_audit_event(
+        db,
+        action="market_cache_warm_completed",
+        target_type="market_data",
+        target_id=symbol,
+        detail=f"provider={provider_name}; rows={result['rows']}; start={result['start']}; end={result['end']}",
+    )
+    db.commit()
     return {"status": "ok", "provider": provider_name, "result": result}
 
 

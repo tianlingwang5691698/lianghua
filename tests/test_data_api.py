@@ -1,7 +1,28 @@
 from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
+from sqlalchemy.pool import StaticPool
 
 from app.api import data
+from app.core.database import get_db
 from app.main import app
+from app.models import AuditLogRecord, Base
+
+
+def _override_db() -> Session:
+    engine = create_engine(
+        "sqlite:///:memory:",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(bind=engine)
+    session = Session(engine)
+
+    def override_db():
+        yield session
+
+    app.dependency_overrides[get_db] = override_db
+    return session
 
 
 def test_data_status_endpoint() -> None:
@@ -139,27 +160,46 @@ def test_cache_warm_blocks_network_without_explicit_allow(monkeypatch, tmp_path)
 
 def test_cache_warm_accepts_csv_provider(monkeypatch, tmp_path) -> None:
     monkeypatch.setattr(data.settings, "market_data_cache_path", str(tmp_path))
+    session = _override_db()
 
-    response = TestClient(app).post("/data/cache/warm", json={"symbol": "000001.SZ", "provider": "csv"})
+    try:
+        response = TestClient(app).post("/data/cache/warm", json={"symbol": "000001.SZ", "provider": "csv"})
 
-    assert response.status_code == 200
-    assert response.json()["result"]["rows"] == 5
-    assert response.json()["result"]["start"] == "2026-01-01"
-    assert response.json()["result"]["end"] == "2026-01-05"
-    assert (tmp_path / "000001_SZ_day.json").exists()
+        assert response.status_code == 200
+        assert response.json()["result"]["rows"] == 5
+        assert response.json()["result"]["start"] == "2026-01-01"
+        assert response.json()["result"]["end"] == "2026-01-05"
+        assert (tmp_path / "000001_SZ_day.json").exists()
+        record = session.query(AuditLogRecord).one()
+        assert record.action == "market_cache_warm_completed"
+        assert record.target_id == "000001.SZ"
+        assert "provider=csv" in (record.detail or "")
+        assert "rows=5" in (record.detail or "")
+    finally:
+        app.dependency_overrides.clear()
+        session.close()
 
 
 def test_cache_warm_reports_provider_failure(monkeypatch, tmp_path) -> None:
     monkeypatch.setattr(data.settings, "market_data_cache_path", str(tmp_path))
     monkeypatch.setattr(data, "_provider_by_name", lambda *args, **kwargs: BrokenProvider())
+    session = _override_db()
 
-    response = TestClient(app).post("/data/cache/warm", json={"symbol": "000001.SZ", "provider": "csv"})
+    try:
+        response = TestClient(app).post("/data/cache/warm", json={"symbol": "000001.SZ", "provider": "csv"})
 
-    assert response.status_code == 502
-    detail = response.json()["detail"]
-    assert detail["status"] == "failed"
-    assert detail["provider"] == "csv"
-    assert detail["error_type"] == "RuntimeError"
+        assert response.status_code == 502
+        detail = response.json()["detail"]
+        assert detail["status"] == "failed"
+        assert detail["provider"] == "csv"
+        assert detail["error_type"] == "RuntimeError"
+        record = session.query(AuditLogRecord).one()
+        assert record.action == "market_cache_warm_failed"
+        assert record.target_id == "000001.SZ"
+        assert "error_type=RuntimeError" in (record.detail or "")
+    finally:
+        app.dependency_overrides.clear()
+        session.close()
 
 
 def test_data_bars_endpoint_reads_cache_on_provider_failure(monkeypatch, tmp_path) -> None:

@@ -231,3 +231,5 @@
 - Added cache refresh source hints that distinguish local CSV refreshes from external provider refreshes and warn about network/rate-limit risk.
 
 - Added a two-step confirmation flow for non-CSV cache refreshes so external market data requests require an explicit second click, while local CSV refresh remains one-click.
+
+- Added audit logging for market cache warm success and failure, recording provider, symbol, row count or error details.
