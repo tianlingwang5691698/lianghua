@@ -257,3 +257,5 @@
 - 2026-04-29: Added visible per-symbol progress for group cache refresh, including current symbol, done/total, failures, and progress bar before page reload.
 
 - 2026-04-29: Changed group cache refresh to target only missing NO DATA symbols, disabling the action when a group is already fully cached.
+
+- 2026-04-29: Added a separate force-refresh-all action for market groups with external-provider confirmation, while keeping missing-only refresh as the default safe path.

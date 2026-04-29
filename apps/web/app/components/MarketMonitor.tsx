@@ -220,7 +220,7 @@ function MarketGroup({
   onFocusGroup: () => void;
 }) {
   const [open, setOpen] = useState(true);
-  const [warmConfirm, setWarmConfirm] = useState(false);
+  const [warmConfirm, setWarmConfirm] = useState<"missing" | "all" | null>(null);
   const [warmPending, setWarmPending] = useState(false);
   const [warmProgress, setWarmProgress] = useState<WarmProgress | null>(null);
   const [warmResult, setWarmResult] = useState<string | null>(null);
@@ -229,15 +229,15 @@ function MarketGroup({
   const isFocused = activeSector === id;
   const summary = groupSummary(rows);
   const missingRows = rows.filter((row) => !row.quote?.source || row.quote.source === "none");
-  const refreshRows = missingRows.length > 0 ? missingRows : [];
   const missingCount = missingRows.length;
 
-  async function warmGroupCache() {
-    if (provider !== "csv" && !warmConfirm) {
+  async function warmGroupCache(scope: "missing" | "all") {
+    if (provider !== "csv" && warmConfirm !== scope) {
       setWarmResult(null);
-      setWarmConfirm(true);
+      setWarmConfirm(scope);
       return;
     }
+    const refreshRows = scope === "missing" ? missingRows : rows;
     if (refreshRows.length === 0) return;
     setWarmPending(true);
     setWarmResult(null);
@@ -261,8 +261,8 @@ function MarketGroup({
       setWarmProgress({ current: row.symbol, done: index + 1, failed, total: refreshRows.length });
     }
     setWarmPending(false);
-    setWarmConfirm(false);
-    setWarmResult(`刷新缺失完成 ${ok}/${refreshRows.length}${failed ? `，失败 ${failed}` : ""}`);
+    setWarmConfirm(null);
+    setWarmResult(`${scope === "missing" ? "刷新缺失" : "强制刷新"}完成 ${ok}/${refreshRows.length}${failed ? `，失败 ${failed}` : ""}`);
     setTimeout(() => window.location.reload(), 650);
   }
 
@@ -278,10 +278,13 @@ function MarketGroup({
       {open && <div className="marketGroupMeta">{description ?? "点击代码直接切换同页 K 线"}</div>}
       {open && (
         <div className="marketGroupActions">
-          <button type="button" disabled={warmPending || refreshRows.length === 0} onClick={warmGroupCache}>
-            {warmPending ? "刷新中..." : provider !== "csv" && warmConfirm ? "确认访问外部行情源" : missingCount > 0 ? `只刷新缺失 ${missingCount}` : "已完整缓存"}
+          <button type="button" disabled={warmPending || missingRows.length === 0} onClick={() => warmGroupCache("missing")}>
+            {warmPending ? "刷新中..." : provider !== "csv" && warmConfirm === "missing" ? "确认访问外部行情源" : missingCount > 0 ? `只刷新缺失 ${missingCount}` : "已完整缓存"}
           </button>
-          {warmConfirm ? <button type="button" disabled={warmPending} onClick={() => setWarmConfirm(false)}>取消</button> : null}
+          <button type="button" className="forceButton" disabled={warmPending || rows.length === 0} onClick={() => warmGroupCache("all")}>
+            {provider !== "csv" && warmConfirm === "all" ? "确认强制刷新" : `强制刷新全部 ${rows.length}`}
+          </button>
+          {warmConfirm ? <button type="button" disabled={warmPending} onClick={() => setWarmConfirm(null)}>取消</button> : null}
           {warmResult ? <span>{warmResult}</span> : null}
         </div>
       )}

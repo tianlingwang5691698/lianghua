@@ -1251,6 +1251,12 @@ th {
   padding: 4px 6px;
 }
 
+.marketGroupActions .forceButton {
+  background: rgba(255, 143, 143, 0.08);
+  border-color: rgba(255, 143, 143, 0.28);
+  color: #ffb0b0;
+}
+
 .marketGroupActions button:disabled {
   cursor: not-allowed;
   opacity: 0.55;
