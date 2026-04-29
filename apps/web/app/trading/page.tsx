@@ -205,7 +205,7 @@ type QmtChecklistItem = {
 const apiBase = process.env.API_BASE_URL ?? process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:18082";
 
 type TradingPageProps = {
-  searchParams?: Promise<{ symbol?: string; period?: string; ma?: string; indicators?: string; sector?: string }>;
+  searchParams?: Promise<{ symbol?: string; period?: string; ma?: string; indicators?: string; sector?: string; market_sort?: string; core?: string }>;
 };
 
 async function fetchJson<T>(path: string, fallback: T): Promise<T> {
@@ -398,7 +398,17 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
             <h2>K线 / 策略监控</h2>
             <span>{activeSymbol} {activeName}</span>
           </div>
-          {sectorContext && <SectorContextPanel context={sectorContext} />}
+          {sectorContext && (
+            <SectorContextPanel
+              activeSymbol={activeSymbol}
+              context={sectorContext}
+              indicators={indicators}
+              maQuery={maQuery}
+              marketSort={params?.market_sort}
+              period={activePeriod}
+              coreOnly={params?.core === "1"}
+            />
+          )}
           <KlineControls activeSymbol={activeSymbol} activePeriod={activePeriod} maQuery={maQuery} indicators={indicators} />
           <div className="tickerTape">
             <strong>{activeSymbol}</strong>
@@ -482,6 +492,7 @@ type SectorContext = {
   name: string;
   description: string;
   leaders: DataSymbol[];
+  symbols: DataSymbol[];
   up: number;
   down: number;
   flat: number;
@@ -489,28 +500,71 @@ type SectorContext = {
   totalVolume: number | null;
 };
 
-function SectorContextPanel({ context }: { context: SectorContext }) {
+function SectorContextPanel({
+  activeSymbol,
+  context,
+  coreOnly,
+  indicators,
+  maQuery,
+  marketSort,
+  period,
+}: {
+  activeSymbol: string;
+  context: SectorContext;
+  coreOnly: boolean;
+  indicators: string[];
+  maQuery: string;
+  marketSort: string | undefined;
+  period: string;
+}) {
+  const switchRows = coreOnly ? context.symbols.filter((row) => row.leader) : context.symbols;
   return (
-    <div className="sectorContextPanel">
-      <div>
-        <span>当前板块</span>
-        <strong><em>{context.code}</em>{context.name}</strong>
-        <small>{context.description}</small>
+    <div className="sectorContextWrap">
+      <div className="sectorContextPanel">
+        <div>
+          <span>当前板块</span>
+          <strong><em>{context.code}</em>{context.name}</strong>
+          <small>{context.description}</small>
+        </div>
+        <div>
+          <span>核心股</span>
+          <strong>{context.leaders.map((row) => `${row.symbol} ${row.name}`).join(" / ") || "--"}</strong>
+          <small>点击左侧板块聚焦会切换到首个核心股</small>
+        </div>
+        <div className="sectorBreadth">
+          <span>涨 <strong className="upText">{context.up}</strong></span>
+          <span>跌 <strong className="downText">{context.down}</strong></span>
+          <span>平 <strong>{context.flat}</strong></span>
+          <span>均幅 <strong className={signedClass(context.avgChange)}>{context.avgChange === null ? "--" : signedPercent(context.avgChange)}</strong></span>
+          <span>总量 <strong>{context.totalVolume === null ? "--" : compactNumber(context.totalVolume)}</strong></span>
+        </div>
       </div>
-      <div>
-        <span>核心股</span>
-        <strong>{context.leaders.map((row) => `${row.symbol} ${row.name}`).join(" / ") || "--"}</strong>
-        <small>点击左侧板块聚焦会切换到首个核心股</small>
-      </div>
-      <div className="sectorBreadth">
-        <span>涨 <strong className="upText">{context.up}</strong></span>
-        <span>跌 <strong className="downText">{context.down}</strong></span>
-        <span>平 <strong>{context.flat}</strong></span>
-        <span>均幅 <strong className={signedClass(context.avgChange)}>{context.avgChange === null ? "--" : signedPercent(context.avgChange)}</strong></span>
-        <span>总量 <strong>{context.totalVolume === null ? "--" : compactNumber(context.totalVolume)}</strong></span>
+      <div className="sectorSwitchBar">
+        <span>板块切换</span>
+        {switchRows.map((row) => (
+          <a key={row.symbol} className={row.symbol === activeSymbol ? "active" : ""} href={sectorSwitchHref(row.symbol, context.id, period, maQuery, indicators, marketSort, coreOnly)}>
+            <strong>{row.symbol}</strong>
+            <em>{row.name}</em>
+            {row.leader ? <small>核心</small> : null}
+          </a>
+        ))}
       </div>
     </div>
   );
+}
+
+function sectorSwitchHref(symbol: string, sectorId: string, period: string, maQuery: string, indicators: string[], marketSort: string | undefined, coreOnly: boolean): string {
+  const params = new URLSearchParams({
+    symbol,
+    period,
+    ma: maQuery,
+    indicators: indicators.join(","),
+    view: "sector",
+    sector: sectorId,
+  });
+  if (marketSort) params.set("market_sort", marketSort);
+  if (coreOnly) params.set("core", "1");
+  return `/trading?${params.toString()}`;
 }
 
 function findSectorContext(groups: MarketMonitorGroup[], activeSymbol: string, sectorId: string | undefined): SectorContext | null {
@@ -525,6 +579,7 @@ function findSectorContext(groups: MarketMonitorGroup[], activeSymbol: string, s
     name: group.name,
     description: group.description ?? "板块内个股联动",
     leaders: group.symbols.filter((row) => row.leader),
+    symbols: group.symbols,
     up: changes.filter((value) => value > 0).length,
     down: changes.filter((value) => value < 0).length,
     flat: changes.filter((value) => value === 0).length,

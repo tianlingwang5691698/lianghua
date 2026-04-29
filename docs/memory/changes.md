@@ -211,3 +211,5 @@
 - Added sector focus controls that switch the trading page to a group leader symbol and persist the focused sector in the URL for left-rail highlighting.
 
 - Added a main-chart sector context panel that links the focused sector to the active K-line with sector name, leader symbols, breadth counts, average change, and total volume.
+
+- Added a main-chart sector switch bar that lets users switch between focused sector symbols while preserving period, MA, indicators, sector, sort, and core filter URL state.
