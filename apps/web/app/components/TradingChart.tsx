@@ -35,12 +35,22 @@ type TradingChartProps = {
 };
 
 const maColors = ["#d9a441", "#5aa9ff", "#d975ff", "#8df0b2", "#ff9a8d"];
+type ChartBar = ReturnType<typeof toChartBar>;
+type HoverReadout = ChartBar & {
+  amount: number;
+  change: number;
+  changePct: number;
+  maValues: { windowSize: number; value: number; color: string }[];
+  boll?: { upper: number; middle: number; lower: number };
+  macd?: { dif: number; dea: number; hist: number };
+};
 
 export function TradingChart({ bars, markers, maWindows, indicators }: TradingChartProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const chartData = useMemo(() => bars.map(toChartBar), [bars]);
   const chartDataByTime = useMemo(() => new Map(chartData.map((bar) => [String(bar.time), bar])), [chartData]);
-  const [hoverBar, setHoverBar] = useState<ReturnType<typeof toChartBar> | null>(null);
+  const readoutByTime = useMemo(() => buildReadoutByTime(chartData, maWindows), [chartData, maWindows]);
+  const [hoverBar, setHoverBar] = useState<HoverReadout | null>(null);
   const visibleIndicators = useMemo(() => new Set(indicators), [indicators]);
   const maLines = useMemo(
     () => maWindows.map((windowSize, index) => ({
@@ -108,12 +118,12 @@ export function TradingChart({ bars, markers, maWindows, indicators }: TradingCh
     }
 
     if (visibleIndicators.has("macd")) {
-      const macdSeries = chart.addSeries(
-        HistogramSeries,
-        { priceScaleId: "macd", priceLineVisible: false },
-        1,
-      );
-      macdSeries.setData(macdHistogram(chartData));
+      const macdSeries = chart.addSeries(HistogramSeries, { priceScaleId: "macd", priceLineVisible: false }, 1);
+      macdSeries.setData(macdRows(chartData).map((row) => ({
+        time: row.time,
+        value: row.hist,
+        color: row.hist >= 0 ? "rgba(240, 90, 79, 0.6)" : "rgba(40, 181, 123, 0.6)",
+      })));
       macdSeries.priceScale().applyOptions({ scaleMargins: { top: 0.86, bottom: 0.02 } });
     }
 
@@ -130,28 +140,17 @@ export function TradingChart({ bars, markers, maWindows, indicators }: TradingCh
       );
     }
 
-    setHoverBar(chartData.at(-1) ?? null);
+    const latest = chartData.at(-1);
+    setHoverBar(latest ? readoutByTime.get(String(latest.time)) ?? null : null);
     chart.subscribeCrosshairMove((param) => {
       if (!param.time) return;
-      const seriesRow = param.seriesData.get(candleSeries) as Partial<ReturnType<typeof toChartBar>> | undefined;
       const cachedRow = chartDataByTime.get(String(param.time));
-      if (seriesRow?.open !== undefined && seriesRow.high !== undefined && seriesRow.low !== undefined && seriesRow.close !== undefined) {
-        setHoverBar({
-          time: param.time,
-          open: Number(seriesRow.open),
-          high: Number(seriesRow.high),
-          low: Number(seriesRow.low),
-          close: Number(seriesRow.close),
-          volume: cachedRow?.volume ?? 0,
-        });
-        return;
-      }
-      if (cachedRow) setHoverBar(cachedRow);
+      if (cachedRow) setHoverBar(readoutByTime.get(String(cachedRow.time)) ?? null);
     });
 
     chart.timeScale().fitContent();
     return () => chart.remove();
-  }, [chartData, chartDataByTime, maLines, markers, visibleIndicators]);
+  }, [chartData, chartDataByTime, maLines, markers, readoutByTime, visibleIndicators]);
 
   return (
     <div className="tvChartWrap">
@@ -162,7 +161,13 @@ export function TradingChart({ bars, markers, maWindows, indicators }: TradingCh
         <span>高 {hoverBar ? formatNumber(hoverBar.high) : "--"}</span>
         <span>低 {hoverBar ? formatNumber(hoverBar.low) : "--"}</span>
         <span>收 {hoverBar ? formatNumber(hoverBar.close) : "--"}</span>
+        <span className={hoverBar ? valueClass(hoverBar.change) : ""}>涨跌 {hoverBar ? signedNumber(hoverBar.change) : "--"}</span>
+        <span className={hoverBar ? valueClass(hoverBar.changePct) : ""}>幅 {hoverBar ? signedPercent(hoverBar.changePct) : "--"}</span>
         <span>量 {hoverBar ? formatVolume(hoverBar.volume) : "--"}</span>
+        <span>额估 {hoverBar ? formatAmount(hoverBar.amount) : "--"}</span>
+        {visibleIndicators.has("ma") && hoverBar?.maValues.map((row) => <span key={row.windowSize} style={{ color: row.color }}>MA{row.windowSize} {formatNumber(row.value)}</span>)}
+        {visibleIndicators.has("boll") && hoverBar?.boll ? <span>BOLL {formatNumber(hoverBar.boll.upper)} / {formatNumber(hoverBar.boll.middle)} / {formatNumber(hoverBar.boll.lower)}</span> : null}
+        {visibleIndicators.has("macd") && hoverBar?.macd ? <span>MACD {formatNumber(hoverBar.macd.dif)} / {formatNumber(hoverBar.macd.dea)} / {formatNumber(hoverBar.macd.hist)}</span> : null}
       </div>
       <div ref={containerRef} className="tvChart" />
       <div className="chartLegend">
@@ -207,7 +212,16 @@ function movingAverage(data: ReturnType<typeof toChartBar>[], windowSize: number
 }
 
 function bollingerBands(data: ReturnType<typeof toChartBar>[], windowSize = 20) {
-  const rows = data
+  const rows = bollingerRows(data, windowSize);
+  return {
+    upper: rows.map((row) => ({ time: row.time, value: row.upper })),
+    middle: rows.map((row) => ({ time: row.time, value: row.middle })),
+    lower: rows.map((row) => ({ time: row.time, value: row.lower })),
+  };
+}
+
+function bollingerRows(data: ChartBar[], windowSize = 20) {
+  return data
     .map((bar, index) => {
       if (index + 1 < windowSize) return null;
       const slice = data.slice(index + 1 - windowSize, index + 1);
@@ -217,14 +231,9 @@ function bollingerBands(data: ReturnType<typeof toChartBar>[], windowSize = 20) 
       return { time: bar.time, upper: middle + band, middle, lower: middle - band };
     })
     .filter((row): row is { time: Time; upper: number; middle: number; lower: number } => row !== null);
-  return {
-    upper: rows.map((row) => ({ time: row.time, value: row.upper })),
-    middle: rows.map((row) => ({ time: row.time, value: row.middle })),
-    lower: rows.map((row) => ({ time: row.time, value: row.lower })),
-  };
 }
 
-function macdHistogram(data: ReturnType<typeof toChartBar>[]) {
+function macdRows(data: ChartBar[]) {
   const closes = data.map((row) => row.close);
   const ema12 = ema(closes, 12);
   const ema26 = ema(closes, 26);
@@ -232,8 +241,39 @@ function macdHistogram(data: ReturnType<typeof toChartBar>[]) {
   const dea = ema(dif, 9);
   return data.map((bar, index) => ({
     time: bar.time,
-    value: (dif[index] - dea[index]) * 2,
-    color: dif[index] >= dea[index] ? "rgba(240, 90, 79, 0.6)" : "rgba(40, 181, 123, 0.6)",
+    dif: dif[index],
+    dea: dea[index],
+    hist: (dif[index] - dea[index]) * 2,
+  }));
+}
+
+function buildReadoutByTime(data: ChartBar[], maWindows: number[]): Map<string, HoverReadout> {
+  const maMaps = maWindows.map((windowSize, index) => ({
+    color: maColors[index % maColors.length],
+    rows: new Map(movingAverage(data, windowSize).map((row) => [String(row.time), row.value])),
+    windowSize,
+  }));
+  const bollMap = new Map(bollingerRows(data).map((row) => [String(row.time), row]));
+  const macdMap = new Map(macdRows(data).map((row) => [String(row.time), row]));
+  return new Map(data.map((bar, index) => {
+    const previousClose = data[index - 1]?.close ?? bar.open;
+    const change = bar.close - previousClose;
+    const changePct = previousClose ? change / previousClose : 0;
+    const timeKey = String(bar.time);
+    return [timeKey, {
+      ...bar,
+      amount: bar.close * bar.volume,
+      change,
+      changePct,
+      maValues: maMaps
+        .map((row) => {
+          const value = row.rows.get(timeKey);
+          return value === undefined ? null : { windowSize: row.windowSize, value, color: row.color };
+        })
+        .filter((row): row is { windowSize: number; value: number; color: string } => row !== null),
+      boll: bollMap.get(timeKey),
+      macd: macdMap.get(timeKey),
+    }];
   }));
 }
 
@@ -253,6 +293,28 @@ function formatVolume(value: number) {
   if (value >= 100000000) return `${(value / 100000000).toFixed(2)}亿`;
   if (value >= 10000) return `${(value / 10000).toFixed(1)}万`;
   return String(value);
+}
+
+function formatAmount(value: number) {
+  if (value >= 100000000) return `${(value / 100000000).toFixed(2)}亿`;
+  if (value >= 10000) return `${(value / 10000).toFixed(1)}万`;
+  return value.toFixed(0);
+}
+
+function signedNumber(value: number) {
+  const sign = value > 0 ? "+" : "";
+  return `${sign}${formatNumber(value)}`;
+}
+
+function signedPercent(value: number) {
+  const sign = value > 0 ? "+" : "";
+  return `${sign}${(value * 100).toFixed(2)}%`;
+}
+
+function valueClass(value: number) {
+  if (value > 0) return "upText";
+  if (value < 0) return "downText";
+  return "mutedText";
 }
 
 function formatTimeLabel(value: Time) {

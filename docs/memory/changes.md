@@ -219,3 +219,5 @@
 - Synced the main-chart sector switch bar order with the market_sort query so it follows volume, gain, and loss sorting from the market monitor.
 
 - Added quote data status badges to the market monitor and sector switch bar so operators can distinguish CACHE, CSV, and NO DATA rows before trusting a quote.
+
+- Expanded the K-line crosshair readout with OHLC, price change, percent change, volume, estimated turnover, MA, BOLL, and MACD values for the hovered bar.

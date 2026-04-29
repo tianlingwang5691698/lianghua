@@ -1562,10 +1562,11 @@ th {
   color: rgba(238, 244, 219, 0.72);
   display: flex;
   flex-wrap: wrap;
-  font-size: 11px;
-  gap: 12px;
+  font-size: 10px;
+  gap: 5px 10px;
   left: 7px;
-  padding: 5px 7px;
+  line-height: 1.25;
+  padding: 4px 6px;
   position: absolute;
   right: 7px;
   top: 7px;
@@ -1574,7 +1575,12 @@ th {
 
 .ohlcTape strong {
   color: #d9a441;
-  font-size: 11px;
+  font-size: 10px;
+}
+
+.ohlcTape span {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .tvChart {
