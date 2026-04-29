@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type KlineControlsProps = {
   activeSymbol: string;
@@ -12,15 +12,44 @@ type KlineControlsProps = {
 
 const periods = ["1m", "5m", "15m", "30m", "60m", "day", "week", "month", "year"];
 const indicatorOptions = ["ma", "boll", "macd", "volume"];
+const klineLayoutStorageKey = "quant.kline.layout.v1";
+const klineParamKeys = ["period", "ma", "indicators"];
 
 export function KlineControls({ activeSymbol, activePeriod, maQuery, indicators }: KlineControlsProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const layoutReadyRef = useRef(false);
   const [maValue, setMaValue] = useState(maQuery);
 
   useEffect(() => {
     setMaValue(maQuery);
   }, [maQuery]);
+
+  useEffect(() => {
+    if (layoutReadyRef.current) return;
+    layoutReadyRef.current = true;
+    if (klineParamKeys.some((key) => searchParams.has(key))) return;
+    try {
+      const layout = JSON.parse(window.localStorage.getItem(klineLayoutStorageKey) ?? "{}");
+      const params = new URLSearchParams(searchParams.toString());
+      params.set("symbol", activeSymbol);
+      if (typeof layout.period === "string") params.set("period", layout.period);
+      if (typeof layout.ma === "string") params.set("ma", layout.ma);
+      if (typeof layout.indicators === "string") params.set("indicators", layout.indicators);
+      if (params.toString() !== searchParams.toString()) router.replace(`/trading?${params.toString()}`, { scroll: false });
+    } catch {
+      // Ignore corrupt local layout state.
+    }
+  }, [activeSymbol, router, searchParams]);
+
+  useEffect(() => {
+    if (!layoutReadyRef.current) return;
+    window.localStorage.setItem(klineLayoutStorageKey, JSON.stringify({
+      period: activePeriod,
+      ma: maQuery,
+      indicators: indicators.join(","),
+    }));
+  }, [activePeriod, indicators, maQuery]);
 
   function update(next: Record<string, string>) {
     const params = new URLSearchParams(searchParams.toString());
@@ -34,6 +63,14 @@ export function KlineControls({ activeSymbol, activePeriod, maQuery, indicators 
       ? indicators.filter((item) => item !== value)
       : [...indicators, value];
     update({ indicators: next.join(",") || "volume" });
+  }
+
+  function resetKlineLayout() {
+    window.localStorage.removeItem(klineLayoutStorageKey);
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("symbol", activeSymbol);
+    for (const key of klineParamKeys) params.delete(key);
+    router.replace(`/trading?${params.toString()}`, { scroll: false });
   }
 
   return (
@@ -52,6 +89,7 @@ export function KlineControls({ activeSymbol, activePeriod, maQuery, indicators 
             {item.toUpperCase()}
           </button>
         ))}
+        <button type="button" className="resetKlineButton" onClick={resetKlineLayout}>重置指标</button>
       </div>
     </div>
   );

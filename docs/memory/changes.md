@@ -271,3 +271,5 @@
 - 2026-04-29: Persisted market monitor layout preferences in localStorage and restored view, sort, core-only, and fresh-only settings when URL layout parameters are absent.
 
 - 2026-04-29: Added a market monitor layout reset action that clears saved layout preferences and returns the URL to default view/sort/filter state.
+
+- 2026-04-29: Persisted K-line control preferences in localStorage and added reset for period, MA windows, and indicator toggles when URL K-line params are absent.

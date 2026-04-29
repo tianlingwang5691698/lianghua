@@ -1779,6 +1779,11 @@ th {
   color: #d9a441;
 }
 
+.indicatorControls .resetKlineButton {
+  border-color: rgba(255, 143, 143, 0.24);
+  color: #ffb0b0;
+}
+
 .tvChartWrap {
   background: #0a0f0d;
   border: 1px solid rgba(238, 244, 219, 0.08);
