@@ -548,6 +548,7 @@ function SectorContextPanel({
             <strong>{row.symbol}</strong>
             <em>{row.name}</em>
             {row.leader ? <small>核心</small> : null}
+            <small className={`dataStatusBadge ${quoteStatusClass(row.quote?.source)}`}>{quoteSourceLabel(row.quote?.source)}</small>
           </a>
         ))}
       </div>
@@ -609,6 +610,19 @@ function signedClass(value: number | null): string {
   if ((value ?? 0) > 0) return "upText";
   if ((value ?? 0) < 0) return "downText";
   return "mutedText";
+}
+
+function quoteSourceLabel(source: string | null | undefined): string {
+  if (source === "cache") return "CACHE";
+  if (source === "csv") return "CSV";
+  if (!source || source === "none") return "NO DATA";
+  return source.toUpperCase();
+}
+
+function quoteStatusClass(source: string | null | undefined): string {
+  if (source === "cache") return "statusCache";
+  if (source === "csv") return "statusCsv";
+  return "statusMissing";
 }
 
 function DataQualityAlert({ quality }: { quality: DataQuality }) {

@@ -193,6 +193,7 @@ function MarketGroup({
               <span className="quoteLast">{money(row.quote?.latest)}</span>
               <span className={quoteClass(row.quote?.change_pct)}>{percent(row.quote?.change_pct)}</span>
               <small>{volume(row.quote?.volume)}</small>
+              <small className={`dataStatusBadge ${quoteStatusClass(row.quote?.source)}`}>{quoteSourceLabel(row.quote?.source)}</small>
             </button>
           ))}
           {rows.length === 0 && <span>暂无匹配标的</span>}
@@ -269,4 +270,17 @@ function quoteClass(value: number | null | undefined): string {
   if ((value ?? 0) > 0) return "upText";
   if ((value ?? 0) < 0) return "downText";
   return "mutedText";
+}
+
+function quoteSourceLabel(source: string | null | undefined): string {
+  if (source === "cache") return "CACHE";
+  if (source === "csv") return "CSV";
+  if (!source || source === "none") return "NO DATA";
+  return source.toUpperCase();
+}
+
+function quoteStatusClass(source: string | null | undefined): string {
+  if (source === "cache") return "statusCache";
+  if (source === "csv") return "statusCsv";
+  return "statusMissing";
 }
