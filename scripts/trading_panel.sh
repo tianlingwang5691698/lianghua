@@ -45,28 +45,34 @@ wait_url() {
 
 start_api() {
   stop_port "${API_PORT}"
-  (
+  ROOT_DIR="${ROOT_DIR}" \
+  API_PORT="${API_PORT}" \
+  MARKET_DATA_PROVIDER="${MARKET_DATA_PROVIDER:-akshare}" \
+  AKSHARE_ENABLED="${AKSHARE_ENABLED:-true}" \
+  DATABASE_URL="${DATABASE_URL:-sqlite:///${ROOT_DIR}/local-dev-18082.db}" \
+  nohup bash -lc '
     cd "${ROOT_DIR}"
     export PYTHONPATH=apps/api
-    export MARKET_DATA_PROVIDER="${MARKET_DATA_PROVIDER:-akshare}"
-    export AKSHARE_ENABLED="${AKSHARE_ENABLED:-true}"
-    export DATABASE_URL="${DATABASE_URL:-sqlite:///${ROOT_DIR}/local-dev-18082.db}"
-    python3 -m uvicorn app.main:app --host 127.0.0.1 --port "${API_PORT}" --reload --reload-dir apps/api --reload-dir packages
-  ) >"${API_LOG}" 2>&1 &
+    exec python3 -m uvicorn app.main:app --host 127.0.0.1 --port "${API_PORT}" --reload --reload-dir apps/api --reload-dir packages
+  ' >"${API_LOG}" 2>&1 &
   echo $! >"${API_PID_FILE}"
   wait_url "${API_URL}/health" "api"
 }
 
 start_web() {
   stop_port "${WEB_PORT}"
-  (
+  rm -rf "${ROOT_DIR}/apps/web/.next"
+  ROOT_DIR="${ROOT_DIR}" \
+  API_URL="${API_URL}" \
+  WEB_PORT="${WEB_PORT}" \
+  nohup bash -lc '
     cd "${ROOT_DIR}/apps/web"
     export API_BASE_URL="${API_URL}"
     export NEXT_PUBLIC_API_BASE_URL="${API_URL}"
-    npx next dev --hostname 127.0.0.1 --port "${WEB_PORT}"
-  ) >"${WEB_LOG}" 2>&1 &
+    exec npx next dev --port "${WEB_PORT}"
+  ' >"${WEB_LOG}" 2>&1 &
   echo $! >"${WEB_PID_FILE}"
-  wait_url "http://127.0.0.1:${WEB_PORT}/trading" "web"
+  wait_url "${WEB_URL}" "web"
 }
 
 start_all() {
