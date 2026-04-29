@@ -96,13 +96,20 @@ const timelineFilterType: Record<(typeof timelineFilters)[number], string | null
   成交: "fill",
   审计: "audit",
 };
+const timelineTypeFilter: Record<string, (typeof timelineFilters)[number]> = {
+  market: "行情",
+  risk: "风控",
+  order: "委托",
+  fill: "成交",
+  audit: "审计",
+};
 
 export function BottomTerminalTabs(props: BottomTerminalTabsProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const activeTab = tabFromQuery(searchParams.get("bottom"));
   const [filter, setFilter] = useState("");
-  const [timelineFilter, setTimelineFilter] = useState<(typeof timelineFilters)[number]>("全部");
+  const timelineFilter = timelineFilterFromQuery(searchParams.get("log_type"));
   const normalizedFilter = filter.trim().toLowerCase();
   const timelineRows = filterTimeline(filterRows(props.timeline, normalizedFilter), timelineFilter);
 
@@ -110,6 +117,16 @@ export function BottomTerminalTabs(props: BottomTerminalTabsProps) {
     const params = new URLSearchParams(searchParams.toString());
     params.set("symbol", props.activeSymbol);
     params.set("bottom", tabQuery[tab]);
+    router.replace(`/trading?${params.toString()}`, { scroll: false });
+  }
+
+  function selectTimelineFilter(nextFilter: (typeof timelineFilters)[number]) {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("symbol", props.activeSymbol);
+    params.set("bottom", "logs");
+    const type = timelineFilterType[nextFilter];
+    if (type) params.set("log_type", type);
+    else params.delete("log_type");
     router.replace(`/trading?${params.toString()}`, { scroll: false });
   }
 
@@ -128,7 +145,7 @@ export function BottomTerminalTabs(props: BottomTerminalTabsProps) {
           {activeTab === "日志" && (
             <div className="timelineFilters">
               {timelineFilters.map((item) => (
-                <button key={item} type="button" className={item === timelineFilter ? "active" : ""} onClick={() => setTimelineFilter(item)}>
+                <button key={item} type="button" className={item === timelineFilter ? "active" : ""} onClick={() => selectTimelineFilter(item)}>
                   {item}
                 </button>
               ))}
@@ -157,6 +174,11 @@ function tabFromQuery(value: string | null): (typeof tabs)[number] {
   if (value === "bars") return "K线";
   if (value === "runs") return "策略";
   return "持仓";
+}
+
+function timelineFilterFromQuery(value: string | null): (typeof timelineFilters)[number] {
+  if (!value) return "全部";
+  return timelineTypeFilter[value] ?? "全部";
 }
 
 function PositionsTable({ rows }: { rows: Position[] }) {

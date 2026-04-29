@@ -237,3 +237,5 @@
 - Classified market cache refresh audit events as market timeline events and displayed them with a 行情 label in the bottom log tab.
 
 - Added bottom-log type filters for all, market, risk, order, fill, and audit events with combined text filtering.
+
+- Synced the bottom log type filter to the log_type query parameter so timeline filters persist across refreshes and shared URLs.
