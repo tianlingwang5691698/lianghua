@@ -230,6 +230,7 @@ function MarketGroup({
   const isFocused = activeSector === id;
   const summary = groupSummary(rows);
   const freshness = groupFreshness(rows);
+  const freshnessStatus = freshnessClass(freshness);
   const missingRows = rows.filter((row) => !row.quote?.source || row.quote.source === "none");
   const missingCount = missingRows.length;
 
@@ -269,11 +270,11 @@ function MarketGroup({
   }
 
   return (
-    <div className={`marketGroup ${mode} ${isFocused ? "focused" : ""}`}>
+    <div className={`marketGroup ${mode} ${isFocused ? "focused" : ""} ${freshnessStatus}`}>
       <div className="marketGroupHeader">
         <button type="button" onClick={() => setOpen((value) => !value)}>
           <strong><b>{open ? "▾" : "▸"} {code ?? modeLabel(mode)}</b>{title}</strong>
-          <span>{modeLabel(mode)} / {rows.length}{activeCount > 0 ? " / ACTIVE" : ""}</span>
+          <span>{modeLabel(mode)} / {rows.length}{activeCount > 0 ? " / ACTIVE" : ""}{freshnessBadge(freshness)}</span>
         </button>
         <button type="button" className="focusButton" onClick={onFocusGroup}>聚焦</button>
       </div>
@@ -300,7 +301,7 @@ function MarketGroup({
           <span>总量 <strong>{volume(summary.totalVolume)}</strong></span>
         </div>
       )}
-      {open && <div className="marketFreshness">
+      {open && <div className={`marketFreshness ${freshnessStatus}`}>
         <span>最新 {freshness.latestDate ?? "--"}</span>
         <span>滞后 {freshness.staleCount}</span>
         <span>未知 {freshness.unknownCount}</span>
@@ -363,6 +364,18 @@ function groupFreshness(rows: DataSymbol[]): { latestDate: string | null; staleC
     staleCount: latestDate ? dates.filter((value) => value < latestDate).length : 0,
     unknownCount: rows.length - dates.length,
   };
+}
+
+function freshnessClass(freshness: { staleCount: number; unknownCount: number }): string {
+  if (freshness.unknownCount > 0) return "freshnessUnknown";
+  if (freshness.staleCount > 0) return "freshnessStale";
+  return "freshnessOk";
+}
+
+function freshnessBadge(freshness: { staleCount: number; unknownCount: number }): string {
+  if (freshness.unknownCount > 0) return " / UNKNOWN";
+  if (freshness.staleCount > 0) return " / STALE";
+  return " / FRESH";
 }
 
 function sortSymbols(rows: DataSymbol[], sort: (typeof sortOptions)[number]): DataSymbol[] {

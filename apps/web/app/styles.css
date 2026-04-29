@@ -1170,6 +1170,14 @@ th {
   box-shadow: inset 3px 0 0 rgba(217, 164, 65, 0.85);
 }
 
+.marketGroup.freshnessUnknown {
+  border-color: rgba(255, 143, 143, 0.32);
+}
+
+.marketGroup.freshnessStale {
+  border-color: rgba(217, 164, 65, 0.34);
+}
+
 .marketGroupHeader {
   align-items: center;
   background: rgba(238, 244, 219, 0.035);
@@ -1347,6 +1355,21 @@ th {
   border: 1px solid rgba(238, 244, 219, 0.055);
   font-variant-numeric: tabular-nums;
   padding: 3px 4px;
+}
+
+.marketFreshness.freshnessUnknown span {
+  border-color: rgba(255, 143, 143, 0.24);
+  color: #ffb0b0;
+}
+
+.marketFreshness.freshnessStale span {
+  border-color: rgba(217, 164, 65, 0.28);
+  color: #d9a441;
+}
+
+.marketFreshness.freshnessOk span {
+  border-color: rgba(133, 239, 172, 0.2);
+  color: #85efac;
 }
 
 .marketGroup .watchlist {
