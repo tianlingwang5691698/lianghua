@@ -223,7 +223,6 @@ export function MarketMonitor({ activeSymbol, focusSymbols, groups, provider }: 
           title={group.name}
           mode={group.mode}
           code={group.code}
-          description={group.description}
           symbols={group.symbols}
           sort={activeSort}
           coreOnly={coreOnly}
@@ -246,7 +245,6 @@ function MarketGroup({
   title,
   mode,
   code,
-  description,
   symbols,
   sort,
   coreOnly,
@@ -262,7 +260,6 @@ function MarketGroup({
   title: string;
   mode: string;
   code?: string;
-  description?: string;
   symbols: DataSymbol[];
   sort: (typeof sortOptions)[number];
   coreOnly: boolean;
@@ -283,10 +280,8 @@ function MarketGroup({
   const freshness = groupFreshness(baseRows);
   const filteredRows = freshOnly && freshness.latestDate ? baseRows.filter((row) => row.quote?.latest_date === freshness.latestDate) : baseRows;
   const rows = sortSymbols(filteredRows, sort);
-  const hiddenByFresh = baseRows.length - filteredRows.length;
   const activeCount = rows.filter((row) => row.symbol === activeSymbol).length;
   const isFocused = activeSector === id;
-  const summary = groupSummary(rows);
   const freshnessStatus = freshnessClass(freshness);
   const missingRows = rows.filter((row) => !row.quote?.source || row.quote.source === "none");
   const missingCount = missingRows.length;
@@ -331,39 +326,23 @@ function MarketGroup({
       <div className="marketGroupHeader">
         <button type="button" onClick={() => setOpen((value) => !value)}>
           <strong><b>{open ? "▾" : "▸"} {code ?? modeLabel(mode)}</b>{title}</strong>
-          <span>{modeLabel(mode)} / {rows.length}{hiddenByFresh > 0 ? ` / HIDE ${hiddenByFresh}` : ""}{activeCount > 0 ? " / ACTIVE" : ""}{freshnessBadge(freshness)}</span>
+          <span>{rows.length}只{missingCount ? ` / 缺${missingCount}` : ""}{activeCount > 0 ? " / 当前" : ""}</span>
         </button>
         <button type="button" className="focusButton" onClick={onFocusGroup}>聚焦</button>
       </div>
-      {open && <div className="marketGroupMeta">{description ?? "点击代码直接切换同页 K 线"}</div>}
       {open && (
         <div className="marketGroupActions">
           <button type="button" disabled={warmPending || missingRows.length === 0} onClick={() => warmGroupCache("missing")}>
-            {warmPending ? "刷新中..." : provider !== "csv" && warmConfirm === "missing" ? "确认访问外部行情源" : missingCount > 0 ? `只刷新缺失 ${missingCount}` : "已完整缓存"}
+            {warmPending ? "刷新中" : provider !== "csv" && warmConfirm === "missing" ? "确认联网" : missingCount > 0 ? `补缺 ${missingCount}` : "已缓存"}
           </button>
           <button type="button" className="forceButton" disabled={warmPending || rows.length === 0} onClick={() => warmGroupCache("all")}>
-            {provider !== "csv" && warmConfirm === "all" ? "确认强制刷新" : `强制刷新全部 ${rows.length}`}
+            {provider !== "csv" && warmConfirm === "all" ? "确认刷新" : `刷新 ${rows.length}`}
           </button>
           {warmConfirm ? <button type="button" disabled={warmPending} onClick={() => setWarmConfirm(null)}>取消</button> : null}
           {warmResult ? <span>{warmResult}</span> : null}
         </div>
       )}
       {open && warmProgress ? <WarmProgressBar progress={warmProgress} /> : null}
-      {open && (
-        <div className="marketGroupSummary">
-          <span>涨 <strong className="upText">{summary.up}</strong></span>
-          <span>跌 <strong className="downText">{summary.down}</strong></span>
-          <span>平 <strong>{summary.flat}</strong></span>
-          <span>均幅 <strong className={quoteClass(summary.avgChange)}>{percent(summary.avgChange)}</strong></span>
-          <span>总量 <strong>{volume(summary.totalVolume)}</strong></span>
-        </div>
-      )}
-      {open && <div className={`marketFreshness ${freshnessStatus}`}>
-        <span>最新 {freshness.latestDate ?? "--"}</span>
-        <span>滞后 {freshness.staleCount}</span>
-        <span>未知 {freshness.unknownCount}</span>
-        <span>过滤 {hiddenByFresh}</span>
-      </div>}
       {open && (
         <div className="watchlist">
           {rows.map((row, index) => (
@@ -403,18 +382,6 @@ function WarmProgressBar({ progress }: { progress: WarmProgress }) {
   );
 }
 
-function groupSummary(rows: DataSymbol[]): { up: number; down: number; flat: number; avgChange: number | null; totalVolume: number | null } {
-  const changes = rows.map((row) => row.quote?.change_pct).filter((value): value is number => typeof value === "number");
-  const totalVolume = rows.reduce((total, row) => total + (row.quote?.volume ?? 0), 0);
-  return {
-    up: changes.filter((value) => value > 0).length,
-    down: changes.filter((value) => value < 0).length,
-    flat: changes.filter((value) => value === 0).length,
-    avgChange: changes.length > 0 ? changes.reduce((total, value) => total + value, 0) / changes.length : null,
-    totalVolume: totalVolume > 0 ? totalVolume : null,
-  };
-}
-
 function groupFreshness(rows: DataSymbol[]): { latestDate: string | null; staleCount: number; unknownCount: number } {
   const dates = rows.map((row) => row.quote?.latest_date).filter((value): value is string => Boolean(value));
   const latestDate = dates.length > 0 ? dates.reduce((latest, value) => value > latest ? value : latest, dates[0]) : null;
@@ -429,12 +396,6 @@ function freshnessClass(freshness: { staleCount: number; unknownCount: number })
   if (freshness.unknownCount > 0) return "freshnessUnknown";
   if (freshness.staleCount > 0) return "freshnessStale";
   return "freshnessOk";
-}
-
-function freshnessBadge(freshness: { staleCount: number; unknownCount: number }): string {
-  if (freshness.unknownCount > 0) return " / UNKNOWN";
-  if (freshness.staleCount > 0) return " / STALE";
-  return " / FRESH";
 }
 
 function sortSymbols(rows: DataSymbol[], sort: (typeof sortOptions)[number]): DataSymbol[] {

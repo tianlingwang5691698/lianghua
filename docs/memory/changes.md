@@ -297,3 +297,5 @@
 - 2026-04-29: Removed lower-minute K-line derivation so 1m/5m require original source/cache data; empty original minute periods now show an explicit no-original-market-data message.
 
 - 2026-04-29: Tuned chart pane sizing so selected K-line combinations maximize together, with K-line dominant and volume/MACD data filling their own panes instead of staying compressed at the bottom.
+
+- 2026-04-29: Filtered short AkShare demo-like daily caches from real-market chart and quote fallbacks, and simplified the market monitor group UI to compact status/actions/rank rows.

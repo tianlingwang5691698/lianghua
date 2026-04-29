@@ -259,9 +259,9 @@ def bars(
         rows = _bars(symbol, start, end, safe_limit, normalized_period, provider)
         if rows:
             _write_cache(cache_key, rows)
-        return rows or _read_cache(cache_key, safe_limit) or _fallback_bars(symbol, normalized_period, safe_limit)
+        return rows or _read_usable_cache(symbol, normalized_period, safe_limit) or _fallback_bars(symbol, normalized_period, safe_limit)
     except Exception:
-        return _read_cache(cache_key, safe_limit) or _fallback_bars(symbol, normalized_period, safe_limit)
+        return _read_usable_cache(symbol, normalized_period, safe_limit) or _fallback_bars(symbol, normalized_period, safe_limit)
 
 
 @router.get("/bars/quality")
@@ -499,7 +499,7 @@ def _fallback_bars(symbol: str, period: str, safe_limit: int) -> list[dict[str, 
 
 
 def _fallback_aggregate_from_day(symbol: str, period: str, safe_limit: int) -> list[dict[str, object]]:
-    rows = _read_cache(_cache_key(symbol, "day"), 20000)
+    rows = _read_usable_cache(symbol, "day", 20000)
     if not rows:
         return []
     aggregated: dict[object, dict[str, object]] = {}
@@ -560,6 +560,25 @@ def _read_cache(cache_key: str, safe_limit: int) -> list[dict[str, object]]:
     return rows[-safe_limit:] if isinstance(rows, list) else []
 
 
+def _read_usable_cache(symbol: str, period: str, safe_limit: int) -> list[dict[str, object]]:
+    full_rows = _read_cache(_cache_key(symbol, period), 20000)
+    rows = full_rows[-safe_limit:]
+    if _is_invalid_real_market_cache(symbol, period, full_rows):
+        return []
+    return rows
+
+
+def _is_invalid_real_market_cache(symbol: str, period: str, rows: list[dict[str, object]]) -> bool:
+    if settings.market_data_provider != "akshare":
+        return False
+    if period != "day" or not rows:
+        return False
+    if len(rows) >= 120:
+        return False
+    latest_year = str(rows[-1].get("trade_date", ""))[:4]
+    return latest_year >= "2026" and _format_symbol(symbol) in _monitor_symbols()
+
+
 def _monitor_symbols() -> list[str]:
     rows = list(DEFAULT_A_SHARE_SYMBOLS)
     for group in MARKET_MONITOR_GROUPS:
@@ -568,7 +587,7 @@ def _monitor_symbols() -> list[str]:
 
 
 def _cache_symbol_status(symbol: str) -> dict[str, object]:
-    full_rows = _read_cache(_cache_key(symbol, "day"), 20000)
+    full_rows = _read_usable_cache(symbol, "day", 20000)
     rows = full_rows[-1:]
     first = full_rows[0] if full_rows else {}
     latest = rows[-1] if rows else {}
@@ -584,7 +603,7 @@ def _cache_symbol_status(symbol: str) -> dict[str, object]:
 
 
 def _symbol_quote(symbol: str) -> dict[str, object]:
-    rows = _read_cache(_cache_key(symbol, "day"), 2)
+    rows = _read_usable_cache(symbol, "day", 2)
     quote_source = "cache" if rows else "none"
     if not rows and settings.market_data_provider == "csv":
         try:

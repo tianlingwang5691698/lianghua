@@ -219,6 +219,24 @@ def test_data_bars_endpoint_reads_cache_on_provider_failure(monkeypatch, tmp_pat
     assert response.json()[0]["close"] == 13.0
 
 
+def test_data_bars_endpoint_rejects_short_akshare_demo_cache(monkeypatch, tmp_path) -> None:
+    cache_dir = tmp_path / "market"
+    cache_dir.mkdir()
+    (cache_dir / "000001_SZ_day.json").write_text(
+        '[{"symbol":"000001.SZ","trade_date":"2026-01-05","open":13.0,"high":13.0,"low":13.0,"close":13.0,"volume":10000}]',
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(data.settings, "market_data_provider", "akshare")
+    monkeypatch.setattr(data.settings, "akshare_enabled", True)
+    monkeypatch.setattr(data.settings, "market_data_cache_path", str(cache_dir))
+    monkeypatch.setattr(data, "_market_data_provider", lambda: BrokenProvider())
+
+    response = TestClient(app).get("/data/bars?symbol=000001.SZ&period=day&limit=10")
+
+    assert response.status_code == 200
+    assert response.json() == []
+
+
 def test_data_bars_endpoint_falls_back_year_from_day_cache(monkeypatch, tmp_path) -> None:
     cache_dir = tmp_path / "market"
     cache_dir.mkdir()
