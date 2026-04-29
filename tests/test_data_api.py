@@ -219,6 +219,49 @@ def test_data_bars_endpoint_reads_cache_on_provider_failure(monkeypatch, tmp_pat
     assert response.json()[0]["close"] == 13.0
 
 
+def test_data_bars_endpoint_falls_back_year_from_day_cache(monkeypatch, tmp_path) -> None:
+    cache_dir = tmp_path / "market"
+    cache_dir.mkdir()
+    (cache_dir / "000001_SZ_day.json").write_text(
+        """
+        [
+          {"symbol":"000001.SZ","trade_date":"2025-12-31","open":10.0,"high":12.0,"low":9.0,"close":11.0,"volume":10000,"amount":100000.0},
+          {"symbol":"000001.SZ","trade_date":"2026-01-05","open":11.0,"high":13.0,"low":8.0,"close":12.0,"volume":20000,"amount":220000.0}
+        ]
+        """,
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(data.settings, "market_data_cache_path", str(cache_dir))
+    monkeypatch.setattr(data, "_market_data_provider", lambda: BrokenProvider())
+
+    response = TestClient(app).get("/data/bars?symbol=000001.SZ&period=year&limit=10")
+
+    assert response.status_code == 200
+    rows = response.json()
+    assert len(rows) == 2
+    assert rows[1]["open"] == 11.0
+    assert rows[1]["close"] == 12.0
+
+
+def test_data_bars_endpoint_falls_back_5m_from_15m_cache(monkeypatch, tmp_path) -> None:
+    cache_dir = tmp_path / "market"
+    cache_dir.mkdir()
+    (cache_dir / "000001_SZ_15m.json").write_text(
+        '[{"symbol":"000001.SZ","trade_date":"2026-04-29 10:00:00","open":10.0,"high":11.0,"low":9.5,"close":10.6,"volume":900,"amount":9000.0}]',
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(data.settings, "market_data_cache_path", str(cache_dir))
+    monkeypatch.setattr(data, "_market_data_provider", lambda: BrokenProvider())
+
+    response = TestClient(app).get("/data/bars?symbol=000001.SZ&period=5m&limit=10")
+
+    assert response.status_code == 200
+    rows = response.json()
+    assert len(rows) == 3
+    assert rows[-1]["trade_date"] == "2026-04-29 10:00:00"
+    assert rows[-1]["close"] == 10.6
+
+
 def test_data_bars_quality_reports_short_cache(monkeypatch, tmp_path) -> None:
     cache_dir = tmp_path / "market"
     cache_dir.mkdir()
