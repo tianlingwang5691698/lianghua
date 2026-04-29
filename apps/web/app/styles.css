@@ -1801,13 +1801,8 @@ th {
   flex-wrap: wrap;
   font-size: 10px;
   gap: 5px 10px;
-  left: 7px;
   line-height: 1.25;
   padding: 4px 6px;
-  position: absolute;
-  right: 7px;
-  top: 7px;
-  z-index: 4;
 }
 
 .quoteReadout {
@@ -1862,13 +1857,19 @@ th {
 .chartRangeControls {
   display: flex;
   gap: 4px;
-  position: absolute;
-  right: 8px;
-  top: 86px;
-  z-index: 5;
 }
 
-.chartRangeControls button {
+.chartWindowBar {
+  align-items: center;
+  background: rgba(7, 16, 13, 0.92);
+  border-top: 1px solid rgba(238, 244, 219, 0.08);
+  display: flex;
+  justify-content: space-between;
+  padding: 4px 6px;
+}
+
+.chartRangeControls button,
+.chartMaxButton {
   background: rgba(7, 16, 13, 0.88);
   border: 1px solid rgba(238, 244, 219, 0.14);
   color: rgba(238, 244, 219, 0.68);
@@ -1881,6 +1882,23 @@ th {
 .chartRangeControls button.active {
   border-color: rgba(217, 164, 65, 0.46);
   color: #d9a441;
+}
+
+.chartMaxButton {
+  border-color: rgba(217, 164, 65, 0.36);
+  color: #d9a441;
+}
+
+.chartMaximized {
+  border-radius: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  left: 0;
+  position: fixed;
+  right: 0;
+  top: 0;
+  z-index: 1000;
 }
 
 .ohlcTape strong {
@@ -1896,6 +1914,12 @@ th {
 .tvChart {
   height: 560px;
   width: 100%;
+}
+
+.chartMaximized .tvChart {
+  flex: 1;
+  height: calc(100vh - 184px);
+  min-height: 640px;
 }
 
 .chartLegend {
@@ -2843,11 +2867,6 @@ th {
   padding: 3px 5px;
   right: 4px;
   top: 4px;
-}
-
-.chartRangeControls {
-  right: 5px;
-  top: 96px;
 }
 
 .chartLegend {

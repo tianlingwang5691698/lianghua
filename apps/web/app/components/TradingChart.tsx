@@ -64,6 +64,7 @@ export function TradingChart({ bars, markers, maWindows, indicators }: TradingCh
   const readoutByTime = useMemo(() => buildReadoutByTime(chartData, maWindows), [chartData, maWindows]);
   const [hoverBar, setHoverBar] = useState<HoverReadout | null>(null);
   const [rangeMode, setRangeMode] = useState<RangeMode>("all");
+  const [maximized, setMaximized] = useState(false);
   const visibleIndicators = useMemo(() => new Set(indicators), [indicators]);
   const maLines = useMemo(
     () => maWindows.map((windowSize, index) => ({
@@ -115,11 +116,14 @@ export function TradingChart({ bars, markers, maWindows, indicators }: TradingCh
       chart.addSeries(LineSeries, { color: "#d9a441", lineWidth: 1, priceLineVisible: false }).setData(boll.lower);
     }
 
+    let nextPane = 1;
     if (visibleIndicators.has("volume")) {
+      const volumePane = nextPane;
+      nextPane += 1;
       const volumeSeries = chart.addSeries(
         HistogramSeries,
         { priceFormat: { type: "volume" }, priceScaleId: "volume", priceLineVisible: false },
-        1,
+        volumePane,
       );
       volumeSeries.setData(
         chartData.map((bar) => ({
@@ -132,16 +136,17 @@ export function TradingChart({ bars, markers, maWindows, indicators }: TradingCh
     }
 
     if (visibleIndicators.has("macd")) {
+      const macdPane = nextPane;
       const macd = macdRows(chartData);
-      const macdSeries = chart.addSeries(HistogramSeries, { priceScaleId: "macd", priceLineVisible: false }, 2);
+      const macdSeries = chart.addSeries(HistogramSeries, { priceScaleId: "macd", priceLineVisible: false }, macdPane);
       macdSeries.setData(macd.map((row) => ({
         time: row.time,
         value: row.hist,
         color: row.hist >= 0 ? "rgba(240, 90, 79, 0.6)" : "rgba(40, 181, 123, 0.6)",
       })));
-      chart.addSeries(LineSeries, { color: "#d9a441", lineWidth: 1, priceScaleId: "macd", priceLineVisible: false }, 2)
+      chart.addSeries(LineSeries, { color: "#d9a441", lineWidth: 1, priceScaleId: "macd", priceLineVisible: false }, macdPane)
         .setData(macd.map((row) => ({ time: row.time, value: row.dif })));
-      chart.addSeries(LineSeries, { color: "#5aa9ff", lineWidth: 1, priceScaleId: "macd", priceLineVisible: false }, 2)
+      chart.addSeries(LineSeries, { color: "#5aa9ff", lineWidth: 1, priceScaleId: "macd", priceLineVisible: false }, macdPane)
         .setData(macd.map((row) => ({ time: row.time, value: row.dea })));
       macdSeries.priceScale().applyOptions({ scaleMargins: { top: 0.86, bottom: 0.02 } });
     }
@@ -168,11 +173,12 @@ export function TradingChart({ bars, markers, maWindows, indicators }: TradingCh
     });
 
     applyVisibleRange(chart, chartData, rangeMode);
+    window.requestAnimationFrame(() => resizePanes(chart, visibleIndicators, maximized));
     return () => {
       chartRef.current = null;
       chart.remove();
     };
-  }, [chartData, chartDataByTime, maLines, markers, rangeMode, readoutByTime, visibleIndicators]);
+  }, [chartData, chartDataByTime, maLines, markers, maximized, rangeMode, readoutByTime, visibleIndicators]);
 
   function changeRange(nextRange: RangeMode) {
     setRangeMode(nextRange);
@@ -180,7 +186,7 @@ export function TradingChart({ bars, markers, maWindows, indicators }: TradingCh
   }
 
   return (
-    <div className="tvChartWrap">
+    <div className={`tvChartWrap ${maximized ? "chartMaximized" : ""}`}>
       <div className="ohlcTape quoteReadout">
         <div className="readoutHead">
           <strong>十字光标</strong>
@@ -200,12 +206,17 @@ export function TradingChart({ bars, markers, maWindows, indicators }: TradingCh
           {visibleIndicators.has("macd") && hoverBar?.macd ? <span>MACD {formatNumber(hoverBar.macd.dif)} / {formatNumber(hoverBar.macd.dea)} / {formatNumber(hoverBar.macd.hist)}</span> : null}
         </div>
       </div>
-      <div className="chartRangeControls">
-        {rangeOptions.map((option) => (
-          <button key={option.id} type="button" className={rangeMode === option.id ? "active" : ""} onClick={() => changeRange(option.id)}>
-            {option.label}
-          </button>
-        ))}
+      <div className="chartWindowBar">
+        <div className="chartRangeControls">
+          {rangeOptions.map((option) => (
+            <button key={option.id} type="button" className={rangeMode === option.id ? "active" : ""} onClick={() => changeRange(option.id)}>
+              {option.label}
+            </button>
+          ))}
+        </div>
+        <button type="button" className="chartMaxButton" onClick={() => setMaximized((value) => !value)}>
+          {maximized ? "还原窗口" : "最大化K线"}
+        </button>
       </div>
       <div ref={containerRef} className="tvChart" />
       <div className="chartLegend">
@@ -217,6 +228,16 @@ export function TradingChart({ bars, markers, maWindows, indicators }: TradingCh
       <DataWindow bar={hoverBar} visibleIndicators={visibleIndicators} />
     </div>
   );
+}
+
+function resizePanes(chart: IChartApi, visibleIndicators: Set<string>, maximized: boolean) {
+  const panes = chart.panes();
+  const totalHeight = maximized ? window.innerHeight - 190 : 560;
+  const indicatorCount = Number(visibleIndicators.has("volume")) + Number(visibleIndicators.has("macd"));
+  const indicatorHeight = indicatorCount > 1 ? Math.round(totalHeight * 0.16) : Math.round(totalHeight * 0.22);
+  const mainHeight = Math.max(260, totalHeight - indicatorHeight * indicatorCount);
+  panes[0]?.setHeight(mainHeight);
+  for (let index = 1; index < panes.length; index += 1) panes[index]?.setHeight(indicatorHeight);
 }
 
 function applyVisibleRange(chart: IChartApi, data: ChartBar[], mode: RangeMode) {

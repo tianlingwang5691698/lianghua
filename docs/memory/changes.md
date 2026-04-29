@@ -279,3 +279,5 @@
 - 2026-04-29: Added K-line visible-range quick controls for all data, recent one year, and recent three months using the chart time scale.
 
 - 2026-04-29: Added a trading-style K-line data window that follows the crosshair and shows previous close, OHLC, change, amplitude, volume/amount, MA, BOLL, and MACD values.
+
+- 2026-04-29: Fixed chart visibility by moving the quote readout out of the plot overlay, splitting volume and MACD into proportional chart panes, and adding a full-screen K-line maximize toggle.
