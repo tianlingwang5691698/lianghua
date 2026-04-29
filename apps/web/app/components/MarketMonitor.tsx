@@ -61,6 +61,16 @@ export function MarketMonitor({ activeSymbol, focusSymbols, groups }: MarketMoni
     router.replace(`/trading?${params.toString()}`, { scroll: false });
   }
 
+  function focusGroup(group: MarketMonitorGroup) {
+    const leadSymbol = group.symbols.find((row) => row.leader)?.symbol ?? group.symbols[0]?.symbol;
+    if (!leadSymbol) return;
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("symbol", leadSymbol);
+    params.set("view", viewQuery[activeView]);
+    params.set("sector", group.id);
+    router.replace(`/trading?${params.toString()}`, { scroll: false });
+  }
+
   function selectView(view: (typeof views)[number]) {
     const params = new URLSearchParams(searchParams.toString());
     params.set("symbol", activeSymbol);
@@ -103,6 +113,7 @@ export function MarketMonitor({ activeSymbol, focusSymbols, groups }: MarketMoni
       {visibleGroups.map((group) => (
         <MarketGroup
           key={group.id}
+          id={group.id}
           title={group.name}
           mode={group.mode}
           code={group.code}
@@ -110,8 +121,10 @@ export function MarketMonitor({ activeSymbol, focusSymbols, groups }: MarketMoni
           symbols={group.symbols}
           sort={activeSort}
           coreOnly={coreOnly}
+          activeSector={searchParams.get("sector")}
           activeSymbol={activeSymbol}
           onSelect={selectSymbol}
+          onFocusGroup={() => focusGroup(group)}
         />
       ))}
       {visibleGroups.length === 0 && <span>暂无{activeView}分组</span>}
@@ -120,6 +133,7 @@ export function MarketMonitor({ activeSymbol, focusSymbols, groups }: MarketMoni
 }
 
 function MarketGroup({
+  id,
   title,
   mode,
   code,
@@ -127,9 +141,12 @@ function MarketGroup({
   symbols,
   sort,
   coreOnly,
+  activeSector,
   activeSymbol,
   onSelect,
+  onFocusGroup,
 }: {
+  id: string;
   title: string;
   mode: string;
   code?: string;
@@ -137,20 +154,26 @@ function MarketGroup({
   symbols: DataSymbol[];
   sort: (typeof sortOptions)[number];
   coreOnly: boolean;
+  activeSector: string | null;
   activeSymbol: string;
   onSelect: (symbol: string) => void;
+  onFocusGroup: () => void;
 }) {
   const [open, setOpen] = useState(true);
   const rows = sortSymbols(coreOnly ? symbols.filter((row) => row.leader) : symbols, sort);
   const activeCount = rows.filter((row) => row.symbol === activeSymbol).length;
+  const isFocused = activeSector === id;
   const summary = groupSummary(rows);
 
   return (
-    <div className={`marketGroup ${mode}`}>
-      <button type="button" className="marketGroupHeader" onClick={() => setOpen((value) => !value)}>
-        <strong><b>{open ? "▾" : "▸"} {code ?? modeLabel(mode)}</b>{title}</strong>
-        <span>{modeLabel(mode)} / {rows.length}{activeCount > 0 ? " / ACTIVE" : ""}</span>
-      </button>
+    <div className={`marketGroup ${mode} ${isFocused ? "focused" : ""}`}>
+      <div className="marketGroupHeader">
+        <button type="button" onClick={() => setOpen((value) => !value)}>
+          <strong><b>{open ? "▾" : "▸"} {code ?? modeLabel(mode)}</b>{title}</strong>
+          <span>{modeLabel(mode)} / {rows.length}{activeCount > 0 ? " / ACTIVE" : ""}</span>
+        </button>
+        <button type="button" className="focusButton" onClick={onFocusGroup}>聚焦</button>
+      </div>
       {open && <div className="marketGroupMeta">{description ?? "点击代码直接切换同页 K 线"}</div>}
       {open && (
         <div className="marketGroupSummary">
