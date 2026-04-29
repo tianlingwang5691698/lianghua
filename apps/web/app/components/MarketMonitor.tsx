@@ -14,6 +14,7 @@ type DataSymbol = {
     change_pct: number | null;
     volume: number | null;
     source: string;
+    latest_date?: string | null;
   };
 };
 
@@ -228,6 +229,7 @@ function MarketGroup({
   const activeCount = rows.filter((row) => row.symbol === activeSymbol).length;
   const isFocused = activeSector === id;
   const summary = groupSummary(rows);
+  const freshness = groupFreshness(rows);
   const missingRows = rows.filter((row) => !row.quote?.source || row.quote.source === "none");
   const missingCount = missingRows.length;
 
@@ -298,6 +300,11 @@ function MarketGroup({
           <span>总量 <strong>{volume(summary.totalVolume)}</strong></span>
         </div>
       )}
+      {open && <div className="marketFreshness">
+        <span>最新 {freshness.latestDate ?? "--"}</span>
+        <span>滞后 {freshness.staleCount}</span>
+        <span>未知 {freshness.unknownCount}</span>
+      </div>}
       {open && (
         <div className="watchlist">
           {rows.map((row, index) => (
@@ -345,6 +352,16 @@ function groupSummary(rows: DataSymbol[]): { up: number; down: number; flat: num
     flat: changes.filter((value) => value === 0).length,
     avgChange: changes.length > 0 ? changes.reduce((total, value) => total + value, 0) / changes.length : null,
     totalVolume: totalVolume > 0 ? totalVolume : null,
+  };
+}
+
+function groupFreshness(rows: DataSymbol[]): { latestDate: string | null; staleCount: number; unknownCount: number } {
+  const dates = rows.map((row) => row.quote?.latest_date).filter((value): value is string => Boolean(value));
+  const latestDate = dates.length > 0 ? dates.reduce((latest, value) => value > latest ? value : latest, dates[0]) : null;
+  return {
+    latestDate,
+    staleCount: latestDate ? dates.filter((value) => value < latestDate).length : 0,
+    unknownCount: rows.length - dates.length,
   };
 }
 

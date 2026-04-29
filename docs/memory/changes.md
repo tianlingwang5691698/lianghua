@@ -259,3 +259,5 @@
 - 2026-04-29: Changed group cache refresh to target only missing NO DATA symbols, disabling the action when a group is already fully cached.
 
 - 2026-04-29: Added a separate force-refresh-all action for market groups with external-provider confirmation, while keeping missing-only refresh as the default safe path.
+
+- 2026-04-29: Added quote latest_date to market monitor data and surfaced per-group cache freshness with latest date, stale count, and unknown count.

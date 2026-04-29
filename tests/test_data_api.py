@@ -126,7 +126,7 @@ def test_market_monitor_endpoint_returns_indices_and_theme_groups() -> None:
     assert byd["name"] == "比亚迪"
     assert byd["source"] == "csv"
     assert byd["leader"] is True
-    assert set(byd["quote"]) == {"latest", "change_pct", "volume", "source"}
+    assert set(byd["quote"]) == {"latest", "change_pct", "volume", "source", "latest_date"}
 
 
 def test_cache_status_endpoint_reports_cached_symbols(monkeypatch, tmp_path) -> None:

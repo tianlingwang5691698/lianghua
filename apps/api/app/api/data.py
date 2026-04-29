@@ -563,6 +563,7 @@ def _symbol_quote(symbol: str) -> dict[str, object]:
                 {
                     "close": row.close,
                     "volume": row.volume,
+                    "trade_date": row.trade_date.isoformat(),
                 }
                 for row in CsvMarketDataProvider(settings.market_data_path).get_bars(symbol=symbol)
             ][-2:]
@@ -570,7 +571,7 @@ def _symbol_quote(symbol: str) -> dict[str, object]:
         except Exception:
             rows = []
     if not rows:
-        return {"latest": None, "change_pct": None, "volume": None, "source": "none"}
+        return {"latest": None, "change_pct": None, "volume": None, "source": "none", "latest_date": None}
 
     latest = float(rows[-1]["close"])
     previous = float(rows[-2]["close"]) if len(rows) > 1 else latest
@@ -580,6 +581,7 @@ def _symbol_quote(symbol: str) -> dict[str, object]:
         "change_pct": change_pct,
         "volume": int(float(rows[-1].get("volume", 0))),
         "source": quote_source,
+        "latest_date": rows[-1].get("trade_date"),
     }
 
 
