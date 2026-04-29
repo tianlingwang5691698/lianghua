@@ -35,6 +35,7 @@ def test_data_status_endpoint() -> None:
     assert response.json()["akshare_enabled"] is False
     assert response.json()["eastmoney_enabled"] is False
     assert response.json()["hybrid_market_enabled"] is False
+    assert response.json()["market_data_live_quote_enabled"] is False
     assert "akshare_installed" in response.json()
     assert response.json()["ready_for_real_market"] is False
     assert response.json()["tushare_enabled"] is False
@@ -327,6 +328,7 @@ def test_data_bars_endpoint_does_not_derive_lower_minute_periods(monkeypatch, tm
 def test_symbol_quote_uses_hybrid_live_quote(monkeypatch) -> None:
     monkeypatch.setattr(data.settings, "market_data_provider", "hybrid")
     monkeypatch.setattr(data.settings, "hybrid_market_enabled", True)
+    monkeypatch.setattr(data.settings, "market_data_live_quote_enabled", True)
     monkeypatch.setattr(data, "_market_data_provider", lambda: StaticQuoteProvider())
 
     quote = data._symbol_quote("000001.SZ")
@@ -338,6 +340,38 @@ def test_symbol_quote_uses_hybrid_live_quote(monkeypatch) -> None:
         "source": "hybrid:eastmoney",
         "latest_date": None,
     }
+
+
+def test_symbol_quote_does_not_block_on_live_quote_by_default(monkeypatch, tmp_path) -> None:
+    cache_dir = tmp_path / "market"
+    cache_dir.mkdir()
+    monkeypatch.setattr(data.settings, "market_data_provider", "hybrid")
+    monkeypatch.setattr(data.settings, "hybrid_market_enabled", True)
+    monkeypatch.setattr(data.settings, "market_data_live_quote_enabled", False)
+    monkeypatch.setattr(data.settings, "market_data_cache_path", str(cache_dir))
+    monkeypatch.setattr(data, "_market_data_provider", lambda: BrokenQuoteProvider())
+
+    quote = data._symbol_quote("000001.SZ")
+
+    assert quote["source"] == "none"
+
+
+def test_hybrid_bars_reads_cache_before_network(monkeypatch, tmp_path) -> None:
+    cache_dir = tmp_path / "market"
+    cache_dir.mkdir()
+    (cache_dir / "000001_SZ_day.json").write_text(
+        '[{"symbol":"000001.SZ","trade_date":"2025-01-02","open":10.0,"high":11.0,"low":9.0,"close":10.5,"volume":10000,"amount":100000.0}]',
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(data.settings, "market_data_provider", "hybrid")
+    monkeypatch.setattr(data.settings, "hybrid_market_enabled", True)
+    monkeypatch.setattr(data.settings, "market_data_cache_path", str(cache_dir))
+    monkeypatch.setattr(data, "_market_data_provider", lambda: BrokenProvider())
+
+    response = TestClient(app).get("/data/bars?symbol=000001.SZ&period=day&limit=10")
+
+    assert response.status_code == 200
+    assert response.json()[0]["close"] == 10.5
 
 
 def test_data_bars_quality_reports_short_cache(monkeypatch, tmp_path) -> None:
@@ -374,3 +408,8 @@ class StaticQuoteProvider:
             "source": "hybrid:eastmoney",
             "latest_date": None,
         }
+
+
+class BrokenQuoteProvider:
+    def get_quote(self, *args, **kwargs):
+        raise RuntimeError("quote should not be called")

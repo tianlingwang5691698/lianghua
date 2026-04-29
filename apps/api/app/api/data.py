@@ -161,6 +161,7 @@ def data_status() -> dict[str, object]:
         "akshare_installed": akshare_installed,
         "eastmoney_enabled": settings.eastmoney_enabled,
         "hybrid_market_enabled": settings.hybrid_market_enabled,
+        "market_data_live_quote_enabled": settings.market_data_live_quote_enabled,
         "ready_for_real_market": real_market_enabled and (akshare_installed if settings.market_data_provider == "akshare" else True),
         "tushare_enabled": settings.tushare_enabled,
         "tushare_token_set": bool(settings.tushare_token),
@@ -327,6 +328,13 @@ def bars(
     provider = _market_data_provider()
     normalized_period = period.lower()
     cache_key = _cache_key(symbol, normalized_period)
+    cached_rows = _read_usable_cache(symbol, normalized_period, safe_limit)
+    if settings.market_data_provider == "hybrid" and cached_rows:
+        return cached_rows
+    if settings.market_data_provider == "hybrid" and normalized_period in {"week", "month", "year"}:
+        fallback_rows = _fallback_bars(symbol, normalized_period, safe_limit)
+        if fallback_rows:
+            return fallback_rows
     try:
         rows = _bars(symbol, start, end, safe_limit, normalized_period, provider)
         if rows:
@@ -701,10 +709,6 @@ def _cache_symbol_status(symbol: str) -> dict[str, object]:
 
 
 def _symbol_quote(symbol: str) -> dict[str, object]:
-    live_quote = _live_symbol_quote(symbol)
-    if live_quote:
-        return live_quote
-
     rows = _read_usable_cache(symbol, "day", 2)
     quote_source = "cache" if rows else "none"
     if not rows and settings.market_data_provider == "csv":
@@ -720,6 +724,10 @@ def _symbol_quote(symbol: str) -> dict[str, object]:
             quote_source = settings.market_data_provider if rows else "none"
         except Exception:
             rows = []
+    if not rows and settings.market_data_live_quote_enabled:
+        live_quote = _live_symbol_quote(symbol)
+        if live_quote:
+            return live_quote
     if not rows:
         return {"latest": None, "change_pct": None, "volume": None, "source": "none", "latest_date": None}
 

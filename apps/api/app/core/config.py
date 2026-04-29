@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     eastmoney_enabled: bool = False
     eastmoney_adjust: str = ""
     hybrid_market_enabled: bool = False
+    market_data_live_quote_enabled: bool = False
     tushare_enabled: bool = False
     tushare_token: str = ""
     paper_min_return_rate: float = 0.0

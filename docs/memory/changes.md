@@ -303,3 +303,5 @@
 - 2026-04-29: Added an explicit Eastmoney market-data provider for direct A-share daily/minute K-line retrieval, provider diagnostics, and cache warm support while keeping it disabled unless configured.
 
 - 2026-04-29: Added a disabled-by-default Hybrid market data provider that prioritizes Eastmoney live quotes, falls back across enabled historical/minute sources, and keeps local cache fallback through the API.
+
+- 2026-04-29: Made hybrid dashboard reads cache-first and disabled live quote calls by default so page open/click interactions do not block on Eastmoney/AkShare timeouts.

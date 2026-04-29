@@ -85,3 +85,10 @@ Date: 2026-04-29
 
 Decision:
 Hybrid market data may combine explicitly enabled quote, historical, minute, and local cache sources for the dashboard. It is market-data-only and must not provide trading, account, order, position, or fill functions.
+
+## D012: Dashboard read paths are cache-first
+Status: accepted
+Date: 2026-04-29
+
+Decision:
+Trading dashboard read endpoints must not block normal page rendering on external market data calls. External providers should be used by explicit refresh/warm actions or explicitly enabled live quote mode; otherwise the dashboard reads cache first and fails fast.
