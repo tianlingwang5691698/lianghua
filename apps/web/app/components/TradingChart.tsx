@@ -161,20 +161,24 @@ export function TradingChart({ bars, markers, maWindows, indicators }: TradingCh
 
   return (
     <div className="tvChartWrap">
-      <div className="ohlcTape">
-        <strong>光标K线</strong>
-        <span>{hoverBar ? formatTimeLabel(hoverBar.time) : "--"}</span>
-        <span>开 {hoverBar ? formatNumber(hoverBar.open) : "--"}</span>
-        <span>高 {hoverBar ? formatNumber(hoverBar.high) : "--"}</span>
-        <span>低 {hoverBar ? formatNumber(hoverBar.low) : "--"}</span>
-        <span>收 {hoverBar ? formatNumber(hoverBar.close) : "--"}</span>
-        <span className={hoverBar ? valueClass(hoverBar.change) : ""}>涨跌 {hoverBar ? signedNumber(hoverBar.change) : "--"}</span>
-        <span className={hoverBar ? valueClass(hoverBar.changePct) : ""}>幅 {hoverBar ? signedPercent(hoverBar.changePct) : "--"}</span>
-        <span>量 {hoverBar ? formatVolume(hoverBar.volume) : "--"}</span>
-        <span>{hoverBar?.amountEstimated ? "额估" : "额"} {hoverBar ? formatAmount(hoverBar.amount) : "--"}</span>
-        {visibleIndicators.has("ma") && hoverBar?.maValues.map((row) => <span key={row.windowSize} style={{ color: row.color }}>MA{row.windowSize} {formatNumber(row.value)}</span>)}
-        {visibleIndicators.has("boll") && hoverBar?.boll ? <span>BOLL {formatNumber(hoverBar.boll.upper)} / {formatNumber(hoverBar.boll.middle)} / {formatNumber(hoverBar.boll.lower)}</span> : null}
-        {visibleIndicators.has("macd") && hoverBar?.macd ? <span>MACD {formatNumber(hoverBar.macd.dif)} / {formatNumber(hoverBar.macd.dea)} / {formatNumber(hoverBar.macd.hist)}</span> : null}
+      <div className="ohlcTape quoteReadout">
+        <div className="readoutHead">
+          <strong>十字光标</strong>
+          <span>{hoverBar ? formatTimeLabel(hoverBar.time) : "--"}</span>
+        </div>
+        <ReadoutCell label="开" value={hoverBar ? formatNumber(hoverBar.open) : "--"} />
+        <ReadoutCell label="高" value={hoverBar ? formatNumber(hoverBar.high) : "--"} />
+        <ReadoutCell label="低" value={hoverBar ? formatNumber(hoverBar.low) : "--"} />
+        <ReadoutCell label="收" value={hoverBar ? formatNumber(hoverBar.close) : "--"} emphasized className={hoverBar ? valueClass(hoverBar.change) : ""} />
+        <ReadoutCell label="涨跌" value={hoverBar ? signedNumber(hoverBar.change) : "--"} className={hoverBar ? valueClass(hoverBar.change) : ""} />
+        <ReadoutCell label="涨幅" value={hoverBar ? signedPercent(hoverBar.changePct) : "--"} className={hoverBar ? valueClass(hoverBar.changePct) : ""} />
+        <ReadoutCell label="成交量" value={hoverBar ? formatVolume(hoverBar.volume) : "--"} />
+        <ReadoutCell label={hoverBar?.amountEstimated ? "成交额估" : "成交额"} value={hoverBar ? formatAmount(hoverBar.amount) : "--"} />
+        <div className="readoutIndicators">
+          {visibleIndicators.has("ma") && hoverBar?.maValues.map((row) => <span key={row.windowSize} style={{ color: row.color }}>MA{row.windowSize} {formatNumber(row.value)}</span>)}
+          {visibleIndicators.has("boll") && hoverBar?.boll ? <span>BOLL {formatNumber(hoverBar.boll.upper)} / {formatNumber(hoverBar.boll.middle)} / {formatNumber(hoverBar.boll.lower)}</span> : null}
+          {visibleIndicators.has("macd") && hoverBar?.macd ? <span>MACD {formatNumber(hoverBar.macd.dif)} / {formatNumber(hoverBar.macd.dea)} / {formatNumber(hoverBar.macd.hist)}</span> : null}
+        </div>
       </div>
       <div ref={containerRef} className="tvChart" />
       <div className="chartLegend">
@@ -185,6 +189,10 @@ export function TradingChart({ bars, markers, maWindows, indicators }: TradingCh
       </div>
     </div>
   );
+}
+
+function ReadoutCell({ label, value, className = "", emphasized = false }: { label: string; value: string; className?: string; emphasized?: boolean }) {
+  return <span className={`readoutCell ${emphasized ? "emphasized" : ""} ${className}`}><em>{label}</em><b>{value}</b></span>;
 }
 
 function toChartBar(bar: Bar) {
