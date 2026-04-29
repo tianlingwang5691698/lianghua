@@ -228,7 +228,9 @@ function MarketGroup({
   const activeCount = rows.filter((row) => row.symbol === activeSymbol).length;
   const isFocused = activeSector === id;
   const summary = groupSummary(rows);
-  const missingCount = rows.filter((row) => !row.quote?.source || row.quote.source === "none").length;
+  const missingRows = rows.filter((row) => !row.quote?.source || row.quote.source === "none");
+  const refreshRows = missingRows.length > 0 ? missingRows : [];
+  const missingCount = missingRows.length;
 
   async function warmGroupCache() {
     if (provider !== "csv" && !warmConfirm) {
@@ -236,14 +238,15 @@ function MarketGroup({
       setWarmConfirm(true);
       return;
     }
+    if (refreshRows.length === 0) return;
     setWarmPending(true);
     setWarmResult(null);
-    setWarmProgress({ current: "--", done: 0, failed: 0, total: rows.length });
+    setWarmProgress({ current: "--", done: 0, failed: 0, total: refreshRows.length });
     let ok = 0;
     let failed = 0;
-    for (let index = 0; index < rows.length; index += 1) {
-      const row = rows[index];
-      setWarmProgress({ current: row.symbol, done: index, failed, total: rows.length });
+    for (let index = 0; index < refreshRows.length; index += 1) {
+      const row = refreshRows[index];
+      setWarmProgress({ current: row.symbol, done: index, failed, total: refreshRows.length });
       try {
         const response = await fetch("/api/data/cache/warm", {
           method: "POST",
@@ -255,11 +258,11 @@ function MarketGroup({
       } catch {
         failed += 1;
       }
-      setWarmProgress({ current: row.symbol, done: index + 1, failed, total: rows.length });
+      setWarmProgress({ current: row.symbol, done: index + 1, failed, total: refreshRows.length });
     }
     setWarmPending(false);
     setWarmConfirm(false);
-    setWarmResult(`刷新完成 ${ok}/${rows.length}${failed ? `，失败 ${failed}` : ""}`);
+    setWarmResult(`刷新缺失完成 ${ok}/${refreshRows.length}${failed ? `，失败 ${failed}` : ""}`);
     setTimeout(() => window.location.reload(), 650);
   }
 
@@ -275,8 +278,8 @@ function MarketGroup({
       {open && <div className="marketGroupMeta">{description ?? "点击代码直接切换同页 K 线"}</div>}
       {open && (
         <div className="marketGroupActions">
-          <button type="button" disabled={warmPending || rows.length === 0} onClick={warmGroupCache}>
-            {warmPending ? "刷新中..." : provider !== "csv" && warmConfirm ? "确认访问外部行情源" : `刷新本组缓存 缺${missingCount}`}
+          <button type="button" disabled={warmPending || refreshRows.length === 0} onClick={warmGroupCache}>
+            {warmPending ? "刷新中..." : provider !== "csv" && warmConfirm ? "确认访问外部行情源" : missingCount > 0 ? `只刷新缺失 ${missingCount}` : "已完整缓存"}
           </button>
           {warmConfirm ? <button type="button" disabled={warmPending} onClick={() => setWarmConfirm(false)}>取消</button> : null}
           {warmResult ? <span>{warmResult}</span> : null}

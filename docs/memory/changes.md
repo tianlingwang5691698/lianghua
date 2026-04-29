@@ -255,3 +255,5 @@
 - 2026-04-29: Added per-group market cache refresh controls with explicit external-provider confirmation so sector and watchlist rankings can be populated without default network calls.
 
 - 2026-04-29: Added visible per-symbol progress for group cache refresh, including current symbol, done/total, failures, and progress bar before page reload.
+
+- 2026-04-29: Changed group cache refresh to target only missing NO DATA symbols, disabling the action when a group is already fully cached.
