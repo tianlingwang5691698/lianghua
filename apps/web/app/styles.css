@@ -1854,7 +1854,8 @@ th {
   padding: 3px 4px;
 }
 
-.chartRangeControls {
+.chartRangeControls,
+.chartPaneControls {
   display: flex;
   gap: 4px;
 }
@@ -1874,6 +1875,7 @@ th {
 }
 
 .chartRangeControls button,
+.chartPaneControls button,
 .chartWindowActions button {
   background: rgba(7, 16, 13, 0.88);
   border: 1px solid rgba(238, 244, 219, 0.14);
@@ -1884,7 +1886,8 @@ th {
   padding: 3px 6px;
 }
 
-.chartRangeControls button.active {
+.chartRangeControls button.active,
+.chartPaneControls button.active {
   border-color: rgba(217, 164, 65, 0.46);
   color: #d9a441;
 }

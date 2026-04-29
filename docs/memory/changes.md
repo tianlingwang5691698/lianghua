@@ -287,3 +287,5 @@
 - 2026-04-29: Simplified the trading dashboard by removing non-essential K-line explanations, hotkey strip, cache/provider side panels, and default chart chrome so the market chart stays centered and visually dominant.
 
 - 2026-04-29: Fixed flat cached K-line rendering by applying a visual-only minimum candle body for zero-range OHLC bars while preserving raw values for readouts and indicators.
+
+- 2026-04-29: Added K-line pane ratio presets with a balanced default so the main chart, volume, and MACD panes use trader-style 50/25/25 proportions instead of tiny indicator panes.

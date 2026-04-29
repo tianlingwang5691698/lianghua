@@ -42,7 +42,13 @@ const rangeOptions = [
   { id: "1y", label: "近一年" },
   { id: "3m", label: "近三月" },
 ] as const;
+const paneOptions = [
+  { id: "main", label: "主图" },
+  { id: "balanced", label: "均衡" },
+  { id: "indicator", label: "指标" },
+] as const;
 type RangeMode = (typeof rangeOptions)[number]["id"];
+type PaneMode = (typeof paneOptions)[number]["id"];
 type ChartBar = ReturnType<typeof toChartBar>;
 type HoverReadout = ChartBar & {
   amount: number;
@@ -68,6 +74,7 @@ export function TradingChart({ bars, markers, maWindows, indicators }: TradingCh
   const [maximized, setMaximized] = useState(false);
   const [showReadout, setShowReadout] = useState(false);
   const [showDataWindow, setShowDataWindow] = useState(false);
+  const [paneMode, setPaneMode] = useState<PaneMode>("balanced");
   const visibleIndicators = useMemo(() => new Set(indicators), [indicators]);
   const maLines = useMemo(
     () => maWindows.map((windowSize, index) => ({
@@ -176,12 +183,12 @@ export function TradingChart({ bars, markers, maWindows, indicators }: TradingCh
     });
 
     applyVisibleRange(chart, chartData, rangeMode);
-    window.requestAnimationFrame(() => resizePanes(chart, visibleIndicators, maximized, showReadout, showDataWindow));
+    window.requestAnimationFrame(() => resizePanes(chart, visibleIndicators, maximized, showReadout, showDataWindow, paneMode));
     return () => {
       chartRef.current = null;
       chart.remove();
     };
-  }, [candleData, chartData, chartDataByTime, maLines, markers, maximized, rangeMode, readoutByTime, showDataWindow, showReadout, visibleIndicators]);
+  }, [candleData, chartData, chartDataByTime, maLines, markers, maximized, paneMode, rangeMode, readoutByTime, showDataWindow, showReadout, visibleIndicators]);
 
   function changeRange(nextRange: RangeMode) {
     setRangeMode(nextRange);
@@ -217,6 +224,13 @@ export function TradingChart({ bars, markers, maWindows, indicators }: TradingCh
             </button>
           ))}
         </div>
+        <div className="chartPaneControls">
+          {paneOptions.map((option) => (
+            <button key={option.id} type="button" className={paneMode === option.id ? "active" : ""} onClick={() => setPaneMode(option.id)}>
+              {option.label}
+            </button>
+          ))}
+        </div>
         <div className="chartWindowActions">
           <button type="button" className={showReadout ? "active" : ""} onClick={() => setShowReadout((value) => !value)}>顶栏</button>
           <button type="button" className={showDataWindow ? "active" : ""} onClick={() => setShowDataWindow((value) => !value)}>数据窗</button>
@@ -237,13 +251,14 @@ export function TradingChart({ bars, markers, maWindows, indicators }: TradingCh
   );
 }
 
-function resizePanes(chart: IChartApi, visibleIndicators: Set<string>, maximized: boolean, showReadout: boolean, showDataWindow: boolean) {
+function resizePanes(chart: IChartApi, visibleIndicators: Set<string>, maximized: boolean, showReadout: boolean, showDataWindow: boolean, paneMode: PaneMode) {
   const panes = chart.panes();
   const chromeHeight = (showReadout ? 58 : 0) + (showDataWindow ? 54 : 0) + 56;
   const totalHeight = maximized ? Math.max(640, window.innerHeight - chromeHeight) : 640;
   const indicatorCount = Number(visibleIndicators.has("volume")) + Number(visibleIndicators.has("macd"));
-  const indicatorHeight = indicatorCount > 1 ? Math.round(totalHeight * 0.16) : Math.round(totalHeight * 0.22);
-  const mainHeight = Math.max(260, totalHeight - indicatorHeight * indicatorCount);
+  const mainRatio = paneMode === "main" ? 0.6 : paneMode === "indicator" ? 0.4 : 0.5;
+  const mainHeight = Math.max(220, Math.round(totalHeight * (indicatorCount > 0 ? mainRatio : 1)));
+  const indicatorHeight = indicatorCount > 0 ? Math.max(130, Math.round((totalHeight - mainHeight) / indicatorCount)) : 0;
   panes[0]?.setHeight(mainHeight);
   for (let index = 1; index < panes.length; index += 1) panes[index]?.setHeight(indicatorHeight);
 }
