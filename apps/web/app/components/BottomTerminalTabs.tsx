@@ -257,6 +257,11 @@ function ClosedTable({ rows }: { rows: Position[] }) {
 function TimelineList({ rows }: { rows: TimelineEvent[] }) {
   return (
     <div className="timelineList">
+      <div className="tableMeta">
+        <span>{rows.length} EVENTS</span>
+        <span>当前过滤结果</span>
+        <button type="button" onClick={() => exportTimelineCsv(rows)}>导出 CSV</button>
+      </div>
       {rows.map((event) => (
         <div key={event.id} className={`timelineItem ${timelineClass(event.type, event.status)}`}>
           <span>{timelineLabel(event.type)}</span>
@@ -375,6 +380,35 @@ function exportBarsCsv(symbol: string, rows: Bar[]) {
   link.download = `${symbol.replace(".", "_")}_kline.csv`;
   link.click();
   URL.revokeObjectURL(url);
+}
+
+function exportTimelineCsv(rows: TimelineEvent[]) {
+  const header = ["id", "type", "label", "title", "detail", "status", "created_at"];
+  const body = rows.map((row) => [
+    row.id,
+    row.type,
+    timelineLabel(row.type),
+    row.title,
+    row.detail ?? "",
+    row.status,
+    row.created_at ?? "",
+  ].map(csvCell).join(","));
+  downloadCsv("timeline_filtered.csv", [header.join(","), ...body].join("\n"));
+}
+
+function downloadCsv(filename: string, content: string) {
+  const blob = new Blob([content], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+function csvCell(value: string): string {
+  const escaped = value.replaceAll('"', '""');
+  return /[",\n]/.test(escaped) ? `"${escaped}"` : escaped;
 }
 
 function formatTime(value: string | null): string {

@@ -241,3 +241,5 @@
 - Synced the bottom log type filter to the log_type query parameter so timeline filters persist across refreshes and shared URLs.
 
 - Synced the bottom text filter to the blotter_q query parameter so filtered blotter/log views persist across refreshes and shared URLs.
+
+- Added CSV export for the bottom timeline using the currently filtered log rows, including event type labels and timestamps.
