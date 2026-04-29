@@ -253,3 +253,5 @@
 - 2026-04-29: Added local watchlist add/remove controls and changed market monitor rows to ranked sector lists with symbol, name, latest price, change, volume, source, and leader/user badges.
 
 - 2026-04-29: Added per-group market cache refresh controls with explicit external-provider confirmation so sector and watchlist rankings can be populated without default network calls.
+
+- 2026-04-29: Added visible per-symbol progress for group cache refresh, including current symbol, done/total, failures, and progress bar before page reload.

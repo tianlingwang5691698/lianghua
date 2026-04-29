@@ -38,6 +38,12 @@ const viewQuery: Record<(typeof views)[number], string> = { 沪深: "hushen", �
 const sortOptions = ["默认", "涨幅", "跌幅", "成交量"] as const;
 const sortQuery: Record<(typeof sortOptions)[number], string> = { 默认: "default", 涨幅: "change_desc", 跌幅: "change_asc", 成交量: "volume_desc" };
 const focusStorageKey = "quant.focus.symbols.v1";
+type WarmProgress = {
+  current: string;
+  done: number;
+  failed: number;
+  total: number;
+};
 
 export function MarketMonitor({ activeSymbol, focusSymbols, groups, provider }: MarketMonitorProps) {
   const router = useRouter();
@@ -216,6 +222,7 @@ function MarketGroup({
   const [open, setOpen] = useState(true);
   const [warmConfirm, setWarmConfirm] = useState(false);
   const [warmPending, setWarmPending] = useState(false);
+  const [warmProgress, setWarmProgress] = useState<WarmProgress | null>(null);
   const [warmResult, setWarmResult] = useState<string | null>(null);
   const rows = sortSymbols(coreOnly ? symbols.filter((row) => row.leader) : symbols, sort);
   const activeCount = rows.filter((row) => row.symbol === activeSymbol).length;
@@ -231,21 +238,29 @@ function MarketGroup({
     }
     setWarmPending(true);
     setWarmResult(null);
+    setWarmProgress({ current: "--", done: 0, failed: 0, total: rows.length });
     let ok = 0;
     let failed = 0;
-    for (const row of rows) {
-      const response = await fetch("/api/data/cache/warm", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ symbol: row.symbol, provider, allow_network: provider !== "csv", limit: 20000 }),
-      });
-      if (response.ok) ok += 1;
-      else failed += 1;
+    for (let index = 0; index < rows.length; index += 1) {
+      const row = rows[index];
+      setWarmProgress({ current: row.symbol, done: index, failed, total: rows.length });
+      try {
+        const response = await fetch("/api/data/cache/warm", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ symbol: row.symbol, provider, allow_network: provider !== "csv", limit: 20000 }),
+        });
+        if (response.ok) ok += 1;
+        else failed += 1;
+      } catch {
+        failed += 1;
+      }
+      setWarmProgress({ current: row.symbol, done: index + 1, failed, total: rows.length });
     }
     setWarmPending(false);
     setWarmConfirm(false);
     setWarmResult(`刷新完成 ${ok}/${rows.length}${failed ? `，失败 ${failed}` : ""}`);
-    window.location.reload();
+    setTimeout(() => window.location.reload(), 650);
   }
 
   return (
@@ -267,6 +282,7 @@ function MarketGroup({
           {warmResult ? <span>{warmResult}</span> : null}
         </div>
       )}
+      {open && warmProgress ? <WarmProgressBar progress={warmProgress} /> : null}
       {open && (
         <div className="marketGroupSummary">
           <span>涨 <strong className="upText">{summary.up}</strong></span>
@@ -295,6 +311,21 @@ function MarketGroup({
           {rows.length === 0 && <span>暂无匹配标的</span>}
         </div>
       )}
+    </div>
+  );
+}
+
+function WarmProgressBar({ progress }: { progress: WarmProgress }) {
+  const percentDone = progress.total > 0 ? Math.round((progress.done / progress.total) * 100) : 0;
+  return (
+    <div className="marketWarmProgress">
+      <div>
+        <span>缓存刷新</span>
+        <strong>{progress.done}/{progress.total}</strong>
+        <em>{progress.current}</em>
+        {progress.failed > 0 ? <b>失败 {progress.failed}</b> : null}
+      </div>
+      <i><u style={{ width: `${percentDone}%` }} /></i>
     </div>
   );
 }

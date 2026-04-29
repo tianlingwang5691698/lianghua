@@ -1261,6 +1261,47 @@ th {
   font-size: 9px;
 }
 
+.marketWarmProgress {
+  border-top: 1px solid rgba(238, 244, 219, 0.06);
+  display: grid;
+  gap: 4px;
+  padding: 4px;
+}
+
+.marketWarmProgress div {
+  align-items: center;
+  color: rgba(238, 244, 219, 0.52);
+  display: flex;
+  font-size: 9px;
+  gap: 7px;
+}
+
+.marketWarmProgress strong,
+.marketWarmProgress em {
+  color: #eef4db;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+
+.marketWarmProgress b {
+  color: #ff8f8f;
+  font-weight: 700;
+}
+
+.marketWarmProgress i {
+  background: rgba(238, 244, 219, 0.08);
+  display: block;
+  height: 4px;
+  overflow: hidden;
+}
+
+.marketWarmProgress u {
+  background: linear-gradient(90deg, #d9a441, #85efac);
+  display: block;
+  height: 100%;
+  transition: width 160ms ease;
+}
+
 .marketGroupSummary {
   border-top: 1px solid rgba(238, 244, 219, 0.06);
   display: grid;
