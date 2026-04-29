@@ -1114,7 +1114,7 @@ th {
 .marketSortTabs {
   display: grid;
   gap: 3px;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(7, 1fr);
 }
 
 .marketSortTabs button {
@@ -1130,6 +1130,11 @@ th {
   background: rgba(133, 239, 172, 0.12);
   border-color: rgba(133, 239, 172, 0.32);
   color: #85efac;
+}
+
+.marketSortTabs .resetLayoutButton {
+  border-color: rgba(255, 143, 143, 0.22);
+  color: #ffb0b0;
 }
 
 .focusAddForm {

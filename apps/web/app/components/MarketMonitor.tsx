@@ -182,6 +182,15 @@ export function MarketMonitor({ activeSymbol, focusSymbols, groups, provider }: 
     router.replace(`/trading?${params.toString()}`, { scroll: false });
   }
 
+  function resetLayout() {
+    window.localStorage.removeItem(layoutStorageKey);
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("symbol", activeSymbol);
+    for (const key of layoutParamKeys) params.delete(key);
+    params.delete("sector");
+    router.replace(`/trading?${params.toString()}`, { scroll: false });
+  }
+
   return (
     <div className="marketMonitorGroups">
       <div className="marketViewTabs">
@@ -199,6 +208,7 @@ export function MarketMonitor({ activeSymbol, focusSymbols, groups, provider }: 
         ))}
         <button type="button" className={coreOnly ? "active" : ""} onClick={toggleCoreOnly}>核心</button>
         <button type="button" className={freshOnly ? "active" : ""} onClick={toggleFreshOnly}>只看最新</button>
+        <button type="button" className="resetLayoutButton" onClick={resetLayout}>重置</button>
       </div>
       {activeView === "自选" && (
         <form className="focusAddForm" onSubmit={addFocusSymbol}>

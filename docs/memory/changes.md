@@ -269,3 +269,5 @@
 - 2026-04-29: Added a fresh-only market filter that keeps only symbols matching each group latest quote date and shows hidden stale/unknown counts.
 
 - 2026-04-29: Persisted market monitor layout preferences in localStorage and restored view, sort, core-only, and fresh-only settings when URL layout parameters are absent.
+
+- 2026-04-29: Added a market monitor layout reset action that clears saved layout preferences and returns the URL to default view/sort/filter state.
