@@ -68,10 +68,17 @@ export function CacheStatusPanel({ activeSymbol, provider, status }: CacheStatus
 
 export function CacheWarmAction({ activeSymbol, className = "", label = "刷新当前标的全历史缓存", provider }: CacheWarmActionProps) {
   const router = useRouter();
+  const externalProvider = provider !== "csv";
+  const [confirming, setConfirming] = useState(false);
   const [pending, setPending] = useState(false);
   const [result, setResult] = useState<WarmResult | null>(null);
 
   async function warmCache() {
+    if (externalProvider && !confirming) {
+      setResult(null);
+      setConfirming(true);
+      return;
+    }
     setPending(true);
     setResult(null);
     try {
@@ -101,6 +108,7 @@ export function CacheWarmAction({ activeSymbol, className = "", label = "刷新�
         refreshed: true,
       });
       router.refresh();
+      setConfirming(false);
     } finally {
       setPending(false);
     }
@@ -112,8 +120,13 @@ export function CacheWarmAction({ activeSymbol, className = "", label = "刷新�
         {provider === "csv" ? "本地CSV刷新，不访问外部行情源" : `${provider.toUpperCase()} 外部行情刷新，可能受网络/限频影响`}
       </span>
       <button type="button" className="primaryButton" disabled={pending} onClick={warmCache}>
-        {pending ? "刷新中..." : label}
+        {pending ? "刷新中..." : externalProvider && confirming ? "确认访问外部行情源" : label}
       </button>
+      {confirming && externalProvider ? (
+        <button type="button" className="secondaryButton" disabled={pending} onClick={() => setConfirming(false)}>
+          取消
+        </button>
+      ) : null}
       {result && (
         <div className={`cacheResult ${result.status}`}>
           <strong>{result.status === "ok" ? "刷新成功" : "刷新失败"}</strong>

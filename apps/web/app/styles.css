@@ -1305,6 +1305,12 @@ th {
   padding: 5px 8px;
 }
 
+.inlineCacheWarm .secondaryButton {
+  border-radius: 3px;
+  font-size: 10px;
+  padding: 5px 8px;
+}
+
 .inlineCacheWarm .cacheSourceHint {
   padding: 4px 6px;
 }
