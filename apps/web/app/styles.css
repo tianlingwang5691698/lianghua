@@ -1868,8 +1868,13 @@ th {
   padding: 4px 6px;
 }
 
+.chartWindowActions {
+  display: flex;
+  gap: 4px;
+}
+
 .chartRangeControls button,
-.chartMaxButton {
+.chartWindowActions button {
   background: rgba(7, 16, 13, 0.88);
   border: 1px solid rgba(238, 244, 219, 0.14);
   color: rgba(238, 244, 219, 0.68);
@@ -1884,6 +1889,7 @@ th {
   color: #d9a441;
 }
 
+.chartWindowActions button.active,
 .chartMaxButton {
   border-color: rgba(217, 164, 65, 0.36);
   color: #d9a441;

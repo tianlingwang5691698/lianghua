@@ -281,3 +281,5 @@
 - 2026-04-29: Added a trading-style K-line data window that follows the crosshair and shows previous close, OHLC, change, amplitude, volume/amount, MA, BOLL, and MACD values.
 
 - 2026-04-29: Fixed chart visibility by moving the quote readout out of the plot overlay, splitting volume and MACD into proportional chart panes, and adding a full-screen K-line maximize toggle.
+
+- 2026-04-29: Added collapsible top quote and bottom data-window controls in the K-line chart so maximized mode can allocate more space to the main chart and indicator panes.

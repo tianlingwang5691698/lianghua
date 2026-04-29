@@ -65,6 +65,8 @@ export function TradingChart({ bars, markers, maWindows, indicators }: TradingCh
   const [hoverBar, setHoverBar] = useState<HoverReadout | null>(null);
   const [rangeMode, setRangeMode] = useState<RangeMode>("all");
   const [maximized, setMaximized] = useState(false);
+  const [showReadout, setShowReadout] = useState(true);
+  const [showDataWindow, setShowDataWindow] = useState(true);
   const visibleIndicators = useMemo(() => new Set(indicators), [indicators]);
   const maLines = useMemo(
     () => maWindows.map((windowSize, index) => ({
@@ -173,12 +175,12 @@ export function TradingChart({ bars, markers, maWindows, indicators }: TradingCh
     });
 
     applyVisibleRange(chart, chartData, rangeMode);
-    window.requestAnimationFrame(() => resizePanes(chart, visibleIndicators, maximized));
+    window.requestAnimationFrame(() => resizePanes(chart, visibleIndicators, maximized, showReadout, showDataWindow));
     return () => {
       chartRef.current = null;
       chart.remove();
     };
-  }, [chartData, chartDataByTime, maLines, markers, maximized, rangeMode, readoutByTime, visibleIndicators]);
+  }, [chartData, chartDataByTime, maLines, markers, maximized, rangeMode, readoutByTime, showDataWindow, showReadout, visibleIndicators]);
 
   function changeRange(nextRange: RangeMode) {
     setRangeMode(nextRange);
@@ -187,7 +189,7 @@ export function TradingChart({ bars, markers, maWindows, indicators }: TradingCh
 
   return (
     <div className={`tvChartWrap ${maximized ? "chartMaximized" : ""}`}>
-      <div className="ohlcTape quoteReadout">
+      {showReadout && <div className="ohlcTape quoteReadout">
         <div className="readoutHead">
           <strong>十字光标</strong>
           <span>{hoverBar ? formatTimeLabel(hoverBar.time) : "--"}</span>
@@ -205,7 +207,7 @@ export function TradingChart({ bars, markers, maWindows, indicators }: TradingCh
           {visibleIndicators.has("boll") && hoverBar?.boll ? <span>BOLL {formatNumber(hoverBar.boll.upper)} / {formatNumber(hoverBar.boll.middle)} / {formatNumber(hoverBar.boll.lower)}</span> : null}
           {visibleIndicators.has("macd") && hoverBar?.macd ? <span>MACD {formatNumber(hoverBar.macd.dif)} / {formatNumber(hoverBar.macd.dea)} / {formatNumber(hoverBar.macd.hist)}</span> : null}
         </div>
-      </div>
+      </div>}
       <div className="chartWindowBar">
         <div className="chartRangeControls">
           {rangeOptions.map((option) => (
@@ -214,9 +216,13 @@ export function TradingChart({ bars, markers, maWindows, indicators }: TradingCh
             </button>
           ))}
         </div>
-        <button type="button" className="chartMaxButton" onClick={() => setMaximized((value) => !value)}>
-          {maximized ? "还原窗口" : "最大化K线"}
-        </button>
+        <div className="chartWindowActions">
+          <button type="button" className={showReadout ? "active" : ""} onClick={() => setShowReadout((value) => !value)}>顶栏</button>
+          <button type="button" className={showDataWindow ? "active" : ""} onClick={() => setShowDataWindow((value) => !value)}>数据窗</button>
+          <button type="button" className="chartMaxButton" onClick={() => setMaximized((value) => !value)}>
+            {maximized ? "还原窗口" : "最大化K线"}
+          </button>
+        </div>
       </div>
       <div ref={containerRef} className="tvChart" />
       <div className="chartLegend">
@@ -225,14 +231,15 @@ export function TradingChart({ bars, markers, maWindows, indicators }: TradingCh
         {visibleIndicators.has("macd") && <span>MACD</span>}
         {visibleIndicators.has("volume") && <span>成交量</span>}
       </div>
-      <DataWindow bar={hoverBar} visibleIndicators={visibleIndicators} />
+      {showDataWindow && <DataWindow bar={hoverBar} visibleIndicators={visibleIndicators} />}
     </div>
   );
 }
 
-function resizePanes(chart: IChartApi, visibleIndicators: Set<string>, maximized: boolean) {
+function resizePanes(chart: IChartApi, visibleIndicators: Set<string>, maximized: boolean, showReadout: boolean, showDataWindow: boolean) {
   const panes = chart.panes();
-  const totalHeight = maximized ? window.innerHeight - 190 : 560;
+  const chromeHeight = (showReadout ? 58 : 0) + (showDataWindow ? 54 : 0) + 56;
+  const totalHeight = maximized ? Math.max(560, window.innerHeight - chromeHeight) : 560;
   const indicatorCount = Number(visibleIndicators.has("volume")) + Number(visibleIndicators.has("macd"));
   const indicatorHeight = indicatorCount > 1 ? Math.round(totalHeight * 0.16) : Math.round(totalHeight * 0.22);
   const mainHeight = Math.max(260, totalHeight - indicatorHeight * indicatorCount);
