@@ -14,6 +14,7 @@ from app.services.audit_logger import record_audit_event
 from packages.data.akshare_provider import AkShareConfig, AkShareProvider
 from packages.data.cache_warmer import warm_symbol_cache
 from packages.data.csv_provider import CsvMarketDataProvider
+from packages.data.eastmoney_provider import EastmoneyConfig, EastmoneyProvider
 from packages.data.qmt_provider import QmtMarketDataConfig, QmtMarketDataProvider
 from packages.data.tushare_provider import TushareConfig, TushareProvider
 
@@ -143,7 +144,11 @@ MARKET_MONITOR_GROUPS = [
 @router.get("/status")
 def data_status() -> dict[str, object]:
     akshare_installed = find_spec("akshare") is not None
-    real_market_enabled = settings.market_data_provider == "akshare" and settings.akshare_enabled
+    real_market_enabled = (
+        settings.market_data_provider == "akshare" and settings.akshare_enabled
+    ) or (
+        settings.market_data_provider == "eastmoney" and settings.eastmoney_enabled
+    )
     return {
         "provider": settings.market_data_provider,
         "path": settings.market_data_path,
@@ -151,7 +156,8 @@ def data_status() -> dict[str, object]:
         "real_market_enabled": real_market_enabled,
         "akshare_enabled": settings.akshare_enabled,
         "akshare_installed": akshare_installed,
-        "ready_for_real_market": real_market_enabled and akshare_installed,
+        "eastmoney_enabled": settings.eastmoney_enabled,
+        "ready_for_real_market": real_market_enabled and (akshare_installed if settings.market_data_provider == "akshare" else True),
         "tushare_enabled": settings.tushare_enabled,
         "tushare_token_set": bool(settings.tushare_token),
     }
@@ -174,11 +180,23 @@ def providers() -> list[dict[str, object]]:
             "note": "无账号门槛，但接口受上游网页变化影响，适合验证和缓存兜底。",
         },
         {
+            "id": "eastmoney",
+            "name": "Eastmoney",
+            "role": "直连行情源",
+            "stability": "medium",
+            "priority": 2,
+            "realtime_fit": "quote",
+            "active": settings.market_data_provider == "eastmoney",
+            "enabled": settings.eastmoney_enabled,
+            "configured": True,
+            "note": "直连东方财富 K 线接口，减少 AkShare 包装层；仍受本机网络/代理影响。",
+        },
+        {
             "id": "tushare",
             "name": "Tushare Pro",
             "role": "研究/回测主数据源",
             "stability": "high",
-            "priority": 2,
+            "priority": 3,
             "realtime_fit": "research",
             "active": settings.market_data_provider == "tushare",
             "enabled": settings.tushare_enabled,
@@ -202,7 +220,7 @@ def providers() -> list[dict[str, object]]:
             "name": "JoinQuant",
             "role": "研究/回测平台源",
             "stability": "high",
-            "priority": 4,
+            "priority": 5,
             "realtime_fit": "research",
             "active": False,
             "enabled": False,
@@ -225,6 +243,14 @@ def data_capabilities() -> list[dict[str, object]]:
             "use_for": "验证、补缓存、备用行情源",
         },
         {
+            "id": "eastmoney",
+            "name": "Eastmoney",
+            "status": _provider_status(provider_rows["eastmoney"]),
+            "available": ["A股日K", "A股分钟K", "指数/个股历史行情"],
+            "not_connected": ["账户/委托/成交", "券商五档/Level-2"],
+            "use_for": "直连行情、补缓存、AkShare 替代源",
+        },
+        {
             "id": "tushare",
             "name": "Tushare Pro",
             "status": _provider_status(provider_rows["tushare"]),
@@ -241,6 +267,26 @@ def data_capabilities() -> list[dict[str, object]]:
             "use_for": "QMT模拟盘、后续小资金实盘前置通道",
         },
     ]
+
+
+@router.get("/providers/diagnostics")
+def provider_diagnostics(symbol: str = "000001.SZ") -> list[dict[str, object]]:
+    rows: list[dict[str, object]] = []
+    for provider_name in ["eastmoney", "akshare", "tushare", "qmt"]:
+        provider = _provider_by_name(provider_name, force_enabled=True)
+        try:
+            if isinstance(provider, EastmoneyProvider):
+                result = provider.diagnostics(symbol)
+            elif isinstance(provider, AkShareProvider):
+                result = {"status": "ok", "rows": len(provider.get_bars(symbol, limit_start_date(), date.today())[-1:])}
+            elif isinstance(provider, TushareProvider):
+                result = {"status": "disabled" if not settings.tushare_enabled else "not_checked", "message": "Tushare requires token and quota"}
+            else:
+                result = {"status": "disabled" if not settings.qmt_enabled else "not_checked", "message": "QMT requires local client"}
+        except Exception as exc:
+            result = {"status": "failed", "error_type": exc.__class__.__name__, "message": str(exc)[:240]}
+        rows.append({"provider": provider_name, **result})
+    return rows
 
 
 @router.get("/bars")
@@ -292,6 +338,8 @@ def _bars(symbol: str, start: date | None, end: date | None, safe_limit: int, pe
     minute_periods = {"1m": "1", "5m": "5", "15m": "15", "30m": "30", "60m": "60"}
     if isinstance(provider, AkShareProvider) and period in minute_periods:
         return provider.get_minute_bars(symbol=symbol, period=minute_periods[period], limit=safe_limit)
+    if isinstance(provider, EastmoneyProvider) and period in minute_periods:
+        return provider.get_minute_bars(symbol=symbol, period=minute_periods[period], limit=safe_limit)
 
     rows = provider.get_bars(symbol=symbol, start=start, end=end)
     if period in {"week", "month", "year"}:
@@ -314,8 +362,8 @@ def _bars(symbol: str, start: date | None, end: date | None, safe_limit: int, pe
 
 @router.get("/symbols")
 def symbols() -> list[dict[str, str]]:
-    if settings.market_data_provider == "akshare" and settings.akshare_enabled:
-        return [{"symbol": symbol, "name": symbol_name(symbol), "source": "akshare"} for symbol in DEFAULT_A_SHARE_SYMBOLS]
+    if _network_provider_enabled(settings.market_data_provider):
+        return [{"symbol": symbol, "name": symbol_name(symbol), "source": settings.market_data_provider} for symbol in DEFAULT_A_SHARE_SYMBOLS]
     if settings.market_data_provider != "csv":
         return []
     rows: list[dict[str, str]] = []
@@ -367,7 +415,7 @@ def cache_status() -> dict[str, object]:
 def warm_cache(request: WarmCacheRequest, db: Session = Depends(get_db)) -> dict[str, object]:
     provider_name = request.provider or settings.market_data_provider
     symbol = _format_symbol(request.symbol.upper())
-    if provider_name in {"akshare", "tushare"} and not request.allow_network:
+    if provider_name in {"akshare", "eastmoney", "tushare"} and not request.allow_network:
         raise HTTPException(status_code=400, detail="allow_network required")
     provider = _provider_by_name(provider_name, force_enabled=True)
     try:
@@ -428,6 +476,8 @@ def _market_data_provider():
 def _provider_by_name(name: str, force_enabled: bool = False):
     if name == "akshare":
         return AkShareProvider(AkShareConfig(enabled=settings.akshare_enabled or force_enabled, adjust=settings.akshare_adjust))
+    if name == "eastmoney":
+        return EastmoneyProvider(EastmoneyConfig(enabled=settings.eastmoney_enabled or force_enabled, adjust=settings.eastmoney_adjust))
     if name == "tushare":
         return TushareProvider(TushareConfig(token=settings.tushare_token, enabled=settings.tushare_enabled or force_enabled))
     if name == "qmt":
@@ -439,6 +489,18 @@ def _provider_by_name(name: str, force_enabled: bool = False):
             )
         )
     return CsvMarketDataProvider(settings.market_data_path)
+
+
+def _network_provider_enabled(name: str) -> bool:
+    if name == "akshare":
+        return settings.akshare_enabled
+    if name == "eastmoney":
+        return settings.eastmoney_enabled
+    return False
+
+
+def limit_start_date() -> date:
+    return date(1990, 1, 1)
 
 
 def _read_csv_symbol(path: Path) -> str | None:
@@ -569,7 +631,7 @@ def _read_usable_cache(symbol: str, period: str, safe_limit: int) -> list[dict[s
 
 
 def _is_invalid_real_market_cache(symbol: str, period: str, rows: list[dict[str, object]]) -> bool:
-    if settings.market_data_provider != "akshare":
+    if settings.market_data_provider not in {"akshare", "eastmoney"}:
         return False
     if period != "day" or not rows:
         return False
@@ -639,12 +701,14 @@ def _data_quality_issues(rows: list[dict[str, object]], period: str) -> list[dic
         issues.append({"level": "danger", "code": "no_cache", "message": "当前周期没有本地缓存，K线可能为空。"})
     if settings.market_data_provider == "akshare" and not settings.akshare_enabled:
         issues.append({"level": "danger", "code": "akshare_disabled", "message": "AkShare 未启用，无法刷新真实行情。"})
+    if settings.market_data_provider == "eastmoney" and not settings.eastmoney_enabled:
+        issues.append({"level": "danger", "code": "eastmoney_disabled", "message": "Eastmoney 未启用，无法刷新真实行情。"})
     if settings.market_data_provider == "akshare" and find_spec("akshare") is None:
         issues.append({"level": "danger", "code": "akshare_missing", "message": "AkShare Python 包未安装。"})
     if period in {"1m", "5m", "15m", "30m", "60m"}:
         issues.append({"level": "warning", "code": "minute_window", "message": "分钟K通常只保留近期窗口，不能代表完整历史。"})
     if period in {"day", "week", "month", "year"} and 0 < len(rows) < 500:
         issues.append({"level": "warning", "code": "short_history", "message": "当前K线数量偏少，可能仍在使用旧缓存或历史未拉全。"})
-    if settings.market_data_provider == "akshare" and rows:
-        issues.append({"level": "warning", "code": "cache_fallback_possible", "message": "AkShare 失败时会回落到缓存；如日期未更新，请刷新全历史缓存。"})
+    if settings.market_data_provider in {"akshare", "eastmoney"} and rows:
+        issues.append({"level": "warning", "code": "cache_fallback_possible", "message": "外部行情失败时会回落到缓存；如日期未更新，请刷新全历史缓存。"})
     return issues

@@ -33,6 +33,7 @@ def test_data_status_endpoint() -> None:
     assert response.json()["live"] is False
     assert response.json()["real_market_enabled"] is False
     assert response.json()["akshare_enabled"] is False
+    assert response.json()["eastmoney_enabled"] is False
     assert "akshare_installed" in response.json()
     assert response.json()["ready_for_real_market"] is False
     assert response.json()["tushare_enabled"] is False
@@ -45,6 +46,7 @@ def test_data_providers_endpoint_lists_production_candidates() -> None:
     assert response.status_code == 200
     rows = response.json()
     assert any(row["id"] == "akshare" and row["stability"] == "medium" for row in rows)
+    assert any(row["id"] == "eastmoney" and row["role"] == "直连行情源" for row in rows)
     assert any(row["id"] == "tushare" and row["stability"] == "high" for row in rows)
     assert any(row["id"] == "qmt" and row["stability"] == "high" for row in rows)
     qmt = next(row for row in rows if row["id"] == "qmt")
@@ -63,8 +65,10 @@ def test_data_capabilities_endpoint_lists_connected_and_missing_parts() -> None:
     rows = response.json()
     qmt = next(row for row in rows if row["id"] == "qmt")
     akshare = next(row for row in rows if row["id"] == "akshare")
+    eastmoney = next(row for row in rows if row["id"] == "eastmoney")
     assert "真实五档未接入" in qmt["not_connected"]
     assert "A股日K" in akshare["available"]
+    assert "A股分钟K" in eastmoney["available"]
 
 
 def test_data_bars_endpoint_reads_csv() -> None:
@@ -107,6 +111,16 @@ def test_data_symbols_endpoint_returns_akshare_watchlist(monkeypatch) -> None:
 
     assert response.status_code == 200
     assert {"symbol": "600519.SH", "name": "贵州茅台", "source": "akshare"} in response.json()
+
+
+def test_data_symbols_endpoint_returns_eastmoney_watchlist(monkeypatch) -> None:
+    monkeypatch.setattr(data.settings, "market_data_provider", "eastmoney")
+    monkeypatch.setattr(data.settings, "eastmoney_enabled", True)
+
+    response = TestClient(app).get("/data/symbols")
+
+    assert response.status_code == 200
+    assert {"symbol": "600519.SH", "name": "贵州茅台", "source": "eastmoney"} in response.json()
 
 
 def test_market_monitor_endpoint_returns_indices_and_theme_groups() -> None:
@@ -154,6 +168,14 @@ def test_cache_warm_blocks_network_without_explicit_allow(monkeypatch, tmp_path)
     monkeypatch.setattr(data.settings, "market_data_cache_path", str(tmp_path))
 
     response = TestClient(app).post("/data/cache/warm", json={"symbol": "000001.SZ", "provider": "akshare"})
+
+    assert response.status_code == 400
+
+
+def test_cache_warm_blocks_eastmoney_without_explicit_allow(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr(data.settings, "market_data_cache_path", str(tmp_path))
+
+    response = TestClient(app).post("/data/cache/warm", json={"symbol": "000001.SZ", "provider": "eastmoney"})
 
     assert response.status_code == 400
 

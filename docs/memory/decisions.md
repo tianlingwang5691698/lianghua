@@ -71,3 +71,10 @@ Date: 2026-04-28
 
 Decision:
 Use QMT/xtquant as the future real-time primary source for QMT simulation and live trading, Tushare Pro as the research/backtest data source, AkShare as validation/cache fallback, and JoinQuant as research reference only.
+
+## D010: Eastmoney direct provider for行情 only
+Status: accepted
+Date: 2026-04-29
+
+Decision:
+Eastmoney direct adapter may be used as a market-data-only source for A-share K-lines and cache warming when explicitly enabled. It must not provide trading, account, order, position, or fill functions.

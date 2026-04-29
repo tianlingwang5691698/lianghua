@@ -299,3 +299,5 @@
 - 2026-04-29: Tuned chart pane sizing so selected K-line combinations maximize together, with K-line dominant and volume/MACD data filling their own panes instead of staying compressed at the bottom.
 
 - 2026-04-29: Filtered short AkShare demo-like daily caches from real-market chart and quote fallbacks, and simplified the market monitor group UI to compact status/actions/rank rows.
+
+- 2026-04-29: Added an explicit Eastmoney market-data provider for direct A-share daily/minute K-line retrieval, provider diagnostics, and cache warm support while keeping it disabled unless configured.
