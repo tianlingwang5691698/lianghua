@@ -24,6 +24,7 @@ def make_session() -> Session:
     session.flush()
     session.add(FillRecord(order_id=1, symbol="000001.SZ", side="buy", quantity=100, price=Decimal("10")))
     session.add(AuditLogRecord(actor="system", action="sample_paper_run_completed", target_type="paper_run"))
+    session.add(AuditLogRecord(actor="system", action="market_cache_warm_completed", target_type="market_data", target_id="000001.SZ"))
     session.add(
         PaperRunResultRecord(
             strategy="moving_average_cross",
@@ -82,7 +83,9 @@ def test_paper_query_endpoints() -> None:
     assert account["total_assets"] == 100300.0
     assert account["unrealized_pnl"] == 300.0
     timeline = client.get("/paper/timeline").json()
-    assert {event["type"] for event in timeline} >= {"audit", "order", "fill"}
+    assert {event["type"] for event in timeline} >= {"audit", "market", "order", "fill"}
+    market_event = next(event for event in timeline if event["type"] == "market")
+    assert market_event["title"] == "行情缓存刷新完成"
     run = client.get("/paper/runs").json()[0]
     assert run["strategy"] == "moving_average_cross"
     assert run["filled_order_count"] == 1
@@ -91,7 +94,7 @@ def test_paper_query_endpoints() -> None:
     report = client.get("/paper/report").json()
     assert report["summary"]["run_count"] == 1
     assert report["summary"]["failed"] == 1
-    assert report["audit_logs"][0]["action"] == "sample_paper_run_completed"
+    assert any(row["action"] == "sample_paper_run_completed" for row in report["audit_logs"])
 
     app.dependency_overrides.clear()
     session.close()

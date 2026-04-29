@@ -327,13 +327,14 @@ function formatTime(value: string | null): string {
 }
 
 function timelineLabel(value: string): string {
-  return { signal: "信号", risk: "风控", order: "委托", fill: "成交", audit: "审计" }[value] ?? value;
+  return { signal: "信号", risk: "风控", order: "委托", fill: "成交", market: "行情", audit: "审计" }[value] ?? value;
 }
 
 function timelineClass(type: string, status: string): string {
   if (type === "risk" || status === "rejected") return "rejected";
   if (type === "fill" || status === "filled") return "filled";
   if (type === "order") return "order";
+  if (type === "market") return "market";
   return "info";
 }
 

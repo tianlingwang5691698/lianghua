@@ -210,6 +210,8 @@ def report(limit: int = 20, db: Session = Depends(get_db)) -> dict[str, object]:
 
 
 def _audit_event_type(action: str) -> str:
+    if action.startswith("market_cache_"):
+        return "market"
     if "risk" in action or "blocked" in action or "rejected" in action:
         return "risk"
     if "signal" in action:
@@ -224,6 +226,8 @@ def _audit_event_title(action: str) -> str:
         "paper_order_rejected": "风控/券商拒单",
         "sample_paper_run_completed": "样例模拟盘完成",
         "sample_paper_run_blocked": "样例模拟盘拦截",
+        "market_cache_warm_completed": "行情缓存刷新完成",
+        "market_cache_warm_failed": "行情缓存刷新失败",
     }.get(action, action)
 
 

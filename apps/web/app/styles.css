@@ -246,6 +246,7 @@ th {
 .timelineItem.filled span { background: #8df0b2; }
 .timelineItem.rejected span { background: #ff9a8d; }
 .timelineItem.order span { background: #d9a441; }
+.timelineItem.market span { background: #5aa9ff; }
 .timelineItem.info span { background: rgba(238, 244, 219, 0.64); }
 
 .qmtPanel {
