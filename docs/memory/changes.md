@@ -289,3 +289,5 @@
 - 2026-04-29: Fixed flat cached K-line rendering by applying a visual-only minimum candle body for zero-range OHLC bars while preserving raw values for readouts and indicators.
 
 - 2026-04-29: Added K-line pane ratio presets with a balanced default so the main chart, volume, and MACD panes use trader-style 50/25/25 proportions instead of tiny indicator panes.
+
+- 2026-04-29: Replaced generic pane ratio buttons with trader-style chart modes: pure K, K plus volume, K plus indicator, and K plus volume plus indicator, each controlling visible lower panes on the same page.
