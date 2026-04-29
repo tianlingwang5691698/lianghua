@@ -1,7 +1,10 @@
-.PHONY: help dev test check migrate api real-market-api backtest memory config guardrails qmt-env paper-report acceptance warm-market-cache
+.PHONY: help dev panel panel-stop panel-status test check migrate api real-market-api backtest memory config guardrails qmt-env paper-report acceptance warm-market-cache
 
 help:
 	@echo "make dev       Start local development stack"
+	@echo "make panel     Start fixed trading panel services on 13001/18082"
+	@echo "make panel-stop Stop fixed trading panel services"
+	@echo "make panel-status Show fixed trading panel service status"
 	@echo "make test      Run backend tests"
 	@echo "make check     Run all checks"
 	@echo "make migrate   Run database migrations"
@@ -18,6 +21,15 @@ help:
 
 dev:
 	./scripts/dev.sh
+
+panel:
+	./scripts/trading_panel.sh restart
+
+panel-stop:
+	./scripts/trading_panel.sh stop
+
+panel-status:
+	./scripts/trading_panel.sh status
 
 test:
 	./scripts/test.sh

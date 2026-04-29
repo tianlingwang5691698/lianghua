@@ -243,3 +243,5 @@
 - Synced the bottom text filter to the blotter_q query parameter so filtered blotter/log views persist across refreshes and shared URLs.
 
 - Added CSV export for the bottom timeline using the currently filtered log rows, including event type labels and timestamps.
+
+- Added fixed local trading panel service commands with API on 18082, web on 13001, hot reload, status/stop controls, and local service documentation.
