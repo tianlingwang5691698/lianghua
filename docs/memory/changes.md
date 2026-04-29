@@ -277,3 +277,5 @@
 - 2026-04-29: Reworked the chart cursor readout into a fixed trading-style quote bar with grouped OHLC, change, volume/amount, and indicator readouts.
 
 - 2026-04-29: Added K-line visible-range quick controls for all data, recent one year, and recent three months using the chart time scale.
+
+- 2026-04-29: Added a trading-style K-line data window that follows the crosshair and shows previous close, OHLC, change, amplitude, volume/amount, MA, BOLL, and MACD values.

@@ -47,8 +47,10 @@ type ChartBar = ReturnType<typeof toChartBar>;
 type HoverReadout = ChartBar & {
   amount: number;
   amountEstimated: boolean;
+  previousClose: number;
   change: number;
   changePct: number;
+  amplitudePct: number;
   maValues: { windowSize: number; value: number; color: string }[];
   boll?: { upper: number; middle: number; lower: number };
   macd?: { dif: number; dea: number; hist: number };
@@ -212,6 +214,7 @@ export function TradingChart({ bars, markers, maWindows, indicators }: TradingCh
         {visibleIndicators.has("macd") && <span>MACD</span>}
         {visibleIndicators.has("volume") && <span>成交量</span>}
       </div>
+      <DataWindow bar={hoverBar} visibleIndicators={visibleIndicators} />
     </div>
   );
 }
@@ -237,6 +240,25 @@ function dateFromTime(value: Time): Date {
 
 function ReadoutCell({ label, value, className = "", emphasized = false }: { label: string; value: string; className?: string; emphasized?: boolean }) {
   return <span className={`readoutCell ${emphasized ? "emphasized" : ""} ${className}`}><em>{label}</em><b>{value}</b></span>;
+}
+
+function DataWindow({ bar, visibleIndicators }: { bar: HoverReadout | null; visibleIndicators: Set<string> }) {
+  const maText = bar?.maValues.length ? bar.maValues.map((row) => `MA${row.windowSize} ${formatNumber(row.value)}`).join("  ") : "--";
+  const bollText = bar?.boll ? `${formatNumber(bar.boll.upper)} / ${formatNumber(bar.boll.middle)} / ${formatNumber(bar.boll.lower)}` : "--";
+  const macdText = bar?.macd ? `DIF ${formatNumber(bar.macd.dif)}  DEA ${formatNumber(bar.macd.dea)}  MACD ${formatNumber(bar.macd.hist)}` : "--";
+  return (
+    <div className="chartDataWindow">
+      <span><em>日期</em><b>{bar ? formatTimeLabel(bar.time) : "--"}</b></span>
+      <span><em>前收</em><b>{bar ? formatNumber(bar.previousClose) : "--"}</b></span>
+      <span><em>开高低收</em><b>{bar ? `${formatNumber(bar.open)} / ${formatNumber(bar.high)} / ${formatNumber(bar.low)} / ${formatNumber(bar.close)}` : "--"}</b></span>
+      <span><em>涨跌幅</em><b className={bar ? valueClass(bar.changePct) : ""}>{bar ? `${signedNumber(bar.change)} / ${signedPercent(bar.changePct)}` : "--"}</b></span>
+      <span><em>振幅</em><b>{bar ? signedPercent(bar.amplitudePct) : "--"}</b></span>
+      <span><em>量额</em><b>{bar ? `${formatVolume(bar.volume)} / ${formatAmount(bar.amount)}${bar.amountEstimated ? "估" : ""}` : "--"}</b></span>
+      {visibleIndicators.has("ma") && <span className="wide"><em>均线</em><b>{maText}</b></span>}
+      {visibleIndicators.has("boll") && <span className="wide"><em>BOLL</em><b>{bollText}</b></span>}
+      {visibleIndicators.has("macd") && <span className="wide"><em>MACD</em><b>{macdText}</b></span>}
+    </div>
+  );
 }
 
 function toChartBar(bar: Bar) {
@@ -324,8 +346,10 @@ function buildReadoutByTime(data: ChartBar[], maWindows: number[]): Map<string, 
       ...bar,
       amount: bar.amount ?? bar.close * bar.volume,
       amountEstimated: bar.amount === null || bar.amount === undefined,
+      previousClose,
       change,
       changePct,
+      amplitudePct: previousClose ? (bar.high - bar.low) / previousClose : 0,
       maValues: maMaps
         .map((row) => {
           const value = row.rows.get(timeKey);
