@@ -381,7 +381,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
             <span>点击切换 / 不滚动跳页</span>
           </div>
           <SymbolSearchForm symbol={activeSymbol} />
-          <MarketMonitor activeSymbol={activeSymbol} focusSymbols={symbols} groups={marketMonitor} />
+          <MarketMonitor activeSymbol={activeSymbol} focusSymbols={symbols} groups={marketMonitor} provider={dataStatus.provider} />
           <CacheStatusPanel activeSymbol={activeSymbol} provider={dataStatus.provider} status={cacheStatus} />
           <div className="marketStats">
             <div><span>开盘</span><strong>{money(dayOpen)}</strong></div>

@@ -1233,6 +1233,34 @@ th {
   padding: 4px 7px 0;
 }
 
+.marketGroupActions {
+  align-items: center;
+  border-top: 1px solid rgba(238, 244, 219, 0.06);
+  display: flex;
+  gap: 5px;
+  padding: 4px;
+}
+
+.marketGroupActions button {
+  background: rgba(217, 164, 65, 0.14);
+  border: 1px solid rgba(217, 164, 65, 0.32);
+  color: #d9a441;
+  cursor: pointer;
+  font: inherit;
+  font-size: 9px;
+  padding: 4px 6px;
+}
+
+.marketGroupActions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.marketGroupActions span {
+  color: rgba(238, 244, 219, 0.58);
+  font-size: 9px;
+}
+
 .marketGroupSummary {
   border-top: 1px solid rgba(238, 244, 219, 0.06);
   display: grid;

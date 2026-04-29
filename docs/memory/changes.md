@@ -251,3 +251,5 @@
 - 2026-04-29: Fixed chart controls by accepting Chinese commas in MA windows and rendering MACD on its own indicator pane with DIF/DEA lines; default indicators now include MACD.
 
 - 2026-04-29: Added local watchlist add/remove controls and changed market monitor rows to ranked sector lists with symbol, name, latest price, change, volume, source, and leader/user badges.
+
+- 2026-04-29: Added per-group market cache refresh controls with explicit external-provider confirmation so sector and watchlist rankings can be populated without default network calls.

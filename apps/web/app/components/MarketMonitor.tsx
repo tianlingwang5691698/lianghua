@@ -30,6 +30,7 @@ type MarketMonitorProps = {
   activeSymbol: string;
   focusSymbols: DataSymbol[];
   groups: MarketMonitorGroup[];
+  provider: string;
 };
 
 const views = ["沪深", "板块", "自选"] as const;
@@ -38,7 +39,7 @@ const sortOptions = ["默认", "涨幅", "跌幅", "成交量"] as const;
 const sortQuery: Record<(typeof sortOptions)[number], string> = { 默认: "default", 涨幅: "change_desc", 跌幅: "change_asc", 成交量: "volume_desc" };
 const focusStorageKey = "quant.focus.symbols.v1";
 
-export function MarketMonitor({ activeSymbol, focusSymbols, groups }: MarketMonitorProps) {
+export function MarketMonitor({ activeSymbol, focusSymbols, groups, provider }: MarketMonitorProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [focusInput, setFocusInput] = useState(activeSymbol);
@@ -170,6 +171,7 @@ export function MarketMonitor({ activeSymbol, focusSymbols, groups }: MarketMoni
           coreOnly={coreOnly}
           activeSector={searchParams.get("sector")}
           activeSymbol={activeSymbol}
+          provider={provider}
           onSelect={selectSymbol}
           onRemove={group.mode === "focus" ? removeFocusSymbol : undefined}
           onFocusGroup={() => focusGroup(group)}
@@ -191,6 +193,7 @@ function MarketGroup({
   coreOnly,
   activeSector,
   activeSymbol,
+  provider,
   onSelect,
   onRemove,
   onFocusGroup,
@@ -205,15 +208,45 @@ function MarketGroup({
   coreOnly: boolean;
   activeSector: string | null;
   activeSymbol: string;
+  provider: string;
   onSelect: (symbol: string) => void;
   onRemove?: (symbol: string) => void;
   onFocusGroup: () => void;
 }) {
   const [open, setOpen] = useState(true);
+  const [warmConfirm, setWarmConfirm] = useState(false);
+  const [warmPending, setWarmPending] = useState(false);
+  const [warmResult, setWarmResult] = useState<string | null>(null);
   const rows = sortSymbols(coreOnly ? symbols.filter((row) => row.leader) : symbols, sort);
   const activeCount = rows.filter((row) => row.symbol === activeSymbol).length;
   const isFocused = activeSector === id;
   const summary = groupSummary(rows);
+  const missingCount = rows.filter((row) => !row.quote?.source || row.quote.source === "none").length;
+
+  async function warmGroupCache() {
+    if (provider !== "csv" && !warmConfirm) {
+      setWarmResult(null);
+      setWarmConfirm(true);
+      return;
+    }
+    setWarmPending(true);
+    setWarmResult(null);
+    let ok = 0;
+    let failed = 0;
+    for (const row of rows) {
+      const response = await fetch("/api/data/cache/warm", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ symbol: row.symbol, provider, allow_network: provider !== "csv", limit: 20000 }),
+      });
+      if (response.ok) ok += 1;
+      else failed += 1;
+    }
+    setWarmPending(false);
+    setWarmConfirm(false);
+    setWarmResult(`刷新完成 ${ok}/${rows.length}${failed ? `，失败 ${failed}` : ""}`);
+    window.location.reload();
+  }
 
   return (
     <div className={`marketGroup ${mode} ${isFocused ? "focused" : ""}`}>
@@ -225,6 +258,15 @@ function MarketGroup({
         <button type="button" className="focusButton" onClick={onFocusGroup}>聚焦</button>
       </div>
       {open && <div className="marketGroupMeta">{description ?? "点击代码直接切换同页 K 线"}</div>}
+      {open && (
+        <div className="marketGroupActions">
+          <button type="button" disabled={warmPending || rows.length === 0} onClick={warmGroupCache}>
+            {warmPending ? "刷新中..." : provider !== "csv" && warmConfirm ? "确认访问外部行情源" : `刷新本组缓存 缺${missingCount}`}
+          </button>
+          {warmConfirm ? <button type="button" disabled={warmPending} onClick={() => setWarmConfirm(false)}>取消</button> : null}
+          {warmResult ? <span>{warmResult}</span> : null}
+        </div>
+      )}
       {open && (
         <div className="marketGroupSummary">
           <span>涨 <strong className="upText">{summary.up}</strong></span>
