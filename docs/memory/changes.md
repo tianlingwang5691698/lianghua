@@ -227,3 +227,5 @@
 - Added a compact full-history cache refresh action directly in the main K-line panel while reusing the existing cache warmer result handling.
 
 - Made successful cache refresh actions call Next router refresh so the trading page reloads K-line data and quote fields immediately after cache writes.
+
+- Added cache refresh source hints that distinguish local CSV refreshes from external provider refreshes and warn about network/rate-limit risk.

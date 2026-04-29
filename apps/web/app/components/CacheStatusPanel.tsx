@@ -108,6 +108,9 @@ export function CacheWarmAction({ activeSymbol, className = "", label = "刷新�
 
   return (
     <div className={`cacheWarmAction ${className}`}>
+      <span className={provider === "csv" ? "cacheSourceHint local" : "cacheSourceHint network"}>
+        {provider === "csv" ? "本地CSV刷新，不访问外部行情源" : `${provider.toUpperCase()} 外部行情刷新，可能受网络/限频影响`}
+      </span>
       <button type="button" className="primaryButton" disabled={pending} onClick={warmCache}>
         {pending ? "刷新中..." : label}
       </button>
