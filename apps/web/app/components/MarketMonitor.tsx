@@ -143,6 +143,7 @@ function MarketGroup({
   const [open, setOpen] = useState(true);
   const rows = sortSymbols(coreOnly ? symbols.filter((row) => row.leader) : symbols, sort);
   const activeCount = rows.filter((row) => row.symbol === activeSymbol).length;
+  const summary = groupSummary(rows);
 
   return (
     <div className={`marketGroup ${mode}`}>
@@ -151,6 +152,15 @@ function MarketGroup({
         <span>{modeLabel(mode)} / {rows.length}{activeCount > 0 ? " / ACTIVE" : ""}</span>
       </button>
       {open && <div className="marketGroupMeta">{description ?? "点击代码直接切换同页 K 线"}</div>}
+      {open && (
+        <div className="marketGroupSummary">
+          <span>涨 <strong className="upText">{summary.up}</strong></span>
+          <span>跌 <strong className="downText">{summary.down}</strong></span>
+          <span>平 <strong>{summary.flat}</strong></span>
+          <span>均幅 <strong className={quoteClass(summary.avgChange)}>{percent(summary.avgChange)}</strong></span>
+          <span>总量 <strong>{volume(summary.totalVolume)}</strong></span>
+        </div>
+      )}
       {open && (
         <div className="watchlist">
           {rows.map((row) => (
@@ -167,6 +177,18 @@ function MarketGroup({
       )}
     </div>
   );
+}
+
+function groupSummary(rows: DataSymbol[]): { up: number; down: number; flat: number; avgChange: number | null; totalVolume: number | null } {
+  const changes = rows.map((row) => row.quote?.change_pct).filter((value): value is number => typeof value === "number");
+  const totalVolume = rows.reduce((total, row) => total + (row.quote?.volume ?? 0), 0);
+  return {
+    up: changes.filter((value) => value > 0).length,
+    down: changes.filter((value) => value < 0).length,
+    flat: changes.filter((value) => value === 0).length,
+    avgChange: changes.length > 0 ? changes.reduce((total, value) => total + value, 0) / changes.length : null,
+    totalVolume: totalVolume > 0 ? totalVolume : null,
+  };
 }
 
 function sortSymbols(rows: DataSymbol[], sort: (typeof sortOptions)[number]): DataSymbol[] {

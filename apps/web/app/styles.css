@@ -1024,6 +1024,30 @@ th {
   padding: 4px 7px 0;
 }
 
+.marketGroupSummary {
+  border-top: 1px solid rgba(238, 244, 219, 0.06);
+  display: grid;
+  gap: 3px;
+  grid-template-columns: repeat(5, 1fr);
+  padding: 4px;
+}
+
+.marketGroupSummary span {
+  background: rgba(238, 244, 219, 0.03);
+  border: 1px solid rgba(238, 244, 219, 0.06);
+  color: rgba(238, 244, 219, 0.48);
+  display: grid;
+  font-size: 9px;
+  gap: 1px;
+  padding: 3px 4px;
+}
+
+.marketGroupSummary strong {
+  color: #eef4db;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
 .marketGroup .watchlist {
   margin: 0;
   padding: 4px;
@@ -1708,6 +1732,7 @@ th {
 .marketSortTabs,
 .marketSortTabs button,
 .marketViewTabs button,
+.marketGroupSummary span,
 .cachePanel,
 .cacheStats span,
 .dataCoverage,

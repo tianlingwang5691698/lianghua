@@ -205,3 +205,5 @@
 - Upgraded market monitor sectors with structured theme codes, descriptions, leader flags, expanded AI/robotics/defense/Tesla-EV/domestic-EV watchlists, and changed the trading page default API base to 127.0.0.1:18082 for stable local server-side fetches.
 
 - Added URL-synced market monitor sorting by gain, loss, and volume plus a core-only filter for sector/watchlist groups.
+
+- Added per-market-group strength summaries showing up/down/flat counts, average change, and total volume in the market monitor.
