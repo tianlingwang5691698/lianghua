@@ -60,6 +60,7 @@ export function TradingChart({ bars, markers, maWindows, indicators }: TradingCh
   const containerRef = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const chartData = useMemo(() => bars.map(toChartBar), [bars]);
+  const candleData = useMemo(() => visibleCandleData(chartData), [chartData]);
   const chartDataByTime = useMemo(() => new Map(chartData.map((bar) => [String(bar.time), bar])), [chartData]);
   const readoutByTime = useMemo(() => buildReadoutByTime(chartData, maWindows), [chartData, maWindows]);
   const [hoverBar, setHoverBar] = useState<HoverReadout | null>(null);
@@ -103,7 +104,7 @@ export function TradingChart({ bars, markers, maWindows, indicators }: TradingCh
       wickUpColor: "#f05a4f",
       wickDownColor: "#28b57b",
     });
-    candleSeries.setData(chartData);
+    candleSeries.setData(candleData);
 
     if (visibleIndicators.has("ma")) {
       for (const line of maLines) {
@@ -180,7 +181,7 @@ export function TradingChart({ bars, markers, maWindows, indicators }: TradingCh
       chartRef.current = null;
       chart.remove();
     };
-  }, [chartData, chartDataByTime, maLines, markers, maximized, rangeMode, readoutByTime, showDataWindow, showReadout, visibleIndicators]);
+  }, [candleData, chartData, chartDataByTime, maLines, markers, maximized, rangeMode, readoutByTime, showDataWindow, showReadout, visibleIndicators]);
 
   function changeRange(nextRange: RangeMode) {
     setRangeMode(nextRange);
@@ -299,6 +300,22 @@ function toChartBar(bar: Bar) {
     volume: bar.volume,
     amount: bar.amount,
   };
+}
+
+function visibleCandleData(data: ChartBar[]) {
+  return data.map((bar, index) => {
+    if (bar.high !== bar.low || bar.open !== bar.close) return bar;
+    const previousClose = data[index - 1]?.close ?? bar.close;
+    const direction = bar.close >= previousClose ? 1 : -1;
+    const tick = Math.max(0.01, Math.abs(bar.close) * 0.001);
+    return {
+      ...bar,
+      open: bar.close - direction * tick * 0.35,
+      close: bar.close + direction * tick * 0.35,
+      high: bar.close + tick,
+      low: bar.close - tick,
+    };
+  });
 }
 
 function toTime(value: string): Time {
