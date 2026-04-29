@@ -275,3 +275,5 @@
 - 2026-04-29: Persisted K-line control preferences in localStorage and added reset for period, MA windows, and indicator toggles when URL K-line params are absent.
 
 - 2026-04-29: Reworked the chart cursor readout into a fixed trading-style quote bar with grouped OHLC, change, volume/amount, and indicator readouts.
+
+- 2026-04-29: Added K-line visible-range quick controls for all data, recent one year, and recent three months using the chart time scale.

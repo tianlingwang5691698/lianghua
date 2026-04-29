@@ -1859,6 +1859,30 @@ th {
   padding: 3px 4px;
 }
 
+.chartRangeControls {
+  display: flex;
+  gap: 4px;
+  position: absolute;
+  right: 8px;
+  top: 86px;
+  z-index: 5;
+}
+
+.chartRangeControls button {
+  background: rgba(7, 16, 13, 0.88);
+  border: 1px solid rgba(238, 244, 219, 0.14);
+  color: rgba(238, 244, 219, 0.68);
+  cursor: pointer;
+  font: inherit;
+  font-size: 9px;
+  padding: 3px 6px;
+}
+
+.chartRangeControls button.active {
+  border-color: rgba(217, 164, 65, 0.46);
+  color: #d9a441;
+}
+
 .ohlcTape strong {
   color: #d9a441;
   font-size: 10px;
@@ -2782,6 +2806,11 @@ th {
   padding: 3px 5px;
   right: 4px;
   top: 4px;
+}
+
+.chartRangeControls {
+  right: 5px;
+  top: 96px;
 }
 
 .chartLegend {

@@ -7,6 +7,7 @@ import {
   LineSeries,
   createChart,
   createSeriesMarkers,
+  type IChartApi,
   type Time,
 } from "lightweight-charts";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -36,6 +37,12 @@ type TradingChartProps = {
 };
 
 const maColors = ["#d9a441", "#5aa9ff", "#d975ff", "#8df0b2", "#ff9a8d"];
+const rangeOptions = [
+  { id: "all", label: "全部" },
+  { id: "1y", label: "近一年" },
+  { id: "3m", label: "近三月" },
+] as const;
+type RangeMode = (typeof rangeOptions)[number]["id"];
 type ChartBar = ReturnType<typeof toChartBar>;
 type HoverReadout = ChartBar & {
   amount: number;
@@ -49,10 +56,12 @@ type HoverReadout = ChartBar & {
 
 export function TradingChart({ bars, markers, maWindows, indicators }: TradingChartProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const chartRef = useRef<IChartApi | null>(null);
   const chartData = useMemo(() => bars.map(toChartBar), [bars]);
   const chartDataByTime = useMemo(() => new Map(chartData.map((bar) => [String(bar.time), bar])), [chartData]);
   const readoutByTime = useMemo(() => buildReadoutByTime(chartData, maWindows), [chartData, maWindows]);
   const [hoverBar, setHoverBar] = useState<HoverReadout | null>(null);
+  const [rangeMode, setRangeMode] = useState<RangeMode>("all");
   const visibleIndicators = useMemo(() => new Set(indicators), [indicators]);
   const maLines = useMemo(
     () => maWindows.map((windowSize, index) => ({
@@ -79,6 +88,7 @@ export function TradingChart({ bars, markers, maWindows, indicators }: TradingCh
       timeScale: { borderColor: "rgba(238, 244, 219, 0.16)", timeVisible: true },
       crosshair: { mode: 0 },
     });
+    chartRef.current = chart;
 
     const candleSeries = chart.addSeries(CandlestickSeries, {
       upColor: "#f05a4f",
@@ -155,9 +165,17 @@ export function TradingChart({ bars, markers, maWindows, indicators }: TradingCh
       if (cachedRow) setHoverBar(readoutByTime.get(String(cachedRow.time)) ?? null);
     });
 
-    chart.timeScale().fitContent();
-    return () => chart.remove();
-  }, [chartData, chartDataByTime, maLines, markers, readoutByTime, visibleIndicators]);
+    applyVisibleRange(chart, chartData, rangeMode);
+    return () => {
+      chartRef.current = null;
+      chart.remove();
+    };
+  }, [chartData, chartDataByTime, maLines, markers, rangeMode, readoutByTime, visibleIndicators]);
+
+  function changeRange(nextRange: RangeMode) {
+    setRangeMode(nextRange);
+    if (chartRef.current) applyVisibleRange(chartRef.current, chartData, nextRange);
+  }
 
   return (
     <div className="tvChartWrap">
@@ -180,6 +198,13 @@ export function TradingChart({ bars, markers, maWindows, indicators }: TradingCh
           {visibleIndicators.has("macd") && hoverBar?.macd ? <span>MACD {formatNumber(hoverBar.macd.dif)} / {formatNumber(hoverBar.macd.dea)} / {formatNumber(hoverBar.macd.hist)}</span> : null}
         </div>
       </div>
+      <div className="chartRangeControls">
+        {rangeOptions.map((option) => (
+          <button key={option.id} type="button" className={rangeMode === option.id ? "active" : ""} onClick={() => changeRange(option.id)}>
+            {option.label}
+          </button>
+        ))}
+      </div>
       <div ref={containerRef} className="tvChart" />
       <div className="chartLegend">
         {visibleIndicators.has("ma") && maLines.map((line) => <span key={line.windowSize} style={{ color: line.color }}>MA{line.windowSize}</span>)}
@@ -189,6 +214,25 @@ export function TradingChart({ bars, markers, maWindows, indicators }: TradingCh
       </div>
     </div>
   );
+}
+
+function applyVisibleRange(chart: IChartApi, data: ChartBar[], mode: RangeMode) {
+  if (data.length === 0 || mode === "all") {
+    chart.timeScale().fitContent();
+    return;
+  }
+  const lastIndex = data.length - 1;
+  const lastDate = dateFromTime(data[lastIndex].time);
+  const threshold = new Date(lastDate);
+  threshold.setMonth(threshold.getMonth() - (mode === "1y" ? 12 : 3));
+  const firstIndex = Math.max(0, data.findIndex((row) => dateFromTime(row.time) >= threshold));
+  chart.timeScale().setVisibleRange({ from: data[firstIndex].time, to: data[lastIndex].time });
+}
+
+function dateFromTime(value: Time): Date {
+  if (typeof value === "number") return new Date(value * 1000);
+  if (typeof value === "string") return new Date(value.includes(" ") ? value.replace(" ", "T") : value);
+  return new Date(Date.UTC(value.year, value.month - 1, value.day));
 }
 
 function ReadoutCell({ label, value, className = "", emphasized = false }: { label: string; value: string; className?: string; emphasized?: boolean }) {
