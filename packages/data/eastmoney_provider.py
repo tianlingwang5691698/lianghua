@@ -18,6 +18,7 @@ class EastmoneyConfig:
 
 class EastmoneyProvider(MarketDataProvider):
     base_url = "https://push2his.eastmoney.com/api/qt/stock/kline/get"
+    quote_url = "https://push2.eastmoney.com/api/qt/stock/get"
 
     def __init__(self, config: EastmoneyConfig | None = None) -> None:
         self.config = config or EastmoneyConfig()
@@ -57,6 +58,32 @@ class EastmoneyProvider(MarketDataProvider):
             }
             for row in rows
         ]
+
+    def get_quote(self, symbol: str) -> dict[str, object]:
+        if not self.config.enabled:
+            return {}
+        params = {
+            "secid": self._secid(symbol),
+            "fields": "f43,f44,f45,f46,f47,f48,f57,f58,f60,f170",
+        }
+        data = (self._get_json(f"{self.quote_url}?{urlencode(params)}").get("data") or {})
+        latest = self._scaled_price(data.get("f43"))
+        previous = self._scaled_price(data.get("f60"))
+        change_pct = self._scaled_pct(data.get("f170"))
+        if change_pct is None and latest is not None and previous:
+            change_pct = (latest - previous) / previous
+        return {
+            "latest": latest,
+            "change_pct": change_pct,
+            "volume": self._optional_int(data.get("f47")),
+            "source": "eastmoney",
+            "latest_date": None,
+            "name": data.get("f58"),
+            "open": self._scaled_price(data.get("f46")),
+            "high": self._scaled_price(data.get("f44")),
+            "low": self._scaled_price(data.get("f45")),
+            "amount": self._optional_float(data.get("f48")),
+        }
 
     def diagnostics(self, symbol: str = "000001.SZ") -> dict[str, object]:
         if not self.config.enabled:
@@ -128,3 +155,27 @@ class EastmoneyProvider(MarketDataProvider):
     @staticmethod
     def _parse_date(value: str) -> date:
         return date.fromisoformat(value[:10])
+
+    @staticmethod
+    def _scaled_price(value: Any) -> float | None:
+        if value in (None, "-", ""):
+            return None
+        return float(value) / 100
+
+    @staticmethod
+    def _scaled_pct(value: Any) -> float | None:
+        if value in (None, "-", ""):
+            return None
+        return float(value) / 10000
+
+    @staticmethod
+    def _optional_int(value: Any) -> int | None:
+        if value in (None, "-", ""):
+            return None
+        return int(float(value))
+
+    @staticmethod
+    def _optional_float(value: Any) -> float | None:
+        if value in (None, "-", ""):
+            return None
+        return float(value)

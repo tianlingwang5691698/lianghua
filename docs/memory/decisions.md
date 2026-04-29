@@ -78,3 +78,10 @@ Date: 2026-04-29
 
 Decision:
 Eastmoney direct adapter may be used as a market-data-only source for A-share K-lines and cache warming when explicitly enabled. It must not provide trading, account, order, position, or fill functions.
+
+## D011: Hybrid market data orchestration
+Status: accepted
+Date: 2026-04-29
+
+Decision:
+Hybrid market data may combine explicitly enabled quote, historical, minute, and local cache sources for the dashboard. It is market-data-only and must not provide trading, account, order, position, or fill functions.

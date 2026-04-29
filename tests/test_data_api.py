@@ -34,6 +34,7 @@ def test_data_status_endpoint() -> None:
     assert response.json()["real_market_enabled"] is False
     assert response.json()["akshare_enabled"] is False
     assert response.json()["eastmoney_enabled"] is False
+    assert response.json()["hybrid_market_enabled"] is False
     assert "akshare_installed" in response.json()
     assert response.json()["ready_for_real_market"] is False
     assert response.json()["tushare_enabled"] is False
@@ -45,12 +46,16 @@ def test_data_providers_endpoint_lists_production_candidates() -> None:
 
     assert response.status_code == 200
     rows = response.json()
+    assert any(row["id"] == "hybrid" and row["role"] == "混合行情编排" for row in rows)
     assert any(row["id"] == "akshare" and row["stability"] == "medium" for row in rows)
     assert any(row["id"] == "eastmoney" and row["role"] == "直连行情源" for row in rows)
     assert any(row["id"] == "tushare" and row["stability"] == "high" for row in rows)
     assert any(row["id"] == "qmt" and row["stability"] == "high" for row in rows)
     qmt = next(row for row in rows if row["id"] == "qmt")
+    hybrid = next(row for row in rows if row["id"] == "hybrid")
     assert qmt["priority"] == 1
+    assert hybrid["priority"] == 1
+    assert hybrid["enabled"] is False
     assert qmt["realtime_fit"] == "primary"
     tushare = next(row for row in rows if row["id"] == "tushare")
     assert tushare["realtime_fit"] == "research"
@@ -64,8 +69,10 @@ def test_data_capabilities_endpoint_lists_connected_and_missing_parts() -> None:
     assert response.status_code == 200
     rows = response.json()
     qmt = next(row for row in rows if row["id"] == "qmt")
+    hybrid = next(row for row in rows if row["id"] == "hybrid")
     akshare = next(row for row in rows if row["id"] == "akshare")
     eastmoney = next(row for row in rows if row["id"] == "eastmoney")
+    assert "东方财富实时报价" in hybrid["available"]
     assert "真实五档未接入" in qmt["not_connected"]
     assert "A股日K" in akshare["available"]
     assert "A股分钟K" in eastmoney["available"]
@@ -123,6 +130,16 @@ def test_data_symbols_endpoint_returns_eastmoney_watchlist(monkeypatch) -> None:
     assert {"symbol": "600519.SH", "name": "贵州茅台", "source": "eastmoney"} in response.json()
 
 
+def test_data_symbols_endpoint_returns_hybrid_watchlist(monkeypatch) -> None:
+    monkeypatch.setattr(data.settings, "market_data_provider", "hybrid")
+    monkeypatch.setattr(data.settings, "hybrid_market_enabled", True)
+
+    response = TestClient(app).get("/data/symbols")
+
+    assert response.status_code == 200
+    assert {"symbol": "600519.SH", "name": "贵州茅台", "source": "hybrid"} in response.json()
+
+
 def test_market_monitor_endpoint_returns_indices_and_theme_groups() -> None:
     response = TestClient(app).get("/data/market-monitor")
 
@@ -176,6 +193,14 @@ def test_cache_warm_blocks_eastmoney_without_explicit_allow(monkeypatch, tmp_pat
     monkeypatch.setattr(data.settings, "market_data_cache_path", str(tmp_path))
 
     response = TestClient(app).post("/data/cache/warm", json={"symbol": "000001.SZ", "provider": "eastmoney"})
+
+    assert response.status_code == 400
+
+
+def test_cache_warm_blocks_hybrid_without_explicit_allow(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr(data.settings, "market_data_cache_path", str(tmp_path))
+
+    response = TestClient(app).post("/data/cache/warm", json={"symbol": "000001.SZ", "provider": "hybrid"})
 
     assert response.status_code == 400
 
@@ -299,6 +324,22 @@ def test_data_bars_endpoint_does_not_derive_lower_minute_periods(monkeypatch, tm
     assert response.json() == []
 
 
+def test_symbol_quote_uses_hybrid_live_quote(monkeypatch) -> None:
+    monkeypatch.setattr(data.settings, "market_data_provider", "hybrid")
+    monkeypatch.setattr(data.settings, "hybrid_market_enabled", True)
+    monkeypatch.setattr(data, "_market_data_provider", lambda: StaticQuoteProvider())
+
+    quote = data._symbol_quote("000001.SZ")
+
+    assert quote == {
+        "latest": 11.52,
+        "change_pct": 0.0052,
+        "volume": 1378423,
+        "source": "hybrid:eastmoney",
+        "latest_date": None,
+    }
+
+
 def test_data_bars_quality_reports_short_cache(monkeypatch, tmp_path) -> None:
     cache_dir = tmp_path / "market"
     cache_dir.mkdir()
@@ -322,3 +363,14 @@ def test_data_bars_quality_reports_short_cache(monkeypatch, tmp_path) -> None:
 class BrokenProvider:
     def get_bars(self, *args, **kwargs):
         raise RuntimeError("provider down")
+
+
+class StaticQuoteProvider:
+    def get_quote(self, *args, **kwargs):
+        return {
+            "latest": 11.52,
+            "change_pct": 0.0052,
+            "volume": 1378423,
+            "source": "hybrid:eastmoney",
+            "latest_date": None,
+        }

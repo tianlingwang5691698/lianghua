@@ -69,6 +69,39 @@ def test_eastmoney_provider_maps_minute_rows(monkeypatch) -> None:
     ]
 
 
+def test_eastmoney_provider_maps_quote(monkeypatch) -> None:
+    def fake_urlopen(request, timeout: float):
+        url = request.full_url
+        assert "push2.eastmoney.com" in url
+        assert "secid=0.000001" in url
+        return FakeResponse({
+            "data": {
+                "f43": 1152,
+                "f44": 1154,
+                "f45": 1139,
+                "f46": 1143,
+                "f47": 1378423,
+                "f48": 1583294868.98,
+                "f58": "平安银行",
+                "f60": 1146,
+                "f170": 52,
+            }
+        })
+
+    monkeypatch.setattr("packages.data.eastmoney_provider.urlopen", fake_urlopen)
+
+    quote = EastmoneyProvider(EastmoneyConfig(enabled=True)).get_quote("000001.SZ")
+
+    assert quote["latest"] == 11.52
+    assert quote["high"] == 11.54
+    assert quote["low"] == 11.39
+    assert quote["open"] == 11.43
+    assert quote["change_pct"] == 0.0052
+    assert quote["volume"] == 1378423
+    assert quote["source"] == "eastmoney"
+    assert quote["name"] == "平安银行"
+
+
 class FakeResponse:
     def __init__(self, payload: dict):
         self.payload = payload

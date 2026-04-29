@@ -15,6 +15,7 @@ from packages.data.akshare_provider import AkShareConfig, AkShareProvider
 from packages.data.cache_warmer import warm_symbol_cache
 from packages.data.csv_provider import CsvMarketDataProvider
 from packages.data.eastmoney_provider import EastmoneyConfig, EastmoneyProvider
+from packages.data.hybrid_provider import HybridMarketDataConfig, HybridMarketDataProvider
 from packages.data.qmt_provider import QmtMarketDataConfig, QmtMarketDataProvider
 from packages.data.tushare_provider import TushareConfig, TushareProvider
 
@@ -148,6 +149,8 @@ def data_status() -> dict[str, object]:
         settings.market_data_provider == "akshare" and settings.akshare_enabled
     ) or (
         settings.market_data_provider == "eastmoney" and settings.eastmoney_enabled
+    ) or (
+        settings.market_data_provider == "hybrid" and settings.hybrid_market_enabled
     )
     return {
         "provider": settings.market_data_provider,
@@ -157,6 +160,7 @@ def data_status() -> dict[str, object]:
         "akshare_enabled": settings.akshare_enabled,
         "akshare_installed": akshare_installed,
         "eastmoney_enabled": settings.eastmoney_enabled,
+        "hybrid_market_enabled": settings.hybrid_market_enabled,
         "ready_for_real_market": real_market_enabled and (akshare_installed if settings.market_data_provider == "akshare" else True),
         "tushare_enabled": settings.tushare_enabled,
         "tushare_token_set": bool(settings.tushare_token),
@@ -167,6 +171,18 @@ def data_status() -> dict[str, object]:
 def providers() -> list[dict[str, object]]:
     akshare_installed = find_spec("akshare") is not None
     return [
+        {
+            "id": "hybrid",
+            "name": "Hybrid",
+            "role": "混合行情编排",
+            "stability": "medium",
+            "priority": 1,
+            "realtime_fit": "quote",
+            "active": settings.market_data_provider == "hybrid",
+            "enabled": settings.hybrid_market_enabled,
+            "configured": settings.eastmoney_enabled or settings.akshare_enabled or settings.tushare_enabled,
+            "note": "东方财富实时报价优先，历史/分钟按已启用源降级，最终仍回落本地缓存。",
+        },
         {
             "id": "akshare",
             "name": "AkShare",
@@ -235,6 +251,14 @@ def data_capabilities() -> list[dict[str, object]]:
     provider_rows = {row["id"]: row for row in providers()}
     return [
         {
+            "id": "hybrid",
+            "name": "Hybrid",
+            "status": _provider_status(provider_rows["hybrid"]),
+            "available": ["东方财富实时报价", "已启用源日K/分钟K", "本地缓存兜底"],
+            "not_connected": ["真实账户/委托/成交", "券商五档/Level-2"],
+            "use_for": "当前面板默认真实行情编排层",
+        },
+        {
             "id": "akshare",
             "name": "AkShare",
             "status": _provider_status(provider_rows["akshare"]),
@@ -272,10 +296,12 @@ def data_capabilities() -> list[dict[str, object]]:
 @router.get("/providers/diagnostics")
 def provider_diagnostics(symbol: str = "000001.SZ") -> list[dict[str, object]]:
     rows: list[dict[str, object]] = []
-    for provider_name in ["eastmoney", "akshare", "tushare", "qmt"]:
+    for provider_name in ["hybrid", "eastmoney", "akshare", "tushare", "qmt"]:
         provider = _provider_by_name(provider_name, force_enabled=True)
         try:
-            if isinstance(provider, EastmoneyProvider):
+            if isinstance(provider, HybridMarketDataProvider):
+                result = provider.diagnostics(symbol)
+            elif isinstance(provider, EastmoneyProvider):
                 result = provider.diagnostics(symbol)
             elif isinstance(provider, AkShareProvider):
                 result = {"status": "ok", "rows": len(provider.get_bars(symbol, limit_start_date(), date.today())[-1:])}
@@ -336,9 +362,7 @@ def bars_quality(
 
 def _bars(symbol: str, start: date | None, end: date | None, safe_limit: int, period: str, provider) -> list[dict[str, object]]:
     minute_periods = {"1m": "1", "5m": "5", "15m": "15", "30m": "30", "60m": "60"}
-    if isinstance(provider, AkShareProvider) and period in minute_periods:
-        return provider.get_minute_bars(symbol=symbol, period=minute_periods[period], limit=safe_limit)
-    if isinstance(provider, EastmoneyProvider) and period in minute_periods:
+    if hasattr(provider, "get_minute_bars") and period in minute_periods:
         return provider.get_minute_bars(symbol=symbol, period=minute_periods[period], limit=safe_limit)
 
     rows = provider.get_bars(symbol=symbol, start=start, end=end)
@@ -415,7 +439,7 @@ def cache_status() -> dict[str, object]:
 def warm_cache(request: WarmCacheRequest, db: Session = Depends(get_db)) -> dict[str, object]:
     provider_name = request.provider or settings.market_data_provider
     symbol = _format_symbol(request.symbol.upper())
-    if provider_name in {"akshare", "eastmoney", "tushare"} and not request.allow_network:
+    if provider_name in {"akshare", "eastmoney", "tushare", "hybrid"} and not request.allow_network:
         raise HTTPException(status_code=400, detail="allow_network required")
     provider = _provider_by_name(provider_name, force_enabled=True)
     try:
@@ -474,6 +498,16 @@ def _market_data_provider():
 
 
 def _provider_by_name(name: str, force_enabled: bool = False):
+    if name == "hybrid":
+        eastmoney = EastmoneyProvider(EastmoneyConfig(enabled=settings.eastmoney_enabled or force_enabled, adjust=settings.eastmoney_adjust))
+        akshare = AkShareProvider(AkShareConfig(enabled=settings.akshare_enabled or force_enabled, adjust=settings.akshare_adjust))
+        tushare = TushareProvider(TushareConfig(token=settings.tushare_token, enabled=settings.tushare_enabled or force_enabled))
+        return HybridMarketDataProvider(
+            HybridMarketDataConfig(enabled=settings.hybrid_market_enabled or force_enabled),
+            daily_providers=[tushare, akshare, eastmoney],
+            minute_providers=[eastmoney, akshare],
+            quote_provider=eastmoney,
+        )
     if name == "akshare":
         return AkShareProvider(AkShareConfig(enabled=settings.akshare_enabled or force_enabled, adjust=settings.akshare_adjust))
     if name == "eastmoney":
@@ -496,6 +530,8 @@ def _network_provider_enabled(name: str) -> bool:
         return settings.akshare_enabled
     if name == "eastmoney":
         return settings.eastmoney_enabled
+    if name == "hybrid":
+        return settings.hybrid_market_enabled
     return False
 
 
@@ -631,7 +667,7 @@ def _read_usable_cache(symbol: str, period: str, safe_limit: int) -> list[dict[s
 
 
 def _is_invalid_real_market_cache(symbol: str, period: str, rows: list[dict[str, object]]) -> bool:
-    if settings.market_data_provider not in {"akshare", "eastmoney"}:
+    if settings.market_data_provider not in {"akshare", "eastmoney", "hybrid"}:
         return False
     if period != "day" or not rows:
         return False
@@ -665,6 +701,10 @@ def _cache_symbol_status(symbol: str) -> dict[str, object]:
 
 
 def _symbol_quote(symbol: str) -> dict[str, object]:
+    live_quote = _live_symbol_quote(symbol)
+    if live_quote:
+        return live_quote
+
     rows = _read_usable_cache(symbol, "day", 2)
     quote_source = "cache" if rows else "none"
     if not rows and settings.market_data_provider == "csv":
@@ -695,6 +735,27 @@ def _symbol_quote(symbol: str) -> dict[str, object]:
     }
 
 
+def _live_symbol_quote(symbol: str) -> dict[str, object]:
+    if settings.market_data_provider not in {"eastmoney", "hybrid"}:
+        return {}
+    provider = _market_data_provider()
+    if not hasattr(provider, "get_quote"):
+        return {}
+    try:
+        quote = provider.get_quote(symbol)
+    except Exception:
+        return {}
+    if not quote or quote.get("latest") is None:
+        return {}
+    return {
+        "latest": quote.get("latest"),
+        "change_pct": quote.get("change_pct"),
+        "volume": quote.get("volume"),
+        "source": quote.get("source", settings.market_data_provider),
+        "latest_date": quote.get("latest_date"),
+    }
+
+
 def _data_quality_issues(rows: list[dict[str, object]], period: str) -> list[dict[str, str]]:
     issues: list[dict[str, str]] = []
     if not rows:
@@ -703,12 +764,14 @@ def _data_quality_issues(rows: list[dict[str, object]], period: str) -> list[dic
         issues.append({"level": "danger", "code": "akshare_disabled", "message": "AkShare 未启用，无法刷新真实行情。"})
     if settings.market_data_provider == "eastmoney" and not settings.eastmoney_enabled:
         issues.append({"level": "danger", "code": "eastmoney_disabled", "message": "Eastmoney 未启用，无法刷新真实行情。"})
+    if settings.market_data_provider == "hybrid" and not settings.hybrid_market_enabled:
+        issues.append({"level": "danger", "code": "hybrid_disabled", "message": "Hybrid 未启用，无法编排真实行情。"})
     if settings.market_data_provider == "akshare" and find_spec("akshare") is None:
         issues.append({"level": "danger", "code": "akshare_missing", "message": "AkShare Python 包未安装。"})
     if period in {"1m", "5m", "15m", "30m", "60m"}:
         issues.append({"level": "warning", "code": "minute_window", "message": "分钟K通常只保留近期窗口，不能代表完整历史。"})
     if period in {"day", "week", "month", "year"} and 0 < len(rows) < 500:
         issues.append({"level": "warning", "code": "short_history", "message": "当前K线数量偏少，可能仍在使用旧缓存或历史未拉全。"})
-    if settings.market_data_provider in {"akshare", "eastmoney"} and rows:
+    if settings.market_data_provider in {"akshare", "eastmoney", "hybrid"} and rows:
         issues.append({"level": "warning", "code": "cache_fallback_possible", "message": "外部行情失败时会回落到缓存；如日期未更新，请刷新全历史缓存。"})
     return issues
