@@ -24,6 +24,7 @@ class Bar:
     low: float
     close: float
     volume: int
+    amount: float | None = None
 
 
 @dataclass(frozen=True)

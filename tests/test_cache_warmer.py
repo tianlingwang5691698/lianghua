@@ -25,6 +25,7 @@ def test_warm_symbol_cache_writes_recent_rows(tmp_path) -> None:
             "low": 10.0,
             "close": 11.5,
             "volume": 200,
+            "amount": None,
         }
     ]
 

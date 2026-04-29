@@ -19,6 +19,7 @@ type Bar = {
   low: number;
   close: number;
   volume: number;
+  amount?: number | null;
 };
 
 type SignalMarker = {
@@ -38,6 +39,7 @@ const maColors = ["#d9a441", "#5aa9ff", "#d975ff", "#8df0b2", "#ff9a8d"];
 type ChartBar = ReturnType<typeof toChartBar>;
 type HoverReadout = ChartBar & {
   amount: number;
+  amountEstimated: boolean;
   change: number;
   changePct: number;
   maValues: { windowSize: number; value: number; color: string }[];
@@ -164,7 +166,7 @@ export function TradingChart({ bars, markers, maWindows, indicators }: TradingCh
         <span className={hoverBar ? valueClass(hoverBar.change) : ""}>涨跌 {hoverBar ? signedNumber(hoverBar.change) : "--"}</span>
         <span className={hoverBar ? valueClass(hoverBar.changePct) : ""}>幅 {hoverBar ? signedPercent(hoverBar.changePct) : "--"}</span>
         <span>量 {hoverBar ? formatVolume(hoverBar.volume) : "--"}</span>
-        <span>额估 {hoverBar ? formatAmount(hoverBar.amount) : "--"}</span>
+        <span>{hoverBar?.amountEstimated ? "额估" : "额"} {hoverBar ? formatAmount(hoverBar.amount) : "--"}</span>
         {visibleIndicators.has("ma") && hoverBar?.maValues.map((row) => <span key={row.windowSize} style={{ color: row.color }}>MA{row.windowSize} {formatNumber(row.value)}</span>)}
         {visibleIndicators.has("boll") && hoverBar?.boll ? <span>BOLL {formatNumber(hoverBar.boll.upper)} / {formatNumber(hoverBar.boll.middle)} / {formatNumber(hoverBar.boll.lower)}</span> : null}
         {visibleIndicators.has("macd") && hoverBar?.macd ? <span>MACD {formatNumber(hoverBar.macd.dif)} / {formatNumber(hoverBar.macd.dea)} / {formatNumber(hoverBar.macd.hist)}</span> : null}
@@ -188,6 +190,7 @@ function toChartBar(bar: Bar) {
     low: bar.low,
     close: bar.close,
     volume: bar.volume,
+    amount: bar.amount,
   };
 }
 
@@ -262,7 +265,8 @@ function buildReadoutByTime(data: ChartBar[], maWindows: number[]): Map<string, 
     const timeKey = String(bar.time);
     return [timeKey, {
       ...bar,
-      amount: bar.close * bar.volume,
+      amount: bar.amount ?? bar.close * bar.volume,
+      amountEstimated: bar.amount === null || bar.amount === undefined,
       change,
       changePct,
       maValues: maMaps

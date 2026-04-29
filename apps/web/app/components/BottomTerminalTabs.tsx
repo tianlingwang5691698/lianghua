@@ -53,6 +53,7 @@ type Bar = {
   low: number;
   close: number;
   volume: number;
+  amount?: number | null;
 };
 
 type PaperRun = {
@@ -242,7 +243,7 @@ function BarsTable({ symbol, rows }: { symbol: string; rows: Bar[] }) {
                 <td className={change >= 0 ? "upText numCell" : "downText numCell"}>{signedPercent(change)}</td>
                 <td className="numCell">{signedPercent(amplitude).replace("+", "")}</td>
                 <td className="numCell">{compactNumber(row.volume)}</td>
-                <td className="numCell">{compactNumber(row.volume * row.close)}</td>
+                <td className="numCell">{compactNumber(row.amount ?? row.volume * row.close)}</td>
               </tr>
             );
           })}
@@ -309,8 +310,8 @@ function compactNumber(value: number): string {
 }
 
 function exportBarsCsv(symbol: string, rows: Bar[]) {
-  const header = ["symbol", "trade_date", "open", "high", "low", "close", "volume"];
-  const body = rows.map((row) => [symbol, row.trade_date, row.open, row.high, row.low, row.close, row.volume].join(","));
+  const header = ["symbol", "trade_date", "open", "high", "low", "close", "volume", "amount"];
+  const body = rows.map((row) => [symbol, row.trade_date, row.open, row.high, row.low, row.close, row.volume, row.amount ?? ""].join(","));
   const blob = new Blob([[header.join(","), ...body].join("\n")], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");

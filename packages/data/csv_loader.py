@@ -23,6 +23,7 @@ def load_bars_from_csv(path: str | Path) -> list[Bar]:
                 low=float(row["low"]),
                 close=float(row["close"]),
                 volume=int(row["volume"]),
+                amount=float(row["amount"]) if row.get("amount") else None,
             )
             for row in reader
         ]

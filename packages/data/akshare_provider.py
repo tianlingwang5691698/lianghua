@@ -43,6 +43,7 @@ class AkShareProvider(MarketDataProvider):
                 low=float(row["最低"]),
                 close=float(row["收盘"]),
                 volume=int(row["成交量"]),
+                amount=self._optional_float(row, "成交额"),
             )
             for _, row in frame.iterrows()
         ]
@@ -63,6 +64,7 @@ class AkShareProvider(MarketDataProvider):
                     low=float(row.get("low", row.get("最低"))),
                     close=float(row.get("close", row.get("收盘"))),
                     volume=int(float(row.get("volume", row.get("成交量", 0)))),
+                    amount=self._optional_float(row, "amount", "成交额"),
                 )
             )
         return rows
@@ -87,9 +89,18 @@ class AkShareProvider(MarketDataProvider):
                 "low": float(row["最低"]),
                 "close": float(row["收盘"]),
                 "volume": int(row["成交量"]),
+                "amount": self._optional_float(row, "成交额"),
             }
             for _, row in rows.iterrows()
         ]
+
+    @staticmethod
+    def _optional_float(row: Any, *keys: str) -> float | None:
+        for key in keys:
+            value = row.get(key)
+            if value is not None and value != "":
+                return float(value)
+        return None
 
     @staticmethod
     def _load_akshare() -> Any:

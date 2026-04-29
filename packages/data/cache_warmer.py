@@ -44,4 +44,5 @@ def _serialize_bar(row: Bar) -> dict[str, object]:
         "low": row.low,
         "close": row.close,
         "volume": row.volume,
+        "amount": row.amount,
     }

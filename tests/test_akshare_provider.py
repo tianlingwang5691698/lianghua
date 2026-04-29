@@ -53,6 +53,7 @@ def test_akshare_provider_maps_hist_rows(monkeypatch: pytest.MonkeyPatch) -> Non
                         "最低": 9.5,
                         "收盘": 10.5,
                         "成交量": 12345,
+                        "成交额": 129622.5,
                     }
                 ]
             )
@@ -74,6 +75,7 @@ def test_akshare_provider_maps_hist_rows(monkeypatch: pytest.MonkeyPatch) -> Non
     assert bars[0].trade_date == date(2026, 1, 2)
     assert bars[0].close == 10.5
     assert bars[0].volume == 12345
+    assert bars[0].amount == 129622.5
 
 
 def test_akshare_provider_uses_default_date_range(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -117,6 +119,7 @@ def test_akshare_provider_reads_index_history(monkeypatch: pytest.MonkeyPatch) -
                         "low": 2990,
                         "close": 3005,
                         "volume": 123456,
+                        "amount": 370987654,
                     }
                 ]
             )
@@ -128,6 +131,7 @@ def test_akshare_provider_reads_index_history(monkeypatch: pytest.MonkeyPatch) -
     assert calls == {"symbol": "sh000001"}
     assert bars[0].symbol == "000001.SH"
     assert bars[0].close == 3005.0
+    assert bars[0].amount == 370987654.0
 
 
 def test_akshare_provider_maps_minute_rows(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -146,6 +150,7 @@ def test_akshare_provider_maps_minute_rows(monkeypatch: pytest.MonkeyPatch) -> N
                         "最低": 1399.0,
                         "收盘": 1405.0,
                         "成交量": 1234,
+                        "成交额": 1733770.0,
                     }
                 ]
             )
@@ -164,5 +169,6 @@ def test_akshare_provider_maps_minute_rows(monkeypatch: pytest.MonkeyPatch) -> N
             "low": 1399.0,
             "close": 1405.0,
             "volume": 1234,
+            "amount": 1733770.0,
         }
     ]

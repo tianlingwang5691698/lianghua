@@ -54,6 +54,7 @@ def test_data_bars_endpoint_reads_csv() -> None:
     assert len(rows) == 2
     assert rows[0]["symbol"] == "000001.SZ"
     assert rows[0]["trade_date"] == "2026-01-04"
+    assert "amount" in rows[0]
     assert rows[1]["close"] == 13.0
 
 

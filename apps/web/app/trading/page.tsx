@@ -95,6 +95,7 @@ type Bar = {
   low: number;
   close: number;
   volume: number;
+  amount?: number | null;
 };
 
 type DataSymbol = {
@@ -317,7 +318,8 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
   const dayOpen = latestBar?.open ?? referencePrice;
   const dayVolume = latestBar?.volume ?? 0;
   const previousClose = previousBar?.close ?? referencePrice;
-  const estimatedAmount = referencePrice * dayVolume;
+  const quoteAmount = latestBar?.amount ?? referencePrice * dayVolume;
+  const quoteAmountLabel = latestBar?.amount === null || latestBar?.amount === undefined ? "成交额估" : "成交额";
   const dataGap = detectDataGap(bars, activePeriod);
   const sectorContext = findSectorContext(marketMonitor, activeSymbol, params?.sector);
   const signalMarkers = strategySignals.map((signal) => ({
@@ -424,7 +426,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
             <QuoteCell label="最高" value={money(dayHigh)} className="upText" />
             <QuoteCell label="最低" value={money(dayLow)} className="downText" />
             <QuoteCell label="成交量" value={compactNumber(dayVolume)} />
-            <QuoteCell label="成交额" value={compactNumber(estimatedAmount)} />
+            <QuoteCell label={quoteAmountLabel} value={compactNumber(quoteAmount)} />
             <QuoteCell label="K线数量" value={`${bars.length}`} />
             <QuoteCell label="策略收益" value={latestRun ? signedPercent(latestRun.return_rate) : "--"} className={(latestRun?.return_rate ?? 0) >= 0 ? "upText" : "downText"} />
           </div>

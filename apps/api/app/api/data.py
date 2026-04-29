@@ -303,6 +303,7 @@ def _bars(symbol: str, start: date | None, end: date | None, safe_limit: int, pe
             "low": row.low,
             "close": row.close,
             "volume": row.volume,
+            "amount": row.amount,
         }
         for row in rows
     ][-safe_limit:]
@@ -455,6 +456,7 @@ def _aggregate_bars(rows, period: str):
                 "low": row.low,
                 "close": row.close,
                 "volume": row.volume,
+                "amount": row.amount,
             }
             continue
         bucket = buckets[key]
@@ -463,10 +465,16 @@ def _aggregate_bars(rows, period: str):
         bucket["low"] = min(bucket["low"], row.low)
         bucket["close"] = row.close
         bucket["volume"] += row.volume
+        bucket["amount"] = _sum_optional_amount(bucket.get("amount"), row.amount)
 
     from packages.core.entities import Bar
 
     return [Bar(**buckets[key]) for key in order]
+
+
+def _sum_optional_amount(left: object, right: object) -> float | None:
+    values = [float(value) for value in (left, right) if value is not None]
+    return sum(values) if values else None
 
 
 def _period_key(value: date, period: str):
