@@ -1,12 +1,13 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 
 type DataSymbol = {
   symbol: string;
   name: string;
   source: string;
+  userAdded?: boolean;
   leader?: boolean;
   quote?: {
     latest: number | null;
@@ -35,19 +36,34 @@ const views = ["沪深", "板块", "自选"] as const;
 const viewQuery: Record<(typeof views)[number], string> = { 沪深: "hushen", 板块: "sector", 自选: "focus" };
 const sortOptions = ["默认", "涨幅", "跌幅", "成交量"] as const;
 const sortQuery: Record<(typeof sortOptions)[number], string> = { 默认: "default", 涨幅: "change_desc", 跌幅: "change_asc", 成交量: "volume_desc" };
+const focusStorageKey = "quant.focus.symbols.v1";
 
 export function MarketMonitor({ activeSymbol, focusSymbols, groups }: MarketMonitorProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const [focusInput, setFocusInput] = useState(activeSymbol);
+  const [customFocusSymbols, setCustomFocusSymbols] = useState<string[]>([]);
   const activeView = viewFromQuery(searchParams.get("view"));
   const activeSort = sortFromQuery(searchParams.get("market_sort"));
   const coreOnly = searchParams.get("core") === "1";
+  const symbolInfo = useMemo(() => buildSymbolInfo(groups, focusSymbols), [groups, focusSymbols]);
+  const resolvedFocusSymbols = useMemo(() => {
+    const defaultRows = focusSymbols.map((row) => enrichSymbol(row, symbolInfo));
+    const customRows = customFocusSymbols.map((symbol) => ({
+      symbol,
+      name: symbolInfo.get(symbol)?.name ?? symbol,
+      source: "local",
+      quote: symbolInfo.get(symbol)?.quote,
+      userAdded: true,
+    }));
+    return dedupeRows([...defaultRows, ...customRows]);
+  }, [customFocusSymbols, focusSymbols, symbolInfo]);
   const allGroups = useMemo(() => {
-    const focusGroup: MarketMonitorGroup[] = focusSymbols.length > 0
-      ? [{ id: "focus", name: "自选股", mode: "focus", code: "FOCUS", description: "研究后重点跟踪标的", symbols: focusSymbols }]
+    const focusGroup: MarketMonitorGroup[] = resolvedFocusSymbols.length > 0
+      ? [{ id: "focus", name: "自选股", mode: "focus", code: "FOCUS", description: "研究后重点跟踪标的", symbols: resolvedFocusSymbols }]
       : [];
     return [...focusGroup, ...groups];
-  }, [focusSymbols, groups]);
+  }, [resolvedFocusSymbols, groups]);
   const visibleGroups = allGroups.filter((group) => {
     if (activeView === "沪深") return group.mode === "index";
     if (activeView === "板块") return group.mode === "sector";
@@ -85,6 +101,31 @@ export function MarketMonitor({ activeSymbol, focusSymbols, groups }: MarketMoni
     router.replace(`/trading?${params.toString()}`, { scroll: false });
   }
 
+  useEffect(() => {
+    try {
+      const rows = JSON.parse(window.localStorage.getItem(focusStorageKey) ?? "[]");
+      if (Array.isArray(rows)) setCustomFocusSymbols(rows.map((row) => normalizeSymbol(String(row))).filter(Boolean));
+    } catch {
+      setCustomFocusSymbols([]);
+    }
+  }, []);
+
+  function addFocusSymbol(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const symbol = normalizeSymbol(focusInput);
+    if (!symbol) return;
+    const next = [symbol, ...customFocusSymbols.filter((row) => row !== symbol)].slice(0, 30);
+    setCustomFocusSymbols(next);
+    window.localStorage.setItem(focusStorageKey, JSON.stringify(next));
+    selectSymbol(symbol);
+  }
+
+  function removeFocusSymbol(symbol: string) {
+    const next = customFocusSymbols.filter((row) => row !== symbol);
+    setCustomFocusSymbols(next);
+    window.localStorage.setItem(focusStorageKey, JSON.stringify(next));
+  }
+
   function toggleCoreOnly() {
     const params = new URLSearchParams(searchParams.toString());
     params.set("symbol", activeSymbol);
@@ -110,6 +151,12 @@ export function MarketMonitor({ activeSymbol, focusSymbols, groups }: MarketMoni
         ))}
         <button type="button" className={coreOnly ? "active" : ""} onClick={toggleCoreOnly}>核心</button>
       </div>
+      {activeView === "自选" && (
+        <form className="focusAddForm" onSubmit={addFocusSymbol}>
+          <input value={focusInput} onChange={(event) => setFocusInput(event.target.value)} placeholder="输入代码加入自选" />
+          <button type="submit">加入自选</button>
+        </form>
+      )}
       {visibleGroups.map((group) => (
         <MarketGroup
           key={group.id}
@@ -124,6 +171,7 @@ export function MarketMonitor({ activeSymbol, focusSymbols, groups }: MarketMoni
           activeSector={searchParams.get("sector")}
           activeSymbol={activeSymbol}
           onSelect={selectSymbol}
+          onRemove={group.mode === "focus" ? removeFocusSymbol : undefined}
           onFocusGroup={() => focusGroup(group)}
         />
       ))}
@@ -144,6 +192,7 @@ function MarketGroup({
   activeSector,
   activeSymbol,
   onSelect,
+  onRemove,
   onFocusGroup,
 }: {
   id: string;
@@ -157,6 +206,7 @@ function MarketGroup({
   activeSector: string | null;
   activeSymbol: string;
   onSelect: (symbol: string) => void;
+  onRemove?: (symbol: string) => void;
   onFocusGroup: () => void;
 }) {
   const [open, setOpen] = useState(true);
@@ -186,15 +236,19 @@ function MarketGroup({
       )}
       {open && (
         <div className="watchlist">
-          {rows.map((row) => (
-            <button key={row.symbol} type="button" className={row.symbol === activeSymbol ? "active" : ""} onClick={() => onSelect(row.symbol)}>
-              <strong>{row.symbol}</strong>
-              <em>{row.name}{row.leader ? <i>核心</i> : null}</em>
-              <span className="quoteLast">{money(row.quote?.latest)}</span>
-              <span className={quoteClass(row.quote?.change_pct)}>{percent(row.quote?.change_pct)}</span>
-              <small>{volume(row.quote?.volume)}</small>
-              <small className={`dataStatusBadge ${quoteStatusClass(row.quote?.source)}`}>{quoteSourceLabel(row.quote?.source)}</small>
-            </button>
+          {rows.map((row, index) => (
+            <div key={row.symbol} className={`marketRankRow ${row.symbol === activeSymbol ? "active" : ""}`}>
+              <button type="button" onClick={() => onSelect(row.symbol)}>
+                <b className="rankNo">{index + 1}</b>
+                <strong>{row.symbol}</strong>
+                <em>{row.name}{row.leader ? <i>核心</i> : null}{row.userAdded ? <i>自选</i> : null}</em>
+                <span className="quoteLast">{money(row.quote?.latest)}</span>
+                <span className={quoteClass(row.quote?.change_pct)}>{percent(row.quote?.change_pct)}</span>
+                <small>{volume(row.quote?.volume)}</small>
+                <small className={`dataStatusBadge ${quoteStatusClass(row.quote?.source)}`}>{quoteSourceLabel(row.quote?.source)}</small>
+              </button>
+              {onRemove && row.userAdded ? <button type="button" className="removeFocus" onClick={() => onRemove(row.symbol)}>删</button> : null}
+            </div>
           ))}
           {rows.length === 0 && <span>暂无匹配标的</span>}
         </div>
@@ -216,17 +270,48 @@ function groupSummary(rows: DataSymbol[]): { up: number; down: number; flat: num
 }
 
 function sortSymbols(rows: DataSymbol[], sort: (typeof sortOptions)[number]): DataSymbol[] {
-  if (sort === "默认") return rows;
   return [...rows].sort((left, right) => {
-    if (sort === "成交量") return nullableNumber(right.quote?.volume) - nullableNumber(left.quote?.volume);
-    const leftChange = nullableNumber(left.quote?.change_pct);
-    const rightChange = nullableNumber(right.quote?.change_pct);
+    if (sort === "默认") {
+      if (left.leader !== right.leader) return left.leader ? -1 : 1;
+      return sortNumber(right.quote?.change_pct, "desc") - sortNumber(left.quote?.change_pct, "desc");
+    }
+    if (sort === "成交量") return sortNumber(right.quote?.volume, "desc") - sortNumber(left.quote?.volume, "desc");
+    const leftChange = sortNumber(left.quote?.change_pct, sort === "涨幅" ? "desc" : "asc");
+    const rightChange = sortNumber(right.quote?.change_pct, sort === "涨幅" ? "desc" : "asc");
     return sort === "涨幅" ? rightChange - leftChange : leftChange - rightChange;
   });
 }
 
-function nullableNumber(value: number | null | undefined): number {
-  return value ?? Number.NEGATIVE_INFINITY;
+function buildSymbolInfo(groups: MarketMonitorGroup[], focusSymbols: DataSymbol[]): Map<string, DataSymbol> {
+  const rows = [...groups.flatMap((group) => group.symbols), ...focusSymbols];
+  return new Map(rows.map((row) => [row.symbol, row]));
+}
+
+function enrichSymbol(row: DataSymbol, info: Map<string, DataSymbol>): DataSymbol {
+  const matched = info.get(row.symbol);
+  return { ...row, quote: row.quote ?? matched?.quote, name: row.name || matched?.name || row.symbol };
+}
+
+function dedupeRows(rows: DataSymbol[]): DataSymbol[] {
+  const seen = new Set<string>();
+  return rows.filter((row) => {
+    if (seen.has(row.symbol)) return false;
+    seen.add(row.symbol);
+    return true;
+  });
+}
+
+function normalizeSymbol(value: string): string {
+  const text = value.trim().toUpperCase();
+  if (!text) return "";
+  if (text.includes(".")) return text;
+  if (/^[69]/.test(text)) return `${text}.SH`;
+  return `${text}.SZ`;
+}
+
+function sortNumber(value: number | null | undefined, direction: "asc" | "desc"): number {
+  if (value === null || value === undefined) return direction === "asc" ? Number.POSITIVE_INFINITY : Number.NEGATIVE_INFINITY;
+  return value;
 }
 
 function modeLabel(value: string): string {
