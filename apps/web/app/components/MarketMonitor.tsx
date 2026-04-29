@@ -54,6 +54,7 @@ export function MarketMonitor({ activeSymbol, focusSymbols, groups, provider }: 
   const activeView = viewFromQuery(searchParams.get("view"));
   const activeSort = sortFromQuery(searchParams.get("market_sort"));
   const coreOnly = searchParams.get("core") === "1";
+  const freshOnly = searchParams.get("fresh") === "1";
   const symbolInfo = useMemo(() => buildSymbolInfo(groups, focusSymbols), [groups, focusSymbols]);
   const resolvedFocusSymbols = useMemo(() => {
     const defaultRows = focusSymbols.map((row) => enrichSymbol(row, symbolInfo));
@@ -142,6 +143,14 @@ export function MarketMonitor({ activeSymbol, focusSymbols, groups, provider }: 
     router.replace(`/trading?${params.toString()}`, { scroll: false });
   }
 
+  function toggleFreshOnly() {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("symbol", activeSymbol);
+    if (freshOnly) params.delete("fresh");
+    else params.set("fresh", "1");
+    router.replace(`/trading?${params.toString()}`, { scroll: false });
+  }
+
   return (
     <div className="marketMonitorGroups">
       <div className="marketViewTabs">
@@ -158,6 +167,7 @@ export function MarketMonitor({ activeSymbol, focusSymbols, groups, provider }: 
           </button>
         ))}
         <button type="button" className={coreOnly ? "active" : ""} onClick={toggleCoreOnly}>核心</button>
+        <button type="button" className={freshOnly ? "active" : ""} onClick={toggleFreshOnly}>只看最新</button>
       </div>
       {activeView === "自选" && (
         <form className="focusAddForm" onSubmit={addFocusSymbol}>
@@ -176,6 +186,7 @@ export function MarketMonitor({ activeSymbol, focusSymbols, groups, provider }: 
           symbols={group.symbols}
           sort={activeSort}
           coreOnly={coreOnly}
+          freshOnly={freshOnly}
           activeSector={searchParams.get("sector")}
           activeSymbol={activeSymbol}
           provider={provider}
@@ -198,6 +209,7 @@ function MarketGroup({
   symbols,
   sort,
   coreOnly,
+  freshOnly,
   activeSector,
   activeSymbol,
   provider,
@@ -213,6 +225,7 @@ function MarketGroup({
   symbols: DataSymbol[];
   sort: (typeof sortOptions)[number];
   coreOnly: boolean;
+  freshOnly: boolean;
   activeSector: string | null;
   activeSymbol: string;
   provider: string;
@@ -225,11 +238,14 @@ function MarketGroup({
   const [warmPending, setWarmPending] = useState(false);
   const [warmProgress, setWarmProgress] = useState<WarmProgress | null>(null);
   const [warmResult, setWarmResult] = useState<string | null>(null);
-  const rows = sortSymbols(coreOnly ? symbols.filter((row) => row.leader) : symbols, sort);
+  const baseRows = coreOnly ? symbols.filter((row) => row.leader) : symbols;
+  const freshness = groupFreshness(baseRows);
+  const filteredRows = freshOnly && freshness.latestDate ? baseRows.filter((row) => row.quote?.latest_date === freshness.latestDate) : baseRows;
+  const rows = sortSymbols(filteredRows, sort);
+  const hiddenByFresh = baseRows.length - filteredRows.length;
   const activeCount = rows.filter((row) => row.symbol === activeSymbol).length;
   const isFocused = activeSector === id;
   const summary = groupSummary(rows);
-  const freshness = groupFreshness(rows);
   const freshnessStatus = freshnessClass(freshness);
   const missingRows = rows.filter((row) => !row.quote?.source || row.quote.source === "none");
   const missingCount = missingRows.length;
@@ -274,7 +290,7 @@ function MarketGroup({
       <div className="marketGroupHeader">
         <button type="button" onClick={() => setOpen((value) => !value)}>
           <strong><b>{open ? "▾" : "▸"} {code ?? modeLabel(mode)}</b>{title}</strong>
-          <span>{modeLabel(mode)} / {rows.length}{activeCount > 0 ? " / ACTIVE" : ""}{freshnessBadge(freshness)}</span>
+          <span>{modeLabel(mode)} / {rows.length}{hiddenByFresh > 0 ? ` / HIDE ${hiddenByFresh}` : ""}{activeCount > 0 ? " / ACTIVE" : ""}{freshnessBadge(freshness)}</span>
         </button>
         <button type="button" className="focusButton" onClick={onFocusGroup}>聚焦</button>
       </div>
@@ -305,6 +321,7 @@ function MarketGroup({
         <span>最新 {freshness.latestDate ?? "--"}</span>
         <span>滞后 {freshness.staleCount}</span>
         <span>未知 {freshness.unknownCount}</span>
+        <span>过滤 {hiddenByFresh}</span>
       </div>}
       {open && (
         <div className="watchlist">
