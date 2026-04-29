@@ -209,3 +209,5 @@
 - Added per-market-group strength summaries showing up/down/flat counts, average change, and total volume in the market monitor.
 
 - Added sector focus controls that switch the trading page to a group leader symbol and persist the focused sector in the URL for left-rail highlighting.
+
+- Added a main-chart sector context panel that links the focused sector to the active K-line with sector name, leader symbols, breadth counts, average change, and total volume.

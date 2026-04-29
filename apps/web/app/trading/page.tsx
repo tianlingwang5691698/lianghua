@@ -101,12 +101,21 @@ type DataSymbol = {
   symbol: string;
   name: string;
   source: string;
+  leader?: boolean;
+  quote?: {
+    latest: number | null;
+    change_pct: number | null;
+    volume: number | null;
+    source: string;
+  };
 };
 
 type MarketMonitorGroup = {
   id: string;
   name: string;
   mode: string;
+  code?: string;
+  description?: string;
   symbols: DataSymbol[];
 };
 
@@ -196,7 +205,7 @@ type QmtChecklistItem = {
 const apiBase = process.env.API_BASE_URL ?? process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:18082";
 
 type TradingPageProps = {
-  searchParams?: Promise<{ symbol?: string; period?: string; ma?: string; indicators?: string }>;
+  searchParams?: Promise<{ symbol?: string; period?: string; ma?: string; indicators?: string; sector?: string }>;
 };
 
 async function fetchJson<T>(path: string, fallback: T): Promise<T> {
@@ -310,6 +319,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
   const previousClose = previousBar?.close ?? referencePrice;
   const estimatedAmount = referencePrice * dayVolume;
   const dataGap = detectDataGap(bars, activePeriod);
+  const sectorContext = findSectorContext(marketMonitor, activeSymbol, params?.sector);
   const signalMarkers = strategySignals.map((signal) => ({
     time: signal.time,
     side: signal.side,
@@ -388,6 +398,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
             <h2>K线 / 策略监控</h2>
             <span>{activeSymbol} {activeName}</span>
           </div>
+          {sectorContext && <SectorContextPanel context={sectorContext} />}
           <KlineControls activeSymbol={activeSymbol} activePeriod={activePeriod} maQuery={maQuery} indicators={indicators} />
           <div className="tickerTape">
             <strong>{activeSymbol}</strong>
@@ -463,6 +474,69 @@ function QuoteCell({ label, value, className }: { label: string; value: string; 
       <strong className={className}>{value}</strong>
     </div>
   );
+}
+
+type SectorContext = {
+  id: string;
+  code: string;
+  name: string;
+  description: string;
+  leaders: DataSymbol[];
+  up: number;
+  down: number;
+  flat: number;
+  avgChange: number | null;
+  totalVolume: number | null;
+};
+
+function SectorContextPanel({ context }: { context: SectorContext }) {
+  return (
+    <div className="sectorContextPanel">
+      <div>
+        <span>当前板块</span>
+        <strong><em>{context.code}</em>{context.name}</strong>
+        <small>{context.description}</small>
+      </div>
+      <div>
+        <span>核心股</span>
+        <strong>{context.leaders.map((row) => `${row.symbol} ${row.name}`).join(" / ") || "--"}</strong>
+        <small>点击左侧板块聚焦会切换到首个核心股</small>
+      </div>
+      <div className="sectorBreadth">
+        <span>涨 <strong className="upText">{context.up}</strong></span>
+        <span>跌 <strong className="downText">{context.down}</strong></span>
+        <span>平 <strong>{context.flat}</strong></span>
+        <span>均幅 <strong className={signedClass(context.avgChange)}>{context.avgChange === null ? "--" : signedPercent(context.avgChange)}</strong></span>
+        <span>总量 <strong>{context.totalVolume === null ? "--" : compactNumber(context.totalVolume)}</strong></span>
+      </div>
+    </div>
+  );
+}
+
+function findSectorContext(groups: MarketMonitorGroup[], activeSymbol: string, sectorId: string | undefined): SectorContext | null {
+  const group = groups.find((row) => row.id === sectorId)
+    ?? groups.find((row) => row.mode === "sector" && row.symbols.some((symbol) => symbol.symbol === activeSymbol));
+  if (!group || group.mode !== "sector") return null;
+  const changes = group.symbols.map((row) => row.quote?.change_pct).filter((value): value is number => typeof value === "number");
+  const totalVolume = group.symbols.reduce((total, row) => total + (row.quote?.volume ?? 0), 0);
+  return {
+    id: group.id,
+    code: group.code ?? "SECTOR",
+    name: group.name,
+    description: group.description ?? "板块内个股联动",
+    leaders: group.symbols.filter((row) => row.leader),
+    up: changes.filter((value) => value > 0).length,
+    down: changes.filter((value) => value < 0).length,
+    flat: changes.filter((value) => value === 0).length,
+    avgChange: changes.length > 0 ? changes.reduce((total, value) => total + value, 0) / changes.length : null,
+    totalVolume: totalVolume > 0 ? totalVolume : null,
+  };
+}
+
+function signedClass(value: number | null): string {
+  if ((value ?? 0) > 0) return "upText";
+  if ((value ?? 0) < 0) return "downText";
+  return "mutedText";
 }
 
 function DataQualityAlert({ quality }: { quality: DataQuality }) {

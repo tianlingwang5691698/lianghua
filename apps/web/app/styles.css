@@ -847,6 +847,47 @@ th {
   padding: 8px 10px;
 }
 
+.sectorContextPanel {
+  background: linear-gradient(90deg, rgba(10, 15, 13, 0.88), rgba(217, 164, 65, 0.08));
+  border: 1px solid rgba(217, 164, 65, 0.22);
+  display: grid;
+  gap: 6px;
+  grid-template-columns: 1fr 1.4fr 1.2fr;
+  margin-bottom: 8px;
+  padding: 6px;
+}
+
+.sectorContextPanel > div {
+  border: 1px solid rgba(238, 244, 219, 0.06);
+  display: grid;
+  gap: 3px;
+  padding: 5px;
+}
+
+.sectorContextPanel span,
+.sectorContextPanel small {
+  color: rgba(238, 244, 219, 0.48);
+  font-size: 9px;
+}
+
+.sectorContextPanel strong {
+  color: #eef4db;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sectorContextPanel em {
+  border: 1px solid rgba(217, 164, 65, 0.4);
+  color: #d9a441;
+  font-style: normal;
+  margin-right: 6px;
+  padding: 1px 4px;
+}
+
+.sectorBreadth {
+  grid-template-columns: repeat(5, 1fr);
+}
+
 .symbolSearch {
   align-items: flex-end;
   display: grid;
@@ -1744,6 +1785,8 @@ th {
 .marketStats div,
 .quoteBoard div,
 .tickerTape,
+.sectorContextPanel,
+.sectorContextPanel > div,
 .symbolSearch input,
 .symbolSearch button,
 .watchlist a,
