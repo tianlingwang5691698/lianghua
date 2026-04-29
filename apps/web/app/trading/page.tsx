@@ -1,12 +1,11 @@
 import { BottomTerminalTabs } from "../components/BottomTerminalTabs";
-import { CacheStatusPanel, CacheWarmAction } from "../components/CacheStatusPanel";
+import { CacheWarmAction } from "../components/CacheStatusPanel";
 import { ExecutionRailTabs } from "../components/ExecutionRailTabs";
 import { KlineControls } from "../components/KlineControls";
 import { MarketMonitor } from "../components/MarketMonitor";
 import { RunSampleButton } from "../components/RunSampleButton";
 import { SymbolSearchForm } from "../components/SymbolSearchForm";
 import { TradingChart } from "../components/TradingChart";
-import { TradingHotkeys } from "../components/TradingHotkeys";
 
 type RiskStatus = {
   trading_mode: string;
@@ -145,21 +144,6 @@ type DataProviderOption = {
   note: string;
 };
 
-type CacheStatus = {
-  path: string;
-  total: number;
-  ready: number;
-  missing: number;
-  symbols: {
-    symbol: string;
-    cached: boolean;
-    rows?: number;
-    first_date?: string | null;
-    latest_date?: string | null;
-    latest_close?: number | null;
-  }[];
-};
-
 type DataQuality = {
   severity: "ok" | "warning" | "danger" | string;
   source: string;
@@ -244,7 +228,7 @@ function normalizeSymbol(value: string | undefined): string | undefined {
 
 export default async function TradingPage({ searchParams }: TradingPageProps) {
   const params = await searchParams;
-  const [risk, account, positions, closedPositions, orders, fills, timeline, report, runs, symbols, marketMonitor, cacheStatus, dataStatus, providers, qmt, qmtChecklist] = await Promise.all([
+  const [risk, account, positions, closedPositions, orders, fills, timeline, report, runs, symbols, marketMonitor, dataStatus, providers, qmt, qmtChecklist] = await Promise.all([
     fetchJson<RiskStatus>("/risk/status", {
       trading_mode: "paper",
       live_trading_enabled: false,
@@ -266,7 +250,6 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
     fetchJson<PaperRun[]>("/paper/runs", []),
     fetchJson<DataSymbol[]>("/data/symbols", []),
     fetchJson<MarketMonitorGroup[]>("/data/market-monitor", []),
-    fetchJson<CacheStatus>("/data/cache/status", { path: "", total: 0, ready: 0, missing: 0, symbols: [] }),
     fetchJson<DataStatus>("/data/status", {
       provider: "csv",
       path: "data/sample",
@@ -299,16 +282,11 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
   const indicators = normalizeIndicators(params?.indicators);
   const barLimit = historyLimit(activePeriod);
   const bars = await fetchJson<Bar[]>(`/data/bars?symbol=${activeSymbol}&period=${activePeriod}&limit=${barLimit}`, []);
-  const dataQuality = await fetchJson<DataQuality>(
-    `/data/bars/quality?symbol=${activeSymbol}&period=${activePeriod}`,
-    { severity: "warning", source: "unknown", rows: 0, first_date: null, latest_date: null, issues: [{ level: "warning", code: "unavailable", message: "数据质量状态读取失败。" }] },
-  );
   const strategySignals = await fetchJson<StrategySignal[]>(
     `/signals/status?symbol=${activeSymbol}&period=${activePeriod}&limit=5000&strategy=moving_average_cross`,
     [],
   );
   const latestBar = bars.at(-1);
-  const firstBar = bars.at(0);
   const previousBar = bars.at(-2);
   const referencePrice = latestBar?.close ?? fills[0]?.price ?? positions[0]?.avg_cost ?? 12;
   const quoteChange = previousBar ? (referencePrice - previousBar.close) / previousBar.close : latestRun?.return_rate ?? 0;
@@ -320,7 +298,6 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
   const previousClose = previousBar?.close ?? referencePrice;
   const quoteAmount = latestBar?.amount ?? referencePrice * dayVolume;
   const quoteAmountLabel = latestBar?.amount === null || latestBar?.amount === undefined ? "成交额估" : "成交额";
-  const dataGap = detectDataGap(bars, activePeriod);
   const sectorContext = findSectorContext(marketMonitor, activeSymbol, params?.sector);
   const signalMarkers = strategySignals.map((signal) => ({
     time: signal.time,
@@ -372,27 +349,14 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
         </article>
         <article><span>当日高低</span><strong>{money(dayHigh)} / {money(dayLow)}</strong></article>
       </section>
-      <TradingHotkeys activeSymbol={activeSymbol} />
 
       <section className="proDeskGrid">
         <aside className="terminalPanel marketRail">
           <div className="panelTitle">
             <h2>市场监控</h2>
-            <span>点击切换 / 不滚动跳页</span>
           </div>
           <SymbolSearchForm symbol={activeSymbol} />
           <MarketMonitor activeSymbol={activeSymbol} focusSymbols={symbols} groups={marketMonitor} provider={dataStatus.provider} />
-          <CacheStatusPanel activeSymbol={activeSymbol} provider={dataStatus.provider} status={cacheStatus} />
-          <div className="marketStats">
-            <div><span>开盘</span><strong>{money(dayOpen)}</strong></div>
-            <div><span>最高</span><strong className="upText">{money(dayHigh)}</strong></div>
-            <div><span>最低</span><strong className="downText">{money(dayLow)}</strong></div>
-            <div><span>昨收</span><strong>{previousBar ? money(previousBar.close) : "--"}</strong></div>
-          </div>
-          <div className="providerList">
-            <div className="panelTitle subTitle"><h3>行情源状态</h3><a href="/data-sources">能力页</a></div>
-            <ProviderStatusMatrix dataStatus={dataStatus} providers={providers} qmt={qmt} />
-          </div>
         </aside>
 
         <section className="terminalPanel chartDeck">
@@ -427,8 +391,6 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
             <QuoteCell label="最低" value={money(dayLow)} className="downText" />
             <QuoteCell label="成交量" value={compactNumber(dayVolume)} />
             <QuoteCell label={quoteAmountLabel} value={compactNumber(quoteAmount)} />
-            <QuoteCell label="K线数量" value={`${bars.length}`} />
-            <QuoteCell label="策略收益" value={latestRun ? signedPercent(latestRun.return_rate) : "--"} className={(latestRun?.return_rate ?? 0) >= 0 ? "upText" : "downText"} />
           </div>
           <div className="miniKline">
             <div className="panelTitle klinePanelTitle">
@@ -436,21 +398,6 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
               <span>{bars.length} BARS</span>
               <CacheWarmAction activeSymbol={activeSymbol} provider={dataStatus.provider} label="刷新全量缓存" className="inlineCacheWarm" />
             </div>
-            <DataQualityAlert quality={dataQuality} />
-            <div className="dataCoverage">
-              <span>周期 {periodLabel(activePeriod)}</span>
-              <span>起始 {firstBar?.trade_date ?? "--"}</span>
-              <span>结束 {latestBar?.trade_date ?? "--"}</span>
-              <span className={dataGap.hasGap ? "downText" : "upText"}>{dataGap.label}</span>
-            </div>
-            <details className="dataGapDetails">
-              <summary>查看数据明细</summary>
-              <div>
-                {dataGap.gaps.length > 0 ? dataGap.gaps.slice(0, 8).map((gap) => (
-                  <span key={`${gap.from}-${gap.to}`}>{gap.from} → {gap.to} / {gap.days}天</span>
-                )) : <span>无异常区间</span>}
-              </div>
-            </details>
             {bars.length > 0 ? <TradingChart bars={bars} markers={signalMarkers} maWindows={maWindows} indicators={indicators} /> : <div className="emptyChart">暂无K线数据</div>}
           </div>
           <RunSampleButton />

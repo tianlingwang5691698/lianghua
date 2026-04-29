@@ -283,3 +283,5 @@
 - 2026-04-29: Fixed chart visibility by moving the quote readout out of the plot overlay, splitting volume and MACD into proportional chart panes, and adding a full-screen K-line maximize toggle.
 
 - 2026-04-29: Added collapsible top quote and bottom data-window controls in the K-line chart so maximized mode can allocate more space to the main chart and indicator panes.
+
+- 2026-04-29: Simplified the trading dashboard by removing non-essential K-line explanations, hotkey strip, cache/provider side panels, and default chart chrome so the market chart stays centered and visually dominant.

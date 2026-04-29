@@ -65,8 +65,8 @@ export function TradingChart({ bars, markers, maWindows, indicators }: TradingCh
   const [hoverBar, setHoverBar] = useState<HoverReadout | null>(null);
   const [rangeMode, setRangeMode] = useState<RangeMode>("all");
   const [maximized, setMaximized] = useState(false);
-  const [showReadout, setShowReadout] = useState(true);
-  const [showDataWindow, setShowDataWindow] = useState(true);
+  const [showReadout, setShowReadout] = useState(false);
+  const [showDataWindow, setShowDataWindow] = useState(false);
   const visibleIndicators = useMemo(() => new Set(indicators), [indicators]);
   const maLines = useMemo(
     () => maWindows.map((windowSize, index) => ({
@@ -239,7 +239,7 @@ export function TradingChart({ bars, markers, maWindows, indicators }: TradingCh
 function resizePanes(chart: IChartApi, visibleIndicators: Set<string>, maximized: boolean, showReadout: boolean, showDataWindow: boolean) {
   const panes = chart.panes();
   const chromeHeight = (showReadout ? 58 : 0) + (showDataWindow ? 54 : 0) + 56;
-  const totalHeight = maximized ? Math.max(560, window.innerHeight - chromeHeight) : 560;
+  const totalHeight = maximized ? Math.max(640, window.innerHeight - chromeHeight) : 640;
   const indicatorCount = Number(visibleIndicators.has("volume")) + Number(visibleIndicators.has("macd"));
   const indicatorHeight = indicatorCount > 1 ? Math.round(totalHeight * 0.16) : Math.round(totalHeight * 0.22);
   const mainHeight = Math.max(260, totalHeight - indicatorHeight * indicatorCount);
