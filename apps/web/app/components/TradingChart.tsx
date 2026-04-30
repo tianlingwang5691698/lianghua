@@ -294,6 +294,13 @@ export function TradingChart({ bars, markers, maWindows, indicators, controls }:
           <div className="cursorPriceMarker" style={{ left: cursorPrice.x, top: cursorPrice.y }}>
             <i />
             <b>{formatNumber(cursorPrice.price)}</b>
+            {visibleIndicators.has("ma") && hoverBar?.maValues.length ? (
+              <span className="cursorMaValues">
+                {hoverBar.maValues.map((row) => (
+                  <em key={row.windowSize} style={{ color: row.color }}>MA{row.windowSize} {formatNumber(row.value)}</em>
+                ))}
+              </span>
+            ) : null}
           </div>
         )}
       </div>

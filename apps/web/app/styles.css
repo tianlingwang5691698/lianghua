@@ -1994,6 +1994,23 @@ th {
   padding: 4px 6px;
 }
 
+.cursorMaValues {
+  background: rgba(7, 16, 13, 0.86);
+  border: 1px solid rgba(238, 244, 219, 0.14);
+  border-radius: 4px;
+  display: grid;
+  gap: 2px;
+  padding: 4px 6px;
+}
+
+.cursorMaValues em {
+  font-size: 9px;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
 .tvChart.wheelZoomActive {
   box-shadow: inset 0 0 0 1px rgba(217, 164, 65, 0.32);
 }
