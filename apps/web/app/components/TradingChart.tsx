@@ -286,9 +286,9 @@ export function TradingChart({ bars, markers, maWindows, indicators, controls }:
         <div
           ref={containerRef}
           className={`tvChart ${wheelZoomActive ? "wheelZoomActive" : ""}`}
-          onClick={() => setWheelZoomActive(true)}
+          onClick={() => setWheelZoomActive((value) => !value)}
           onDoubleClick={handleChartDoubleClick}
-          title="默认滚轮滚动页面；点击图表后滚轮缩放K线"
+          title="点击图表切换滚轮缩放；关闭后滚轮恢复页面滚动"
         />
         {cursorPrice && (
           <div className="cursorPriceMarker" style={{ left: cursorPrice.x, top: cursorPrice.y }}>
@@ -312,7 +312,7 @@ export function TradingChart({ bars, markers, maWindows, indicators, controls }:
       </div>
       {showDataWindow && <DataWindow bar={hoverBar} visibleIndicators={visibleIndicators} />}
       {(visibleIndicators.has("volume") || visibleIndicators.has("macd")) && (
-        <div className="chartPaneHint">{wheelZoomActive ? "滚轮缩放已激活；点图外恢复页面滚动" : "点击图表后滚轮缩放；双击量/指标区切换副图"}</div>
+        <div className="chartPaneHint">{wheelZoomActive ? "滚轮缩放 ON；再点图表关闭" : "滚轮滚动页面；点图表切到缩放"}</div>
       )}
     </div>
   );

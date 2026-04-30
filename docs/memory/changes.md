@@ -316,3 +316,4 @@
 - 2026-04-30: Moved K-line period, MA, and indicator controls into the chart toolbar to reduce dashboard header clutter.
 - 2026-04-30: Added a cursor-following price marker and label inside the K-line chart so crosshair movement shows the exact pointed price.
 - 2026-04-30: Added MA value display beside the crosshair price marker so hovered K-line points show current moving-average prices.
+- 2026-04-30: Changed K-line chart click behavior so clicking the chart toggles wheel zoom on/off, restoring page scroll on the second click.
