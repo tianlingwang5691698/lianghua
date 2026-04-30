@@ -308,7 +308,8 @@ function MarketGroup({
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ symbol: row.symbol, provider, allow_network: provider !== "csv", limit: 20000 }),
         });
-        if (response.ok) ok += 1;
+        const data = await response.json().catch(() => ({}));
+        if (response.ok && (data.result?.rows ?? 0) > 0) ok += 1;
         else failed += 1;
       } catch {
         failed += 1;

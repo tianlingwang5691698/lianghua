@@ -251,6 +251,27 @@ def test_cache_warm_reports_provider_failure(monkeypatch, tmp_path) -> None:
         session.close()
 
 
+def test_cache_warm_treats_zero_rows_as_failure(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr(data.settings, "market_data_cache_path", str(tmp_path))
+    monkeypatch.setattr(data, "_provider_by_name", lambda *args, **kwargs: EmptyProvider())
+    session = _override_db()
+
+    try:
+        response = TestClient(app).post("/data/cache/warm", json={"symbol": "000001.SZ", "provider": "csv"})
+
+        assert response.status_code == 502
+        detail = response.json()["detail"]
+        assert detail["status"] == "failed"
+        assert detail["error_type"] == "RuntimeError"
+        assert detail["message"] == "provider returned no bars"
+        record = session.query(AuditLogRecord).one()
+        assert record.action == "market_cache_warm_failed"
+        assert "provider returned no bars" in (record.detail or "")
+    finally:
+        app.dependency_overrides.clear()
+        session.close()
+
+
 def test_data_bars_endpoint_reads_cache_on_provider_failure(monkeypatch, tmp_path) -> None:
     cache_dir = tmp_path / "market"
     cache_dir.mkdir()
@@ -452,6 +473,11 @@ def test_data_bars_quality_reports_short_cache(monkeypatch, tmp_path) -> None:
 class BrokenProvider:
     def get_bars(self, *args, **kwargs):
         raise RuntimeError("provider down")
+
+
+class EmptyProvider:
+    def get_bars(self, *args, **kwargs):
+        return []
 
 
 class StaticQuoteProvider:

@@ -469,6 +469,8 @@ def warm_cache(request: WarmCacheRequest, db: Session = Depends(get_db)) -> dict
             settings.market_data_cache_path,
             limit=min(max(request.limit, 1), 20000),
         )
+        if int(result.get("rows", 0)) <= 0:
+            raise RuntimeError("provider returned no bars")
     except Exception as exc:
         record_audit_event(
             db,

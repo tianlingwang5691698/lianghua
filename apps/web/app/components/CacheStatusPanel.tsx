@@ -109,6 +109,15 @@ export function CacheWarmAction({ activeSymbol, className = "", label = "刷新�
         });
         return;
       }
+      if ((data.result?.rows ?? 0) <= 0) {
+        setResult({
+          status: "failed",
+          provider: data.provider ?? provider,
+          errorType: "NoData",
+          message: "行情源返回 0 根K线，未刷新缓存",
+        });
+        return;
+      }
       setResult({
         status: "ok",
         provider: data.provider,

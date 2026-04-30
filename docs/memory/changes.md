@@ -307,3 +307,5 @@
 - 2026-04-29: Made hybrid dashboard reads cache-first and disabled live quote calls by default so page open/click interactions do not block on Eastmoney/AkShare timeouts.
 
 - 2026-04-29: Added an explicit live quote endpoint and dashboard button so Eastmoney live quote requests run only on user action and fall back to cached quotes when they fail.
+
+- 2026-04-30: Changed cache warm semantics so zero returned bars are treated as failed refreshes in API audit logs and dashboard refresh UI.
