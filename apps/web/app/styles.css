@@ -1945,6 +1945,10 @@ th {
   width: 100%;
 }
 
+.tvChart.wheelZoomActive {
+  box-shadow: inset 0 0 0 1px rgba(217, 164, 65, 0.32);
+}
+
 .chartMaximized .tvChart {
   flex: 1;
   height: calc(100vh - 184px);

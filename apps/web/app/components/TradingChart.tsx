@@ -76,6 +76,7 @@ export function TradingChart({ bars, markers, maWindows, indicators }: TradingCh
   const [showReadout, setShowReadout] = useState(false);
   const [showDataWindow, setShowDataWindow] = useState(false);
   const [chartMode, setChartMode] = useState<ChartMode>("k-volume-indicator");
+  const [wheelZoomActive, setWheelZoomActive] = useState(false);
   const visibleIndicators = useMemo(() => chartModeIndicators(indicators, chartMode), [chartMode, indicators]);
   const activeModeLabel = chartModeOptions.find((option) => option.id === chartMode)?.label ?? "当前组合";
   const canShowVolume = indicators.includes("volume");
@@ -104,6 +105,8 @@ export function TradingChart({ bars, markers, maWindows, indicators }: TradingCh
       rightPriceScale: { borderColor: "rgba(238, 244, 219, 0.16)" },
       timeScale: { borderColor: "rgba(238, 244, 219, 0.16)", timeVisible: true },
       crosshair: { mode: 0 },
+      handleScroll: { mouseWheel: false, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: true },
+      handleScale: { mouseWheel: false, pinch: true, axisPressedMouseMove: true },
     });
     chartRef.current = chart;
 
@@ -194,6 +197,21 @@ export function TradingChart({ bars, markers, maWindows, indicators }: TradingCh
     };
   }, [candleData, chartData, chartDataByTime, chartMode, maLines, markers, maximized, rangeMode, readoutByTime, showDataWindow, showReadout, visibleIndicators]);
 
+  useEffect(() => {
+    chartRef.current?.applyOptions({
+      handleScroll: { mouseWheel: false },
+      handleScale: { mouseWheel: wheelZoomActive },
+    });
+  }, [wheelZoomActive]);
+
+  useEffect(() => {
+    function deactivateWheelZoom(event: PointerEvent) {
+      if (!containerRef.current?.contains(event.target as Node)) setWheelZoomActive(false);
+    }
+    document.addEventListener("pointerdown", deactivateWheelZoom);
+    return () => document.removeEventListener("pointerdown", deactivateWheelZoom);
+  }, []);
+
   function changeRange(nextRange: RangeMode) {
     setRangeMode(nextRange);
     if (chartRef.current) applyVisibleRange(chartRef.current, chartData, nextRange);
@@ -253,7 +271,13 @@ export function TradingChart({ bars, markers, maWindows, indicators }: TradingCh
           </button>
         </div>
       </div>
-      <div ref={containerRef} className="tvChart" onDoubleClick={handleChartDoubleClick} title="双击成交量或指标区：只保留该副图和K线；再次双击恢复" />
+      <div
+        ref={containerRef}
+        className={`tvChart ${wheelZoomActive ? "wheelZoomActive" : ""}`}
+        onClick={() => setWheelZoomActive(true)}
+        onDoubleClick={handleChartDoubleClick}
+        title="默认滚轮滚动页面；点击图表后滚轮缩放K线"
+      />
       <div className="chartLegend">
         {visibleIndicators.has("ma") && maLines.map((line) => <span key={line.windowSize} style={{ color: line.color }}>MA{line.windowSize}</span>)}
         {visibleIndicators.has("boll") && <span>BOLL</span>}
@@ -262,7 +286,7 @@ export function TradingChart({ bars, markers, maWindows, indicators }: TradingCh
       </div>
       {showDataWindow && <DataWindow bar={hoverBar} visibleIndicators={visibleIndicators} />}
       {(visibleIndicators.has("volume") || visibleIndicators.has("macd")) && (
-        <div className="chartPaneHint">双击量/指标区切换副图组合</div>
+        <div className="chartPaneHint">{wheelZoomActive ? "滚轮缩放已激活；点图外恢复页面滚动" : "点击图表后滚轮缩放；双击量/指标区切换副图"}</div>
       )}
     </div>
   );
