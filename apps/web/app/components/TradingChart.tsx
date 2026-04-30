@@ -10,7 +10,7 @@ import {
   type IChartApi,
   type Time,
 } from "lightweight-charts";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 
 type Bar = {
   symbol: string;
@@ -78,6 +78,8 @@ export function TradingChart({ bars, markers, maWindows, indicators }: TradingCh
   const [chartMode, setChartMode] = useState<ChartMode>("k-volume-indicator");
   const visibleIndicators = useMemo(() => chartModeIndicators(indicators, chartMode), [chartMode, indicators]);
   const activeModeLabel = chartModeOptions.find((option) => option.id === chartMode)?.label ?? "当前组合";
+  const canShowVolume = indicators.includes("volume");
+  const canShowMacd = indicators.includes("macd");
   const maLines = useMemo(
     () => maWindows.map((windowSize, index) => ({
       color: maColors[index % maColors.length],
@@ -197,6 +199,16 @@ export function TradingChart({ bars, markers, maWindows, indicators }: TradingCh
     if (chartRef.current) applyVisibleRange(chartRef.current, chartData, nextRange);
   }
 
+  function handleChartDoubleClick(event: MouseEvent<HTMLDivElement>) {
+    const pane = paneFromDoubleClick(event, visibleIndicators, chartMode);
+    if (pane === "volume") {
+      setChartMode(chartMode === "k-volume" && canShowMacd ? "k-volume-indicator" : "k-volume");
+    }
+    if (pane === "macd") {
+      setChartMode(chartMode === "k-indicator" && canShowVolume ? "k-volume-indicator" : "k-indicator");
+    }
+  }
+
   return (
     <div className={`tvChartWrap ${maximized ? "chartMaximized" : ""}`}>
       {showReadout && <div className="ohlcTape quoteReadout">
@@ -241,7 +253,7 @@ export function TradingChart({ bars, markers, maWindows, indicators }: TradingCh
           </button>
         </div>
       </div>
-      <div ref={containerRef} className="tvChart" />
+      <div ref={containerRef} className="tvChart" onDoubleClick={handleChartDoubleClick} title="双击成交量或指标区：只保留该副图和K线；再次双击恢复" />
       <div className="chartLegend">
         {visibleIndicators.has("ma") && maLines.map((line) => <span key={line.windowSize} style={{ color: line.color }}>MA{line.windowSize}</span>)}
         {visibleIndicators.has("boll") && <span>BOLL</span>}
@@ -249,6 +261,9 @@ export function TradingChart({ bars, markers, maWindows, indicators }: TradingCh
         {visibleIndicators.has("volume") && <span>成交量</span>}
       </div>
       {showDataWindow && <DataWindow bar={hoverBar} visibleIndicators={visibleIndicators} />}
+      {(visibleIndicators.has("volume") || visibleIndicators.has("macd")) && (
+        <div className="chartPaneHint">双击量/指标区切换副图组合</div>
+      )}
     </div>
   );
 }
@@ -277,6 +292,21 @@ function chartModeMainRatio(chartMode: ChartMode) {
   if (chartMode === "k-volume") return 0.84;
   if (chartMode === "k-indicator") return 0.78;
   return 0.74;
+}
+
+function paneFromDoubleClick(event: MouseEvent<HTMLDivElement>, visibleIndicators: Set<string>, chartMode: ChartMode): "volume" | "macd" | null {
+  const indicatorCount = Number(visibleIndicators.has("volume")) + Number(visibleIndicators.has("macd"));
+  if (indicatorCount === 0) return null;
+  const rect = event.currentTarget.getBoundingClientRect();
+  const y = event.clientY - rect.top;
+  const mainHeight = rect.height * chartModeMainRatio(chartMode);
+  if (y <= mainHeight) return null;
+  const paneHeight = (rect.height - mainHeight) / indicatorCount;
+  const paneIndex = Math.min(indicatorCount - 1, Math.max(0, Math.floor((y - mainHeight) / paneHeight)));
+  const panes: ("volume" | "macd")[] = [];
+  if (visibleIndicators.has("volume")) panes.push("volume");
+  if (visibleIndicators.has("macd")) panes.push("macd");
+  return panes[paneIndex] ?? null;
 }
 
 function applyVisibleRange(chart: IChartApi, data: ChartBar[], mode: RangeMode) {

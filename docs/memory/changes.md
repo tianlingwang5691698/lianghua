@@ -309,3 +309,5 @@
 - 2026-04-29: Added an explicit live quote endpoint and dashboard button so Eastmoney live quote requests run only on user action and fall back to cached quotes when they fail.
 
 - 2026-04-30: Changed cache warm semantics so zero returned bars are treated as failed refreshes in API audit logs and dashboard refresh UI.
+
+- 2026-04-30: Added trader-style double-click pane switching in the K-line chart so double-clicking volume shows K+volume and double-clicking MACD shows K+indicator, with a second double-click restoring K+volume+indicator.
