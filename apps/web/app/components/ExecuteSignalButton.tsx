@@ -18,7 +18,7 @@ export function ExecuteSignalButton({ symbol, period }: ExecuteSignalButtonProps
       const response = await fetch("/api/paper/execute-signal", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ symbol, period, strategy: "moving_average_cross" }),
+        body: JSON.stringify({ symbol, period, strategy: "ma_reversion_w_macd" }),
       });
       const data = await response.json();
       if (response.status === 409) {

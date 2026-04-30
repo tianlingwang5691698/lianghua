@@ -92,3 +92,10 @@ Date: 2026-04-29
 
 Decision:
 Trading dashboard read endpoints must not block normal page rendering on external market data calls. External providers should be used by explicit refresh/warm actions or explicitly enabled live quote mode; otherwise the dashboard reads cache first and fails fast.
+
+## D013: Default dashboard buy setup strategy
+Status: accepted
+Date: 2026-04-30
+
+Decision:
+The trading dashboard uses `ma_reversion_w_macd` as the default buy-point signal strategy, with MA7/MA13/MA77/MA99 as the primary moving-average set. The strategy is signal-only and must still pass risk checks before paper execution.

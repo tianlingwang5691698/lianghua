@@ -317,3 +317,4 @@
 - 2026-04-30: Added a cursor-following price marker and label inside the K-line chart so crosshair movement shows the exact pointed price.
 - 2026-04-30: Added MA value display beside the crosshair price marker so hovered K-line points show current moving-average prices.
 - 2026-04-30: Changed K-line chart click behavior so clicking the chart toggles wheel zoom on/off, restoring page scroll on the second click.
+- 2026-04-30: Added ma_reversion_w_macd buy setup rules, strategy signal generation, dashboard default MA7/MA13/MA77/MA99, and current-period buy markers.

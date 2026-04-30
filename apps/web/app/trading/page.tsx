@@ -287,7 +287,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
   const barLimit = historyLimit(activePeriod);
   const bars = await fetchJson<Bar[]>(`/data/bars?symbol=${activeSymbol}&period=${activePeriod}&limit=${barLimit}`, []);
   const strategySignals = await fetchJson<StrategySignal[]>(
-    `/signals/status?symbol=${activeSymbol}&period=${activePeriod}&limit=5000&strategy=moving_average_cross`,
+    `/signals/status?symbol=${activeSymbol}&period=${activePeriod}&limit=5000&strategy=ma_reversion_w_macd`,
     [],
   );
   const latestBar = bars.at(-1);
@@ -306,7 +306,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
   const signalMarkers = strategySignals.map((signal) => ({
     time: signal.time,
     side: signal.side,
-    text: `${signal.side === "buy" ? "买" : "卖"} ${money(signal.price)}`,
+    text: `${periodLabel(activePeriod)}买 ${money(signal.price)}`,
   }));
   const bidAskRows = [
     ["卖五", referencePrice + 0.05, 1200],
@@ -656,12 +656,12 @@ function periodLabel(value: string): string {
 }
 
 function normalizeMa(value: string | undefined): number[] {
-  const windows = (value ?? "5,10,20")
+  const windows = (value ?? "7,13,77,99")
     .split(/[,\uff0c]/)
     .map((item) => Number.parseInt(item.trim(), 10))
     .filter((item) => Number.isFinite(item) && item > 1 && item <= 250);
   const unique = [...new Set(windows)].slice(0, 5);
-  return unique.length > 0 ? unique : [5, 10, 20];
+  return unique.length > 0 ? unique : [7, 13, 77, 99];
 }
 
 function normalizeIndicators(value: string | undefined): string[] {

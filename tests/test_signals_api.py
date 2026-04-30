@@ -33,6 +33,15 @@ def test_standard_signals_endpoint_returns_empty_for_unsupported_strategy() -> N
     assert response.json() == []
 
 
+def test_standard_signals_endpoint_supports_ma_reversion_w_macd_strategy() -> None:
+    response = TestClient(app).get(
+        "/signals/standard?symbol=000001.SZ&strategy=ma_reversion_w_macd&limit=160"
+    )
+
+    assert response.status_code == 200
+    assert isinstance(response.json(), list)
+
+
 def test_signal_status_endpoint_marks_executed_signal() -> None:
     session = make_session()
     session.add(OrderRecord(symbol="000001.SZ", side="buy", quantity=100, price=10, status="filled"))

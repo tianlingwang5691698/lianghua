@@ -7,6 +7,7 @@ from app.api.data import bars as market_bars
 from app.core.database import get_db
 from app.models import OrderRecord
 from packages.core.entities import Bar, Signal, Side
+from packages.strategies.ma_reversion_w_macd import ma_reversion_w_macd_signals
 from packages.strategies.moving_average import MovingAverageCrossStrategy
 
 router = APIRouter(prefix="/signals", tags=["signals"])
@@ -19,8 +20,11 @@ def standard_signals(
     limit: int = 160,
     strategy: str = "moving_average_cross",
 ) -> list[dict[str, object]]:
-    safe_limit = min(max(limit, 1), 240)
+    safe_limit = min(max(limit, 1), 5000)
     rows = market_bars(symbol=symbol, limit=safe_limit, period=period)
+    if strategy == "ma_reversion_w_macd":
+        return [_format_ma_reversion_signal(signal, strategy) for signal in ma_reversion_w_macd_signals(rows)]
+
     bars = []
     for row in rows:
         bar = _to_bar(row)
@@ -86,6 +90,18 @@ def _format_signal(signal: Signal, bar: Bar, strategy: str) -> dict[str, object]
         "price": bar.close,
         "quantity": signal.quantity,
         "reason": signal.reason,
+        "strategy": strategy,
+    }
+
+
+def _format_ma_reversion_signal(signal: object, strategy: str) -> dict[str, object]:
+    return {
+        "symbol": getattr(signal, "symbol"),
+        "time": getattr(signal, "time"),
+        "side": getattr(signal, "side").value,
+        "price": getattr(signal, "price"),
+        "quantity": getattr(signal, "quantity"),
+        "reason": getattr(signal, "reason"),
         "strategy": strategy,
     }
 
