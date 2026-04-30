@@ -379,7 +379,6 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
               coreOnly={params?.core === "1"}
             />
           )}
-          <KlineControls activeSymbol={activeSymbol} activePeriod={activePeriod} maQuery={maQuery} indicators={indicators} />
           <div className="tickerTape">
             <strong>{activeSymbol}</strong>
             <span>{activeName}</span>
@@ -403,7 +402,24 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
               <span>{bars.length} BARS</span>
               <CacheWarmAction activeSymbol={activeSymbol} provider={dataStatus.provider} label="刷新全量缓存" className="inlineCacheWarm" />
             </div>
-            {bars.length > 0 ? <TradingChart bars={bars} markers={signalMarkers} maWindows={maWindows} indicators={indicators} /> : <div className="emptyChart">该周期无原始行情，请刷新或接入更稳定数据源</div>}
+            {bars.length > 0 ? (
+              <TradingChart
+                bars={bars}
+                markers={signalMarkers}
+                maWindows={maWindows}
+                indicators={indicators}
+                controls={<KlineControls activeSymbol={activeSymbol} activePeriod={activePeriod} maQuery={maQuery} indicators={indicators} />}
+              />
+            ) : (
+              <div className="tvChartWrap">
+                <div className="chartWindowBar">
+                  <div className="chartEmbeddedControls">
+                    <KlineControls activeSymbol={activeSymbol} activePeriod={activePeriod} maQuery={maQuery} indicators={indicators} />
+                  </div>
+                </div>
+                <div className="emptyChart">该周期无原始行情，请刷新或接入更稳定数据源</div>
+              </div>
+            )}
           </div>
           <RunSampleButton />
         </section>

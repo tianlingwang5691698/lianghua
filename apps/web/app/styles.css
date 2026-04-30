@@ -1729,8 +1729,8 @@ th {
 .periodTabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 12px;
+  gap: 4px;
+  margin-bottom: 0;
 }
 
 .periodTabs a,
@@ -1741,7 +1741,7 @@ th {
   color: rgba(238, 244, 219, 0.7);
   cursor: pointer;
   font: inherit;
-  padding: 7px 11px;
+  padding: 3px 7px;
   text-decoration: none;
 }
 
@@ -1753,16 +1753,18 @@ th {
 }
 
 .klineControls {
-  display: grid;
-  gap: 6px;
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
 }
 
 .indicatorControls {
   align-items: flex-end;
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 8px;
+  gap: 4px;
+  margin-bottom: 0;
 }
 
 .indicatorControls label {
@@ -1778,8 +1780,8 @@ th {
   display: block;
   font: inherit;
   margin-top: 3px;
-  padding: 6px 7px;
-  width: 118px;
+  padding: 3px 6px;
+  width: 86px;
 }
 
 .indicatorControls button {
@@ -1789,7 +1791,7 @@ th {
   color: rgba(238, 244, 219, 0.62);
   cursor: pointer;
   font: inherit;
-  padding: 6px 8px;
+  padding: 3px 6px;
 }
 
 .indicatorControls button.active {
@@ -1884,11 +1886,22 @@ th {
   background: rgba(7, 16, 13, 0.92);
   border-top: 1px solid rgba(238, 244, 219, 0.08);
   display: flex;
+  gap: 8px;
   justify-content: space-between;
   padding: 4px 6px;
 }
 
+.chartEmbeddedControls {
+  align-items: center;
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
 .chartWindowActions {
+  flex: 0 0 auto;
   display: flex;
   gap: 4px;
 }

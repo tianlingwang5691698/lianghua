@@ -313,3 +313,4 @@
 - 2026-04-30: Added trader-style double-click pane switching in the K-line chart so double-clicking volume shows K+volume and double-clicking MACD shows K+indicator, with a second double-click restoring K+volume+indicator.
 
 - 2026-04-30: Changed K-line mouse-wheel behavior so the page scrolls by default and chart wheel zoom activates only after clicking the chart, then deactivates when clicking outside.
+- 2026-04-30: Moved K-line period, MA, and indicator controls into the chart toolbar to reduce dashboard header clutter.

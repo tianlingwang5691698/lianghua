@@ -10,7 +10,7 @@ import {
   type IChartApi,
   type Time,
 } from "lightweight-charts";
-import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 
 type Bar = {
   symbol: string;
@@ -34,6 +34,7 @@ type TradingChartProps = {
   markers: SignalMarker[];
   maWindows: number[];
   indicators: string[];
+  controls?: ReactNode;
 };
 
 const maColors = ["#d9a441", "#5aa9ff", "#d975ff", "#8df0b2", "#ff9a8d"];
@@ -63,7 +64,7 @@ type HoverReadout = ChartBar & {
   macd?: { dif: number; dea: number; hist: number };
 };
 
-export function TradingChart({ bars, markers, maWindows, indicators }: TradingChartProps) {
+export function TradingChart({ bars, markers, maWindows, indicators, controls }: TradingChartProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const chartData = useMemo(() => bars.map(toChartBar), [bars]);
@@ -249,19 +250,22 @@ export function TradingChart({ bars, markers, maWindows, indicators }: TradingCh
         </div>
       </div>}
       <div className="chartWindowBar">
-        <div className="chartRangeControls">
-          {rangeOptions.map((option) => (
-            <button key={option.id} type="button" className={rangeMode === option.id ? "active" : ""} onClick={() => changeRange(option.id)}>
-              {option.label}
-            </button>
-          ))}
-        </div>
-        <div className="chartModeControls">
-          {chartModeOptions.map((option) => (
-            <button key={option.id} type="button" className={chartMode === option.id ? "active" : ""} onClick={() => setChartMode(option.id)}>
-              {option.label}
-            </button>
-          ))}
+        <div className="chartEmbeddedControls">
+          {controls}
+          <div className="chartRangeControls">
+            {rangeOptions.map((option) => (
+              <button key={option.id} type="button" className={rangeMode === option.id ? "active" : ""} onClick={() => changeRange(option.id)}>
+                {option.label}
+              </button>
+            ))}
+          </div>
+          <div className="chartModeControls">
+            {chartModeOptions.map((option) => (
+              <button key={option.id} type="button" className={chartMode === option.id ? "active" : ""} onClick={() => setChartMode(option.id)}>
+                {option.label}
+              </button>
+            ))}
+          </div>
         </div>
         <div className="chartWindowActions">
           <button type="button" className={showReadout ? "active" : ""} onClick={() => setShowReadout((value) => !value)}>顶栏</button>
