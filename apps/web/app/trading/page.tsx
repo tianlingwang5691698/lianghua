@@ -294,7 +294,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
   const barLimit = historyLimit(activePeriod);
   const bars = await fetchJson<Bar[]>(`/data/bars?symbol=${activeSymbol}&period=${activePeriod}&limit=${barLimit}`, []);
   const strategySignals = await fetchJson<StrategySignal[]>(
-    `/signals/status?symbol=${activeSymbol}&period=${activePeriod}&limit=5000&strategy=ma_reversion_w_macd`,
+    `/signals/status?symbol=${activeSymbol}&period=${activePeriod}&limit=${barLimit}&strategy=ma_reversion_w_macd`,
     [],
   );
   const multiPeriodSignals: PeriodSignalSummary[] = await Promise.all(signalPeriods.map(async (period) => ({
@@ -303,7 +303,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
     signals: period === activePeriod
       ? strategySignals
       : await fetchJson<StrategySignal[]>(
-        `/signals/status?symbol=${activeSymbol}&period=${period}&limit=5000&strategy=ma_reversion_w_macd`,
+        `/signals/status?symbol=${activeSymbol}&period=${period}&limit=${historyLimit(period)}&strategy=ma_reversion_w_macd`,
         [],
       ),
   })));
@@ -417,6 +417,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
             <div className="panelTitle klinePanelTitle">
               <h3>{periodLabel(activePeriod)} K线</h3>
               <span>{bars.length} BARS</span>
+              <span>{dateRangeLabel(bars)}</span>
               <span>{strategySignals.length} 买点</span>
               <CacheWarmAction activeSymbol={activeSymbol} provider={dataStatus.provider} label="刷新全量缓存" className="inlineCacheWarm" />
             </div>
@@ -672,6 +673,11 @@ function periodLabel(value: string): string {
     month: "月K",
     year: "年K",
   }[value] ?? "日K";
+}
+
+function dateRangeLabel(rows: Bar[]): string {
+  if (rows.length === 0) return "--";
+  return `${rows[0].trade_date} → ${rows[rows.length - 1].trade_date}`;
 }
 
 function normalizeMa(value: string | undefined): number[] {

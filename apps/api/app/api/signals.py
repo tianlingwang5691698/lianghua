@@ -20,10 +20,13 @@ def standard_signals(
     limit: int = 160,
     strategy: str = "moving_average_cross",
 ) -> list[dict[str, object]]:
-    safe_limit = min(max(limit, 1), 5000)
+    safe_limit = min(max(limit, 1), 20000)
     rows = market_bars(symbol=symbol, limit=safe_limit, period=period)
     if strategy == "ma_reversion_w_macd":
-        return [_format_ma_reversion_signal(signal, strategy) for signal in ma_reversion_w_macd_signals(rows)]
+        return [
+            _format_ma_reversion_signal(signal, strategy)
+            for signal in ma_reversion_w_macd_signals(rows, **_ma_reversion_params(period))
+        ]
 
     bars = []
     for row in rows:
@@ -61,6 +64,15 @@ def signal_status(
     signals = standard_signals(symbol=symbol, period=period, limit=limit, strategy=strategy)
     orders = db.query(OrderRecord).filter(OrderRecord.symbol == symbol).order_by(OrderRecord.id.desc()).all()
     return [{**signal, **_execution_status(signal, orders)} for signal in signals]
+
+
+def _ma_reversion_params(period: str) -> dict[str, float]:
+    normalized = period.lower()
+    if normalized == "30m":
+        return {"deviation_threshold": -0.005, "support_distance": 0.03}
+    if normalized == "60m":
+        return {"deviation_threshold": 0.0, "support_distance": 0.03}
+    return {}
 
 
 def _to_bar(row: dict[str, object]) -> Bar | None:

@@ -42,6 +42,15 @@ def test_standard_signals_endpoint_supports_ma_reversion_w_macd_strategy() -> No
     assert isinstance(response.json(), list)
 
 
+def test_standard_signals_endpoint_accepts_full_history_limit() -> None:
+    response = TestClient(app).get(
+        "/signals/standard?symbol=000001.SZ&period=day&strategy=ma_reversion_w_macd&limit=20000"
+    )
+
+    assert response.status_code == 200
+    assert isinstance(response.json(), list)
+
+
 def test_signal_status_endpoint_marks_executed_signal() -> None:
     session = make_session()
     session.add(OrderRecord(symbol="000001.SZ", side="buy", quantity=100, price=10, status="filled"))

@@ -322,3 +322,4 @@
 ## 2026-04-30
 - Phase 3 / dashboard pages: added fetch timeout guard for trading page API reads, renamed bottom `策略` tab to `运行`, and exposed current/multi-period buy signal counts on the trading dashboard.
 - Phase 3 / dashboard pages: increased trading page API timeout to 8s so full-history K-line reads do not fall back to empty while signal reads still succeed.
+- Phase 3 / dashboard pages: aligned signal scan limits with chart history, added K-line date range display, and enabled period-specific 30m/60m ma_reversion_w_macd sensitivity on original minute bars.

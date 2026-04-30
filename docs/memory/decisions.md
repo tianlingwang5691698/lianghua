@@ -99,3 +99,10 @@ Date: 2026-04-30
 
 Decision:
 The trading dashboard uses `ma_reversion_w_macd` as the default buy-point signal strategy, with MA7/MA13/MA77/MA99 as the primary moving-average set. The strategy is signal-only and must still pass risk checks before paper execution.
+
+## D014: Intraday buy setup uses period-specific sensitivity
+Status: accepted
+Date: 2026-04-30
+
+Decision:
+The `ma_reversion_w_macd` dashboard signal keeps the same W-bottom and MACD contraction structure, but 30m/60m use period-specific deviation sensitivity because original minute history is much shorter than daily history. It remains signal-only and must not create synthetic minute bars.
