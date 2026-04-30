@@ -63,6 +63,7 @@ type HoverReadout = ChartBar & {
   boll?: { upper: number; middle: number; lower: number };
   macd?: { dif: number; dea: number; hist: number };
 };
+type CursorPrice = { x: number; y: number; price: number };
 
 export function TradingChart({ bars, markers, maWindows, indicators, controls }: TradingChartProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -78,6 +79,7 @@ export function TradingChart({ bars, markers, maWindows, indicators, controls }:
   const [showDataWindow, setShowDataWindow] = useState(false);
   const [chartMode, setChartMode] = useState<ChartMode>("k-volume-indicator");
   const [wheelZoomActive, setWheelZoomActive] = useState(false);
+  const [cursorPrice, setCursorPrice] = useState<CursorPrice | null>(null);
   const visibleIndicators = useMemo(() => chartModeIndicators(indicators, chartMode), [chartMode, indicators]);
   const activeModeLabel = chartModeOptions.find((option) => option.id === chartMode)?.label ?? "当前组合";
   const canShowVolume = indicators.includes("volume");
@@ -185,7 +187,12 @@ export function TradingChart({ bars, markers, maWindows, indicators, controls }:
     const latest = chartData.at(-1);
     setHoverBar(latest ? readoutByTime.get(String(latest.time)) ?? null : null);
     chart.subscribeCrosshairMove((param) => {
-      if (!param.time) return;
+      if (!param.point || !param.time) {
+        setCursorPrice(null);
+        return;
+      }
+      const price = candleSeries.coordinateToPrice(param.point.y);
+      setCursorPrice(typeof price === "number" ? { x: param.point.x, y: param.point.y, price } : null);
       const cachedRow = chartDataByTime.get(String(param.time));
       if (cachedRow) setHoverBar(readoutByTime.get(String(cachedRow.time)) ?? null);
     });
@@ -275,13 +282,21 @@ export function TradingChart({ bars, markers, maWindows, indicators, controls }:
           </button>
         </div>
       </div>
-      <div
-        ref={containerRef}
-        className={`tvChart ${wheelZoomActive ? "wheelZoomActive" : ""}`}
-        onClick={() => setWheelZoomActive(true)}
-        onDoubleClick={handleChartDoubleClick}
-        title="默认滚轮滚动页面；点击图表后滚轮缩放K线"
-      />
+      <div className="chartStage">
+        <div
+          ref={containerRef}
+          className={`tvChart ${wheelZoomActive ? "wheelZoomActive" : ""}`}
+          onClick={() => setWheelZoomActive(true)}
+          onDoubleClick={handleChartDoubleClick}
+          title="默认滚轮滚动页面；点击图表后滚轮缩放K线"
+        />
+        {cursorPrice && (
+          <div className="cursorPriceMarker" style={{ left: cursorPrice.x, top: cursorPrice.y }}>
+            <i />
+            <b>{formatNumber(cursorPrice.price)}</b>
+          </div>
+        )}
+      </div>
       <div className="chartLegend">
         {visibleIndicators.has("ma") && maLines.map((line) => <span key={line.windowSize} style={{ color: line.color }}>MA{line.windowSize}</span>)}
         {visibleIndicators.has("boll") && <span>BOLL</span>}

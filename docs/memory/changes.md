@@ -314,3 +314,4 @@
 
 - 2026-04-30: Changed K-line mouse-wheel behavior so the page scrolls by default and chart wheel zoom activates only after clicking the chart, then deactivates when clicking outside.
 - 2026-04-30: Moved K-line period, MA, and indicator controls into the chart toolbar to reduce dashboard header clutter.
+- 2026-04-30: Added a cursor-following price marker and label inside the K-line chart so crosshair movement shows the exact pointed price.
