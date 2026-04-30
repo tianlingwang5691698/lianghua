@@ -183,6 +183,48 @@ th {
   font-weight: 500;
 }
 
+.signalLevelStrip {
+  background: rgba(238, 244, 219, 0.035);
+  border: 1px solid rgba(238, 244, 219, 0.09);
+  margin-bottom: 8px;
+  padding: 6px;
+}
+
+.signalLevelGrid {
+  display: grid;
+  gap: 4px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.signalLevelGrid button {
+  align-items: center;
+  background: rgba(9, 14, 12, 0.82);
+  border: 1px solid rgba(238, 244, 219, 0.12);
+  color: rgba(238, 244, 219, 0.62);
+  cursor: pointer;
+  display: flex;
+  font: inherit;
+  justify-content: space-between;
+  min-width: 0;
+  padding: 5px 6px;
+}
+
+.signalLevelGrid button.hasSignal {
+  border-color: rgba(60, 171, 113, 0.45);
+  color: #8df0b2;
+}
+
+.signalLevelGrid button.active {
+  background: rgba(217, 164, 65, 0.2);
+  border-color: rgba(217, 164, 65, 0.75);
+  color: #d9a441;
+}
+
+.signalLevelGrid strong,
+.signalLevelGrid span {
+  font-size: 12px;
+}
+
 .signalBadge {
   border-radius: 999px;
   font-size: 12px;

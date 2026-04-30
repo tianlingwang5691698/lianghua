@@ -167,6 +167,12 @@ type StrategySignal = {
   order_id?: number | null;
 };
 
+type PeriodSignalSummary = {
+  period: string;
+  label: string;
+  signals: StrategySignal[];
+};
+
 type QmtStatus = {
   enabled: boolean;
   configured: boolean;
@@ -190,6 +196,7 @@ type QmtChecklistItem = {
 };
 
 const apiBase = process.env.API_BASE_URL ?? process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:18082";
+const signalPeriods = ["1m", "5m", "15m", "30m", "60m", "day", "week", "month", "year"] as const;
 
 type TradingPageProps = {
   searchParams?: Promise<{ symbol?: string; period?: string; ma?: string; indicators?: string; sector?: string; market_sort?: string; core?: string }>;
@@ -197,7 +204,7 @@ type TradingPageProps = {
 
 async function fetchJson<T>(path: string, fallback: T): Promise<T> {
   try {
-    const response = await fetch(`${apiBase}${path}`, { cache: "no-store" });
+    const response = await fetch(`${apiBase}${path}`, { cache: "no-store", signal: AbortSignal.timeout(8000) });
     if (!response.ok) return fallback;
     return (await response.json()) as T;
   } catch {
@@ -290,6 +297,16 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
     `/signals/status?symbol=${activeSymbol}&period=${activePeriod}&limit=5000&strategy=ma_reversion_w_macd`,
     [],
   );
+  const multiPeriodSignals: PeriodSignalSummary[] = await Promise.all(signalPeriods.map(async (period) => ({
+    period,
+    label: periodLabel(period),
+    signals: period === activePeriod
+      ? strategySignals
+      : await fetchJson<StrategySignal[]>(
+        `/signals/status?symbol=${activeSymbol}&period=${period}&limit=5000&strategy=ma_reversion_w_macd`,
+        [],
+      ),
+  })));
   const latestBar = bars.at(-1);
   const previousBar = bars.at(-2);
   const referencePrice = latestBar?.close ?? fills[0]?.price ?? positions[0]?.avg_cost ?? 12;
@@ -400,6 +417,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
             <div className="panelTitle klinePanelTitle">
               <h3>{periodLabel(activePeriod)} K线</h3>
               <span>{bars.length} BARS</span>
+              <span>{strategySignals.length} 买点</span>
               <CacheWarmAction activeSymbol={activeSymbol} provider={dataStatus.provider} label="刷新全量缓存" className="inlineCacheWarm" />
             </div>
             {bars.length > 0 ? (
@@ -431,6 +449,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
           orderQuantity={orders[0]?.quantity ?? "策略信号自动生成"}
           bidAskRows={bidAskRows}
           strategySignals={strategySignals}
+          multiPeriodSignals={multiPeriodSignals}
           risk={risk}
           qmt={qmt}
           qmtChecklist={qmtChecklist}

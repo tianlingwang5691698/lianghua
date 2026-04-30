@@ -21,6 +21,12 @@ type StrategySignal = {
   execution_status?: "pending" | "executed" | "risk_rejected" | string;
 };
 
+type PeriodSignalSummary = {
+  period: string;
+  label: string;
+  signals: StrategySignal[];
+};
+
 type QmtStatus = {
   market_data: {
     enabled: boolean;
@@ -45,6 +51,7 @@ type ExecutionRailTabsProps = {
   orderQuantity: number | string;
   bidAskRows: readonly (readonly [string, number, number])[];
   strategySignals: StrategySignal[];
+  multiPeriodSignals: PeriodSignalSummary[];
   risk: RiskStatus;
   qmt: QmtStatus;
   qmtChecklist: QmtChecklistItem[];
@@ -65,6 +72,13 @@ export function ExecutionRailTabs(props: ExecutionRailTabsProps) {
     router.replace(`/trading?${params.toString()}`, { scroll: false });
   }
 
+  function selectPeriod(period: string) {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("symbol", props.activeSymbol);
+    params.set("period", period);
+    router.replace(`/trading?${params.toString()}`, { scroll: false });
+  }
+
   return (
     <aside className="terminalPanel executionRail">
       <div className="panelTitle"><h2>交易执行</h2><span>SIM ONLY</span></div>
@@ -73,11 +87,39 @@ export function ExecutionRailTabs(props: ExecutionRailTabsProps) {
           <button key={tab} type="button" className={tab === activeTab ? "active" : ""} onClick={() => selectTab(tab)}>{tab}</button>
         ))}
       </div>
+      <SignalLevelStrip rows={props.multiPeriodSignals} activePeriod={props.activePeriod} onSelectPeriod={selectPeriod} />
       {activeTab === "盘口" && <OrderBook rows={props.bidAskRows} />}
       {activeTab === "下单" && <OrderTicket {...props} />}
       {activeTab === "风控" && <RiskPanel risk={props.risk} />}
       {activeTab === "QMT" && <QmtPanel qmt={props.qmt} qmtChecklist={props.qmtChecklist} />}
     </aside>
+  );
+}
+
+function SignalLevelStrip({ rows, activePeriod, onSelectPeriod }: { rows: PeriodSignalSummary[]; activePeriod: string; onSelectPeriod: (period: string) => void }) {
+  const total = rows.reduce((sum, row) => sum + row.signals.length, 0);
+
+  return (
+    <div className="signalLevelStrip">
+      <div className="panelTitle subTitle"><h3>多级别买点</h3><span>{total} BUY</span></div>
+      <div className="signalLevelGrid">
+        {rows.map((row) => {
+          const latest = row.signals.at(-1);
+          return (
+            <button
+              key={row.period}
+              type="button"
+              className={`${row.period === activePeriod ? "active" : ""} ${row.signals.length > 0 ? "hasSignal" : ""}`}
+              onClick={() => onSelectPeriod(row.period)}
+              title={latest ? `${latest.time} ${money(latest.price)}` : "当前级别无买点"}
+            >
+              <strong>{row.label}</strong>
+              <span>{row.signals.length}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 

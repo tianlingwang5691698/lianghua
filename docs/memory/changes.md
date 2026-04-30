@@ -318,3 +318,7 @@
 - 2026-04-30: Added MA value display beside the crosshair price marker so hovered K-line points show current moving-average prices.
 - 2026-04-30: Changed K-line chart click behavior so clicking the chart toggles wheel zoom on/off, restoring page scroll on the second click.
 - 2026-04-30: Added ma_reversion_w_macd buy setup rules, strategy signal generation, dashboard default MA7/MA13/MA77/MA99, and current-period buy markers.
+
+## 2026-04-30
+- Phase 3 / dashboard pages: added fetch timeout guard for trading page API reads, renamed bottom `策略` tab to `运行`, and exposed current/multi-period buy signal counts on the trading dashboard.
+- Phase 3 / dashboard pages: increased trading page API timeout to 8s so full-history K-line reads do not fall back to empty while signal reads still succeed.

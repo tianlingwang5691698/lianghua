@@ -76,7 +76,7 @@ type BottomTerminalTabsProps = {
   runs: PaperRun[];
 };
 
-const tabs = ["持仓", "委托", "成交", "清仓", "日志", "K线", "策略"] as const;
+const tabs = ["持仓", "委托", "成交", "清仓", "日志", "K线", "运行"] as const;
 const tabQuery: Record<(typeof tabs)[number], string> = {
   持仓: "positions",
   委托: "orders",
@@ -84,7 +84,7 @@ const tabQuery: Record<(typeof tabs)[number], string> = {
   清仓: "closed",
   日志: "logs",
   K线: "bars",
-  策略: "runs",
+  运行: "runs",
 };
 const timelineFilters = ["全部", "行情", "风控", "委托", "成交", "审计"] as const;
 const timelineFilterType: Record<(typeof timelineFilters)[number], string | null> = {
@@ -167,7 +167,7 @@ export function BottomTerminalTabs(props: BottomTerminalTabsProps) {
         {activeTab === "清仓" && <ClosedTable rows={filterRows(props.closedPositions, normalizedFilter)} />}
         {activeTab === "日志" && <TimelineList rows={timelineRows} />}
         {activeTab === "K线" && <BarsTable symbol={props.activeSymbol} rows={props.bars} />}
-        {activeTab === "策略" && <RunsTable rows={filterRows(props.runs, normalizedFilter)} />}
+        {activeTab === "运行" && <RunsTable rows={filterRows(props.runs, normalizedFilter)} />}
       </div>
     </section>
   );
@@ -179,7 +179,7 @@ function tabFromQuery(value: string | null): (typeof tabs)[number] {
   if (value === "closed") return "清仓";
   if (value === "logs") return "日志";
   if (value === "bars") return "K线";
-  if (value === "runs") return "策略";
+  if (value === "runs") return "运行";
   return "持仓";
 }
 
@@ -336,7 +336,7 @@ function tabCount(tab: (typeof tabs)[number], props: BottomTerminalTabsProps) {
     清仓: props.closedPositions.length,
     日志: props.timeline.length,
     K线: props.bars.length,
-    策略: props.runs.length,
+    运行: props.runs.length,
   }[tab];
 }
 
