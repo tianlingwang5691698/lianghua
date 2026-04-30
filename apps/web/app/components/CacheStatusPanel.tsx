@@ -45,6 +45,17 @@ type WarmResult = {
   message?: string;
 };
 
+type QuoteResult = {
+  symbol: string;
+  latest: number | null;
+  change_pct: number | null;
+  volume: number | null;
+  source: string;
+  live_attempted?: boolean;
+  live_ok?: boolean;
+  message?: string;
+};
+
 export function CacheStatusPanel({ activeSymbol, provider, status }: CacheStatusPanelProps) {
   const active = status.symbols.find((row) => row.symbol === activeSymbol);
 
@@ -144,6 +155,62 @@ export function CacheWarmAction({ activeSymbol, className = "", label = "刷新�
             </>
           )}
         </div>
+      )}
+    </div>
+  );
+}
+
+export function LiveQuoteAction({ activeSymbol, provider }: { activeSymbol: string; provider: string }) {
+  const externalProvider = provider === "hybrid" || provider === "eastmoney";
+  const [pending, setPending] = useState(false);
+  const [quote, setQuote] = useState<QuoteResult | null>(null);
+
+  async function refreshQuote() {
+    if (!externalProvider || pending) return;
+    setPending(true);
+    setQuote(null);
+    try {
+      const response = await fetch(`/api/data/quote?symbol=${encodeURIComponent(activeSymbol)}&live=true`, { cache: "no-store" });
+      const data = await response.json();
+      setQuote({
+        symbol: data.symbol ?? activeSymbol,
+        latest: typeof data.latest === "number" ? data.latest : null,
+        change_pct: typeof data.change_pct === "number" ? data.change_pct : null,
+        volume: typeof data.volume === "number" ? data.volume : null,
+        source: data.source ?? "none",
+        live_attempted: data.live_attempted,
+        live_ok: data.live_ok,
+        message: data.message,
+      });
+    } catch (error) {
+      setQuote({
+        symbol: activeSymbol,
+        latest: null,
+        change_pct: null,
+        volume: null,
+        source: "none",
+        live_attempted: true,
+        live_ok: false,
+        message: error instanceof Error ? error.message : "实时行情请求失败",
+      });
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <div className="liveQuoteAction">
+      <button type="button" className="secondaryButton" disabled={!externalProvider || pending} onClick={refreshQuote}>
+        {pending ? "实时请求中..." : "取实时价"}
+      </button>
+      {quote ? (
+        <span className={quote.live_ok ? "upText" : "mutedText"}>
+          {quote.live_ok && quote.latest !== null
+            ? `${quote.source} ${quote.latest.toFixed(2)} ${quote.change_pct !== null ? `${(quote.change_pct * 100).toFixed(2)}%` : ""}`
+            : `实时失败，显示${quote.source === "none" ? "无数据" : quote.source}`}
+        </span>
+      ) : (
+        <span className="mutedText">默认不联网</span>
       )}
     </div>
   );

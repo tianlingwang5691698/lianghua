@@ -162,6 +162,7 @@ def data_status() -> dict[str, object]:
         "eastmoney_enabled": settings.eastmoney_enabled,
         "hybrid_market_enabled": settings.hybrid_market_enabled,
         "market_data_live_quote_enabled": settings.market_data_live_quote_enabled,
+        "market_data_live_quote_timeout": settings.market_data_live_quote_timeout,
         "ready_for_real_market": real_market_enabled and (akshare_installed if settings.market_data_provider == "akshare" else True),
         "tushare_enabled": settings.tushare_enabled,
         "tushare_token_set": bool(settings.tushare_token),
@@ -427,6 +428,17 @@ def market_monitor() -> list[dict[str, object]]:
         }
         for group in MARKET_MONITOR_GROUPS
     ]
+
+
+@router.get("/quote")
+def quote(symbol: str = "000001.SZ", live: bool = False) -> dict[str, object]:
+    formatted_symbol = _format_symbol(symbol.upper())
+    if live:
+        live_quote = _live_symbol_quote(formatted_symbol)
+        if live_quote:
+            return {**live_quote, "symbol": formatted_symbol, "live_attempted": True, "live_ok": True}
+    cached_quote = _symbol_quote(formatted_symbol)
+    return {**cached_quote, "symbol": formatted_symbol, "live_attempted": live, "live_ok": False}
 
 
 @router.get("/cache/status")
@@ -746,20 +758,25 @@ def _symbol_quote(symbol: str) -> dict[str, object]:
 def _live_symbol_quote(symbol: str) -> dict[str, object]:
     if settings.market_data_provider not in {"eastmoney", "hybrid"}:
         return {}
-    provider = _market_data_provider()
-    if not hasattr(provider, "get_quote"):
-        return {}
+    provider = EastmoneyProvider(
+        EastmoneyConfig(
+            enabled=settings.eastmoney_enabled,
+            adjust=settings.eastmoney_adjust,
+            timeout=settings.market_data_live_quote_timeout,
+        )
+    )
     try:
         quote = provider.get_quote(symbol)
     except Exception:
         return {}
     if not quote or quote.get("latest") is None:
         return {}
+    source = "hybrid:eastmoney" if settings.market_data_provider == "hybrid" else quote.get("source", "eastmoney")
     return {
         "latest": quote.get("latest"),
         "change_pct": quote.get("change_pct"),
         "volume": quote.get("volume"),
-        "source": quote.get("source", settings.market_data_provider),
+        "source": source,
         "latest_date": quote.get("latest_date"),
     }
 

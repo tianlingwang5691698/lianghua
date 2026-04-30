@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     eastmoney_adjust: str = ""
     hybrid_market_enabled: bool = False
     market_data_live_quote_enabled: bool = False
+    market_data_live_quote_timeout: float = 2.0
     tushare_enabled: bool = False
     tushare_token: str = ""
     paper_min_return_rate: float = 0.0

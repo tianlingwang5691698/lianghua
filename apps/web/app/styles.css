@@ -1510,6 +1510,25 @@ th {
   color: rgba(238, 244, 219, 0.68);
 }
 
+.liveQuoteAction {
+  align-items: center;
+  display: inline-flex;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.liveQuoteAction .secondaryButton {
+  border-radius: 3px;
+  font-size: 10px;
+  padding: 5px 8px;
+}
+
+.liveQuoteAction span {
+  font-size: 10px;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
 .dataCoverage {
   background: rgba(238, 244, 219, 0.035);
   border: 1px solid rgba(238, 244, 219, 0.08);

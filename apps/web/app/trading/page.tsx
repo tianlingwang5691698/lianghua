@@ -1,5 +1,5 @@
 import { BottomTerminalTabs } from "../components/BottomTerminalTabs";
-import { CacheWarmAction } from "../components/CacheStatusPanel";
+import { CacheWarmAction, LiveQuoteAction } from "../components/CacheStatusPanel";
 import { ExecutionRailTabs } from "../components/ExecutionRailTabs";
 import { KlineControls } from "../components/KlineControls";
 import { MarketMonitor } from "../components/MarketMonitor";
@@ -129,6 +129,8 @@ type DataStatus = {
   ready_for_real_market: boolean;
   tushare_enabled: boolean;
   tushare_token_set: boolean;
+  market_data_live_quote_enabled?: boolean;
+  market_data_live_quote_timeout?: number;
 };
 
 type DataProviderOption = {
@@ -260,6 +262,8 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
       ready_for_real_market: false,
       tushare_enabled: false,
       tushare_token_set: false,
+      market_data_live_quote_enabled: false,
+      market_data_live_quote_timeout: 2,
     }),
     fetchJson<DataProviderOption[]>("/data/providers", []),
     fetchJson<QmtStatus>("/qmt/status", {
@@ -383,6 +387,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
             <span className={quoteChange >= 0 ? "upText" : "downText"}>{quoteDelta >= 0 ? "+" : ""}{money(quoteDelta)}</span>
             <span className={quoteChange >= 0 ? "upText" : "downText"}>{signedPercent(quoteChange)}</span>
             <span>{dataStatus.provider.toUpperCase()}</span>
+            <LiveQuoteAction activeSymbol={activeSymbol} provider={dataStatus.provider} />
           </div>
           <div className="quoteBoard">
             <QuoteCell label="今开" value={money(dayOpen)} className={dayOpen >= previousClose ? "upText" : "downText"} />

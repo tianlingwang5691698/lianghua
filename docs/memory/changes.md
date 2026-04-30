@@ -305,3 +305,5 @@
 - 2026-04-29: Added a disabled-by-default Hybrid market data provider that prioritizes Eastmoney live quotes, falls back across enabled historical/minute sources, and keeps local cache fallback through the API.
 
 - 2026-04-29: Made hybrid dashboard reads cache-first and disabled live quote calls by default so page open/click interactions do not block on Eastmoney/AkShare timeouts.
+
+- 2026-04-29: Added an explicit live quote endpoint and dashboard button so Eastmoney live quote requests run only on user action and fall back to cached quotes when they fail.

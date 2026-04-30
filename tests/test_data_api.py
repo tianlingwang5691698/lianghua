@@ -36,6 +36,7 @@ def test_data_status_endpoint() -> None:
     assert response.json()["eastmoney_enabled"] is False
     assert response.json()["hybrid_market_enabled"] is False
     assert response.json()["market_data_live_quote_enabled"] is False
+    assert response.json()["market_data_live_quote_timeout"] == 2.0
     assert "akshare_installed" in response.json()
     assert response.json()["ready_for_real_market"] is False
     assert response.json()["tushare_enabled"] is False
@@ -329,7 +330,13 @@ def test_symbol_quote_uses_hybrid_live_quote(monkeypatch) -> None:
     monkeypatch.setattr(data.settings, "market_data_provider", "hybrid")
     monkeypatch.setattr(data.settings, "hybrid_market_enabled", True)
     monkeypatch.setattr(data.settings, "market_data_live_quote_enabled", True)
-    monkeypatch.setattr(data, "_market_data_provider", lambda: StaticQuoteProvider())
+    monkeypatch.setattr(data, "_live_symbol_quote", lambda symbol: {
+        "latest": 11.52,
+        "change_pct": 0.0052,
+        "volume": 1378423,
+        "source": "hybrid:eastmoney",
+        "latest_date": None,
+    })
 
     quote = data._symbol_quote("000001.SZ")
 
@@ -340,6 +347,54 @@ def test_symbol_quote_uses_hybrid_live_quote(monkeypatch) -> None:
         "source": "hybrid:eastmoney",
         "latest_date": None,
     }
+
+
+def test_quote_endpoint_uses_explicit_live_quote(monkeypatch) -> None:
+    monkeypatch.setattr(data.settings, "market_data_provider", "hybrid")
+    monkeypatch.setattr(data.settings, "hybrid_market_enabled", True)
+    monkeypatch.setattr(data, "_live_symbol_quote", lambda symbol: {
+        "latest": 11.52,
+        "change_pct": 0.0052,
+        "volume": 1378423,
+        "source": "hybrid:eastmoney",
+        "latest_date": None,
+    })
+
+    response = TestClient(app).get("/data/quote?symbol=000001.SZ&live=true")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["symbol"] == "000001.SZ"
+    assert payload["latest"] == 11.52
+    assert payload["live_attempted"] is True
+    assert payload["live_ok"] is True
+
+
+def test_quote_endpoint_falls_back_to_cache_when_live_fails(monkeypatch, tmp_path) -> None:
+    cache_dir = tmp_path / "market"
+    cache_dir.mkdir()
+    (cache_dir / "000001_SZ_day.json").write_text(
+        """
+        [
+          {"symbol":"000001.SZ","trade_date":"2025-01-02","open":10.0,"high":11.0,"low":9.0,"close":10.5,"volume":10000,"amount":100000.0},
+          {"symbol":"000001.SZ","trade_date":"2025-01-03","open":10.5,"high":12.0,"low":10.0,"close":11.0,"volume":12000,"amount":132000.0}
+        ]
+        """,
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(data.settings, "market_data_provider", "hybrid")
+    monkeypatch.setattr(data.settings, "hybrid_market_enabled", True)
+    monkeypatch.setattr(data.settings, "market_data_cache_path", str(cache_dir))
+    monkeypatch.setattr(data, "_live_symbol_quote", lambda symbol: {})
+
+    response = TestClient(app).get("/data/quote?symbol=000001.SZ&live=true")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["latest"] == 11.0
+    assert payload["source"] == "cache"
+    assert payload["live_attempted"] is True
+    assert payload["live_ok"] is False
 
 
 def test_symbol_quote_does_not_block_on_live_quote_by_default(monkeypatch, tmp_path) -> None:
