@@ -162,6 +162,30 @@ def test_market_monitor_endpoint_returns_indices_and_theme_groups() -> None:
     assert set(byd["quote"]) == {"latest", "change_pct", "volume", "source", "latest_date"}
 
 
+def test_market_monitor_endpoint_uses_live_quotes_when_enabled(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr(data.settings, "market_data_provider", "hybrid")
+    monkeypatch.setattr(data.settings, "hybrid_market_enabled", True)
+    monkeypatch.setattr(data.settings, "market_data_live_quote_enabled", True)
+    monkeypatch.setattr(data.settings, "market_data_cache_path", str(tmp_path))
+    monkeypatch.setattr(data, "_live_symbol_quotes", lambda symbols: {
+        "000001.SH": {
+            "latest": 4112.16,
+            "change_pct": 0.0011,
+            "volume": 656912728,
+            "source": "hybrid:tencent",
+            "latest_date": "2026-04-30",
+        }
+    })
+
+    response = TestClient(app).get("/data/market-monitor")
+
+    assert response.status_code == 200
+    index_group = response.json()[0]
+    sh_index = next(row for row in index_group["symbols"] if row["symbol"] == "000001.SH")
+    assert sh_index["quote"]["latest"] == 4112.16
+    assert sh_index["quote"]["source"] == "hybrid:tencent"
+
+
 def test_cache_status_endpoint_reports_cached_symbols(monkeypatch, tmp_path) -> None:
     cache_file = tmp_path / "000001_SZ_day.json"
     cache_file.write_text(

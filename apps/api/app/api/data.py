@@ -17,6 +17,7 @@ from packages.data.csv_provider import CsvMarketDataProvider
 from packages.data.eastmoney_provider import EastmoneyConfig, EastmoneyProvider
 from packages.data.hybrid_provider import HybridMarketDataConfig, HybridMarketDataProvider
 from packages.data.qmt_provider import QmtMarketDataConfig, QmtMarketDataProvider
+from packages.data.tencent_quote_provider import TencentQuoteConfig, TencentQuoteProvider
 from packages.data.tushare_provider import TushareConfig, TushareProvider
 
 router = APIRouter(prefix="/data", tags=["data"])
@@ -408,6 +409,8 @@ def symbols() -> list[dict[str, str]]:
 
 @router.get("/market-monitor")
 def market_monitor() -> list[dict[str, object]]:
+    monitor_symbols = [symbol for group in MARKET_MONITOR_GROUPS for symbol in group["symbols"]]
+    quote_map = _monitor_quote_map(monitor_symbols)
     return [
         {
             "id": group["id"],
@@ -421,7 +424,7 @@ def market_monitor() -> list[dict[str, object]]:
                     "name": symbol_name(symbol),
                     "source": settings.market_data_provider,
                     "leader": symbol in group["leaders"],
-                    "quote": _symbol_quote(symbol),
+                    "quote": quote_map.get(symbol, _empty_quote()),
                 }
                 for symbol in group["symbols"]
             ],
@@ -723,6 +726,17 @@ def _cache_symbol_status(symbol: str) -> dict[str, object]:
 
 
 def _symbol_quote(symbol: str) -> dict[str, object]:
+    quote = _cached_symbol_quote(symbol)
+    if quote["source"] != "none":
+        return quote
+    if settings.market_data_live_quote_enabled:
+        live_quote = _live_symbol_quote(symbol)
+        if live_quote:
+            return live_quote
+    return quote
+
+
+def _cached_symbol_quote(symbol: str) -> dict[str, object]:
     rows = _read_usable_cache(symbol, "day", 2)
     quote_source = "cache" if rows else "none"
     if not rows and settings.market_data_provider == "csv":
@@ -738,12 +752,8 @@ def _symbol_quote(symbol: str) -> dict[str, object]:
             quote_source = settings.market_data_provider if rows else "none"
         except Exception:
             rows = []
-    if not rows and settings.market_data_live_quote_enabled:
-        live_quote = _live_symbol_quote(symbol)
-        if live_quote:
-            return live_quote
     if not rows:
-        return {"latest": None, "change_pct": None, "volume": None, "source": "none", "latest_date": None}
+        return _empty_quote()
 
     latest = float(rows[-1]["close"])
     previous = float(rows[-2]["close"]) if len(rows) > 1 else latest
@@ -757,30 +767,53 @@ def _symbol_quote(symbol: str) -> dict[str, object]:
     }
 
 
-def _live_symbol_quote(symbol: str) -> dict[str, object]:
+def _monitor_quote_map(symbols: list[str]) -> dict[str, dict[str, object]]:
+    unique_symbols = list(dict.fromkeys(symbols))
+    output = {symbol: _cached_symbol_quote(symbol) for symbol in unique_symbols}
+    if not settings.market_data_live_quote_enabled:
+        return output
+    missing = [symbol for symbol, quote in output.items() if quote["source"] == "none"]
+    if not missing:
+        return output
+    for symbol, quote in _live_symbol_quotes(missing).items():
+        output[symbol] = quote
+    return output
+
+
+def _live_symbol_quotes(symbols: list[str]) -> dict[str, dict[str, object]]:
     if settings.market_data_provider not in {"eastmoney", "hybrid"}:
         return {}
-    provider = EastmoneyProvider(
-        EastmoneyConfig(
-            enabled=settings.eastmoney_enabled,
-            adjust=settings.eastmoney_adjust,
+    provider = TencentQuoteProvider(
+        TencentQuoteConfig(
+            enabled=settings.eastmoney_enabled or settings.hybrid_market_enabled,
             timeout=settings.market_data_live_quote_timeout,
         )
     )
     try:
-        quote = provider.get_quote(symbol)
+        quotes = provider.get_quotes(symbols)
     except Exception:
         return {}
+    source_prefix = "hybrid:" if settings.market_data_provider == "hybrid" else ""
+    return {symbol: {**quote, "source": f"{source_prefix}{quote.get('source', 'tencent')}"} for symbol, quote in quotes.items()}
+
+
+def _live_symbol_quote(symbol: str) -> dict[str, object]:
+    if settings.market_data_provider not in {"eastmoney", "hybrid"}:
+        return {}
+    quote = _live_symbol_quotes([symbol]).get(_format_symbol(symbol), {})
     if not quote or quote.get("latest") is None:
         return {}
-    source = "hybrid:eastmoney" if settings.market_data_provider == "hybrid" else quote.get("source", "eastmoney")
     return {
         "latest": quote.get("latest"),
         "change_pct": quote.get("change_pct"),
         "volume": quote.get("volume"),
-        "source": source,
+        "source": quote.get("source", "tencent"),
         "latest_date": quote.get("latest_date"),
     }
+
+
+def _empty_quote() -> dict[str, object]:
+    return {"latest": None, "change_pct": None, "volume": None, "source": "none", "latest_date": None}
 
 
 def _data_quality_issues(rows: list[dict[str, object]], period: str) -> list[dict[str, str]]:

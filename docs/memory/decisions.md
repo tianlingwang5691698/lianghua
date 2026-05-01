@@ -106,3 +106,10 @@ Date: 2026-04-30
 
 Decision:
 The `ma_reversion_w_macd` dashboard signal keeps the same W-bottom and MACD contraction structure, but 30m/60m use period-specific deviation sensitivity because original minute history is much shorter than daily history. It remains signal-only and must not create synthetic minute bars.
+
+## D015: Market monitor live quote fallback is config-gated
+Status: accepted
+Date: 2026-05-01
+
+Decision:
+Market monitor may fill missing latest prices from a quote-only provider when `MARKET_DATA_LIVE_QUOTE_ENABLED=true`. Historical K-line data remains cache-first and must not be synthesized from live quotes.
