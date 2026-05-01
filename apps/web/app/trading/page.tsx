@@ -320,10 +320,12 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
   const quoteAmount = latestBar?.amount ?? referencePrice * dayVolume;
   const quoteAmountLabel = latestBar?.amount === null || latestBar?.amount === undefined ? "成交额估" : "成交额";
   const sectorContext = findSectorContext(marketMonitor, activeSymbol, params?.sector);
+  const buySignalCount = strategySignals.filter((signal) => signal.side === "buy").length;
+  const sellSignalCount = strategySignals.filter((signal) => signal.side === "sell").length;
   const signalMarkers = strategySignals.map((signal) => ({
     time: signal.time,
     side: signal.side,
-    text: `${periodLabel(activePeriod)}买 ${money(signal.price)}`,
+    text: `${periodLabel(activePeriod)}${signal.side === "buy" ? "买" : "卖"} ${money(signal.price)}`,
   }));
   const bidAskRows = [
     ["卖五", referencePrice + 0.05, 1200],
@@ -418,7 +420,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
               <h3>{periodLabel(activePeriod)} K线</h3>
               <span>{bars.length} BARS</span>
               <span>{dateRangeLabel(bars)}</span>
-              <span>{strategySignals.length} 买点</span>
+              <span>买{buySignalCount} 卖{sellSignalCount}</span>
               <CacheWarmAction activeSymbol={activeSymbol} provider={dataStatus.provider} label="刷新全量缓存" className="inlineCacheWarm" />
             </div>
             {bars.length > 0 ? (

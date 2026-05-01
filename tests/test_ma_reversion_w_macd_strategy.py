@@ -35,3 +35,21 @@ def test_ma_reversion_w_macd_requires_macd_histogram_to_contract_to_zero() -> No
     signals = ma_reversion_w_macd_signals(make_rows(closes))
 
     assert signals == []
+
+
+def test_ma_reversion_w_macd_emits_mirrored_sell_signal() -> None:
+    closes = [100] * 100 + [100, 101, 103, 105, 103, 99, 97, 98, 99, 100, 102, 103, 102, 101, 100, 99]
+
+    signals = ma_reversion_w_macd_signals(make_rows(closes))
+
+    assert len(signals) == 1
+    assert signals[0].side == Side.SELL
+    assert signals[0].price == 100
+
+
+def test_ma_reversion_w_macd_sell_requires_macd_histogram_to_contract_down_to_zero() -> None:
+    closes = [100] * 100 + [100, 101, 103, 105, 103, 99, 97, 98, 99, 100, 102, 104, 105, 106, 107, 108]
+
+    signals = ma_reversion_w_macd_signals(make_rows(closes))
+
+    assert signals == []

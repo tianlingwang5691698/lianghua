@@ -113,3 +113,10 @@ Date: 2026-05-01
 
 Decision:
 Market monitor may fill missing latest prices from a quote-only provider when `MARKET_DATA_LIVE_QUOTE_ENABLED=true`. Historical K-line data remains cache-first and must not be synthesized from live quotes.
+
+## D016: Default dashboard strategy emits buy and sell signals
+Status: accepted
+Date: 2026-05-01
+
+Decision:
+The `ma_reversion_w_macd` strategy emits W-bottom buy signals and mirrored M-top sell signals. Both remain signal-only and must pass risk checks before Paper Broker execution.

@@ -97,24 +97,27 @@ export function ExecutionRailTabs(props: ExecutionRailTabsProps) {
 }
 
 function SignalLevelStrip({ rows, activePeriod, onSelectPeriod }: { rows: PeriodSignalSummary[]; activePeriod: string; onSelectPeriod: (period: string) => void }) {
-  const total = rows.reduce((sum, row) => sum + row.signals.length, 0);
+  const buyTotal = rows.reduce((sum, row) => sum + signalSideCount(row.signals, "buy"), 0);
+  const sellTotal = rows.reduce((sum, row) => sum + signalSideCount(row.signals, "sell"), 0);
 
   return (
     <div className="signalLevelStrip">
-      <div className="panelTitle subTitle"><h3>多级别买点</h3><span>{total} BUY</span></div>
+      <div className="panelTitle subTitle"><h3>多级别信号</h3><span>买{buyTotal} 卖{sellTotal}</span></div>
       <div className="signalLevelGrid">
         {rows.map((row) => {
           const latest = row.signals.at(-1);
+          const buyCount = signalSideCount(row.signals, "buy");
+          const sellCount = signalSideCount(row.signals, "sell");
           return (
             <button
               key={row.period}
               type="button"
               className={`${row.period === activePeriod ? "active" : ""} ${row.signals.length > 0 ? "hasSignal" : ""}`}
               onClick={() => onSelectPeriod(row.period)}
-              title={latest ? `${latest.time} ${money(latest.price)}` : "当前级别无买点"}
+              title={latest ? `${latest.time} ${sideLabel(latest.side)} ${money(latest.price)}` : "当前级别无信号"}
             >
               <strong>{row.label}</strong>
-              <span>{row.signals.length}</span>
+              <span>{buyCount}/{sellCount}</span>
             </button>
           );
         })}
@@ -175,6 +178,7 @@ function OrderBook({ rows }: { rows: readonly (readonly [string, number, number]
 
 function OrderTicket(props: ExecutionRailTabsProps) {
   const quantity = typeof props.orderQuantity === "number" ? props.orderQuantity : 100;
+  const latestSignal = props.strategySignals.at(-1);
   const priceRows = [
     ["涨停", props.referencePrice * 1.1],
     ["卖一", props.referencePrice + 0.01],
@@ -187,8 +191,8 @@ function OrderTicket(props: ExecutionRailTabsProps) {
   return (
     <>
       <div className="ticketTabs">
-        <span className="active buyTab">买入</span>
-        <span className="sellTab">卖出</span>
+        <span className={`${latestSignal?.side !== "sell" ? "active " : ""}buyTab`}>买入</span>
+        <span className={`${latestSignal?.side === "sell" ? "active " : ""}sellTab`}>卖出</span>
         <span>撤单</span>
       </div>
       <div className="operatorTicket">
@@ -226,6 +230,14 @@ function OrderTicket(props: ExecutionRailTabsProps) {
       </div>
     </>
   );
+}
+
+function signalSideCount(signals: StrategySignal[], side: StrategySignal["side"]) {
+  return signals.filter((signal) => signal.side === side).length;
+}
+
+function sideLabel(side: StrategySignal["side"]) {
+  return side === "buy" ? "买入" : "卖出";
 }
 
 function RiskPanel({ risk }: { risk: RiskStatus }) {

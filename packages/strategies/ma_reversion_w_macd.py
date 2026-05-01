@@ -29,6 +29,7 @@ def ma_reversion_w_macd_signals(
     *,
     quantity: int = 100,
     deviation_threshold: float = -0.02,
+    sell_deviation_threshold: float = 0.02,
     support_distance: float = 0.03,
     lookback: int = 34,
     confirmation_window: int = 8,
@@ -47,56 +48,86 @@ def ma_reversion_w_macd_signals(
     ma99 = _sma(closes, 99)
     hist = _macd_hist(closes)
     local_lows = _local_low_indexes(lows)
+    local_highs = _local_high_indexes(highs)
     emitted_second_lows: set[int] = set()
+    emitted_second_highs: set[int] = set()
     output: list[MaReversionWMacdSignal] = []
 
     for index in range(104, len(bars)):
         start = max(0, index - lookback)
         candidates = [point for point in local_lows if start <= point <= index]
-        if len(candidates) < 2:
-            continue
-        first_low, second_low = candidates[-2], candidates[-1]
-        if second_low - first_low < 3 or index - second_low > confirmation_window:
-            continue
-        if second_low in emitted_second_lows:
-            continue
-        if not _has_values((first_low, second_low, index), ma7, ma13, ma77, ma99, hist):
-            continue
+        if len(candidates) >= 2:
+            first_low, second_low = candidates[-2], candidates[-1]
+            if (
+                second_low - first_low >= 3
+                and index - second_low <= confirmation_window
+                and second_low not in emitted_second_lows
+                and _has_values((first_low, second_low, index), ma7, ma13, ma77, ma99, hist)
+            ):
+                short_deviation = min(
+                    (bars[second_low].close - ma7[second_low]) / ma7[second_low],
+                    (bars[second_low].close - ma13[second_low]) / ma13[second_low],
+                )
+                support_gap = min(
+                    abs(bars[second_low].close - ma77[second_low]) / ma77[second_low],
+                    abs(bars[second_low].close - ma99[second_low]) / ma99[second_low],
+                )
+                neckline = max(highs[first_low : second_low + 1])
+                if (
+                    short_deviation <= deviation_threshold
+                    and support_gap <= support_distance
+                    and hist[second_low] > hist[first_low]
+                    and _hist_contracts_to_zero(hist, index)
+                    and (bars[index].close > ma7[index] or bars[index].close > neckline)
+                ):
+                    emitted_second_lows.add(second_low)
+                    output.append(
+                        MaReversionWMacdSignal(
+                            symbol=bars[index].symbol,
+                            time=bars[index].time,
+                            side=Side.BUY,
+                            price=bars[index].close,
+                            quantity=quantity,
+                            reason="ma reversion W bottom with MACD selling momentum contracting toward zero",
+                        )
+                    )
 
-        short_deviation = min(
-            (bars[second_low].close - ma7[second_low]) / ma7[second_low],
-            (bars[second_low].close - ma13[second_low]) / ma13[second_low],
-        )
-        if short_deviation > deviation_threshold:
-            continue
-
-        support_gap = min(
-            abs(bars[second_low].close - ma77[second_low]) / ma77[second_low],
-            abs(bars[second_low].close - ma99[second_low]) / ma99[second_low],
-        )
-        if support_gap > support_distance:
-            continue
-
-        if hist[second_low] <= hist[first_low]:
-            continue
-        if not _hist_contracts_to_zero(hist, index):
-            continue
-
-        neckline = max(highs[first_low : second_low + 1])
-        if bars[index].close <= ma7[index] and bars[index].close <= neckline:
-            continue
-
-        emitted_second_lows.add(second_low)
-        output.append(
-            MaReversionWMacdSignal(
-                symbol=bars[index].symbol,
-                time=bars[index].time,
-                side=Side.BUY,
-                price=bars[index].close,
-                quantity=quantity,
-                reason="ma reversion W bottom with MACD selling momentum contracting toward zero",
-            )
-        )
+        candidates = [point for point in local_highs if start <= point <= index]
+        if len(candidates) >= 2:
+            first_high, second_high = candidates[-2], candidates[-1]
+            if (
+                second_high - first_high >= 3
+                and index - second_high <= confirmation_window
+                and second_high not in emitted_second_highs
+                and _has_values((first_high, second_high, index), ma7, ma13, ma77, ma99, hist)
+            ):
+                long_deviation = max(
+                    (bars[second_high].close - ma7[second_high]) / ma7[second_high],
+                    (bars[second_high].close - ma13[second_high]) / ma13[second_high],
+                )
+                resistance_gap = min(
+                    abs(bars[second_high].close - ma77[second_high]) / ma77[second_high],
+                    abs(bars[second_high].close - ma99[second_high]) / ma99[second_high],
+                )
+                neckline = min(lows[first_high : second_high + 1])
+                if (
+                    long_deviation >= sell_deviation_threshold
+                    and resistance_gap <= support_distance
+                    and hist[second_high] < hist[first_high]
+                    and _hist_contracts_down_to_zero(hist, index)
+                    and (bars[index].close < ma7[index] or bars[index].close < neckline)
+                ):
+                    emitted_second_highs.add(second_high)
+                    output.append(
+                        MaReversionWMacdSignal(
+                            symbol=bars[index].symbol,
+                            time=bars[index].time,
+                            side=Side.SELL,
+                            price=bars[index].close,
+                            quantity=quantity,
+                            reason="ma reversion M top with MACD buying momentum contracting toward zero",
+                        )
+                    )
     return output
 
 
@@ -149,6 +180,14 @@ def _local_low_indexes(lows: list[float]) -> list[int]:
     ]
 
 
+def _local_high_indexes(highs: list[float]) -> list[int]:
+    return [
+        index
+        for index in range(1, len(highs) - 1)
+        if highs[index] >= highs[index - 1] and highs[index] >= highs[index + 1]
+    ]
+
+
 def _has_values(indexes: tuple[int, ...], *series: list[float | None]) -> bool:
     for row in series:
         for index in indexes:
@@ -162,3 +201,10 @@ def _hist_contracts_to_zero(hist: list[float], index: int) -> bool:
         return False
     recent = hist[index - 2 : index + 1]
     return all(value < 0 for value in recent) and recent[0] < recent[1] < recent[2]
+
+
+def _hist_contracts_down_to_zero(hist: list[float], index: int) -> bool:
+    if index < 2:
+        return False
+    recent = hist[index - 2 : index + 1]
+    return all(value > 0 for value in recent) and recent[0] > recent[1] > recent[2]
