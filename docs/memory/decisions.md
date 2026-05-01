@@ -120,3 +120,10 @@ Date: 2026-05-01
 
 Decision:
 The `ma_reversion_w_macd` strategy emits W-bottom buy signals and mirrored M-top sell signals. Both remain signal-only and must pass risk checks before Paper Broker execution.
+
+## D017: Tencent fallback provides original K-line data
+Status: accepted
+Date: 2026-05-01
+
+Decision:
+Tencent market data may be used as a quote, daily K-line, and minute K-line fallback when explicitly enabled through live quote/hybrid settings. It remains market-data-only and must not synthesize minute bars from daily bars.

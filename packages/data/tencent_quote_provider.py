@@ -1,6 +1,11 @@
 from dataclasses import dataclass
+from datetime import date
+import json
 from typing import Any
+from urllib.parse import urlencode
 from urllib.request import Request, urlopen
+
+from packages.core.entities import Bar
 
 
 @dataclass(frozen=True)
@@ -11,6 +16,8 @@ class TencentQuoteConfig:
 
 class TencentQuoteProvider:
     base_url = "https://qt.gtimg.cn/q="
+    kline_url = "https://web.ifzq.gtimg.cn/appstock/app/kline/kline"
+    minute_kline_url = "https://ifzq.gtimg.cn/appstock/app/kline/mkline"
 
     def __init__(self, config: TencentQuoteConfig | None = None) -> None:
         self.config = config or TencentQuoteConfig()
@@ -18,6 +25,48 @@ class TencentQuoteProvider:
     def get_quote(self, symbol: str) -> dict[str, object]:
         quotes = self.get_quotes([symbol])
         return quotes.get(_format_symbol(symbol), {})
+
+    def get_bars(self, symbol: str, start: date | None = None, end: date | None = None) -> list[Bar]:
+        if not self.config.enabled:
+            return []
+        rows = self._kline_rows(symbol, "day", limit=2000)
+        bars = [
+            Bar(
+                symbol=_format_symbol(symbol),
+                trade_date=date.fromisoformat(str(row[0])[:10]),
+                open=float(row[1]),
+                high=float(row[3]),
+                low=float(row[4]),
+                close=float(row[2]),
+                volume=int(float(row[5])),
+                amount=_optional_float(row[6]) if len(row) > 6 else None,
+            )
+            for row in rows
+        ]
+        if start:
+            bars = [row for row in bars if row.trade_date >= start]
+        if end:
+            bars = [row for row in bars if row.trade_date <= end]
+        return bars
+
+    def get_minute_bars(self, symbol: str, period: str, limit: int = 120) -> list[dict[str, object]]:
+        if not self.config.enabled:
+            return []
+        normalized_period = _minute_period(period)
+        rows = self._minute_rows(symbol, normalized_period, limit)
+        return [
+            {
+                "symbol": _format_symbol(symbol),
+                "trade_date": _format_minute_time(str(row[0])),
+                "open": float(row[1]),
+                "high": float(row[3]),
+                "low": float(row[4]),
+                "close": float(row[2]),
+                "volume": int(float(row[5])),
+                "amount": _optional_float(row[7]) if len(row) > 7 else None,
+            }
+            for row in rows
+        ]
 
     def get_quotes(self, symbols: list[str]) -> dict[str, dict[str, object]]:
         if not self.config.enabled or not symbols:
@@ -35,6 +84,33 @@ class TencentQuoteProvider:
         request = Request(url, headers={"User-Agent": "Mozilla/5.0", "Referer": "https://gu.qq.com/"})
         with urlopen(request, timeout=self.config.timeout) as response:
             return response.read().decode("gbk", errors="ignore")
+
+    def _get_json(self, url: str) -> dict[str, Any]:
+        request = Request(url, headers={"User-Agent": "Mozilla/5.0", "Referer": "https://gu.qq.com/"})
+        with urlopen(request, timeout=self.config.timeout) as response:
+            return json.loads(response.read().decode("utf-8"))
+
+    def _kline_rows(self, symbol: str, period: str, limit: int) -> list[list[str]]:
+        tencent_symbol = _tencent_symbol(symbol)
+        safe_limit = min(max(limit, 1), 2000)
+        params = {"param": f"{tencent_symbol},{period},,,{safe_limit}"}
+        payload = self._get_json(f"{self.kline_url}?{urlencode(params)}")
+        data = payload.get("data")
+        if not isinstance(data, dict):
+            return []
+        rows = data.get(tencent_symbol, {}).get(period, [])
+        return rows if isinstance(rows, list) else []
+
+    def _minute_rows(self, symbol: str, period: str, limit: int) -> list[list[str]]:
+        tencent_symbol = _tencent_symbol(symbol)
+        safe_limit = min(max(limit, 1), 2000)
+        params = {"param": f"{tencent_symbol},{period},,,{safe_limit}"}
+        payload = self._get_json(f"{self.minute_kline_url}?{urlencode(params)}")
+        data = payload.get("data")
+        if not isinstance(data, dict):
+            return []
+        rows = data.get(tencent_symbol, {}).get(period, [])
+        return rows[-safe_limit:] if isinstance(rows, list) else []
 
 
 def _parse_quote(line: str) -> dict[str, object]:
@@ -80,6 +156,19 @@ def _format_symbol(symbol: str) -> str:
 def _tencent_symbol(symbol: str) -> str:
     code, market = _format_symbol(symbol).split(".", maxsplit=1)
     return f"{'sh' if market == 'SH' else 'sz'}{code}"
+
+
+def _minute_period(period: str) -> str:
+    value = period.lower().removeprefix("m")
+    if value not in {"1", "5", "15", "30", "60"}:
+        raise ValueError(f"unsupported tencent minute period: {period}")
+    return f"m{value}"
+
+
+def _format_minute_time(value: str) -> str:
+    if len(value) >= 12 and value[:12].isdigit():
+        return f"{value[:4]}-{value[4:6]}-{value[6:8]} {value[8:10]}:{value[10:12]}"
+    return value
 
 
 def _normal_symbol(value: str) -> str:

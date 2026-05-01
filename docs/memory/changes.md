@@ -327,3 +327,4 @@
 ## 2026-05-01
 - Phase 3 / dashboard pages: added Tencent quote provider and config-gated batch live quote fallback for market monitor missing cache rows; K-line history remains cache-first and non-synthetic.
 - Phase 3 / dashboard pages: added mirrored M-top sell signals to ma_reversion_w_macd and updated the trading dashboard to show buy/sell signal counts.
+- Phase 3 / market data cache: added Tencent daily and original minute K-line fallback to hybrid market data, reset sector symbol clicks to day K, and verified board symbols can load day/1m/5m/15m/30m/60m bars without daily-to-minute derivation.

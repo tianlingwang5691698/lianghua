@@ -211,6 +211,18 @@ def providers() -> list[dict[str, object]]:
             "note": "直连东方财富 K 线接口，减少 AkShare 包装层；仍受本机网络/代理影响。",
         },
         {
+            "id": "tencent",
+            "name": "Tencent",
+            "role": "行情/K线备用源",
+            "stability": "medium",
+            "priority": 2,
+            "realtime_fit": "quote",
+            "active": False,
+            "enabled": settings.market_data_live_quote_enabled,
+            "configured": True,
+            "note": "腾讯行情用于报价和日 K 线备用缓存，适合东方财富/AkShare 被本机代理阻断时兜底。",
+        },
+        {
             "id": "tushare",
             "name": "Tushare Pro",
             "role": "研究/回测主数据源",
@@ -527,10 +539,11 @@ def _provider_by_name(name: str, force_enabled: bool = False):
         eastmoney = EastmoneyProvider(EastmoneyConfig(enabled=settings.eastmoney_enabled or force_enabled, adjust=settings.eastmoney_adjust))
         akshare = AkShareProvider(AkShareConfig(enabled=settings.akshare_enabled or force_enabled, adjust=settings.akshare_adjust))
         tushare = TushareProvider(TushareConfig(token=settings.tushare_token, enabled=settings.tushare_enabled or force_enabled))
+        tencent = TencentQuoteProvider(TencentQuoteConfig(enabled=settings.market_data_live_quote_enabled or force_enabled))
         return HybridMarketDataProvider(
             HybridMarketDataConfig(enabled=settings.hybrid_market_enabled or force_enabled),
-            daily_providers=[tushare, akshare, eastmoney],
-            minute_providers=[eastmoney, akshare],
+            daily_providers=[tushare, tencent, akshare, eastmoney],
+            minute_providers=[tencent, eastmoney, akshare],
             quote_provider=eastmoney,
         )
     if name == "akshare":
@@ -539,6 +552,8 @@ def _provider_by_name(name: str, force_enabled: bool = False):
         return EastmoneyProvider(EastmoneyConfig(enabled=settings.eastmoney_enabled or force_enabled, adjust=settings.eastmoney_adjust))
     if name == "tushare":
         return TushareProvider(TushareConfig(token=settings.tushare_token, enabled=settings.tushare_enabled or force_enabled))
+    if name == "tencent":
+        return TencentQuoteProvider(TencentQuoteConfig(enabled=settings.market_data_live_quote_enabled or force_enabled))
     if name == "qmt":
         return QmtMarketDataProvider(
             QmtMarketDataConfig(

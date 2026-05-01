@@ -86,6 +86,7 @@ export function MarketMonitor({ activeSymbol, focusSymbols, groups, provider }: 
   function selectSymbol(symbol: string) {
     const params = new URLSearchParams(searchParams.toString());
     params.set("symbol", symbol);
+    params.set("period", "day");
     router.replace(`/trading?${params.toString()}`, { scroll: false });
   }
 
@@ -94,6 +95,7 @@ export function MarketMonitor({ activeSymbol, focusSymbols, groups, provider }: 
     if (!leadSymbol) return;
     const params = new URLSearchParams(searchParams.toString());
     params.set("symbol", leadSymbol);
+    params.set("period", "day");
     params.set("view", viewQuery[activeView]);
     params.set("sector", group.id);
     router.replace(`/trading?${params.toString()}`, { scroll: false });

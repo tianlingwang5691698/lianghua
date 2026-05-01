@@ -27,6 +27,66 @@ def test_tencent_quote_provider_maps_batch_quotes(monkeypatch) -> None:
     assert quotes["000001.SH"]["name"] == "上证指数"
 
 
+def test_tencent_quote_provider_loads_daily_kline(monkeypatch) -> None:
+    def fake_urlopen(request, timeout: float):
+        assert "appstock/app/kline/kline" in request.full_url
+        assert "sz000001%2Cday" in request.full_url
+        return FakeResponse(
+            '{"code":0,"msg":"","data":{"sz000001":{"day":['
+            '["2026-04-29","11.40","11.50","11.60","11.30","10000","115000"],'
+            '["2026-04-30","11.50","11.55","11.70","11.45","12000","138600"]'
+            ']}}}'
+        )
+
+    monkeypatch.setattr("packages.data.tencent_quote_provider.urlopen", fake_urlopen)
+
+    bars = TencentQuoteProvider(TencentQuoteConfig(enabled=True)).get_bars("000001.SZ")
+
+    assert len(bars) == 2
+    assert bars[-1].trade_date.isoformat() == "2026-04-30"
+    assert bars[-1].close == 11.55
+    assert bars[-1].amount == 138600
+
+
+def test_tencent_quote_provider_loads_minute_kline(monkeypatch) -> None:
+    def fake_urlopen(request, timeout: float):
+        assert "appstock/app/kline/mkline" in request.full_url
+        assert "sz000001%2Cm30" in request.full_url
+        return FakeResponse(
+            '{"code":0,"msg":"","data":{"sz000001":{"m30":['
+            '["202604301000","11.40","11.50","11.60","11.30","10000",{},"115000"],'
+            '["202604301030","11.50","11.55","11.70","11.45","12000",{},"138600"]'
+            ']}}}'
+        )
+
+    monkeypatch.setattr("packages.data.tencent_quote_provider.urlopen", fake_urlopen)
+
+    bars = TencentQuoteProvider(TencentQuoteConfig(enabled=True)).get_minute_bars("000001.SZ", "30", 10)
+
+    assert bars == [
+        {
+            "symbol": "000001.SZ",
+            "trade_date": "2026-04-30 10:00",
+            "open": 11.4,
+            "high": 11.6,
+            "low": 11.3,
+            "close": 11.5,
+            "volume": 10000,
+            "amount": 115000.0,
+        },
+        {
+            "symbol": "000001.SZ",
+            "trade_date": "2026-04-30 10:30",
+            "open": 11.5,
+            "high": 11.7,
+            "low": 11.45,
+            "close": 11.55,
+            "volume": 12000,
+            "amount": 138600.0,
+        },
+    ]
+
+
 class FakeResponse:
     def __init__(self, payload: str):
         self.payload = payload
