@@ -33,6 +33,7 @@ def ma_reversion_w_macd_signals(
     support_distance: float = 0.03,
     lookback: int = 34,
     confirmation_window: int = 8,
+    paired_exit: bool = True,
 ) -> list[MaReversionWMacdSignal]:
     bars = [_to_row(row) for row in rows]
     bars = [bar for bar in bars if bar is not None]
@@ -52,9 +53,31 @@ def ma_reversion_w_macd_signals(
     emitted_second_lows: set[int] = set()
     emitted_second_highs: set[int] = set()
     output: list[MaReversionWMacdSignal] = []
+    open_buy_index: int | None = None
+    recovered_after_buy = False
 
     for index in range(104, len(bars)):
         start = max(0, index - lookback)
+        if paired_exit and open_buy_index is not None and _has_values((index,), ma7, ma13, hist):
+            recovered_after_buy = recovered_after_buy or hist[index] > 0 or bars[index].close >= ma13[index]
+            if (
+                index - open_buy_index >= 3
+                and recovered_after_buy
+                and (bars[index].close < ma7[index] or _hist_contracts_down_to_zero(hist, index))
+            ):
+                output.append(
+                    MaReversionWMacdSignal(
+                        symbol=bars[index].symbol,
+                        time=bars[index].time,
+                        side=Side.SELL,
+                        price=bars[index].close,
+                        quantity=quantity,
+                        reason="paired exit after W bottom as rebound momentum fades",
+                    )
+                )
+                open_buy_index = None
+                recovered_after_buy = False
+
         candidates = [point for point in local_lows if start <= point <= index]
         if len(candidates) >= 2:
             first_low, second_low = candidates[-2], candidates[-1]
@@ -91,6 +114,8 @@ def ma_reversion_w_macd_signals(
                             reason="ma reversion W bottom with MACD selling momentum contracting toward zero",
                         )
                     )
+                    open_buy_index = index
+                    recovered_after_buy = False
 
         candidates = [point for point in local_highs if start <= point <= index]
         if len(candidates) >= 2:

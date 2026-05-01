@@ -29,6 +29,15 @@ def test_ma_reversion_w_macd_allows_second_price_low_to_break_first_low() -> Non
     assert signals[0].price == 100
 
 
+def test_ma_reversion_w_macd_pairs_buy_with_rebound_exit() -> None:
+    closes = [100] * 100 + [100, 99, 97, 95, 97, 101, 103, 102, 101, 100, 98, 97, 98, 99, 100, 101, 102, 103, 102, 101, 100, 99]
+
+    signals = ma_reversion_w_macd_signals(make_rows(closes))
+
+    assert [signal.side for signal in signals] == [Side.BUY, Side.SELL]
+    assert signals[1].reason == "paired exit after W bottom as rebound momentum fades"
+
+
 def test_ma_reversion_w_macd_requires_macd_histogram_to_contract_to_zero() -> None:
     closes = [100] * 100 + [100, 99, 97, 95, 97, 101, 103, 102, 101, 100, 98, 96, 95, 94, 93, 92]
 

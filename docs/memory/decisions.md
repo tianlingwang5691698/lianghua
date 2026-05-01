@@ -141,3 +141,10 @@ Date: 2026-05-01
 
 Decision:
 Minute K-line cache warming must merge provider-returned original minute rows into local cache by trade time. Repeated daily runs should accumulate available original minute history without synthesizing missing bars.
+
+## D020: Buy setup strategy emits paired exits
+Status: accepted
+Date: 2026-05-01
+
+Decision:
+The `ma_reversion_w_macd` strategy should emit a paired sell exit after a W-bottom buy once rebound momentum recovers and then fades. This keeps minute-level buy setups from remaining unpaired while still avoiding synthetic signals or direct broker execution.

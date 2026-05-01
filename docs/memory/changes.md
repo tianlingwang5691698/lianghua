@@ -330,3 +330,4 @@
 - Phase 3 / market data cache: added Tencent daily and original minute K-line fallback to hybrid market data, reset sector symbol clicks to day K, and verified board symbols can load day/1m/5m/15m/30m/60m bars without daily-to-minute derivation.
 - Phase 3 / market data cache: removed the local 2000-row cap from Tencent K-line requests so minute periods request up to the dashboard/API 20000-row limit and show the provider-available original window.
 - Phase 3 / market data cache: added incremental minute K-line cache warming for API and local scripts, plus a daily minute-cache runner for all dashboard symbols and minute periods.
+- Phase 3 / strategy signal generation: added paired sell exits after ma_reversion_w_macd buy signals when rebound momentum recovers and fades, improving minute-level buy/sell balance.
