@@ -7,6 +7,8 @@ from urllib.request import Request, urlopen
 
 from packages.core.entities import Bar
 
+MAX_KLINE_LIMIT = 20000
+
 
 @dataclass(frozen=True)
 class TencentQuoteConfig:
@@ -92,7 +94,7 @@ class TencentQuoteProvider:
 
     def _kline_rows(self, symbol: str, period: str, limit: int) -> list[list[str]]:
         tencent_symbol = _tencent_symbol(symbol)
-        safe_limit = min(max(limit, 1), 2000)
+        safe_limit = min(max(limit, 1), MAX_KLINE_LIMIT)
         params = {"param": f"{tencent_symbol},{period},,,{safe_limit}"}
         payload = self._get_json(f"{self.kline_url}?{urlencode(params)}")
         data = payload.get("data")
@@ -103,7 +105,7 @@ class TencentQuoteProvider:
 
     def _minute_rows(self, symbol: str, period: str, limit: int) -> list[list[str]]:
         tencent_symbol = _tencent_symbol(symbol)
-        safe_limit = min(max(limit, 1), 2000)
+        safe_limit = min(max(limit, 1), MAX_KLINE_LIMIT)
         params = {"param": f"{tencent_symbol},{period},,,{safe_limit}"}
         payload = self._get_json(f"{self.minute_kline_url}?{urlencode(params)}")
         data = payload.get("data")

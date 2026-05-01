@@ -51,7 +51,7 @@ def test_tencent_quote_provider_loads_daily_kline(monkeypatch) -> None:
 def test_tencent_quote_provider_loads_minute_kline(monkeypatch) -> None:
     def fake_urlopen(request, timeout: float):
         assert "appstock/app/kline/mkline" in request.full_url
-        assert "sz000001%2Cm30" in request.full_url
+        assert "sz000001%2Cm30%2C%2C%2C20000" in request.full_url
         return FakeResponse(
             '{"code":0,"msg":"","data":{"sz000001":{"m30":['
             '["202604301000","11.40","11.50","11.60","11.30","10000",{},"115000"],'
@@ -61,7 +61,7 @@ def test_tencent_quote_provider_loads_minute_kline(monkeypatch) -> None:
 
     monkeypatch.setattr("packages.data.tencent_quote_provider.urlopen", fake_urlopen)
 
-    bars = TencentQuoteProvider(TencentQuoteConfig(enabled=True)).get_minute_bars("000001.SZ", "30", 10)
+    bars = TencentQuoteProvider(TencentQuoteConfig(enabled=True)).get_minute_bars("000001.SZ", "30", 20000)
 
     assert bars == [
         {

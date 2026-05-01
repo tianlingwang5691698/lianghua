@@ -343,7 +343,7 @@ def bars(
     normalized_period = period.lower()
     cache_key = _cache_key(symbol, normalized_period)
     cached_rows = _read_usable_cache(symbol, normalized_period, safe_limit)
-    if settings.market_data_provider == "hybrid" and cached_rows:
+    if settings.market_data_provider == "hybrid" and cached_rows and not _minute_cache_too_short(normalized_period, cached_rows):
         return cached_rows
     if settings.market_data_provider == "hybrid" and normalized_period in {"week", "month", "year"}:
         fallback_rows = _fallback_bars(symbol, normalized_period, safe_limit)
@@ -356,6 +356,10 @@ def bars(
         return rows or _read_usable_cache(symbol, normalized_period, safe_limit) or _fallback_bars(symbol, normalized_period, safe_limit)
     except Exception:
         return _read_usable_cache(symbol, normalized_period, safe_limit) or _fallback_bars(symbol, normalized_period, safe_limit)
+
+
+def _minute_cache_too_short(period: str, rows: list[dict[str, object]]) -> bool:
+    return period in {"1m", "5m", "15m", "30m", "60m"} and len(rows) < 480
 
 
 @router.get("/bars/quality")

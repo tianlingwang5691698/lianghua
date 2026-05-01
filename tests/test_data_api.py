@@ -474,6 +474,28 @@ def test_hybrid_bars_reads_cache_before_network(monkeypatch, tmp_path) -> None:
     assert response.json()[0]["close"] == 10.5
 
 
+def test_hybrid_minute_bars_refreshes_short_cache(monkeypatch, tmp_path) -> None:
+    cache_dir = tmp_path / "market"
+    cache_dir.mkdir()
+    (cache_dir / "000001_SZ_30m.json").write_text(
+        '[{"symbol":"000001.SZ","trade_date":"2026-04-30 10:00","open":10.0,"high":11.0,"low":9.0,"close":10.5,"volume":10000,"amount":100000.0}]',
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(data.settings, "market_data_provider", "hybrid")
+    monkeypatch.setattr(data.settings, "hybrid_market_enabled", True)
+    monkeypatch.setattr(data.settings, "market_data_cache_path", str(cache_dir))
+    monkeypatch.setattr(data, "_market_data_provider", lambda: StaticMinuteProvider())
+
+    response = TestClient(app).get("/data/bars?symbol=000001.SZ&period=30m&limit=20000")
+
+    assert response.status_code == 200
+    rows = response.json()
+    assert len(rows) == 482
+    assert rows[0]["trade_date"] == "2026-01-01 09:30"
+    cached = data._read_cache("000001_SZ_30m.json", 20000)
+    assert len(cached) == 482
+
+
 def test_data_bars_quality_reports_short_cache(monkeypatch, tmp_path) -> None:
     cache_dir = tmp_path / "market"
     cache_dir.mkdir()
@@ -502,6 +524,23 @@ class BrokenProvider:
 class EmptyProvider:
     def get_bars(self, *args, **kwargs):
         return []
+
+
+class StaticMinuteProvider:
+    def get_minute_bars(self, *args, **kwargs):
+        return [
+            {
+                "symbol": "000001.SZ",
+                "trade_date": f"2026-01-{(index // 8) + 1:02d} {9 + (index % 8):02d}:30",
+                "open": 10.0,
+                "high": 11.0,
+                "low": 9.0,
+                "close": 10.5,
+                "volume": 10000,
+                "amount": 100000.0,
+            }
+            for index in range(482)
+        ]
 
 
 class StaticQuoteProvider:

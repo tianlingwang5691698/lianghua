@@ -127,3 +127,10 @@ Date: 2026-05-01
 
 Decision:
 Tencent market data may be used as a quote, daily K-line, and minute K-line fallback when explicitly enabled through live quote/hybrid settings. It remains market-data-only and must not synthesize minute bars from daily bars.
+
+## D018: Minute K-line reads request full provider-available history
+Status: accepted
+Date: 2026-05-01
+
+Decision:
+Minute K-line reads should request the API limit window up to 20000 rows and display all original rows returned by the provider. If a provider only returns a shorter original window, the system must not fill the gap with derived minute bars.
