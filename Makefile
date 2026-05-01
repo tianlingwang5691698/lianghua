@@ -1,4 +1,4 @@
-.PHONY: help dev panel panel-stop panel-status test check migrate api real-market-api backtest memory config guardrails qmt-env paper-report acceptance warm-market-cache
+.PHONY: help dev panel panel-stop panel-status test check migrate api real-market-api backtest memory config guardrails qmt-env paper-report acceptance warm-market-cache warm-minute-cache
 
 help:
 	@echo "make dev       Start local development stack"
@@ -17,7 +17,8 @@ help:
 	@echo "make qmt-env   Check local QMT/xtquant environment"
 	@echo "make paper-report Export paper report JSON"
 	@echo "make acceptance Run local paper acceptance workflow"
-	@echo "make warm-market-cache Warm local dashboard market cache"
+	@echo "make warm-market-cache Warm local dashboard market cache; pass provider/period args through ARGS"
+	@echo "make warm-minute-cache Warm all minute periods for dashboard symbols"
 
 dev:
 	./scripts/dev.sh
@@ -68,4 +69,7 @@ acceptance:
 	./scripts/acceptance_local.sh
 
 warm-market-cache:
-	./scripts/warm_market_cache.sh
+	./scripts/warm_market_cache.sh $(ARGS)
+
+warm-minute-cache:
+	./scripts/warm_minute_cache_daily.sh

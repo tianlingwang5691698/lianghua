@@ -12,7 +12,7 @@ from app.core.config import settings
 from app.core.database import get_db
 from app.services.audit_logger import record_audit_event
 from packages.data.akshare_provider import AkShareConfig, AkShareProvider
-from packages.data.cache_warmer import warm_symbol_cache
+from packages.data.cache_warmer import warm_symbol_cache, warm_symbol_minute_cache
 from packages.data.csv_provider import CsvMarketDataProvider
 from packages.data.eastmoney_provider import EastmoneyConfig, EastmoneyProvider
 from packages.data.hybrid_provider import HybridMarketDataConfig, HybridMarketDataProvider
@@ -28,6 +28,7 @@ class WarmCacheRequest(BaseModel):
     provider: str | None = None
     allow_network: bool = False
     limit: int = 20000
+    period: str = "day"
 
 DEFAULT_A_SHARE_SYMBOLS = [
     "000001.SZ",
@@ -478,16 +479,24 @@ def cache_status() -> dict[str, object]:
 def warm_cache(request: WarmCacheRequest, db: Session = Depends(get_db)) -> dict[str, object]:
     provider_name = request.provider or settings.market_data_provider
     symbol = _format_symbol(request.symbol.upper())
-    if provider_name in {"akshare", "eastmoney", "tushare", "hybrid"} and not request.allow_network:
+    period = request.period.lower()
+    if provider_name in {"akshare", "eastmoney", "tencent", "tushare", "hybrid"} and not request.allow_network:
         raise HTTPException(status_code=400, detail="allow_network required")
     provider = _provider_by_name(provider_name, force_enabled=True)
     try:
-        result = warm_symbol_cache(
-            provider,
-            symbol,
-            settings.market_data_cache_path,
-            limit=min(max(request.limit, 1), 20000),
-        )
+        safe_limit = min(max(request.limit, 1), 20000)
+        if period in {"1m", "5m", "15m", "30m", "60m"}:
+            if not hasattr(provider, "get_minute_bars"):
+                raise RuntimeError(f"provider does not support minute period {period}")
+            result = warm_symbol_minute_cache(provider, symbol, settings.market_data_cache_path, period=period, limit=safe_limit)
+        else:
+            result = warm_symbol_cache(
+                provider,
+                symbol,
+                settings.market_data_cache_path,
+                limit=safe_limit,
+                period=period,
+            )
         if int(result.get("rows", 0)) <= 0:
             raise RuntimeError("provider returned no bars")
     except Exception as exc:
@@ -496,7 +505,7 @@ def warm_cache(request: WarmCacheRequest, db: Session = Depends(get_db)) -> dict
             action="market_cache_warm_failed",
             target_type="market_data",
             target_id=symbol,
-            detail=f"provider={provider_name}; error_type={exc.__class__.__name__}; message={str(exc)[:160]}",
+            detail=f"provider={provider_name}; period={period}; error_type={exc.__class__.__name__}; message={str(exc)[:160]}",
         )
         db.commit()
         raise HTTPException(
@@ -514,7 +523,7 @@ def warm_cache(request: WarmCacheRequest, db: Session = Depends(get_db)) -> dict
         action="market_cache_warm_completed",
         target_type="market_data",
         target_id=symbol,
-        detail=f"provider={provider_name}; rows={result['rows']}; start={result['start']}; end={result['end']}",
+        detail=f"provider={provider_name}; period={period}; rows={result['rows']}; start={result['start']}; end={result['end']}",
     )
     db.commit()
     return {"status": "ok", "provider": provider_name, "result": result}

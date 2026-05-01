@@ -134,3 +134,10 @@ Date: 2026-05-01
 
 Decision:
 Minute K-line reads should request the API limit window up to 20000 rows and display all original rows returned by the provider. If a provider only returns a shorter original window, the system must not fill the gap with derived minute bars.
+
+## D019: Minute K-line cache accumulates locally
+Status: accepted
+Date: 2026-05-01
+
+Decision:
+Minute K-line cache warming must merge provider-returned original minute rows into local cache by trade time. Repeated daily runs should accumulate available original minute history without synthesizing missing bars.

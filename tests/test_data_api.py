@@ -296,6 +296,29 @@ def test_cache_warm_treats_zero_rows_as_failure(monkeypatch, tmp_path) -> None:
         session.close()
 
 
+def test_cache_warm_accepts_minute_period(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr(data.settings, "market_data_cache_path", str(tmp_path))
+    monkeypatch.setattr(data, "_provider_by_name", lambda *args, **kwargs: StaticMinuteProvider())
+    session = _override_db()
+
+    try:
+        response = TestClient(app).post(
+            "/data/cache/warm",
+            json={"symbol": "000001.SZ", "provider": "tencent", "period": "30m", "allow_network": True, "limit": 20000},
+        )
+
+        assert response.status_code == 200
+        payload = response.json()
+        assert payload["result"]["period"] == "30m"
+        assert payload["result"]["rows"] == 482
+        assert (tmp_path / "000001_SZ_30m.json").exists()
+        record = session.query(AuditLogRecord).one()
+        assert "period=30m" in (record.detail or "")
+    finally:
+        app.dependency_overrides.clear()
+        session.close()
+
+
 def test_data_bars_endpoint_reads_cache_on_provider_failure(monkeypatch, tmp_path) -> None:
     cache_dir = tmp_path / "market"
     cache_dir.mkdir()
