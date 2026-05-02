@@ -9,6 +9,7 @@ dist/
 build/
 .coverage
 .pytest_cache/
+.codex/
 *.db
 *.sqlite
 *.sqlite3

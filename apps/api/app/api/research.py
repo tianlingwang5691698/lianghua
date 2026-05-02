@@ -1,0 +1,109 @@
+from fastapi import APIRouter
+
+from app.api.data import MARKET_MONITOR_GROUPS, bars as market_bars, symbol_name
+from packages.backtest.main_wave_optimizer import optimize_main_wave_trend
+from packages.backtest.signal_performance import evaluate_signal_performance
+from packages.research import ResearchInput, score_stock_research
+from packages.strategies.ma_reversion_w_macd import ma_reversion_w_macd_signals
+from packages.strategies.main_wave_trend import main_wave_trend_signals, normalize_main_wave_params
+
+router = APIRouter(prefix="/research", tags=["research"])
+
+
+@router.get("/score")
+def research_score(
+    symbol: str = "000001.SZ",
+    period: str = "day",
+    limit: int = 20000,
+    strategy: str = "main_wave_trend",
+    breakout_lookback: int = 20,
+    volume_multiplier: float = 1.2,
+    exit_mode: str = "any",
+    stop_loss_pct: float = 0.0,
+) -> dict[str, object]:
+    safe_limit = min(max(limit, 1), 20000)
+    rows = market_bars(symbol=symbol, limit=safe_limit, period=period)
+    signals = _strategy_signals(
+        rows,
+        strategy=strategy,
+        breakout_lookback=breakout_lookback,
+        volume_multiplier=volume_multiplier,
+        exit_mode=exit_mode,
+        stop_loss_pct=stop_loss_pct,
+    )
+    performance = evaluate_signal_performance(signals)
+    sector = _symbol_sector(symbol)
+    candidate = False
+    if strategy == "main_wave_trend":
+        optimization = optimize_main_wave_trend(rows, min_closed_trades=10)
+        candidate = any(
+            bool(row["candidate"])
+            and int(row["breakout_lookback"]) == breakout_lookback
+            and float(row["volume_multiplier"]) == float(volume_multiplier)
+            and str(row["exit_mode"]) == exit_mode
+            and float(row["stop_loss_pct"]) == float(stop_loss_pct)
+            for row in optimization
+        )
+    return {
+        "period": period,
+        **score_stock_research(ResearchInput(
+            symbol=symbol,
+            name=symbol_name(symbol),
+            sector_code=sector["code"],
+            sector_name=sector["name"],
+            is_leader=sector["leader"],
+            strategy=strategy,
+            closed_trades=int(performance["closed_trades"]),
+            win_rate=float(performance["win_rate"]),
+            average_return=float(performance["average_return"]),
+            profit_factor=float(performance["profit_factor"]),
+            max_drawdown=float(performance["max_drawdown"]),
+            candidate=candidate,
+        )),
+    }
+
+
+def _strategy_signals(
+    rows: list[dict[str, object]],
+    *,
+    strategy: str,
+    breakout_lookback: int,
+    volume_multiplier: float,
+    exit_mode: str,
+    stop_loss_pct: float,
+) -> list[dict[str, object]]:
+    if strategy == "main_wave_trend":
+        signals = main_wave_trend_signals(
+            rows,
+            **normalize_main_wave_params(
+                breakout_lookback=breakout_lookback,
+                volume_multiplier=volume_multiplier,
+                exit_mode=exit_mode,
+                stop_loss_pct=stop_loss_pct,
+            ),
+        )
+    else:
+        signals = ma_reversion_w_macd_signals(rows)
+    return [{
+        "symbol": getattr(signal, "symbol"),
+        "time": getattr(signal, "time"),
+        "side": getattr(signal, "side").value,
+        "price": getattr(signal, "price"),
+        "quantity": getattr(signal, "quantity"),
+        "reason": getattr(signal, "reason"),
+        "strategy": strategy,
+    } for signal in signals]
+
+
+def _symbol_sector(symbol: str) -> dict[str, object]:
+    for group in MARKET_MONITOR_GROUPS:
+        if group["mode"] != "sector":
+            continue
+        symbols = [str(row) for row in group["symbols"]]
+        if symbol in symbols:
+            return {
+                "code": str(group["code"]),
+                "name": str(group["name"]),
+                "leader": symbol in group["leaders"],
+            }
+    return {"code": "", "name": "", "leader": False}

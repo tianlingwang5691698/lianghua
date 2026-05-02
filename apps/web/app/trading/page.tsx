@@ -249,6 +249,28 @@ type MainWaveStrategyParams = {
   stop_loss_pct: number;
 };
 
+type ResearchScore = {
+  symbol: string;
+  name: string;
+  period: string;
+  sector_code: string;
+  sector_name: string;
+  strategy: string;
+  research_only: boolean;
+  final_score: number;
+  rating: string;
+  components: {
+    tech: number;
+    sector: number;
+    news: number;
+    notice: number;
+    value: number;
+    risk: number;
+  };
+  data_status: Record<string, string>;
+  explain: string[];
+};
+
 type QmtStatus = {
   enabled: boolean;
   configured: boolean;
@@ -284,6 +306,20 @@ const emptySignalPerformance: SignalPerformance = {
   average_holding_signals: 0,
   equity_curve: [],
   trades: [],
+};
+const emptyResearchScore: ResearchScore = {
+  symbol: "",
+  name: "",
+  period: "day",
+  sector_code: "",
+  sector_name: "",
+  strategy: "main_wave_trend",
+  research_only: true,
+  final_score: 0,
+  rating: "中性",
+  components: { tech: 0, sector: 0, news: 0, notice: 0, value: 0, risk: 0 },
+  data_status: {},
+  explain: [],
 };
 
 type TradingPageProps = {
@@ -391,6 +427,10 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
   const signalPerformance = await fetchJson<SignalPerformance>(
     `/signals/performance?symbol=${activeSymbol}&period=${activePeriod}&limit=${barLimit}&strategy=${activeStrategy}${strategyQuery}`,
     emptySignalPerformance,
+  );
+  const researchScore = await fetchJson<ResearchScore>(
+    `/research/score?symbol=${activeSymbol}&period=${activePeriod}&limit=${barLimit}&strategy=${activeStrategy}${strategyQuery}`,
+    { ...emptyResearchScore, symbol: activeSymbol, name: activeName, period: activePeriod, strategy: activeStrategy },
   );
   const multiPeriodSignals: PeriodSignalSummary[] = await Promise.all(signalPeriods.map(async (period) => {
     const limit = historyLimit(period);
@@ -566,6 +606,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
           bidAskRows={bidAskRows}
           strategySignals={strategySignals}
           signalPerformance={signalPerformance}
+          researchScore={researchScore}
           mainWaveOptimization={mainWaveOptimization.rows}
           mainWaveScan={mainWaveScan.candidates}
           multiPeriodSignals={multiPeriodSignals}

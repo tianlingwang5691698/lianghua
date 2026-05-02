@@ -92,6 +92,28 @@ type MainWaveStrategyParams = {
   stop_loss_pct: number;
 };
 
+type ResearchScore = {
+  symbol: string;
+  name: string;
+  period: string;
+  sector_code: string;
+  sector_name: string;
+  strategy: string;
+  research_only: boolean;
+  final_score: number;
+  rating: string;
+  components: {
+    tech: number;
+    sector: number;
+    news: number;
+    notice: number;
+    value: number;
+    risk: number;
+  };
+  data_status: Record<string, string>;
+  explain: string[];
+};
+
 type QmtStatus = {
   market_data: {
     enabled: boolean;
@@ -120,6 +142,7 @@ type ExecutionRailTabsProps = {
   bidAskRows: readonly (readonly [string, number, number])[];
   strategySignals: StrategySignal[];
   signalPerformance: SignalPerformance;
+  researchScore: ResearchScore;
   mainWaveOptimization: MainWaveOptimizationRow[];
   mainWaveScan: MainWaveScanRow[];
   multiPeriodSignals: PeriodSignalSummary[];
@@ -297,6 +320,7 @@ function OrderTicket(props: ExecutionRailTabsProps) {
       <p>手工下单未开放；当前按钮只执行“最新策略信号”，并经过风控后进入 Paper Broker。</p>
       <ExecuteSignalButton symbol={props.activeSymbol} period={props.activePeriod} strategy={props.activeStrategy} strategyParams={props.strategyParams} />
       <SignalPerformancePanel performance={props.signalPerformance} />
+      <ResearchScorePanel score={props.researchScore} />
       {props.activeStrategy === "main_wave_trend" && (
         <MainWaveOptimizationPanel rows={props.mainWaveOptimization} activeSymbol={props.activeSymbol} activePeriod={props.activePeriod} />
       )}
@@ -481,6 +505,38 @@ function SignalPerformancePanel({ performance }: { performance: SignalPerformanc
       <span>盈亏比 <strong>{performance.profit_factor.toFixed(2)}</strong></span>
       <span>回撤 <strong className="downText">{plainPercent(performance.max_drawdown)}</strong></span>
       <span>未平 <strong>{performance.open_trades}</strong></span>
+    </div>
+  );
+}
+
+function ResearchScorePanel({ score }: { score: ResearchScore }) {
+  const rows = [
+    ["技术", score.components.tech],
+    ["板块", score.components.sector],
+    ["新闻", score.components.news],
+    ["公告", score.components.notice],
+    ["价值", score.components.value],
+    ["风险", score.components.risk],
+  ] as const;
+  return (
+    <div className="researchScorePanel">
+      <div className="panelTitle subTitle"><h3>AI研究评分</h3><span>RESEARCH ONLY</span></div>
+      <div className="researchScoreHead">
+        <strong>{score.final_score.toFixed(1)}</strong>
+        <span>{score.rating}</span>
+        <em>{score.sector_code || "--"} {score.sector_name || "未归属"}</em>
+      </div>
+      <div className="researchScoreGrid">
+        {rows.map(([label, value]) => (
+          <span key={label}>
+            <em>{label}</em>
+            <strong className={value >= 60 ? "upText" : value < 45 ? "downText" : ""}>{value.toFixed(0)}</strong>
+          </span>
+        ))}
+      </div>
+      <div className="researchScoreExplain">
+        {score.explain.slice(0, 3).map((row) => <span key={row}>{row}</span>)}
+      </div>
     </div>
   );
 }

@@ -1915,6 +1915,75 @@ th {
   color: #eef4db;
 }
 
+.researchScorePanel {
+  border: 1px solid rgba(217, 164, 65, 0.18);
+  background: rgba(217, 164, 65, 0.055);
+  display: grid;
+  gap: 7px;
+  margin-top: 8px;
+  padding: 8px;
+}
+
+.researchScoreHead {
+  align-items: end;
+  display: grid;
+  gap: 6px;
+  grid-template-columns: 64px 58px 1fr;
+}
+
+.researchScoreHead strong {
+  color: #d9a441;
+  font-size: 28px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.researchScoreHead span,
+.researchScoreHead em {
+  color: #eef4db;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 900;
+}
+
+.researchScoreHead em {
+  color: rgba(238, 244, 219, 0.56);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.researchScoreGrid {
+  display: grid;
+  gap: 4px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.researchScoreGrid span {
+  background: rgba(238, 244, 219, 0.035);
+  border: 1px solid rgba(238, 244, 219, 0.08);
+  display: flex;
+  justify-content: space-between;
+  padding: 5px 6px;
+}
+
+.researchScoreGrid em,
+.researchScoreGrid strong,
+.researchScoreExplain span {
+  font-size: 10px;
+  font-style: normal;
+}
+
+.researchScoreGrid em,
+.researchScoreExplain span {
+  color: rgba(238, 244, 219, 0.52);
+}
+
+.researchScoreExplain {
+  display: grid;
+  gap: 3px;
+}
+
 .orderBook div {
   align-items: center;
   background: rgba(238, 244, 219, 0.035);
