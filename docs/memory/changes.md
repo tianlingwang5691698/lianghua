@@ -331,3 +331,6 @@
 - Phase 3 / market data cache: removed the local 2000-row cap from Tencent K-line requests so minute periods request up to the dashboard/API 20000-row limit and show the provider-available original window.
 - Phase 3 / market data cache: added incremental minute K-line cache warming for API and local scripts, plus a daily minute-cache runner for all dashboard symbols and minute periods.
 - Phase 3 / strategy signal generation: added paired sell exits after ma_reversion_w_macd buy signals when rebound momentum recovers and fades, improving minute-level buy/sell balance.
+
+## 2026-05-02
+- Phase 2 / result report: added paired signal performance metrics for ma_reversion_w_macd and displayed closed trades, win rate, average return, profit factor, drawdown, and open trades on the trading panel.

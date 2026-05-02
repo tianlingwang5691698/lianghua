@@ -27,6 +27,17 @@ type PeriodSignalSummary = {
   signals: StrategySignal[];
 };
 
+type SignalPerformance = {
+  closed_trades: number;
+  open_trades: number;
+  ignored_sells: number;
+  win_rate: number;
+  average_return: number;
+  profit_factor: number;
+  max_drawdown: number;
+  average_holding_signals: number;
+};
+
 type QmtStatus = {
   market_data: {
     enabled: boolean;
@@ -51,6 +62,7 @@ type ExecutionRailTabsProps = {
   orderQuantity: number | string;
   bidAskRows: readonly (readonly [string, number, number])[];
   strategySignals: StrategySignal[];
+  signalPerformance: SignalPerformance;
   multiPeriodSignals: PeriodSignalSummary[];
   risk: RiskStatus;
   qmt: QmtStatus;
@@ -218,6 +230,7 @@ function OrderTicket(props: ExecutionRailTabsProps) {
       </div>
       <p>手工下单未开放；当前按钮只执行“最新策略信号”，并经过风控后进入 Paper Broker。</p>
       <ExecuteSignalButton symbol={props.activeSymbol} period={props.activePeriod} />
+      <SignalPerformancePanel performance={props.signalPerformance} />
       <div className="panelTitle subTitle"><h3>策略信号</h3><span>{props.strategySignals.length} SIGNALS</span></div>
       <div className="signalList">
         {props.strategySignals.slice(-4).reverse().map((signal) => (
@@ -229,6 +242,19 @@ function OrderTicket(props: ExecutionRailTabsProps) {
         {props.strategySignals.length === 0 && <span className="signalEmpty">暂无标准信号</span>}
       </div>
     </>
+  );
+}
+
+function SignalPerformancePanel({ performance }: { performance: SignalPerformance }) {
+  return (
+    <div className="quoteMicroStats signalPerformanceStats">
+      <span>闭合 <strong>{performance.closed_trades}</strong></span>
+      <span>胜率 <strong className={performance.win_rate >= 0.5 ? "upText" : "downText"}>{plainPercent(performance.win_rate)}</strong></span>
+      <span>均收 <strong className={performance.average_return >= 0 ? "upText" : "downText"}>{plainPercent(performance.average_return)}</strong></span>
+      <span>盈亏比 <strong>{performance.profit_factor.toFixed(2)}</strong></span>
+      <span>回撤 <strong className="downText">{plainPercent(performance.max_drawdown)}</strong></span>
+      <span>未平 <strong>{performance.open_trades}</strong></span>
+    </div>
   );
 }
 
@@ -290,6 +316,10 @@ function money(value: number): string {
 function signedPercent(value: number): string {
   const sign = value > 0 ? "+" : "";
   return `${sign}${(value * 100).toFixed(2)}%`;
+}
+
+function plainPercent(value: number): string {
+  return `${(value * 100).toFixed(1)}%`;
 }
 
 function signalStatusLabel(value: string | undefined): string {

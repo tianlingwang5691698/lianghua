@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.api.data import bars as market_bars
 from app.core.database import get_db
 from app.models import OrderRecord
+from packages.backtest.signal_performance import evaluate_signal_performance
 from packages.core.entities import Bar, Signal, Side
 from packages.strategies.ma_reversion_w_macd import ma_reversion_w_macd_signals
 from packages.strategies.moving_average import MovingAverageCrossStrategy
@@ -64,6 +65,23 @@ def signal_status(
     signals = standard_signals(symbol=symbol, period=period, limit=limit, strategy=strategy)
     orders = db.query(OrderRecord).filter(OrderRecord.symbol == symbol).order_by(OrderRecord.id.desc()).all()
     return [{**signal, **_execution_status(signal, orders)} for signal in signals]
+
+
+@router.get("/performance")
+def signal_performance(
+    symbol: str = "000001.SZ",
+    period: str = "day",
+    limit: int = 20000,
+    strategy: str = "ma_reversion_w_macd",
+) -> dict[str, object]:
+    signals = standard_signals(symbol=symbol, period=period, limit=limit, strategy=strategy)
+    return {
+        "symbol": symbol,
+        "period": period,
+        "strategy": strategy,
+        "signal_count": len(signals),
+        **evaluate_signal_performance(signals),
+    }
 
 
 def _ma_reversion_params(period: str) -> dict[str, float]:

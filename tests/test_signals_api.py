@@ -51,6 +51,20 @@ def test_standard_signals_endpoint_accepts_full_history_limit() -> None:
     assert isinstance(response.json(), list)
 
 
+def test_signal_performance_endpoint_returns_metrics() -> None:
+    response = TestClient(app).get(
+        "/signals/performance?symbol=000001.SZ&period=day&strategy=ma_reversion_w_macd&limit=20000"
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["symbol"] == "000001.SZ"
+    assert payload["period"] == "day"
+    assert "closed_trades" in payload
+    assert "win_rate" in payload
+    assert isinstance(payload["trades"], list)
+
+
 def test_signal_status_endpoint_marks_executed_signal() -> None:
     session = make_session()
     session.add(OrderRecord(symbol="000001.SZ", side="buy", quantity=100, price=10, status="filled"))

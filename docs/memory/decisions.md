@@ -148,3 +148,10 @@ Date: 2026-05-01
 
 Decision:
 The `ma_reversion_w_macd` strategy should emit a paired sell exit after a W-bottom buy once rebound momentum recovers and then fades. This keeps minute-level buy setups from remaining unpaired while still avoiding synthetic signals or direct broker execution.
+
+## D021: Strategy quality must be measured by paired trades
+Status: accepted
+Date: 2026-05-02
+
+Decision:
+Strategy correctness must be evaluated from closed buy/sell trade pairs, not from visual marker counts. The dashboard should expose win rate, average return, profit factor, drawdown, and open trade count for the current symbol and period.

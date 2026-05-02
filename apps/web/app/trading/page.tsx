@@ -173,6 +173,17 @@ type PeriodSignalSummary = {
   signals: StrategySignal[];
 };
 
+type SignalPerformance = {
+  closed_trades: number;
+  open_trades: number;
+  ignored_sells: number;
+  win_rate: number;
+  average_return: number;
+  profit_factor: number;
+  max_drawdown: number;
+  average_holding_signals: number;
+};
+
 type QmtStatus = {
   enabled: boolean;
   configured: boolean;
@@ -296,6 +307,19 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
   const strategySignals = await fetchJson<StrategySignal[]>(
     `/signals/status?symbol=${activeSymbol}&period=${activePeriod}&limit=${barLimit}&strategy=ma_reversion_w_macd`,
     [],
+  );
+  const signalPerformance = await fetchJson<SignalPerformance>(
+    `/signals/performance?symbol=${activeSymbol}&period=${activePeriod}&limit=${barLimit}&strategy=ma_reversion_w_macd`,
+    {
+      closed_trades: 0,
+      open_trades: 0,
+      ignored_sells: 0,
+      win_rate: 0,
+      average_return: 0,
+      profit_factor: 0,
+      max_drawdown: 0,
+      average_holding_signals: 0,
+    },
   );
   const multiPeriodSignals: PeriodSignalSummary[] = await Promise.all(signalPeriods.map(async (period) => ({
     period,
@@ -452,6 +476,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
           orderQuantity={orders[0]?.quantity ?? "策略信号自动生成"}
           bidAskRows={bidAskRows}
           strategySignals={strategySignals}
+          signalPerformance={signalPerformance}
           multiPeriodSignals={multiPeriodSignals}
           risk={risk}
           qmt={qmt}
