@@ -75,6 +75,12 @@ type MainWaveOptimizationRow = {
   score: number;
 };
 
+type MainWaveScanRow = MainWaveOptimizationRow & {
+  symbol: string;
+  name: string;
+  period: string;
+};
+
 type MainWaveStrategyParams = {
   breakout_lookback: number;
   volume_multiplier: number;
@@ -111,6 +117,7 @@ type ExecutionRailTabsProps = {
   strategySignals: StrategySignal[];
   signalPerformance: SignalPerformance;
   mainWaveOptimization: MainWaveOptimizationRow[];
+  mainWaveScan: MainWaveScanRow[];
   multiPeriodSignals: PeriodSignalSummary[];
   risk: RiskStatus;
   qmt: QmtStatus;
@@ -289,6 +296,7 @@ function OrderTicket(props: ExecutionRailTabsProps) {
       {props.activeStrategy === "main_wave_trend" && (
         <MainWaveOptimizationPanel rows={props.mainWaveOptimization} activeSymbol={props.activeSymbol} activePeriod={props.activePeriod} />
       )}
+      {props.activeStrategy === "main_wave_trend" && <MainWaveScanPanel rows={props.mainWaveScan} activePeriod={props.activePeriod} />}
       {props.activeStrategy === "main_wave_trend" && props.showTradeDetails && (
         <MainWaveTradeDetails equityCurve={props.signalPerformance.equity_curve} trades={props.signalPerformance.trades} />
       )}
@@ -340,6 +348,37 @@ function OptimizationRow({ row, activeSymbol, activePeriod, tone }: { row: MainW
 
 function optimizationKey(row: MainWaveOptimizationRow): string {
   return `${row.breakout_lookback}-${row.volume_multiplier}-${row.exit_mode}-${row.stop_loss_pct}`;
+}
+
+function MainWaveScanPanel({ rows, activePeriod }: { rows: MainWaveScanRow[]; activePeriod: string }) {
+  return (
+    <div className="mainWaveScan">
+      <div className="panelTitle subTitle"><h3>主升浪候选股</h3><span>{rows.length} HIT</span></div>
+      {rows.slice(0, 5).map((row) => (
+        <a key={`${row.symbol}-${row.breakout_lookback}-${row.volume_multiplier}-${row.exit_mode}-${row.stop_loss_pct}`} className="scanCandidateRow" href={mainWaveScanHref(row, activePeriod)}>
+          <strong>{row.symbol}</strong>
+          <span>{row.name}</span>
+          <em>{plainPercent(row.average_return)}</em>
+          <small>回撤 {plainPercent(row.max_drawdown)}</small>
+        </a>
+      ))}
+      {rows.length === 0 && <span className="signalEmpty">暂无跨股候选</span>}
+    </div>
+  );
+}
+
+function mainWaveScanHref(row: MainWaveScanRow, period: string): string {
+  const params = new URLSearchParams({
+    symbol: row.symbol,
+    period,
+    strategy: "main_wave_trend",
+    breakout_lookback: String(row.breakout_lookback),
+    volume_multiplier: String(row.volume_multiplier),
+    exit_mode: row.exit_mode,
+    stop_loss_pct: String(row.stop_loss_pct),
+    rail: "ticket",
+  });
+  return `/trading?${params.toString()}`;
 }
 
 function MainWaveTradeDetails({ equityCurve, trades }: { equityCurve: EquityPoint[]; trades: SignalTrade[] }) {

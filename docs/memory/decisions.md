@@ -197,3 +197,10 @@ Date: 2026-05-02
 
 Decision:
 Applying recommended `main_wave_trend` parameters only changes dashboard query parameters, paper signal generation, and paper execution requests. It must not enable live trading, bypass risk checks, or persist as a new default strategy until separately approved.
+
+## D028: Main wave scanning is research-only
+Status: accepted
+Date: 2026-05-02
+
+Decision:
+Cross-symbol `main_wave_trend` scanning is a research and dashboard ranking feature only. Scan results may link to Paper-only strategy parameters, but must not trigger orders, change live settings, or promote parameters to defaults automatically.

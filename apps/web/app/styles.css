@@ -293,6 +293,43 @@ th {
   padding: 4px 2px 0;
 }
 
+.mainWaveScan {
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.scanCandidateRow {
+  align-items: center;
+  background: rgba(60, 171, 113, 0.1);
+  border: 1px solid rgba(60, 171, 113, 0.32);
+  color: rgba(238, 244, 219, 0.82);
+  display: grid;
+  gap: 4px;
+  grid-template-columns: 78px 1fr 48px 62px;
+  padding: 5px 6px;
+  text-decoration: none;
+}
+
+.scanCandidateRow strong,
+.scanCandidateRow span,
+.scanCandidateRow em,
+.scanCandidateRow small {
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 800;
+}
+
+.scanCandidateRow em {
+  color: #8df0b2;
+  text-align: right;
+}
+
+.scanCandidateRow small {
+  color: rgba(238, 244, 219, 0.52);
+  text-align: right;
+}
+
 .applyStrategyParams {
   background: rgba(217, 164, 65, 0.18);
   border: 1px solid rgba(217, 164, 65, 0.55);

@@ -3,7 +3,7 @@ from datetime import date
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
-from app.api.data import bars as market_bars
+from app.api.data import MARKET_MONITOR_GROUPS, bars as market_bars, symbol_name
 from app.core.database import get_db
 from app.models import OrderRecord
 from packages.backtest.main_wave_optimizer import optimize_main_wave_trend
@@ -149,6 +149,39 @@ def main_wave_optimize(
     }
 
 
+@router.get("/main-wave/scan")
+def main_wave_scan(
+    period: str = "day",
+    limit: int = 20000,
+    min_closed_trades: int = 10,
+    max_symbols: int = 20,
+) -> dict[str, object]:
+    safe_limit = min(max(limit, 1), 20000)
+    safe_min_trades = min(max(min_closed_trades, 1), 100)
+    symbols = _scan_symbols()[: min(max(max_symbols, 1), 80)]
+    rows: list[dict[str, object]] = []
+    for symbol in symbols:
+        bars = market_bars(symbol=symbol, limit=safe_limit, period=period)
+        results = optimize_main_wave_trend(bars, min_closed_trades=safe_min_trades)
+        candidate = next((row for row in results if bool(row["candidate"])), None)
+        if candidate is None:
+            continue
+        rows.append({
+            "symbol": symbol,
+            "name": symbol_name(symbol),
+            "period": period,
+            **candidate,
+        })
+    rows.sort(key=lambda row: (float(row["average_return"]), -float(row["max_drawdown"])), reverse=True)
+    return {
+        "period": period,
+        "strategy": "main_wave_trend",
+        "min_closed_trades": safe_min_trades,
+        "scanned": len(symbols),
+        "candidates": rows,
+    }
+
+
 def _ma_reversion_params(period: str) -> dict[str, float]:
     normalized = period.lower()
     if normalized == "30m":
@@ -156,6 +189,14 @@ def _ma_reversion_params(period: str) -> dict[str, float]:
     if normalized == "60m":
         return {"deviation_threshold": 0.0, "support_distance": 0.03}
     return {}
+
+
+def _scan_symbols() -> list[str]:
+    rows: list[str] = []
+    for group in MARKET_MONITOR_GROUPS:
+        if group["mode"] == "sector":
+            rows.extend(str(symbol) for symbol in group["symbols"])
+    return list(dict.fromkeys(rows))
 
 
 def _to_bar(row: dict[str, object]) -> Bar | None:

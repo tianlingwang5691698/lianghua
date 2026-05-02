@@ -228,6 +228,16 @@ type MainWaveOptimization = {
   recommended: MainWaveOptimizationRow | null;
 };
 
+type MainWaveScan = {
+  candidates: MainWaveScanRow[];
+};
+
+type MainWaveScanRow = MainWaveOptimizationRow & {
+  symbol: string;
+  name: string;
+  period: string;
+};
+
 type MainWaveStrategyParams = {
   breakout_lookback: number;
   volume_multiplier: number;
@@ -398,6 +408,9 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
   const mainWaveOptimization = activeStrategy === "main_wave_trend"
     ? await fetchJson<MainWaveOptimization>(`/signals/main-wave/optimize?symbol=${activeSymbol}&period=${activePeriod}&limit=${barLimit}&min_closed_trades=10`, { min_closed_trades: 10, rows: [], best: null, recommended: null })
     : { min_closed_trades: 10, rows: [], best: null, recommended: null };
+  const mainWaveScan = activeStrategy === "main_wave_trend"
+    ? await fetchJson<MainWaveScan>(`/signals/main-wave/scan?period=${activePeriod}&limit=${barLimit}&min_closed_trades=10&max_symbols=20`, { candidates: [] })
+    : { candidates: [] };
   const latestBar = bars.at(-1);
   const previousBar = bars.at(-2);
   const referencePrice = latestBar?.close ?? fills[0]?.price ?? positions[0]?.avg_cost ?? 12;
@@ -550,6 +563,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
           strategySignals={strategySignals}
           signalPerformance={signalPerformance}
           mainWaveOptimization={mainWaveOptimization.rows}
+          mainWaveScan={mainWaveScan.candidates}
           multiPeriodSignals={multiPeriodSignals}
           risk={risk}
           qmt={qmt}

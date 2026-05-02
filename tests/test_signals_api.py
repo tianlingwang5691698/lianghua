@@ -102,6 +102,18 @@ def test_main_wave_optimize_endpoint_returns_ranked_rows() -> None:
         assert "score" in payload["rows"][0]
 
 
+def test_main_wave_scan_endpoint_returns_candidates() -> None:
+    response = TestClient(app).get(
+        "/signals/main-wave/scan?period=day&limit=20000&min_closed_trades=10&max_symbols=5"
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["strategy"] == "main_wave_trend"
+    assert payload["scanned"] <= 5
+    assert isinstance(payload["candidates"], list)
+
+
 def test_signal_status_endpoint_marks_executed_signal() -> None:
     session = make_session()
     session.add(OrderRecord(symbol="000001.SZ", side="buy", quantity=100, price=10, status="filled"))

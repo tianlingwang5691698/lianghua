@@ -344,3 +344,4 @@
 - Phase 2 / result report: added clickable `main_wave_trend` optimization rows that open paired trade details with entry/exit times, prices, returns, holding signal count, and trigger reasons.
 - Phase 2 / result report: added an equity curve and maximum drawdown marker to the `main_wave_trend` parameter trade detail view.
 - Phase 2 / result report: grouped `main_wave_trend` optimization rows into green candidates when they have enough trades, positive average return, and max drawdown at or below 20%; weaker eligible rows are shown as watch-only.
+- Phase 2 / result report: added a research-only cross-symbol `main_wave_trend` scan endpoint and dashboard candidate list for finding symbols with eligible positive-return, controlled-drawdown parameter sets.
