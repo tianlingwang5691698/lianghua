@@ -271,9 +271,26 @@ th {
   color: rgba(238, 244, 219, 0.42);
 }
 
+.mainWaveOptimizationGrid.candidate {
+  background: rgba(60, 171, 113, 0.12);
+  border-color: rgba(60, 171, 113, 0.45);
+}
+
+.mainWaveOptimizationGrid.watch {
+  background: rgba(217, 164, 65, 0.06);
+  border-color: rgba(217, 164, 65, 0.24);
+}
+
 .mainWaveOptimizationGrid span,
 .mainWaveOptimizationGrid strong {
   font-size: 12px;
+}
+
+.optimizationGroupLabel {
+  color: rgba(238, 244, 219, 0.42);
+  font-size: 11px;
+  font-weight: 800;
+  padding: 4px 2px 0;
 }
 
 .applyStrategyParams {

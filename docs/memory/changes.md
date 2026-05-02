@@ -343,3 +343,4 @@
 - Phase 2 / dashboard: displayed the currently applied `main_wave_trend` parameters in the K-line panel so chart signals and performance metrics are traceable to the active Paper-only parameter set.
 - Phase 2 / result report: added clickable `main_wave_trend` optimization rows that open paired trade details with entry/exit times, prices, returns, holding signal count, and trigger reasons.
 - Phase 2 / result report: added an equity curve and maximum drawdown marker to the `main_wave_trend` parameter trade detail view.
+- Phase 2 / result report: grouped `main_wave_trend` optimization rows into green candidates when they have enough trades, positive average return, and max drawdown at or below 20%; weaker eligible rows are shown as watch-only.

@@ -25,6 +25,8 @@ def optimize_main_wave_trend(rows: list[dict[str, Any]], *, min_closed_trades: i
                     average_return = float(metrics["average_return"])
                     max_drawdown = float(metrics["max_drawdown"])
                     score = average_return * max(closed, 1) - max_drawdown
+                    eligible = closed >= min_closed_trades
+                    candidate = eligible and average_return > 0 and max_drawdown <= 0.2
                     results.append({
                         "breakout_lookback": breakout_lookback,
                         "volume_multiplier": volume_multiplier,
@@ -32,7 +34,8 @@ def optimize_main_wave_trend(rows: list[dict[str, Any]], *, min_closed_trades: i
                         "stop_loss_pct": stop_loss_pct,
                         "signal_count": len(signal_rows),
                         "closed_trades": closed,
-                        "eligible": closed >= min_closed_trades,
+                        "eligible": eligible,
+                        "candidate": candidate,
                         "win_rate": metrics["win_rate"],
                         "average_return": average_return,
                         "profit_factor": metrics["profit_factor"],

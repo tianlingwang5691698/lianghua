@@ -213,6 +213,7 @@ type MainWaveOptimizationRow = {
   signal_count: number;
   closed_trades: number;
   eligible: boolean;
+  candidate: boolean;
   win_rate: number;
   average_return: number;
   profit_factor: number;

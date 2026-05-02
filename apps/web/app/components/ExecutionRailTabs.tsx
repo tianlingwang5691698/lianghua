@@ -67,6 +67,7 @@ type MainWaveOptimizationRow = {
   signal_count: number;
   closed_trades: number;
   eligible: boolean;
+  candidate: boolean;
   win_rate: number;
   average_return: number;
   profit_factor: number;
@@ -306,28 +307,39 @@ function OrderTicket(props: ExecutionRailTabsProps) {
 }
 
 function MainWaveOptimizationPanel({ rows, activeSymbol, activePeriod }: { rows: MainWaveOptimizationRow[]; activeSymbol: string; activePeriod: string }) {
-  const topRows = rows.filter((row) => row.eligible).slice(0, 5);
-  const recommended = topRows[0];
+  const candidateRows = rows.filter((row) => row.candidate).slice(0, 5);
+  const watchRows = rows.filter((row) => row.eligible && !row.candidate).slice(0, 3);
+  const recommended = candidateRows[0];
   return (
     <div className="mainWaveOptimization">
-      <div className="panelTitle subTitle"><h3>主升浪参数</h3><span>≥10笔 TOP {topRows.length}</span></div>
+      <div className="panelTitle subTitle"><h3>主升浪参数</h3><span>候选 {candidateRows.length}</span></div>
       <div className="mainWaveOptimizationGrid header">
         <span>突破</span><span>量倍</span><span>卖法</span><span>止损</span><span>笔</span><span>均收</span>
       </div>
-      {topRows.map((row) => (
-        <a key={`${row.breakout_lookback}-${row.volume_multiplier}-${row.exit_mode}-${row.stop_loss_pct}`} className="mainWaveOptimizationGrid" href={mainWaveDetailHref(activeSymbol, activePeriod, row)}>
-          <span>{row.breakout_lookback}</span>
-          <span>{row.volume_multiplier.toFixed(1)}</span>
-          <span>{exitModeLabel(row.exit_mode)}</span>
-          <span>{plainPercent(row.stop_loss_pct)}</span>
-          <span>{row.closed_trades}</span>
-          <strong className={row.average_return >= 0 ? "upText" : "downText"}>{plainPercent(row.average_return)}</strong>
-        </a>
-      ))}
+      {candidateRows.map((row) => <OptimizationRow key={optimizationKey(row)} row={row} activeSymbol={activeSymbol} activePeriod={activePeriod} tone="candidate" />)}
+      {watchRows.length > 0 && <div className="optimizationGroupLabel">观察：达标但收益/回撤未过线</div>}
+      {watchRows.map((row) => <OptimizationRow key={optimizationKey(row)} row={row} activeSymbol={activeSymbol} activePeriod={activePeriod} tone="watch" />)}
       {recommended && <a className="applyStrategyParams" href={mainWaveApplyHref(activeSymbol, activePeriod, recommended)}>应用推荐参数</a>}
-      {topRows.length === 0 && <span className="signalEmpty">暂无满 10 笔的参数样本</span>}
+      {candidateRows.length === 0 && <span className="signalEmpty">暂无收益为正且回撤≤20%的候选参数</span>}
     </div>
   );
+}
+
+function OptimizationRow({ row, activeSymbol, activePeriod, tone }: { row: MainWaveOptimizationRow; activeSymbol: string; activePeriod: string; tone: "candidate" | "watch" }) {
+  return (
+    <a className={`mainWaveOptimizationGrid ${tone}`} href={mainWaveDetailHref(activeSymbol, activePeriod, row)}>
+      <span>{row.breakout_lookback}</span>
+      <span>{row.volume_multiplier.toFixed(1)}</span>
+      <span>{exitModeLabel(row.exit_mode)}</span>
+      <span>{plainPercent(row.stop_loss_pct)}</span>
+      <span>{row.closed_trades}</span>
+      <strong className={row.average_return >= 0 ? "upText" : "downText"}>{plainPercent(row.average_return)}</strong>
+    </a>
+  );
+}
+
+function optimizationKey(row: MainWaveOptimizationRow): string {
+  return `${row.breakout_lookback}-${row.volume_multiplier}-${row.exit_mode}-${row.stop_loss_pct}`;
 }
 
 function MainWaveTradeDetails({ equityCurve, trades }: { equityCurve: EquityPoint[]; trades: SignalTrade[] }) {

@@ -98,6 +98,7 @@ def test_main_wave_optimize_endpoint_returns_ranked_rows() -> None:
         assert "breakout_lookback" in payload["rows"][0]
         assert "volume_multiplier" in payload["rows"][0]
         assert "eligible" in payload["rows"][0]
+        assert "candidate" in payload["rows"][0]
         assert "score" in payload["rows"][0]
 
 
