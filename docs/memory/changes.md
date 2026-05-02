@@ -341,3 +341,4 @@
 - Phase 2 / result report: extended `main_wave_trend` optimization to compare exit modes and stop-loss percentages while keeping default strategy behavior unchanged.
 - Phase 2 / strategy interface: added paper-only application of recommended `main_wave_trend` parameters through dashboard query params, signal metrics, and Paper Broker execution requests.
 - Phase 2 / dashboard: displayed the currently applied `main_wave_trend` parameters in the K-line panel so chart signals and performance metrics are traceable to the active Paper-only parameter set.
+- Phase 2 / result report: added clickable `main_wave_trend` optimization rows that open paired trade details with entry/exit times, prices, returns, holding signal count, and trigger reasons.

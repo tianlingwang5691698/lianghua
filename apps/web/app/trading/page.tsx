@@ -183,6 +183,18 @@ type SignalPerformance = {
   profit_factor: number;
   max_drawdown: number;
   average_holding_signals: number;
+  trades: SignalTrade[];
+};
+
+type SignalTrade = {
+  entry_time: string;
+  exit_time: string;
+  entry_price: number;
+  exit_price: number;
+  return_rate: number;
+  holding_signals: number;
+  entry_reason: string;
+  exit_reason: string;
 };
 
 type MainWaveOptimizationRow = {
@@ -247,10 +259,11 @@ const emptySignalPerformance: SignalPerformance = {
   profit_factor: 0,
   max_drawdown: 0,
   average_holding_signals: 0,
+  trades: [],
 };
 
 type TradingPageProps = {
-  searchParams?: Promise<{ symbol?: string; period?: string; ma?: string; indicators?: string; strategy?: string; breakout_lookback?: string; volume_multiplier?: string; exit_mode?: string; stop_loss_pct?: string; sector?: string; market_sort?: string; core?: string }>;
+  searchParams?: Promise<{ symbol?: string; period?: string; ma?: string; indicators?: string; strategy?: string; breakout_lookback?: string; volume_multiplier?: string; exit_mode?: string; stop_loss_pct?: string; detail?: string; sector?: string; market_sort?: string; core?: string }>;
 };
 
 async function fetchJson<T>(path: string, fallback: T): Promise<T> {
@@ -520,6 +533,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
           activePeriod={activePeriod}
           activeStrategy={activeStrategy}
           strategyParams={strategyParams}
+          showTradeDetails={params?.detail === "trades"}
           referencePrice={referencePrice}
           orderQuantity={orders[0]?.quantity ?? "策略信号自动生成"}
           bidAskRows={bidAskRows}

@@ -12,6 +12,8 @@ class SignalTrade:
     exit_price: float
     return_rate: float
     holding_signals: int
+    entry_reason: str
+    exit_reason: str
 
 
 def evaluate_signal_performance(signals: list[dict[str, Any]]) -> dict[str, object]:
@@ -39,6 +41,8 @@ def evaluate_signal_performance(signals: list[dict[str, Any]]) -> dict[str, obje
                     exit_price=exit_price,
                     return_rate=(exit_price - entry_price) / entry_price if entry_price else 0.0,
                     holding_signals=index - entry_index,
+                    entry_reason=str(entry.get("reason", "")),
+                    exit_reason=str(signal.get("reason", "")),
                 )
             )
             open_buy = None

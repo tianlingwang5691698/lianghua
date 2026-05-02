@@ -264,6 +264,7 @@ th {
   grid-template-columns: 32px 32px 36px 40px 28px 42px;
   padding: 5px 6px;
   text-align: right;
+  text-decoration: none;
 }
 
 .mainWaveOptimizationGrid.header {
@@ -286,6 +287,35 @@ th {
   padding: 6px 8px;
   text-align: center;
   text-decoration: none;
+}
+
+.mainWaveTradeDetails {
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.tradeDetailRow {
+  background: rgba(238, 244, 219, 0.035);
+  border: 1px solid rgba(238, 244, 219, 0.08);
+  display: grid;
+  gap: 3px;
+  padding: 6px;
+}
+
+.tradeDetailRow strong,
+.tradeDetailRow span,
+.tradeDetailRow em,
+.tradeDetailRow small {
+  font-size: 12px;
+  font-style: normal;
+}
+
+.tradeDetailRow small {
+  color: rgba(238, 244, 219, 0.45);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .strategyParamStrip {

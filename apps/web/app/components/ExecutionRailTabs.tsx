@@ -37,6 +37,18 @@ type SignalPerformance = {
   profit_factor: number;
   max_drawdown: number;
   average_holding_signals: number;
+  trades: SignalTrade[];
+};
+
+type SignalTrade = {
+  entry_time: string;
+  exit_time: string;
+  entry_price: number;
+  exit_price: number;
+  return_rate: number;
+  holding_signals: number;
+  entry_reason: string;
+  exit_reason: string;
 };
 
 type MainWaveOptimizationRow = {
@@ -83,6 +95,7 @@ type ExecutionRailTabsProps = {
   activePeriod: string;
   activeStrategy: string;
   strategyParams: MainWaveStrategyParams;
+  showTradeDetails: boolean;
   referencePrice: number;
   orderQuantity: number | string;
   bidAskRows: readonly (readonly [string, number, number])[];
@@ -267,6 +280,9 @@ function OrderTicket(props: ExecutionRailTabsProps) {
       {props.activeStrategy === "main_wave_trend" && (
         <MainWaveOptimizationPanel rows={props.mainWaveOptimization} activeSymbol={props.activeSymbol} activePeriod={props.activePeriod} />
       )}
+      {props.activeStrategy === "main_wave_trend" && props.showTradeDetails && (
+        <MainWaveTradeDetails trades={props.signalPerformance.trades} />
+      )}
       <div className="panelTitle subTitle"><h3>策略信号</h3><span>{props.strategySignals.length} SIGNALS</span></div>
       <div className="signalList">
         {props.strategySignals.slice(-4).reverse().map((signal) => (
@@ -291,19 +307,51 @@ function MainWaveOptimizationPanel({ rows, activeSymbol, activePeriod }: { rows:
         <span>突破</span><span>量倍</span><span>卖法</span><span>止损</span><span>笔</span><span>均收</span>
       </div>
       {topRows.map((row) => (
-        <div key={`${row.breakout_lookback}-${row.volume_multiplier}-${row.exit_mode}-${row.stop_loss_pct}`} className="mainWaveOptimizationGrid">
+        <a key={`${row.breakout_lookback}-${row.volume_multiplier}-${row.exit_mode}-${row.stop_loss_pct}`} className="mainWaveOptimizationGrid" href={mainWaveDetailHref(activeSymbol, activePeriod, row)}>
           <span>{row.breakout_lookback}</span>
           <span>{row.volume_multiplier.toFixed(1)}</span>
           <span>{exitModeLabel(row.exit_mode)}</span>
           <span>{plainPercent(row.stop_loss_pct)}</span>
           <span>{row.closed_trades}</span>
           <strong className={row.average_return >= 0 ? "upText" : "downText"}>{plainPercent(row.average_return)}</strong>
-        </div>
+        </a>
       ))}
       {recommended && <a className="applyStrategyParams" href={mainWaveApplyHref(activeSymbol, activePeriod, recommended)}>应用推荐参数</a>}
       {topRows.length === 0 && <span className="signalEmpty">暂无满 10 笔的参数样本</span>}
     </div>
   );
+}
+
+function MainWaveTradeDetails({ trades }: { trades: SignalTrade[] }) {
+  return (
+    <div className="mainWaveTradeDetails">
+      <div className="panelTitle subTitle"><h3>参数交易明细</h3><span>{trades.length} TRADES</span></div>
+      {trades.slice(-8).reverse().map((trade) => (
+        <div key={`${trade.entry_time}-${trade.exit_time}`} className="tradeDetailRow">
+          <strong className={trade.return_rate >= 0 ? "upText" : "downText"}>{plainPercent(trade.return_rate)}</strong>
+          <span>{trade.entry_time} → {trade.exit_time}</span>
+          <em>{money(trade.entry_price)} / {money(trade.exit_price)}</em>
+          <small>{trade.exit_reason || trade.entry_reason || "--"}</small>
+        </div>
+      ))}
+      {trades.length === 0 && <span className="signalEmpty">暂无闭合交易</span>}
+    </div>
+  );
+}
+
+function mainWaveDetailHref(symbol: string, period: string, row: MainWaveOptimizationRow): string {
+  const params = new URLSearchParams({
+    symbol,
+    period,
+    strategy: "main_wave_trend",
+    breakout_lookback: String(row.breakout_lookback),
+    volume_multiplier: String(row.volume_multiplier),
+    exit_mode: row.exit_mode,
+    stop_loss_pct: String(row.stop_loss_pct),
+    detail: "trades",
+    rail: "ticket",
+  });
+  return `/trading?${params.toString()}`;
 }
 
 function mainWaveApplyHref(symbol: string, period: string, row: MainWaveOptimizationRow): string {
@@ -315,6 +363,7 @@ function mainWaveApplyHref(symbol: string, period: string, row: MainWaveOptimiza
     volume_multiplier: String(row.volume_multiplier),
     exit_mode: row.exit_mode,
     stop_loss_pct: String(row.stop_loss_pct),
+    rail: "ticket",
   });
   return `/trading?${params.toString()}`;
 }
