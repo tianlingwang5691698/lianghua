@@ -288,6 +288,31 @@ th {
   text-decoration: none;
 }
 
+.strategyParamStrip {
+  align-items: center;
+  background: rgba(217, 164, 65, 0.08);
+  border: 1px solid rgba(217, 164, 65, 0.25);
+  color: rgba(238, 244, 219, 0.68);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 6px 8px;
+}
+
+.strategyParamStrip span,
+.strategyParamStrip strong,
+.strategyParamStrip em {
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 800;
+}
+
+.strategyParamStrip span,
+.strategyParamStrip em {
+  color: #d9a441;
+}
+
 .signalBadge {
   border-radius: 999px;
   font-size: 12px;

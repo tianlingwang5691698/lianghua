@@ -476,6 +476,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
             <span>{dataStatus.provider.toUpperCase()}</span>
             <LiveQuoteAction activeSymbol={activeSymbol} provider={dataStatus.provider} />
           </div>
+          {activeStrategy === "main_wave_trend" && <MainWaveParamStrip params={strategyParams} />}
           <div className="quoteBoard">
             <QuoteCell label="今开" value={money(dayOpen)} className={dayOpen >= previousClose ? "upText" : "downText"} />
             <QuoteCell label="昨收" value={money(previousClose)} />
@@ -553,6 +554,26 @@ function QuoteCell({ label, value, className }: { label: string; value: string; 
       <strong className={className}>{value}</strong>
     </div>
   );
+}
+
+function MainWaveParamStrip({ params }: { params: MainWaveStrategyParams }) {
+  return (
+    <div className="strategyParamStrip">
+      <span>主升浪参数</span>
+      <strong>突破 {params.breakout_lookback}</strong>
+      <strong>量倍 {params.volume_multiplier.toFixed(1)}</strong>
+      <strong>卖法 {mainWaveExitLabel(params.exit_mode)}</strong>
+      <strong>止损 {(params.stop_loss_pct * 100).toFixed(0)}%</strong>
+      <em>Paper Only</em>
+    </div>
+  );
+}
+
+function mainWaveExitLabel(value: string): string {
+  if (value === "ma13_macd") return "MA13+MACD";
+  if (value === "ma7_cross") return "MA7死叉";
+  if (value === "ma77") return "MA77";
+  return "全部";
 }
 
 type SectorContext = {
