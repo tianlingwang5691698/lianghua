@@ -6,7 +6,7 @@ from packages.backtest.signal_performance import evaluate_signal_performance
 from packages.strategies.main_wave_trend import main_wave_trend_signals
 
 
-def optimize_main_wave_trend(rows: list[dict[str, Any]]) -> list[dict[str, object]]:
+def optimize_main_wave_trend(rows: list[dict[str, Any]], *, min_closed_trades: int = 10) -> list[dict[str, object]]:
     results: list[dict[str, object]] = []
     for breakout_lookback in (10, 20, 40, 60):
         for volume_multiplier in (1.0, 1.2, 1.5, 2.0):
@@ -26,6 +26,7 @@ def optimize_main_wave_trend(rows: list[dict[str, Any]]) -> list[dict[str, objec
                 "volume_multiplier": volume_multiplier,
                 "signal_count": len(signal_rows),
                 "closed_trades": closed,
+                "eligible": closed >= min_closed_trades,
                 "win_rate": metrics["win_rate"],
                 "average_return": average_return,
                 "profit_factor": metrics["profit_factor"],

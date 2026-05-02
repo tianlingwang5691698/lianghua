@@ -190,6 +190,7 @@ type MainWaveOptimizationRow = {
   volume_multiplier: number;
   signal_count: number;
   closed_trades: number;
+  eligible: boolean;
   win_rate: number;
   average_return: number;
   profit_factor: number;
@@ -198,8 +199,10 @@ type MainWaveOptimizationRow = {
 };
 
 type MainWaveOptimization = {
+  min_closed_trades: number;
   rows: MainWaveOptimizationRow[];
   best: MainWaveOptimizationRow | null;
+  recommended: MainWaveOptimizationRow | null;
 };
 
 type QmtStatus = {
@@ -359,8 +362,8 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
     };
   }));
   const mainWaveOptimization = activeStrategy === "main_wave_trend"
-    ? await fetchJson<MainWaveOptimization>(`/signals/main-wave/optimize?symbol=${activeSymbol}&period=${activePeriod}&limit=${barLimit}`, { rows: [], best: null })
-    : { rows: [], best: null };
+    ? await fetchJson<MainWaveOptimization>(`/signals/main-wave/optimize?symbol=${activeSymbol}&period=${activePeriod}&limit=${barLimit}&min_closed_trades=10`, { min_closed_trades: 10, rows: [], best: null, recommended: null })
+    : { min_closed_trades: 10, rows: [], best: null, recommended: null };
   const latestBar = bars.at(-1);
   const previousBar = bars.at(-2);
   const referencePrice = latestBar?.close ?? fills[0]?.price ?? positions[0]?.avg_cost ?? 12;

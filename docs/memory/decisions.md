@@ -176,3 +176,10 @@ Date: 2026-05-02
 
 Decision:
 `main_wave_trend` parameter changes must be evaluated through a grid result table before changing default strategy values. Optimization output ranks breakout lookback and volume multiplier combinations by paired-trade performance.
+
+## D025: Main wave recommendations require enough closed trades
+Status: accepted
+Date: 2026-05-02
+
+Decision:
+`main_wave_trend` optimization recommendations must filter out parameter combinations with too few closed trades. The default recommendation threshold is at least 10 closed trades, while raw optimization rows may still be returned for inspection.

@@ -93,16 +93,21 @@ def main_wave_optimize(
     symbol: str = "000001.SZ",
     period: str = "day",
     limit: int = 20000,
+    min_closed_trades: int = 10,
 ) -> dict[str, object]:
     safe_limit = min(max(limit, 1), 20000)
+    safe_min_trades = min(max(min_closed_trades, 1), 100)
     rows = market_bars(symbol=symbol, limit=safe_limit, period=period)
-    results = optimize_main_wave_trend(rows)
+    results = optimize_main_wave_trend(rows, min_closed_trades=safe_min_trades)
+    recommended = next((row for row in results if bool(row["eligible"])), None)
     return {
         "symbol": symbol,
         "period": period,
         "strategy": "main_wave_trend",
+        "min_closed_trades": safe_min_trades,
         "rows": results,
         "best": results[0] if results else None,
+        "recommended": recommended,
     }
 
 

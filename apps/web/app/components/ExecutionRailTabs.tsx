@@ -44,6 +44,7 @@ type MainWaveOptimizationRow = {
   volume_multiplier: number;
   signal_count: number;
   closed_trades: number;
+  eligible: boolean;
   win_rate: number;
   average_return: number;
   profit_factor: number;
@@ -269,23 +270,24 @@ function OrderTicket(props: ExecutionRailTabsProps) {
 }
 
 function MainWaveOptimizationPanel({ rows }: { rows: MainWaveOptimizationRow[] }) {
-  const topRows = rows.slice(0, 5);
+  const topRows = rows.filter((row) => row.eligible).slice(0, 5);
   return (
     <div className="mainWaveOptimization">
-      <div className="panelTitle subTitle"><h3>主升浪参数</h3><span>TOP {topRows.length}</span></div>
+      <div className="panelTitle subTitle"><h3>主升浪参数</h3><span>≥10笔 TOP {topRows.length}</span></div>
       <div className="mainWaveOptimizationGrid header">
-        <span>突破</span><span>量倍</span><span>胜率</span><span>均收</span><span>盈亏</span>
+        <span>突破</span><span>量倍</span><span>笔数</span><span>胜率</span><span>均收</span><span>盈亏</span>
       </div>
       {topRows.map((row) => (
         <div key={`${row.breakout_lookback}-${row.volume_multiplier}`} className="mainWaveOptimizationGrid">
           <span>{row.breakout_lookback}</span>
           <span>{row.volume_multiplier.toFixed(1)}</span>
+          <span>{row.closed_trades}</span>
           <strong className={row.win_rate >= 0.5 ? "upText" : "downText"}>{plainPercent(row.win_rate)}</strong>
           <strong className={row.average_return >= 0 ? "upText" : "downText"}>{plainPercent(row.average_return)}</strong>
           <span>{row.profit_factor.toFixed(2)}</span>
         </div>
       ))}
-      {topRows.length === 0 && <span className="signalEmpty">暂无可优化样本</span>}
+      {topRows.length === 0 && <span className="signalEmpty">暂无满 10 笔的参数样本</span>}
     </div>
   );
 }

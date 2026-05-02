@@ -82,10 +82,12 @@ def test_main_wave_optimize_endpoint_returns_ranked_rows() -> None:
     assert response.status_code == 200
     payload = response.json()
     assert payload["strategy"] == "main_wave_trend"
+    assert payload["min_closed_trades"] == 10
     assert isinstance(payload["rows"], list)
     if payload["rows"]:
         assert "breakout_lookback" in payload["rows"][0]
         assert "volume_multiplier" in payload["rows"][0]
+        assert "eligible" in payload["rows"][0]
         assert "score" in payload["rows"][0]
 
 
