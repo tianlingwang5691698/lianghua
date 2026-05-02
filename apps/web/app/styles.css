@@ -193,7 +193,6 @@ th {
 .signalLevelGrid {
   display: grid;
   gap: 4px;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .signalLevelGrid button {
@@ -202,11 +201,12 @@ th {
   border: 1px solid rgba(238, 244, 219, 0.12);
   color: rgba(238, 244, 219, 0.62);
   cursor: pointer;
-  display: flex;
+  display: grid;
   font: inherit;
-  justify-content: space-between;
+  grid-template-columns: 40px 44px 44px 48px 58px;
   min-width: 0;
   padding: 5px 6px;
+  text-align: right;
 }
 
 .signalLevelGrid button.hasSignal {
@@ -221,8 +221,32 @@ th {
 }
 
 .signalLevelGrid strong,
-.signalLevelGrid span {
+.signalLevelGrid span,
+.signalLevelGrid em,
+.signalLevelGrid small,
+.signalLevelGrid b,
+.signalLevelLegend span {
   font-size: 12px;
+  font-style: normal;
+  font-weight: 700;
+}
+
+.signalLevelGrid strong {
+  text-align: left;
+}
+
+.signalLevelLegend {
+  color: rgba(238, 244, 219, 0.42);
+  display: grid;
+  gap: 4px;
+  grid-template-columns: 40px 44px 44px 48px 58px;
+  margin-top: 4px;
+  padding: 0 6px;
+  text-align: right;
+}
+
+.signalLevelLegend span:first-child {
+  text-align: left;
 }
 
 .signalBadge {

@@ -334,3 +334,4 @@
 
 ## 2026-05-02
 - Phase 2 / result report: added paired signal performance metrics for ma_reversion_w_macd and displayed closed trades, win rate, average return, profit factor, drawdown, and open trades on the trading panel.
+- Phase 2 / result report: added a multi-period strategy performance table to the execution rail with buy/sell counts, closed trades, win rate, average return, and profit factor for each K-line period.

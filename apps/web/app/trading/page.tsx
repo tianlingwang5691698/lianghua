@@ -171,6 +171,7 @@ type PeriodSignalSummary = {
   period: string;
   label: string;
   signals: StrategySignal[];
+  performance: SignalPerformance;
 };
 
 type SignalPerformance = {
@@ -208,6 +209,16 @@ type QmtChecklistItem = {
 
 const apiBase = process.env.API_BASE_URL ?? process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:18082";
 const signalPeriods = ["1m", "5m", "15m", "30m", "60m", "day", "week", "month", "year"] as const;
+const emptySignalPerformance: SignalPerformance = {
+  closed_trades: 0,
+  open_trades: 0,
+  ignored_sells: 0,
+  win_rate: 0,
+  average_return: 0,
+  profit_factor: 0,
+  max_drawdown: 0,
+  average_holding_signals: 0,
+};
 
 type TradingPageProps = {
   searchParams?: Promise<{ symbol?: string; period?: string; ma?: string; indicators?: string; sector?: string; market_sort?: string; core?: string }>;
@@ -310,27 +321,25 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
   );
   const signalPerformance = await fetchJson<SignalPerformance>(
     `/signals/performance?symbol=${activeSymbol}&period=${activePeriod}&limit=${barLimit}&strategy=ma_reversion_w_macd`,
-    {
-      closed_trades: 0,
-      open_trades: 0,
-      ignored_sells: 0,
-      win_rate: 0,
-      average_return: 0,
-      profit_factor: 0,
-      max_drawdown: 0,
-      average_holding_signals: 0,
-    },
+    emptySignalPerformance,
   );
-  const multiPeriodSignals: PeriodSignalSummary[] = await Promise.all(signalPeriods.map(async (period) => ({
-    period,
-    label: periodLabel(period),
-    signals: period === activePeriod
-      ? strategySignals
-      : await fetchJson<StrategySignal[]>(
-        `/signals/status?symbol=${activeSymbol}&period=${period}&limit=${historyLimit(period)}&strategy=ma_reversion_w_macd`,
-        [],
-      ),
-  })));
+  const multiPeriodSignals: PeriodSignalSummary[] = await Promise.all(signalPeriods.map(async (period) => {
+    const limit = historyLimit(period);
+    let signals = strategySignals;
+    let performance = signalPerformance;
+    if (period !== activePeriod) {
+      [signals, performance] = await Promise.all([
+        fetchJson<StrategySignal[]>(`/signals/status?symbol=${activeSymbol}&period=${period}&limit=${limit}&strategy=ma_reversion_w_macd`, []),
+        fetchJson<SignalPerformance>(`/signals/performance?symbol=${activeSymbol}&period=${period}&limit=${limit}&strategy=ma_reversion_w_macd`, emptySignalPerformance),
+      ]);
+    }
+    return {
+      period,
+      label: periodLabel(period),
+      signals,
+      performance,
+    };
+  }));
   const latestBar = bars.at(-1);
   const previousBar = bars.at(-2);
   const referencePrice = latestBar?.close ?? fills[0]?.price ?? positions[0]?.avg_cost ?? 12;

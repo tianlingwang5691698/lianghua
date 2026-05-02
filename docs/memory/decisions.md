@@ -155,3 +155,10 @@ Date: 2026-05-02
 
 Decision:
 Strategy correctness must be evaluated from closed buy/sell trade pairs, not from visual marker counts. The dashboard should expose win rate, average return, profit factor, drawdown, and open trade count for the current symbol and period.
+
+## D022: Dashboard compares strategy quality across periods
+Status: accepted
+Date: 2026-05-02
+
+Decision:
+The trading dashboard should compare the active strategy across all supported K-line periods for the same symbol, showing signal counts and paired-trade performance so period selection is based on measured results, not marker density alone.

@@ -25,6 +25,7 @@ type PeriodSignalSummary = {
   period: string;
   label: string;
   signals: StrategySignal[];
+  performance: SignalPerformance;
 };
 
 type SignalPerformance = {
@@ -114,12 +115,13 @@ function SignalLevelStrip({ rows, activePeriod, onSelectPeriod }: { rows: Period
 
   return (
     <div className="signalLevelStrip">
-      <div className="panelTitle subTitle"><h3>多级别信号</h3><span>买{buyTotal} 卖{sellTotal}</span></div>
+      <div className="panelTitle subTitle"><h3>多级别绩效</h3><span>买{buyTotal} 卖{sellTotal}</span></div>
       <div className="signalLevelGrid">
         {rows.map((row) => {
           const latest = row.signals.at(-1);
           const buyCount = signalSideCount(row.signals, "buy");
           const sellCount = signalSideCount(row.signals, "sell");
+          const perf = row.performance;
           return (
             <button
               key={row.period}
@@ -130,9 +132,15 @@ function SignalLevelStrip({ rows, activePeriod, onSelectPeriod }: { rows: Period
             >
               <strong>{row.label}</strong>
               <span>{buyCount}/{sellCount}</span>
+              <em className={perf.win_rate >= 0.5 ? "upText" : "downText"}>{plainPercent(perf.win_rate)}</em>
+              <small className={perf.average_return >= 0 ? "upText" : "downText"}>{plainPercent(perf.average_return)}</small>
+              <b>{perf.closed_trades}/{perf.profit_factor.toFixed(1)}</b>
             </button>
           );
         })}
+      </div>
+      <div className="signalLevelLegend">
+        <span>周期</span><span>买/卖</span><span>胜率</span><span>均收</span><span>闭合/盈亏比</span>
       </div>
     </div>
   );
