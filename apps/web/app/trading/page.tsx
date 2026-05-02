@@ -185,6 +185,23 @@ type SignalPerformance = {
   average_holding_signals: number;
 };
 
+type MainWaveOptimizationRow = {
+  breakout_lookback: number;
+  volume_multiplier: number;
+  signal_count: number;
+  closed_trades: number;
+  win_rate: number;
+  average_return: number;
+  profit_factor: number;
+  max_drawdown: number;
+  score: number;
+};
+
+type MainWaveOptimization = {
+  rows: MainWaveOptimizationRow[];
+  best: MainWaveOptimizationRow | null;
+};
+
 type QmtStatus = {
   enabled: boolean;
   configured: boolean;
@@ -341,6 +358,9 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
       performance,
     };
   }));
+  const mainWaveOptimization = activeStrategy === "main_wave_trend"
+    ? await fetchJson<MainWaveOptimization>(`/signals/main-wave/optimize?symbol=${activeSymbol}&period=${activePeriod}&limit=${barLimit}`, { rows: [], best: null })
+    : { rows: [], best: null };
   const latestBar = bars.at(-1);
   const previousBar = bars.at(-2);
   const referencePrice = latestBar?.close ?? fills[0]?.price ?? positions[0]?.avg_cost ?? 12;
@@ -489,6 +509,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
           bidAskRows={bidAskRows}
           strategySignals={strategySignals}
           signalPerformance={signalPerformance}
+          mainWaveOptimization={mainWaveOptimization.rows}
           multiPeriodSignals={multiPeriodSignals}
           risk={risk}
           qmt={qmt}

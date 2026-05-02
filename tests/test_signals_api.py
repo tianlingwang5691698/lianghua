@@ -74,6 +74,21 @@ def test_signal_performance_endpoint_returns_metrics() -> None:
     assert isinstance(payload["trades"], list)
 
 
+def test_main_wave_optimize_endpoint_returns_ranked_rows() -> None:
+    response = TestClient(app).get(
+        "/signals/main-wave/optimize?symbol=000001.SZ&period=day&limit=20000"
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["strategy"] == "main_wave_trend"
+    assert isinstance(payload["rows"], list)
+    if payload["rows"]:
+        assert "breakout_lookback" in payload["rows"][0]
+        assert "volume_multiplier" in payload["rows"][0]
+        assert "score" in payload["rows"][0]
+
+
 def test_signal_status_endpoint_marks_executed_signal() -> None:
     session = make_session()
     session.add(OrderRecord(symbol="000001.SZ", side="buy", quantity=100, price=10, status="filled"))

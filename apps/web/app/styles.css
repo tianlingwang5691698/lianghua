@@ -249,6 +249,32 @@ th {
   text-align: left;
 }
 
+.mainWaveOptimization {
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.mainWaveOptimizationGrid {
+  align-items: center;
+  background: rgba(238, 244, 219, 0.035);
+  border: 1px solid rgba(238, 244, 219, 0.08);
+  display: grid;
+  gap: 4px;
+  grid-template-columns: 44px 44px 48px 48px 48px;
+  padding: 5px 6px;
+  text-align: right;
+}
+
+.mainWaveOptimizationGrid.header {
+  color: rgba(238, 244, 219, 0.42);
+}
+
+.mainWaveOptimizationGrid span,
+.mainWaveOptimizationGrid strong {
+  font-size: 12px;
+}
+
 .signalBadge {
   border-radius: 999px;
   font-size: 12px;

@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.api.data import bars as market_bars
 from app.core.database import get_db
 from app.models import OrderRecord
+from packages.backtest.main_wave_optimizer import optimize_main_wave_trend
 from packages.backtest.signal_performance import evaluate_signal_performance
 from packages.core.entities import Bar, Signal, Side
 from packages.strategies.ma_reversion_w_macd import ma_reversion_w_macd_signals
@@ -84,6 +85,24 @@ def signal_performance(
         "strategy": strategy,
         "signal_count": len(signals),
         **evaluate_signal_performance(signals),
+    }
+
+
+@router.get("/main-wave/optimize")
+def main_wave_optimize(
+    symbol: str = "000001.SZ",
+    period: str = "day",
+    limit: int = 20000,
+) -> dict[str, object]:
+    safe_limit = min(max(limit, 1), 20000)
+    rows = market_bars(symbol=symbol, limit=safe_limit, period=period)
+    results = optimize_main_wave_trend(rows)
+    return {
+        "symbol": symbol,
+        "period": period,
+        "strategy": "main_wave_trend",
+        "rows": results,
+        "best": results[0] if results else None,
     }
 
 

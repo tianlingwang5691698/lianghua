@@ -336,3 +336,4 @@
 - Phase 2 / result report: added paired signal performance metrics for ma_reversion_w_macd and displayed closed trades, win rate, average return, profit factor, drawdown, and open trades on the trading panel.
 - Phase 2 / result report: added a multi-period strategy performance table to the execution rail with buy/sell counts, closed trades, win rate, average return, and profit factor for each K-line period.
 - Phase 2 / strategy interface: added `main_wave_trend` as a separate main-wave strategy and connected dashboard strategy switching, signal markers, performance metrics, and paper execution to the selected strategy.
+- Phase 2 / result report: added a `main_wave_trend` parameter optimization endpoint and dashboard table ranking breakout lookback and volume multiplier combinations.

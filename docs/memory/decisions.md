@@ -169,3 +169,10 @@ Date: 2026-05-02
 
 Decision:
 The main-wave approach must be implemented as `main_wave_trend` instead of replacing `ma_reversion_w_macd`. It uses bullish MA7/MA13/MA77/MA99 alignment, rising long MAs, breakout, volume expansion, and MACD strength for entries, then trend-support or MACD weakening exits.
+
+## D024: Main wave parameters are optimized before changing defaults
+Status: accepted
+Date: 2026-05-02
+
+Decision:
+`main_wave_trend` parameter changes must be evaluated through a grid result table before changing default strategy values. Optimization output ranks breakout lookback and volume multiplier combinations by paired-trade performance.

@@ -39,6 +39,18 @@ type SignalPerformance = {
   average_holding_signals: number;
 };
 
+type MainWaveOptimizationRow = {
+  breakout_lookback: number;
+  volume_multiplier: number;
+  signal_count: number;
+  closed_trades: number;
+  win_rate: number;
+  average_return: number;
+  profit_factor: number;
+  max_drawdown: number;
+  score: number;
+};
+
 type QmtStatus = {
   market_data: {
     enabled: boolean;
@@ -65,6 +77,7 @@ type ExecutionRailTabsProps = {
   bidAskRows: readonly (readonly [string, number, number])[];
   strategySignals: StrategySignal[];
   signalPerformance: SignalPerformance;
+  mainWaveOptimization: MainWaveOptimizationRow[];
   multiPeriodSignals: PeriodSignalSummary[];
   risk: RiskStatus;
   qmt: QmtStatus;
@@ -240,6 +253,7 @@ function OrderTicket(props: ExecutionRailTabsProps) {
       <p>手工下单未开放；当前按钮只执行“最新策略信号”，并经过风控后进入 Paper Broker。</p>
       <ExecuteSignalButton symbol={props.activeSymbol} period={props.activePeriod} strategy={props.activeStrategy} />
       <SignalPerformancePanel performance={props.signalPerformance} />
+      {props.activeStrategy === "main_wave_trend" && <MainWaveOptimizationPanel rows={props.mainWaveOptimization} />}
       <div className="panelTitle subTitle"><h3>策略信号</h3><span>{props.strategySignals.length} SIGNALS</span></div>
       <div className="signalList">
         {props.strategySignals.slice(-4).reverse().map((signal) => (
@@ -251,6 +265,28 @@ function OrderTicket(props: ExecutionRailTabsProps) {
         {props.strategySignals.length === 0 && <span className="signalEmpty">暂无标准信号</span>}
       </div>
     </>
+  );
+}
+
+function MainWaveOptimizationPanel({ rows }: { rows: MainWaveOptimizationRow[] }) {
+  const topRows = rows.slice(0, 5);
+  return (
+    <div className="mainWaveOptimization">
+      <div className="panelTitle subTitle"><h3>主升浪参数</h3><span>TOP {topRows.length}</span></div>
+      <div className="mainWaveOptimizationGrid header">
+        <span>突破</span><span>量倍</span><span>胜率</span><span>均收</span><span>盈亏</span>
+      </div>
+      {topRows.map((row) => (
+        <div key={`${row.breakout_lookback}-${row.volume_multiplier}`} className="mainWaveOptimizationGrid">
+          <span>{row.breakout_lookback}</span>
+          <span>{row.volume_multiplier.toFixed(1)}</span>
+          <strong className={row.win_rate >= 0.5 ? "upText" : "downText"}>{plainPercent(row.win_rate)}</strong>
+          <strong className={row.average_return >= 0 ? "upText" : "downText"}>{plainPercent(row.average_return)}</strong>
+          <span>{row.profit_factor.toFixed(2)}</span>
+        </div>
+      ))}
+      {topRows.length === 0 && <span className="signalEmpty">暂无可优化样本</span>}
+    </div>
   );
 }
 
