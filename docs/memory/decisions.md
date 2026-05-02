@@ -211,3 +211,10 @@ Date: 2026-05-02
 
 Decision:
 AI/news/announcement/fundamental scoring must remain a research-only ranking layer. It may combine technical performance, sector context, news, announcements, and valuation signals, but it must not trigger orders, bypass risk checks, or enable live trading.
+
+## D030: Research events are local-cache-first
+Status: accepted
+Date: 2026-05-02
+
+Decision:
+News and announcement inputs for AI research scoring must read from a local research-event cache by default. External news/announcement fetchers may be added later, but they must be explicitly enabled and write normalized events into the cache before affecting dashboard scores.

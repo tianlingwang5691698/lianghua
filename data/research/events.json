@@ -1,0 +1,42 @@
+[
+  {
+    "symbol": "300750.SZ",
+    "type": "news",
+    "source": "research_seed",
+    "title": "动力电池和储能产业链关注度提升",
+    "summary": "行业需求改善，龙头公司受益于规模和供应链优势。",
+    "published_at": "2026-04-30",
+    "sentiment": 0.35,
+    "impact": 0.7
+  },
+  {
+    "symbol": "300750.SZ",
+    "type": "notice",
+    "source": "research_seed",
+    "title": "经营质量保持稳定",
+    "summary": "公告侧重点放在现金流、产能和客户结构，暂未发现重大负面事项。",
+    "published_at": "2026-04-28",
+    "sentiment": 0.2,
+    "impact": 0.55
+  },
+  {
+    "symbol": "688256.SH",
+    "type": "news",
+    "source": "research_seed",
+    "title": "国产算力主题持续活跃",
+    "summary": "AI算力国产替代预期增强，但高波动和估值压力仍需控制仓位。",
+    "published_at": "2026-04-29",
+    "sentiment": 0.45,
+    "impact": 0.8
+  },
+  {
+    "symbol": "600760.SH",
+    "type": "news",
+    "source": "research_seed",
+    "title": "军工订单预期改善",
+    "summary": "板块情绪改善，核心装备链条具备中期关注价值。",
+    "published_at": "2026-04-25",
+    "sentiment": 0.25,
+    "impact": 0.6
+  }
+]

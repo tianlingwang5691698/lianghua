@@ -1,9 +1,10 @@
 from fastapi import APIRouter
 
 from app.api.data import MARKET_MONITOR_GROUPS, bars as market_bars, symbol_name
+from app.core.config import settings
 from packages.backtest.main_wave_optimizer import optimize_main_wave_trend
 from packages.backtest.signal_performance import evaluate_signal_performance
-from packages.research import ResearchInput, score_stock_research
+from packages.research import ResearchInput, load_research_events, score_stock_research, summarize_research_events
 from packages.strategies.ma_reversion_w_macd import ma_reversion_w_macd_signals
 from packages.strategies.main_wave_trend import main_wave_trend_signals, normalize_main_wave_params
 
@@ -33,6 +34,7 @@ def research_score(
     )
     performance = evaluate_signal_performance(signals)
     sector = _symbol_sector(symbol)
+    research_events = summarize_research_events(load_research_events(settings.research_events_path, symbol))
     candidate = False
     if strategy == "main_wave_trend":
         optimization = optimize_main_wave_trend(rows, min_closed_trades=10)
@@ -59,7 +61,26 @@ def research_score(
             profit_factor=float(performance["profit_factor"]),
             max_drawdown=float(performance["max_drawdown"]),
             candidate=candidate,
+            news_sentiment=research_events["news_sentiment"],
+            notice_sentiment=research_events["notice_sentiment"],
+            news_count=int(research_events["news_count"]),
+            notice_count=int(research_events["notice_count"]),
+            research_source=str(research_events["source"]),
         )),
+        "research_events": research_events["latest"],
+    }
+
+
+@router.get("/events")
+def research_events(symbol: str = "000001.SZ") -> dict[str, object]:
+    events = load_research_events(settings.research_events_path, symbol)
+    summary = summarize_research_events(events)
+    return {
+        "symbol": symbol,
+        "source": summary["source"],
+        "news_count": summary["news_count"],
+        "notice_count": summary["notice_count"],
+        "events": summary["latest"],
     }
 
 

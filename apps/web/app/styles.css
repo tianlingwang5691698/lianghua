@@ -1984,6 +1984,45 @@ th {
   gap: 3px;
 }
 
+.researchEventList {
+  display: grid;
+  gap: 3px;
+}
+
+.researchEventList span {
+  align-items: center;
+  background: rgba(238, 244, 219, 0.035);
+  border: 1px solid rgba(238, 244, 219, 0.07);
+  display: grid;
+  gap: 5px;
+  grid-template-columns: 34px 1fr 58px;
+  padding: 4px 5px;
+}
+
+.researchEventList b,
+.researchEventList strong,
+.researchEventList em,
+.researchEventList small {
+  font-size: 10px;
+  font-style: normal;
+}
+
+.researchEventList b {
+  color: #d9a441;
+}
+
+.researchEventList strong {
+  color: rgba(238, 244, 219, 0.78);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.researchEventList em,
+.researchEventList small {
+  color: rgba(238, 244, 219, 0.44);
+}
+
 .orderBook div {
   align-items: center;
   background: rgba(238, 244, 219, 0.035);

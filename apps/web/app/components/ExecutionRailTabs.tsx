@@ -112,6 +112,18 @@ type ResearchScore = {
   };
   data_status: Record<string, string>;
   explain: string[];
+  research_events: ResearchEvent[];
+};
+
+type ResearchEvent = {
+  symbol: string;
+  type: string;
+  source: string;
+  title: string;
+  summary: string;
+  published_at: string;
+  sentiment: number;
+  impact: number;
 };
 
 type QmtStatus = {
@@ -536,6 +548,16 @@ function ResearchScorePanel({ score }: { score: ResearchScore }) {
       </div>
       <div className="researchScoreExplain">
         {score.explain.slice(0, 3).map((row) => <span key={row}>{row}</span>)}
+      </div>
+      <div className="researchEventList">
+        {score.research_events.slice(0, 3).map((event) => (
+          <span key={`${event.type}-${event.published_at}-${event.title}`}>
+            <b>{event.type === "notice" ? "公告" : "新闻"}</b>
+            <strong>{event.title}</strong>
+            <em>{event.published_at}</em>
+          </span>
+        ))}
+        {score.research_events.length === 0 && <small>暂无本地新闻/公告摘要</small>}
       </div>
     </div>
   );

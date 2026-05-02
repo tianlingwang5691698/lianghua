@@ -269,6 +269,18 @@ type ResearchScore = {
   };
   data_status: Record<string, string>;
   explain: string[];
+  research_events: ResearchEvent[];
+};
+
+type ResearchEvent = {
+  symbol: string;
+  type: string;
+  source: string;
+  title: string;
+  summary: string;
+  published_at: string;
+  sentiment: number;
+  impact: number;
 };
 
 type QmtStatus = {
@@ -320,6 +332,7 @@ const emptyResearchScore: ResearchScore = {
   components: { tech: 0, sector: 0, news: 0, notice: 0, value: 0, risk: 0 },
   data_status: {},
   explain: [],
+  research_events: [],
 };
 
 type TradingPageProps = {

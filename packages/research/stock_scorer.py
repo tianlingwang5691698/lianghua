@@ -20,6 +20,9 @@ class ResearchInput:
     candidate: bool = False
     news_sentiment: float | None = None
     notice_sentiment: float | None = None
+    news_count: int = 0
+    notice_count: int = 0
+    research_source: str = "placeholder"
     value_score: float | None = None
 
 
@@ -74,8 +77,8 @@ def score_stock_research(item: ResearchInput) -> dict[str, Any]:
         },
         "explain": _explain(item, tech_score, sector_score, risk_score),
         "data_status": {
-            "news": "placeholder",
-            "notice": "placeholder",
+            "news": item.research_source if item.news_count > 0 else "empty",
+            "notice": item.research_source if item.notice_count > 0 else "empty",
             "value": "placeholder",
             "tech": "live_from_cached_bars",
         },
@@ -108,5 +111,5 @@ def _explain(item: ResearchInput, tech_score: float, sector_score: float, risk_s
         f"板块分 {sector_score:.1f}: {item.sector_name or '未归属板块'}{' 核心股' if item.is_leader else ''}",
         f"风险分 {risk_score:.1f}: 最大回撤{item.max_drawdown * 100:.1f}%",
     ]
-    rows.append("新闻/公告/估值当前为预留位，未参与真实外部抓取")
+    rows.append(f"新闻{item.news_count}条/公告{item.notice_count}条，来源 {item.research_source}")
     return rows
