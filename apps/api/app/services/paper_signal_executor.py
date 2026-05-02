@@ -19,13 +19,14 @@ def execute_latest_signal(
     symbol: str,
     period: str = "day",
     strategy: str = "moving_average_cross",
+    strategy_params: dict[str, object] | None = None,
 ) -> dict[str, object]:
     if get_manual_stop():
         record_audit_event(session, action="paper_signal_blocked", target_type="order", detail="manual_stop=true")
         session.commit()
         return {"status": "blocked", "reason": "manual_stop"}
 
-    signals = standard_signals(symbol=symbol, period=period, strategy=strategy)
+    signals = standard_signals(symbol=symbol, period=period, strategy=strategy, **(strategy_params or {}))
     if not signals:
         return {"status": "no_signal", "reason": "no_standard_signal"}
 

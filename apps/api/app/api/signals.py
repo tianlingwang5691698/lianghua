@@ -10,7 +10,7 @@ from packages.backtest.main_wave_optimizer import optimize_main_wave_trend
 from packages.backtest.signal_performance import evaluate_signal_performance
 from packages.core.entities import Bar, Signal, Side
 from packages.strategies.ma_reversion_w_macd import ma_reversion_w_macd_signals
-from packages.strategies.main_wave_trend import main_wave_trend_signals
+from packages.strategies.main_wave_trend import main_wave_trend_signals, normalize_main_wave_params
 from packages.strategies.moving_average import MovingAverageCrossStrategy
 
 router = APIRouter(prefix="/signals", tags=["signals"])
@@ -22,6 +22,10 @@ def standard_signals(
     period: str = "day",
     limit: int = 160,
     strategy: str = "moving_average_cross",
+    breakout_lookback: int = 20,
+    volume_multiplier: float = 1.2,
+    exit_mode: str = "any",
+    stop_loss_pct: float = 0.0,
 ) -> list[dict[str, object]]:
     safe_limit = min(max(limit, 1), 20000)
     rows = market_bars(symbol=symbol, limit=safe_limit, period=period)
@@ -31,7 +35,15 @@ def standard_signals(
             for signal in ma_reversion_w_macd_signals(rows, **_ma_reversion_params(period))
         ]
     if strategy == "main_wave_trend":
-        return [_format_timed_signal(signal, strategy) for signal in main_wave_trend_signals(rows)]
+        return [
+            _format_timed_signal(signal, strategy)
+            for signal in main_wave_trend_signals(rows, **normalize_main_wave_params(
+                breakout_lookback=breakout_lookback,
+                volume_multiplier=volume_multiplier,
+                exit_mode=exit_mode,
+                stop_loss_pct=stop_loss_pct,
+            ))
+        ]
 
     bars = []
     for row in rows:
@@ -64,9 +76,22 @@ def signal_status(
     period: str = "day",
     limit: int = 160,
     strategy: str = "moving_average_cross",
+    breakout_lookback: int = 20,
+    volume_multiplier: float = 1.2,
+    exit_mode: str = "any",
+    stop_loss_pct: float = 0.0,
     db: Session = Depends(get_db),
 ) -> list[dict[str, object]]:
-    signals = standard_signals(symbol=symbol, period=period, limit=limit, strategy=strategy)
+    signals = standard_signals(
+        symbol=symbol,
+        period=period,
+        limit=limit,
+        strategy=strategy,
+        breakout_lookback=breakout_lookback,
+        volume_multiplier=volume_multiplier,
+        exit_mode=exit_mode,
+        stop_loss_pct=stop_loss_pct,
+    )
     orders = db.query(OrderRecord).filter(OrderRecord.symbol == symbol).order_by(OrderRecord.id.desc()).all()
     return [{**signal, **_execution_status(signal, orders)} for signal in signals]
 
@@ -77,8 +102,21 @@ def signal_performance(
     period: str = "day",
     limit: int = 20000,
     strategy: str = "ma_reversion_w_macd",
+    breakout_lookback: int = 20,
+    volume_multiplier: float = 1.2,
+    exit_mode: str = "any",
+    stop_loss_pct: float = 0.0,
 ) -> dict[str, object]:
-    signals = standard_signals(symbol=symbol, period=period, limit=limit, strategy=strategy)
+    signals = standard_signals(
+        symbol=symbol,
+        period=period,
+        limit=limit,
+        strategy=strategy,
+        breakout_lookback=breakout_lookback,
+        volume_multiplier=volume_multiplier,
+        exit_mode=exit_mode,
+        stop_loss_pct=stop_loss_pct,
+    )
     return {
         "symbol": symbol,
         "period": period,

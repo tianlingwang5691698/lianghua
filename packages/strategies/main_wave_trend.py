@@ -101,6 +101,22 @@ def main_wave_trend_signals(
     return output
 
 
+def normalize_main_wave_params(
+    *,
+    breakout_lookback: int = 20,
+    volume_multiplier: float = 1.2,
+    exit_mode: str = "any",
+    stop_loss_pct: float = 0.0,
+) -> dict[str, object]:
+    safe_exit_mode = exit_mode if exit_mode in {"any", "ma13_macd", "ma7_cross", "ma77"} else "any"
+    return {
+        "breakout_lookback": min(max(breakout_lookback, 5), 120),
+        "volume_multiplier": min(max(volume_multiplier, 0.5), 5.0),
+        "exit_mode": safe_exit_mode,
+        "stop_loss_pct": min(max(stop_loss_pct, 0.0), 0.3),
+    }
+
+
 def _is_main_wave_entry(
     bars: list[_Row],
     highs: list[float],

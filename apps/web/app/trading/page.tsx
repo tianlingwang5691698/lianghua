@@ -207,6 +207,13 @@ type MainWaveOptimization = {
   recommended: MainWaveOptimizationRow | null;
 };
 
+type MainWaveStrategyParams = {
+  breakout_lookback: number;
+  volume_multiplier: number;
+  exit_mode: string;
+  stop_loss_pct: number;
+};
+
 type QmtStatus = {
   enabled: boolean;
   configured: boolean;
@@ -243,7 +250,7 @@ const emptySignalPerformance: SignalPerformance = {
 };
 
 type TradingPageProps = {
-  searchParams?: Promise<{ symbol?: string; period?: string; ma?: string; indicators?: string; strategy?: string; sector?: string; market_sort?: string; core?: string }>;
+  searchParams?: Promise<{ symbol?: string; period?: string; ma?: string; indicators?: string; strategy?: string; breakout_lookback?: string; volume_multiplier?: string; exit_mode?: string; stop_loss_pct?: string; sector?: string; market_sort?: string; core?: string }>;
 };
 
 async function fetchJson<T>(path: string, fallback: T): Promise<T> {
@@ -333,17 +340,19 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
   const activeName = symbolName(activeSymbol, symbols, positions);
   const activePeriod = normalizePeriod(params?.period);
   const activeStrategy = normalizeStrategy(params?.strategy);
+  const strategyParams = normalizeMainWaveParams(params);
+  const strategyQuery = strategyParamQuery(activeStrategy, strategyParams);
   const maWindows = normalizeMa(params?.ma);
   const maQuery = maWindows.join(",");
   const indicators = normalizeIndicators(params?.indicators);
   const barLimit = historyLimit(activePeriod);
   const bars = await fetchJson<Bar[]>(`/data/bars?symbol=${activeSymbol}&period=${activePeriod}&limit=${barLimit}`, []);
   const strategySignals = await fetchJson<StrategySignal[]>(
-    `/signals/status?symbol=${activeSymbol}&period=${activePeriod}&limit=${barLimit}&strategy=${activeStrategy}`,
+    `/signals/status?symbol=${activeSymbol}&period=${activePeriod}&limit=${barLimit}&strategy=${activeStrategy}${strategyQuery}`,
     [],
   );
   const signalPerformance = await fetchJson<SignalPerformance>(
-    `/signals/performance?symbol=${activeSymbol}&period=${activePeriod}&limit=${barLimit}&strategy=${activeStrategy}`,
+    `/signals/performance?symbol=${activeSymbol}&period=${activePeriod}&limit=${barLimit}&strategy=${activeStrategy}${strategyQuery}`,
     emptySignalPerformance,
   );
   const multiPeriodSignals: PeriodSignalSummary[] = await Promise.all(signalPeriods.map(async (period) => {
@@ -352,8 +361,8 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
     let performance = signalPerformance;
     if (period !== activePeriod) {
       [signals, performance] = await Promise.all([
-        fetchJson<StrategySignal[]>(`/signals/status?symbol=${activeSymbol}&period=${period}&limit=${limit}&strategy=${activeStrategy}`, []),
-        fetchJson<SignalPerformance>(`/signals/performance?symbol=${activeSymbol}&period=${period}&limit=${limit}&strategy=${activeStrategy}`, emptySignalPerformance),
+        fetchJson<StrategySignal[]>(`/signals/status?symbol=${activeSymbol}&period=${period}&limit=${limit}&strategy=${activeStrategy}${strategyQuery}`, []),
+        fetchJson<SignalPerformance>(`/signals/performance?symbol=${activeSymbol}&period=${period}&limit=${limit}&strategy=${activeStrategy}${strategyQuery}`, emptySignalPerformance),
       ]);
     }
     return {
@@ -509,6 +518,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
           activeSymbol={activeSymbol}
           activePeriod={activePeriod}
           activeStrategy={activeStrategy}
+          strategyParams={strategyParams}
           referencePrice={referencePrice}
           orderQuantity={orders[0]?.quantity ?? "策略信号自动生成"}
           bidAskRows={bidAskRows}
@@ -728,6 +738,32 @@ function normalizePeriod(value: string | undefined): string {
 function normalizeStrategy(value: string | undefined): string {
   if (value === "main_wave_trend") return value;
   return "ma_reversion_w_macd";
+}
+
+function normalizeMainWaveParams(params: Awaited<TradingPageProps["searchParams"]>): MainWaveStrategyParams {
+  return {
+    breakout_lookback: boundedNumber(params?.breakout_lookback, 20, 5, 120),
+    volume_multiplier: boundedNumber(params?.volume_multiplier, 1.2, 0.5, 5),
+    exit_mode: ["any", "ma13_macd", "ma7_cross", "ma77"].includes(params?.exit_mode ?? "") ? String(params?.exit_mode) : "any",
+    stop_loss_pct: boundedNumber(params?.stop_loss_pct, 0, 0, 0.3),
+  };
+}
+
+function strategyParamQuery(strategy: string, params: MainWaveStrategyParams): string {
+  if (strategy !== "main_wave_trend") return "";
+  const query = new URLSearchParams({
+    breakout_lookback: String(params.breakout_lookback),
+    volume_multiplier: String(params.volume_multiplier),
+    exit_mode: params.exit_mode,
+    stop_loss_pct: String(params.stop_loss_pct),
+  });
+  return `&${query.toString()}`;
+}
+
+function boundedNumber(value: string | undefined, fallback: number, min: number, max: number): number {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) return fallback;
+  return Math.min(Math.max(parsed, min), max);
 }
 
 function historyLimit(period: string): number {

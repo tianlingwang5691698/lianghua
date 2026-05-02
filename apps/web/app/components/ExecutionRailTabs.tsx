@@ -54,6 +54,13 @@ type MainWaveOptimizationRow = {
   score: number;
 };
 
+type MainWaveStrategyParams = {
+  breakout_lookback: number;
+  volume_multiplier: number;
+  exit_mode: string;
+  stop_loss_pct: number;
+};
+
 type QmtStatus = {
   market_data: {
     enabled: boolean;
@@ -75,6 +82,7 @@ type ExecutionRailTabsProps = {
   activeSymbol: string;
   activePeriod: string;
   activeStrategy: string;
+  strategyParams: MainWaveStrategyParams;
   referencePrice: number;
   orderQuantity: number | string;
   bidAskRows: readonly (readonly [string, number, number])[];
@@ -254,9 +262,11 @@ function OrderTicket(props: ExecutionRailTabsProps) {
         <span>{props.risk.manual_stop ? "手动停止 ON" : "风控待检"}</span>
       </div>
       <p>手工下单未开放；当前按钮只执行“最新策略信号”，并经过风控后进入 Paper Broker。</p>
-      <ExecuteSignalButton symbol={props.activeSymbol} period={props.activePeriod} strategy={props.activeStrategy} />
+      <ExecuteSignalButton symbol={props.activeSymbol} period={props.activePeriod} strategy={props.activeStrategy} strategyParams={props.strategyParams} />
       <SignalPerformancePanel performance={props.signalPerformance} />
-      {props.activeStrategy === "main_wave_trend" && <MainWaveOptimizationPanel rows={props.mainWaveOptimization} />}
+      {props.activeStrategy === "main_wave_trend" && (
+        <MainWaveOptimizationPanel rows={props.mainWaveOptimization} activeSymbol={props.activeSymbol} activePeriod={props.activePeriod} />
+      )}
       <div className="panelTitle subTitle"><h3>策略信号</h3><span>{props.strategySignals.length} SIGNALS</span></div>
       <div className="signalList">
         {props.strategySignals.slice(-4).reverse().map((signal) => (
@@ -271,8 +281,9 @@ function OrderTicket(props: ExecutionRailTabsProps) {
   );
 }
 
-function MainWaveOptimizationPanel({ rows }: { rows: MainWaveOptimizationRow[] }) {
+function MainWaveOptimizationPanel({ rows, activeSymbol, activePeriod }: { rows: MainWaveOptimizationRow[]; activeSymbol: string; activePeriod: string }) {
   const topRows = rows.filter((row) => row.eligible).slice(0, 5);
+  const recommended = topRows[0];
   return (
     <div className="mainWaveOptimization">
       <div className="panelTitle subTitle"><h3>主升浪参数</h3><span>≥10笔 TOP {topRows.length}</span></div>
@@ -289,9 +300,23 @@ function MainWaveOptimizationPanel({ rows }: { rows: MainWaveOptimizationRow[] }
           <strong className={row.average_return >= 0 ? "upText" : "downText"}>{plainPercent(row.average_return)}</strong>
         </div>
       ))}
+      {recommended && <a className="applyStrategyParams" href={mainWaveApplyHref(activeSymbol, activePeriod, recommended)}>应用推荐参数</a>}
       {topRows.length === 0 && <span className="signalEmpty">暂无满 10 笔的参数样本</span>}
     </div>
   );
+}
+
+function mainWaveApplyHref(symbol: string, period: string, row: MainWaveOptimizationRow): string {
+  const params = new URLSearchParams({
+    symbol,
+    period,
+    strategy: "main_wave_trend",
+    breakout_lookback: String(row.breakout_lookback),
+    volume_multiplier: String(row.volume_multiplier),
+    exit_mode: row.exit_mode,
+    stop_loss_pct: String(row.stop_loss_pct),
+  });
+  return `/trading?${params.toString()}`;
 }
 
 function exitModeLabel(value: string): string {

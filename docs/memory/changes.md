@@ -339,3 +339,4 @@
 - Phase 2 / result report: added a `main_wave_trend` parameter optimization endpoint and dashboard table ranking breakout lookback and volume multiplier combinations.
 - Phase 2 / result report: added a minimum closed-trade filter for `main_wave_trend` optimization recommendations so tiny samples are not shown as preferred parameters.
 - Phase 2 / result report: extended `main_wave_trend` optimization to compare exit modes and stop-loss percentages while keeping default strategy behavior unchanged.
+- Phase 2 / strategy interface: added paper-only application of recommended `main_wave_trend` parameters through dashboard query params, signal metrics, and Paper Broker execution requests.

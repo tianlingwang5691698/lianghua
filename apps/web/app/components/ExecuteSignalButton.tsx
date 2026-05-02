@@ -6,9 +6,10 @@ type ExecuteSignalButtonProps = {
   symbol: string;
   period: string;
   strategy: string;
+  strategyParams?: Record<string, string | number>;
 };
 
-export function ExecuteSignalButton({ symbol, period, strategy }: ExecuteSignalButtonProps) {
+export function ExecuteSignalButton({ symbol, period, strategy, strategyParams = {} }: ExecuteSignalButtonProps) {
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
 
@@ -19,7 +20,7 @@ export function ExecuteSignalButton({ symbol, period, strategy }: ExecuteSignalB
       const response = await fetch("/api/paper/execute-signal", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ symbol, period, strategy }),
+        body: JSON.stringify({ symbol, period, strategy, ...strategyParams }),
       });
       const data = await response.json();
       if (response.status === 409) {

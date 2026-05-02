@@ -190,3 +190,10 @@ Date: 2026-05-02
 
 Decision:
 `main_wave_trend` exit behavior may be tested with exit mode and stop-loss parameters in optimization, but default signal behavior must remain unchanged until a parameter set has enough closed trades and better paired-trade performance.
+
+## D027: Applied strategy parameters remain paper-only
+Status: accepted
+Date: 2026-05-02
+
+Decision:
+Applying recommended `main_wave_trend` parameters only changes dashboard query parameters, paper signal generation, and paper execution requests. It must not enable live trading, bypass risk checks, or persist as a new default strategy until separately approved.

@@ -254,9 +254,24 @@ def execute_signal(
     symbol: str = "000001.SZ",
     period: str = "day",
     strategy: str = "moving_average_cross",
+    breakout_lookback: int = 20,
+    volume_multiplier: float = 1.2,
+    exit_mode: str = "any",
+    stop_loss_pct: float = 0.0,
     db: Session = Depends(get_db),
 ) -> dict[str, object]:
-    result = execute_latest_signal(db, symbol=symbol, period=period, strategy=strategy)
+    result = execute_latest_signal(
+        db,
+        symbol=symbol,
+        period=period,
+        strategy=strategy,
+        strategy_params={
+            "breakout_lookback": breakout_lookback,
+            "volume_multiplier": volume_multiplier,
+            "exit_mode": exit_mode,
+            "stop_loss_pct": stop_loss_pct,
+        },
+    )
     if result.get("status") == "blocked":
         raise HTTPException(status_code=409, detail=result)
     return result

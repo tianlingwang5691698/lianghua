@@ -9,6 +9,9 @@ export async function POST(request: NextRequest) {
     period: String(body.period ?? "day"),
     strategy: String(body.strategy ?? "moving_average_cross"),
   });
+  for (const key of ["breakout_lookback", "volume_multiplier", "exit_mode", "stop_loss_pct"]) {
+    if (body[key] !== undefined) params.set(key, String(body[key]));
+  }
   const response = await fetch(`${apiBase}/paper/execute-signal?${params.toString()}`, {
     method: "POST",
     cache: "no-store",

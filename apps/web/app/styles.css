@@ -275,6 +275,19 @@ th {
   font-size: 12px;
 }
 
+.applyStrategyParams {
+  background: rgba(217, 164, 65, 0.18);
+  border: 1px solid rgba(217, 164, 65, 0.55);
+  color: #d9a441;
+  display: block;
+  font-size: 12px;
+  font-weight: 800;
+  margin-top: 4px;
+  padding: 6px 8px;
+  text-align: center;
+  text-decoration: none;
+}
+
 .signalBadge {
   border-radius: 999px;
   font-size: 12px;
