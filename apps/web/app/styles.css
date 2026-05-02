@@ -295,6 +295,41 @@ th {
   margin-top: 8px;
 }
 
+.equityCurveBox {
+  background: rgba(238, 244, 219, 0.035);
+  border: 1px solid rgba(238, 244, 219, 0.08);
+  display: grid;
+  gap: 4px;
+  padding: 6px;
+}
+
+.equityCurveBox svg {
+  height: 74px;
+  overflow: visible;
+  width: 100%;
+}
+
+.equityCurveBox path {
+  fill: none;
+  stroke: #8df0b2;
+  stroke-width: 2;
+}
+
+.equityCurveBox circle {
+  fill: #ff8f8f;
+}
+
+.equityCurveBox div {
+  display: grid;
+  gap: 4px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.equityCurveBox span,
+.equityCurveBox strong {
+  font-size: 11px;
+}
+
 .tradeDetailRow {
   background: rgba(238, 244, 219, 0.035);
   border: 1px solid rgba(238, 244, 219, 0.08);

@@ -55,10 +55,18 @@ def evaluate_signal_performance(signals: list[dict[str, Any]]) -> dict[str, obje
     equity = 1.0
     peak = 1.0
     max_drawdown = 0.0
-    for value in returns:
+    equity_curve: list[dict[str, object]] = []
+    for trade, value in zip(trades, returns):
         equity *= 1 + value
         peak = max(peak, equity)
-        max_drawdown = max(max_drawdown, (peak - equity) / peak if peak else 0.0)
+        drawdown = (peak - equity) / peak if peak else 0.0
+        max_drawdown = max(max_drawdown, drawdown)
+        equity_curve.append({
+            "time": trade.exit_time,
+            "equity": equity,
+            "drawdown": drawdown,
+            "return_rate": value,
+        })
 
     closed = len(trades)
     return {
@@ -72,5 +80,6 @@ def evaluate_signal_performance(signals: list[dict[str, Any]]) -> dict[str, obje
         "profit_factor": gross_profit / gross_loss if gross_loss else (gross_profit if gross_profit else 0.0),
         "max_drawdown": max_drawdown,
         "average_holding_signals": sum(trade.holding_signals for trade in trades) / closed if closed else 0.0,
+        "equity_curve": equity_curve,
         "trades": [trade.__dict__ for trade in trades],
     }

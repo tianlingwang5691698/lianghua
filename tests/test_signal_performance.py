@@ -18,6 +18,8 @@ def test_evaluate_signal_performance_pairs_buy_and_sell() -> None:
     assert result["trades"][0]["return_rate"] == 0.1
     assert result["trades"][0]["entry_reason"] == ""
     assert result["trades"][0]["exit_reason"] == ""
+    assert result["equity_curve"][0]["equity"] == 1.1
+    assert result["equity_curve"][1]["drawdown"] > 0
 
 
 def test_evaluate_signal_performance_counts_open_and_ignored_sells() -> None:

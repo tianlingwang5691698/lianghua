@@ -37,7 +37,15 @@ type SignalPerformance = {
   profit_factor: number;
   max_drawdown: number;
   average_holding_signals: number;
+  equity_curve: EquityPoint[];
   trades: SignalTrade[];
+};
+
+type EquityPoint = {
+  time: string;
+  equity: number;
+  drawdown: number;
+  return_rate: number;
 };
 
 type SignalTrade = {
@@ -281,7 +289,7 @@ function OrderTicket(props: ExecutionRailTabsProps) {
         <MainWaveOptimizationPanel rows={props.mainWaveOptimization} activeSymbol={props.activeSymbol} activePeriod={props.activePeriod} />
       )}
       {props.activeStrategy === "main_wave_trend" && props.showTradeDetails && (
-        <MainWaveTradeDetails trades={props.signalPerformance.trades} />
+        <MainWaveTradeDetails equityCurve={props.signalPerformance.equity_curve} trades={props.signalPerformance.trades} />
       )}
       <div className="panelTitle subTitle"><h3>策略信号</h3><span>{props.strategySignals.length} SIGNALS</span></div>
       <div className="signalList">
@@ -322,10 +330,11 @@ function MainWaveOptimizationPanel({ rows, activeSymbol, activePeriod }: { rows:
   );
 }
 
-function MainWaveTradeDetails({ trades }: { trades: SignalTrade[] }) {
+function MainWaveTradeDetails({ equityCurve, trades }: { equityCurve: EquityPoint[]; trades: SignalTrade[] }) {
   return (
     <div className="mainWaveTradeDetails">
       <div className="panelTitle subTitle"><h3>参数交易明细</h3><span>{trades.length} TRADES</span></div>
+      <EquityCurve points={equityCurve} />
       {trades.slice(-8).reverse().map((trade) => (
         <div key={`${trade.entry_time}-${trade.exit_time}`} className="tradeDetailRow">
           <strong className={trade.return_rate >= 0 ? "upText" : "downText"}>{plainPercent(trade.return_rate)}</strong>
@@ -335,6 +344,38 @@ function MainWaveTradeDetails({ trades }: { trades: SignalTrade[] }) {
         </div>
       ))}
       {trades.length === 0 && <span className="signalEmpty">暂无闭合交易</span>}
+    </div>
+  );
+}
+
+function EquityCurve({ points }: { points: EquityPoint[] }) {
+  if (points.length === 0) return <span className="signalEmpty">暂无收益曲线</span>;
+  const width = 260;
+  const height = 74;
+  const minEquity = Math.min(...points.map((point) => point.equity), 1);
+  const maxEquity = Math.max(...points.map((point) => point.equity), 1);
+  const span = Math.max(0.0001, maxEquity - minEquity);
+  const path = points.map((point, index) => {
+    const x = points.length === 1 ? 0 : (index / (points.length - 1)) * width;
+    const y = height - ((point.equity - minEquity) / span) * height;
+    return `${index === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`;
+  }).join(" ");
+  const maxDrawdownPoint = points.reduce((current, point, index) => (
+    point.drawdown > current.point.drawdown ? { point, index } : current
+  ), { point: points[0], index: 0 });
+  const markerX = points.length === 1 ? 0 : (maxDrawdownPoint.index / (points.length - 1)) * width;
+  const markerY = height - ((maxDrawdownPoint.point.equity - minEquity) / span) * height;
+  return (
+    <div className="equityCurveBox">
+      <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="参数收益曲线">
+        <path d={path} />
+        <circle cx={markerX} cy={markerY} r="3.5" />
+      </svg>
+      <div>
+        <span>收益 <strong className={points.at(-1)!.equity >= 1 ? "upText" : "downText"}>{plainPercent(points.at(-1)!.equity - 1)}</strong></span>
+        <span>最大回撤 <strong className="downText">{plainPercent(maxDrawdownPoint.point.drawdown)}</strong></span>
+        <span>回撤点 <strong>{maxDrawdownPoint.point.time}</strong></span>
+      </div>
     </div>
   );
 }
