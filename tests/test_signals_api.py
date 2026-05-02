@@ -112,6 +112,9 @@ def test_main_wave_scan_endpoint_returns_candidates() -> None:
     assert payload["strategy"] == "main_wave_trend"
     assert payload["scanned"] <= 5
     assert isinstance(payload["candidates"], list)
+    if payload["candidates"]:
+        assert "sector_code" in payload["candidates"][0]
+        assert "sort_reason" in payload["candidates"][0]
 
 
 def test_signal_status_endpoint_marks_executed_signal() -> None:

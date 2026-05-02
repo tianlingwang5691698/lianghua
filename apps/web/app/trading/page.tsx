@@ -235,7 +235,11 @@ type MainWaveScan = {
 type MainWaveScanRow = MainWaveOptimizationRow & {
   symbol: string;
   name: string;
+  sector_id: string;
+  sector_name: string;
+  sector_code: string;
   period: string;
+  sort_reason: string;
 };
 
 type MainWaveStrategyParams = {

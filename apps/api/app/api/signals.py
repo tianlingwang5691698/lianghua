@@ -166,10 +166,15 @@ def main_wave_scan(
         candidate = next((row for row in results if bool(row["candidate"])), None)
         if candidate is None:
             continue
+        sector = _symbol_sector(symbol)
         rows.append({
             "symbol": symbol,
             "name": symbol_name(symbol),
+            "sector_id": sector["id"],
+            "sector_name": sector["name"],
+            "sector_code": sector["code"],
             "period": period,
+            "sort_reason": f"avg_return={float(candidate['average_return']):.4f};max_drawdown={float(candidate['max_drawdown']):.4f}",
             **candidate,
         })
     rows.sort(key=lambda row: (float(row["average_return"]), -float(row["max_drawdown"])), reverse=True)
@@ -197,6 +202,13 @@ def _scan_symbols() -> list[str]:
         if group["mode"] == "sector":
             rows.extend(str(symbol) for symbol in group["symbols"])
     return list(dict.fromkeys(rows))
+
+
+def _symbol_sector(symbol: str) -> dict[str, str]:
+    for group in MARKET_MONITOR_GROUPS:
+        if group["mode"] == "sector" and symbol in group["symbols"]:
+            return {"id": str(group["id"]), "name": str(group["name"]), "code": str(group["code"])}
+    return {"id": "", "name": "--", "code": "--"}
 
 
 def _to_bar(row: dict[str, object]) -> Bar | None:

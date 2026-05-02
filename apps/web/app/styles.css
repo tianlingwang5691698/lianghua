@@ -306,18 +306,24 @@ th {
   color: rgba(238, 244, 219, 0.82);
   display: grid;
   gap: 4px;
-  grid-template-columns: 78px 1fr 48px 62px;
+  grid-template-columns: 78px 1fr 44px 48px 62px;
   padding: 5px 6px;
   text-decoration: none;
 }
 
 .scanCandidateRow strong,
 .scanCandidateRow span,
+.scanCandidateRow b,
 .scanCandidateRow em,
 .scanCandidateRow small {
   font-size: 11px;
   font-style: normal;
   font-weight: 800;
+}
+
+.scanCandidateRow b {
+  color: #d9a441;
+  text-align: center;
 }
 
 .scanCandidateRow em {

@@ -78,7 +78,11 @@ type MainWaveOptimizationRow = {
 type MainWaveScanRow = MainWaveOptimizationRow & {
   symbol: string;
   name: string;
+  sector_id: string;
+  sector_name: string;
+  sector_code: string;
   period: string;
+  sort_reason: string;
 };
 
 type MainWaveStrategyParams = {
@@ -358,8 +362,9 @@ function MainWaveScanPanel({ rows, activePeriod }: { rows: MainWaveScanRow[]; ac
         <a key={`${row.symbol}-${row.breakout_lookback}-${row.volume_multiplier}-${row.exit_mode}-${row.stop_loss_pct}`} className="scanCandidateRow" href={mainWaveScanHref(row, activePeriod)}>
           <strong>{row.symbol}</strong>
           <span>{row.name}</span>
+          <b title={row.sector_name}>{row.sector_code}</b>
           <em>{plainPercent(row.average_return)}</em>
-          <small>回撤 {plainPercent(row.max_drawdown)}</small>
+          <small title={row.sort_reason}>回撤 {plainPercent(row.max_drawdown)}</small>
         </a>
       ))}
       {rows.length === 0 && <span className="signalEmpty">暂无跨股候选</span>}
