@@ -12,6 +12,8 @@ def test_research_score_endpoint_is_research_only() -> None:
     payload = response.json()
     assert payload["symbol"] == "300750.SZ"
     assert payload["research_only"] is True
+    assert payload["research_enabled"] is True
+    assert payload["research_fetch_enabled"] is True
     assert payload["rating"] in {"强关注", "观察", "中性", "回避"}
     assert set(payload["components"]) == {"tech", "sector", "news", "notice", "value", "risk"}
     assert payload["data_status"]["news"] == "local_research_cache"
@@ -27,3 +29,25 @@ def test_research_events_endpoint_returns_local_cache_rows() -> None:
     assert payload["news_count"] >= 1
     assert payload["notice_count"] >= 1
     assert payload["events"][0]["symbol"] == "300750.SZ"
+
+
+def test_research_status_defaults_enabled() -> None:
+    response = TestClient(app).get("/research/status")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["enabled"] is True
+    assert payload["fetch_enabled"] is True
+    assert payload["read_model"] == "cache_first"
+    assert {row["id"] for row in payload["providers"]} >= {"cninfo", "sse", "szse", "eastmoney"}
+
+
+def test_research_refresh_reads_cache_without_blocking_on_external_fetch() -> None:
+    response = TestClient(app).post("/research/refresh?symbol=300750.SZ")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["enabled"] is True
+    assert payload["fetch_enabled"] is True
+    assert payload["external_fetch_attempted"] is False
+    assert payload["status"] == "cache_ready"

@@ -257,6 +257,8 @@ type ResearchScore = {
   sector_name: string;
   strategy: string;
   research_only: boolean;
+  research_enabled?: boolean;
+  research_fetch_enabled?: boolean;
   final_score: number;
   rating: string;
   components: {

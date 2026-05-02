@@ -1989,6 +1989,27 @@ th {
   gap: 3px;
 }
 
+.researchRefreshButton {
+  background: rgba(217, 164, 65, 0.18);
+  border: 1px solid rgba(217, 164, 65, 0.42);
+  color: #d9a441;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 900;
+  padding: 6px 8px;
+}
+
+.researchRefreshButton:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.researchRefreshMessage {
+  color: rgba(238, 244, 219, 0.5);
+  font-size: 10px;
+}
+
 .researchEventList span {
   align-items: center;
   background: rgba(238, 244, 219, 0.035);

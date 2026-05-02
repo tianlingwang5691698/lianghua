@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
+import { useState } from "react";
 
 import { ExecuteSignalButton } from "./ExecuteSignalButton";
 import { ManualStopButton } from "./ManualStopButton";
@@ -100,6 +101,8 @@ type ResearchScore = {
   sector_name: string;
   strategy: string;
   research_only: boolean;
+  research_enabled?: boolean;
+  research_fetch_enabled?: boolean;
   final_score: number;
   rating: string;
   components: {
@@ -522,6 +525,9 @@ function SignalPerformancePanel({ performance }: { performance: SignalPerformanc
 }
 
 function ResearchScorePanel({ score }: { score: ResearchScore }) {
+  const router = useRouter();
+  const [pending, setPending] = useState(false);
+  const [refreshMessage, setRefreshMessage] = useState<string | null>(null);
   const rows = [
     ["技术", score.components.tech],
     ["板块", score.components.sector],
@@ -530,9 +536,27 @@ function ResearchScorePanel({ score }: { score: ResearchScore }) {
     ["价值", score.components.value],
     ["风险", score.components.risk],
   ] as const;
+
+  async function refreshResearch() {
+    setPending(true);
+    setRefreshMessage(null);
+    try {
+      const response = await fetch("/api/research/refresh", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ symbol: score.symbol }),
+      });
+      const payload = await response.json();
+      setRefreshMessage(payload.message ?? (response.ok ? "研究缓存已读取" : "刷新失败"));
+      if (response.ok) router.refresh();
+    } finally {
+      setPending(false);
+    }
+  }
+
   return (
     <div className="researchScorePanel">
-      <div className="panelTitle subTitle"><h3>AI研究评分</h3><span>RESEARCH ONLY</span></div>
+      <div className="panelTitle subTitle"><h3>AI研究评分</h3><span>{score.research_enabled === false ? "OFF" : "ON / CACHE"}</span></div>
       <div className="researchScoreHead">
         <strong>{score.final_score.toFixed(1)}</strong>
         <span>{score.rating}</span>
@@ -549,6 +573,10 @@ function ResearchScorePanel({ score }: { score: ResearchScore }) {
       <div className="researchScoreExplain">
         {score.explain.slice(0, 3).map((row) => <span key={row}>{row}</span>)}
       </div>
+      <button type="button" className="researchRefreshButton" disabled={pending || score.research_enabled === false} onClick={refreshResearch}>
+        {pending ? "刷新中..." : "刷新新闻/公告缓存"}
+      </button>
+      {refreshMessage && <small className="researchRefreshMessage">{refreshMessage}</small>}
       <div className="researchEventList">
         {score.research_events.slice(0, 3).map((event) => (
           <span key={`${event.type}-${event.published_at}-${event.title}`}>

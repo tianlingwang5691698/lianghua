@@ -4,7 +4,14 @@ from app.api.data import MARKET_MONITOR_GROUPS, bars as market_bars, symbol_name
 from app.core.config import settings
 from packages.backtest.main_wave_optimizer import optimize_main_wave_trend
 from packages.backtest.signal_performance import evaluate_signal_performance
-from packages.research import ResearchInput, load_research_events, score_stock_research, summarize_research_events
+from packages.research import (
+    ResearchInput,
+    load_research_events,
+    refresh_research_cache,
+    research_fetch_status,
+    score_stock_research,
+    summarize_research_events,
+)
 from packages.strategies.ma_reversion_w_macd import ma_reversion_w_macd_signals
 from packages.strategies.main_wave_trend import main_wave_trend_signals, normalize_main_wave_params
 
@@ -22,6 +29,8 @@ def research_score(
     exit_mode: str = "any",
     stop_loss_pct: float = 0.0,
 ) -> dict[str, object]:
+    if not settings.research_enabled:
+        return _disabled_score(symbol=symbol, period=period, strategy=strategy)
     safe_limit = min(max(limit, 1), 20000)
     rows = market_bars(symbol=symbol, limit=safe_limit, period=period)
     signals = _strategy_signals(
@@ -48,6 +57,8 @@ def research_score(
         )
     return {
         "period": period,
+        "research_enabled": settings.research_enabled,
+        "research_fetch_enabled": settings.research_fetch_enabled,
         **score_stock_research(ResearchInput(
             symbol=symbol,
             name=symbol_name(symbol),
@@ -82,6 +93,26 @@ def research_events(symbol: str = "000001.SZ") -> dict[str, object]:
         "notice_count": summary["notice_count"],
         "events": summary["latest"],
     }
+
+
+@router.get("/status")
+def research_status() -> dict[str, object]:
+    return research_fetch_status(
+        enabled=settings.research_enabled,
+        fetch_enabled=settings.research_fetch_enabled,
+        timeout=settings.research_fetch_timeout,
+        path=settings.research_events_path,
+    )
+
+
+@router.post("/refresh")
+def research_refresh(symbol: str = "000001.SZ") -> dict[str, object]:
+    return refresh_research_cache(
+        symbol,
+        settings.research_events_path,
+        enabled=settings.research_enabled,
+        fetch_enabled=settings.research_fetch_enabled,
+    )
 
 
 def _strategy_signals(
@@ -128,3 +159,24 @@ def _symbol_sector(symbol: str) -> dict[str, object]:
                 "leader": symbol in group["leaders"],
             }
     return {"code": "", "name": "", "leader": False}
+
+
+def _disabled_score(symbol: str, period: str, strategy: str) -> dict[str, object]:
+    return {
+        "symbol": symbol,
+        "name": symbol_name(symbol),
+        "period": period,
+        "sector_code": "",
+        "sector_name": "",
+        "strategy": strategy,
+        "research_only": True,
+        "research_enabled": False,
+        "research_fetch_enabled": False,
+        "final_score": 0,
+        "rating": "关闭",
+        "components": {"tech": 0, "sector": 0, "news": 0, "notice": 0, "value": 0, "risk": 0},
+        "weights": {"tech": 0, "sector": 0, "news": 0, "notice": 0, "value": 0, "risk_penalty": 0},
+        "explain": ["研究评分模块已关闭"],
+        "data_status": {"news": "disabled", "notice": "disabled", "value": "disabled", "tech": "disabled"},
+        "research_events": [],
+    }

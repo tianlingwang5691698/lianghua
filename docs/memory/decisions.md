@@ -225,3 +225,10 @@ Date: 2026-05-02
 
 Decision:
 The trading dashboard should default to `main_wave_trend` as the primary strategy while still overlaying `ma_reversion_w_macd` rebound signals on the same K-line chart for context. Paper execution continues to use the selected active strategy and must remain risk-checked.
+
+## D032: Research module defaults on but remains cache-first
+Status: accepted
+Date: 2026-05-02
+
+Decision:
+News and announcement research should be enabled by default for dashboard scoring. Dashboard reads remain cache-first; external fetch attempts must run through explicit refresh/scheduled jobs, use timeout/fallback, and write normalized events to the local research cache before scores consume them.

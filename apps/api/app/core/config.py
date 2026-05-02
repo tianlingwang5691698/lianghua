@@ -27,6 +27,9 @@ class Settings(BaseSettings):
     market_data_live_quote_timeout: float = 2.0
     tushare_enabled: bool = False
     tushare_token: str = ""
+    research_enabled: bool = True
+    research_fetch_enabled: bool = True
+    research_fetch_timeout: float = 3.0
     research_events_path: str = "data/research/events.json"
     paper_min_return_rate: float = 0.0
     paper_max_rejected_orders: int = 0
