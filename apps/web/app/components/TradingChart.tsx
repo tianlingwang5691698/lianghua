@@ -27,6 +27,7 @@ type SignalMarker = {
   time: string;
   side: "buy" | "sell";
   text: string;
+  kind?: "main_wave" | "rebound" | "active";
 };
 
 type TradingChartProps = {
@@ -177,7 +178,7 @@ export function TradingChart({ bars, markers, maWindows, indicators, controls }:
         markers.map((marker) => ({
           time: toTime(marker.time),
           position: marker.side === "buy" ? "belowBar" : "aboveBar",
-          color: marker.side === "buy" ? "#f05a4f" : "#28b57b",
+          color: markerColor(marker),
           shape: marker.side === "buy" ? "arrowUp" : "arrowDown",
           text: marker.text,
         })),
@@ -309,6 +310,8 @@ export function TradingChart({ bars, markers, maWindows, indicators, controls }:
         {visibleIndicators.has("boll") && <span>BOLL</span>}
         {visibleIndicators.has("macd") && <span>MACD</span>}
         {visibleIndicators.has("volume") && <span>成交量</span>}
+        {markers.some((marker) => marker.kind === "main_wave") && <span className="mainWaveLegend">主升浪</span>}
+        {markers.some((marker) => marker.kind === "rebound") && <span className="reboundLegend">反弹</span>}
       </div>
       {showDataWindow && <DataWindow bar={hoverBar} visibleIndicators={visibleIndicators} />}
       {(visibleIndicators.has("volume") || visibleIndicators.has("macd")) && (
@@ -316,6 +319,12 @@ export function TradingChart({ bars, markers, maWindows, indicators, controls }:
       )}
     </div>
   );
+}
+
+function markerColor(marker: SignalMarker): string {
+  if (marker.kind === "main_wave") return marker.side === "buy" ? "#ffcc4d" : "#ff8f8f";
+  if (marker.kind === "rebound") return marker.side === "buy" ? "#5aa9ff" : "#9f7aea";
+  return marker.side === "buy" ? "#f05a4f" : "#28b57b";
 }
 
 function chartModeIndicators(indicators: string[], chartMode: ChartMode) {

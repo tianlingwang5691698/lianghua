@@ -41,7 +41,7 @@ export function KlineControls({ activeSymbol, activePeriod, maQuery, indicators,
       if (typeof layout.period === "string") params.set("period", layout.period);
       if (typeof layout.ma === "string") params.set("ma", layout.ma);
       if (typeof layout.indicators === "string") params.set("indicators", layout.indicators);
-      if (typeof layout.strategy === "string") params.set("strategy", layout.strategy);
+      params.set("strategy", "main_wave_trend");
       if (params.toString() !== searchParams.toString()) router.replace(`/trading?${params.toString()}`, { scroll: false });
     } catch {
       // Ignore corrupt local layout state.

@@ -348,3 +348,4 @@
 - Phase 2 / result report: added sector labels and sort-reason metadata to cross-symbol `main_wave_trend` scan candidates so dashboard hits show their source theme and ranking basis.
 - Phase 2 / strategy signal generation: added a research-only stock scoring API and dashboard panel that combines technical performance with sector context and reserved news/announcement/fundamental score slots.
 - Phase 2 / strategy signal generation: added local research-event cache loading for news and announcements, exposed `/research/events`, and displayed recent research events in the dashboard score panel.
+- Phase 3 / dashboard pages: made main-wave the primary dashboard strategy by default and overlaid rebound signals on the same K-line chart with separate labels and legend colors.

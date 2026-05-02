@@ -437,6 +437,18 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
     `/signals/status?symbol=${activeSymbol}&period=${activePeriod}&limit=${barLimit}&strategy=${activeStrategy}${strategyQuery}`,
     [],
   );
+  const mainWaveSignals = activeStrategy === "main_wave_trend"
+    ? strategySignals
+    : await fetchJson<StrategySignal[]>(
+      `/signals/status?symbol=${activeSymbol}&period=${activePeriod}&limit=${barLimit}&strategy=main_wave_trend${strategyParamQuery("main_wave_trend", strategyParams)}`,
+      [],
+    );
+  const reboundSignals = activeStrategy === "ma_reversion_w_macd"
+    ? strategySignals
+    : await fetchJson<StrategySignal[]>(
+      `/signals/status?symbol=${activeSymbol}&period=${activePeriod}&limit=${barLimit}&strategy=ma_reversion_w_macd`,
+      [],
+    );
   const signalPerformance = await fetchJson<SignalPerformance>(
     `/signals/performance?symbol=${activeSymbol}&period=${activePeriod}&limit=${barLimit}&strategy=${activeStrategy}${strategyQuery}`,
     emptySignalPerformance,
@@ -481,13 +493,24 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
   const quoteAmount = latestBar?.amount ?? referencePrice * dayVolume;
   const quoteAmountLabel = latestBar?.amount === null || latestBar?.amount === undefined ? "成交额估" : "成交额";
   const sectorContext = findSectorContext(marketMonitor, activeSymbol, params?.sector);
-  const buySignalCount = strategySignals.filter((signal) => signal.side === "buy").length;
-  const sellSignalCount = strategySignals.filter((signal) => signal.side === "sell").length;
-  const signalMarkers = strategySignals.map((signal) => ({
-    time: signal.time,
-    side: signal.side,
-    text: `${periodLabel(activePeriod)}${signal.side === "buy" ? "买" : "卖"} ${money(signal.price)}`,
-  }));
+  const buySignalCount = mainWaveSignals.filter((signal) => signal.side === "buy").length;
+  const sellSignalCount = mainWaveSignals.filter((signal) => signal.side === "sell").length;
+  const reboundBuyCount = reboundSignals.filter((signal) => signal.side === "buy").length;
+  const reboundSellCount = reboundSignals.filter((signal) => signal.side === "sell").length;
+  const signalMarkers = [
+    ...mainWaveSignals.map((signal) => ({
+      time: signal.time,
+      side: signal.side,
+      kind: "main_wave" as const,
+      text: `主${signal.side === "buy" ? "买" : "卖"} ${money(signal.price)}`,
+    })),
+    ...reboundSignals.map((signal) => ({
+      time: signal.time,
+      side: signal.side,
+      kind: "rebound" as const,
+      text: `反${signal.side === "buy" ? "买" : "卖"} ${money(signal.price)}`,
+    })),
+  ].sort((left, right) => left.time.localeCompare(right.time));
   const bidAskRows = [
     ["卖五", referencePrice + 0.05, 1200],
     ["卖四", referencePrice + 0.04, 900],
@@ -583,7 +606,8 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
               <h3>{periodLabel(activePeriod)} K线</h3>
               <span>{bars.length} BARS</span>
               <span>{dateRangeLabel(bars)}</span>
-              <span>买{buySignalCount} 卖{sellSignalCount}</span>
+              <span>主买{buySignalCount} 主卖{sellSignalCount}</span>
+              <span>反买{reboundBuyCount} 反卖{reboundSellCount}</span>
               <CacheWarmAction activeSymbol={activeSymbol} provider={dataStatus.provider} label="刷新全量缓存" className="inlineCacheWarm" />
             </div>
             {bars.length > 0 ? (
@@ -853,8 +877,8 @@ function normalizePeriod(value: string | undefined): string {
 }
 
 function normalizeStrategy(value: string | undefined): string {
-  if (value === "main_wave_trend") return value;
-  return "ma_reversion_w_macd";
+  if (value === "ma_reversion_w_macd") return value;
+  return "main_wave_trend";
 }
 
 function normalizeMainWaveParams(params: Awaited<TradingPageProps["searchParams"]>): MainWaveStrategyParams {

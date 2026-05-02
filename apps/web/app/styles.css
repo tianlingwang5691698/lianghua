@@ -2395,6 +2395,16 @@ th {
   padding: 9px 12px;
 }
 
+.chartLegend .mainWaveLegend {
+  color: #ffcc4d;
+  font-weight: 900;
+}
+
+.chartLegend .reboundLegend {
+  color: #5aa9ff;
+  font-weight: 800;
+}
+
 .chartPaneHint {
   background: rgba(7, 16, 13, 0.84);
   border-left: 1px solid rgba(217, 164, 65, 0.32);
