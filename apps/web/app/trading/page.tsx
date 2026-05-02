@@ -188,6 +188,8 @@ type SignalPerformance = {
 type MainWaveOptimizationRow = {
   breakout_lookback: number;
   volume_multiplier: number;
+  exit_mode: string;
+  stop_loss_pct: number;
   signal_count: number;
   closed_trades: number;
   eligible: boolean;

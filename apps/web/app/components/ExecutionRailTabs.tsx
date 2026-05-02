@@ -42,6 +42,8 @@ type SignalPerformance = {
 type MainWaveOptimizationRow = {
   breakout_lookback: number;
   volume_multiplier: number;
+  exit_mode: string;
+  stop_loss_pct: number;
   signal_count: number;
   closed_trades: number;
   eligible: boolean;
@@ -275,21 +277,28 @@ function MainWaveOptimizationPanel({ rows }: { rows: MainWaveOptimizationRow[] }
     <div className="mainWaveOptimization">
       <div className="panelTitle subTitle"><h3>主升浪参数</h3><span>≥10笔 TOP {topRows.length}</span></div>
       <div className="mainWaveOptimizationGrid header">
-        <span>突破</span><span>量倍</span><span>笔数</span><span>胜率</span><span>均收</span><span>盈亏</span>
+        <span>突破</span><span>量倍</span><span>卖法</span><span>止损</span><span>笔</span><span>均收</span>
       </div>
       {topRows.map((row) => (
-        <div key={`${row.breakout_lookback}-${row.volume_multiplier}`} className="mainWaveOptimizationGrid">
+        <div key={`${row.breakout_lookback}-${row.volume_multiplier}-${row.exit_mode}-${row.stop_loss_pct}`} className="mainWaveOptimizationGrid">
           <span>{row.breakout_lookback}</span>
           <span>{row.volume_multiplier.toFixed(1)}</span>
+          <span>{exitModeLabel(row.exit_mode)}</span>
+          <span>{plainPercent(row.stop_loss_pct)}</span>
           <span>{row.closed_trades}</span>
-          <strong className={row.win_rate >= 0.5 ? "upText" : "downText"}>{plainPercent(row.win_rate)}</strong>
           <strong className={row.average_return >= 0 ? "upText" : "downText"}>{plainPercent(row.average_return)}</strong>
-          <span>{row.profit_factor.toFixed(2)}</span>
         </div>
       ))}
       {topRows.length === 0 && <span className="signalEmpty">暂无满 10 笔的参数样本</span>}
     </div>
   );
+}
+
+function exitModeLabel(value: string): string {
+  if (value === "ma13_macd") return "13M";
+  if (value === "ma7_cross") return "7叉";
+  if (value === "ma77") return "77";
+  return "全";
 }
 
 function SignalPerformancePanel({ performance }: { performance: SignalPerformance }) {

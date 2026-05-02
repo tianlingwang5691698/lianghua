@@ -183,3 +183,10 @@ Date: 2026-05-02
 
 Decision:
 `main_wave_trend` optimization recommendations must filter out parameter combinations with too few closed trades. The default recommendation threshold is at least 10 closed trades, while raw optimization rows may still be returned for inspection.
+
+## D026: Main wave exits are optimized before changing defaults
+Status: accepted
+Date: 2026-05-02
+
+Decision:
+`main_wave_trend` exit behavior may be tested with exit mode and stop-loss parameters in optimization, but default signal behavior must remain unchanged until a parameter set has enough closed trades and better paired-trade performance.

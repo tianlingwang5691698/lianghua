@@ -33,6 +33,8 @@ def main_wave_trend_signals(
     breakout_lookback: int = 20,
     volume_window: int = 20,
     volume_multiplier: float = 1.2,
+    exit_mode: str = "any",
+    stop_loss_pct: float = 0.0,
 ) -> list[MainWaveTrendSignal]:
     bars = [_to_row(row) for row in rows]
     bars = [bar for bar in bars if bar is not None]
@@ -50,6 +52,7 @@ def main_wave_trend_signals(
     hist = _macd_hist(closes)
     output: list[MainWaveTrendSignal] = []
     in_position = False
+    entry_price = 0.0
 
     for index in range(104, len(bars)):
         if not _has_values((index, index - 1), ma7, ma13, ma77, ma99, volume_ma):
@@ -79,9 +82,10 @@ def main_wave_trend_signals(
                 )
             )
             in_position = True
+            entry_price = bars[index].close
             continue
 
-        if in_position and _is_main_wave_exit(bars, hist, index, ma7, ma13, ma77):
+        if in_position and _is_main_wave_exit(bars, hist, index, ma7, ma13, ma77, entry_price, exit_mode, stop_loss_pct):
             output.append(
                 MainWaveTrendSignal(
                     symbol=bars[index].symbol,
@@ -128,12 +132,23 @@ def _is_main_wave_exit(
     ma7: list[float | None],
     ma13: list[float | None],
     ma77: list[float | None],
+    entry_price: float,
+    exit_mode: str,
+    stop_loss_pct: float,
 ) -> bool:
     if not _has_values((index, index - 1), ma7, ma13, ma77):
         return False
+    if stop_loss_pct > 0 and entry_price > 0 and bars[index].close <= entry_price * (1 - stop_loss_pct):
+        return True
     weak_ma13 = bars[index].close < ma13[index] and hist[index] < hist[index - 1] < hist[index - 2] if index >= 2 else False  # type: ignore[operator]
     short_cross_down = ma7[index - 1] >= ma13[index - 1] and ma7[index] < ma13[index]  # type: ignore[operator]
     lost_long_support = bars[index].close < ma77[index]  # type: ignore[operator]
+    if exit_mode == "ma13_macd":
+        return weak_ma13
+    if exit_mode == "ma7_cross":
+        return short_cross_down
+    if exit_mode == "ma77":
+        return lost_long_support
     return weak_ma13 or short_cross_down or lost_long_support
 
 

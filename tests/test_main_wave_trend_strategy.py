@@ -47,3 +47,18 @@ def test_main_wave_trend_sells_when_trend_support_breaks() -> None:
 
     assert [signal.side for signal in signals] == [Side.BUY, Side.SELL]
     assert signals[1].price == 112
+
+
+def test_main_wave_trend_stop_loss_can_exit_before_long_support_breaks() -> None:
+    closes = [100 + index * 0.12 for index in range(120)] + [122, 124, 127, 121]
+    volumes = [10000] * 120 + [10000, 10000, 18000, 10000]
+
+    signals = main_wave_trend_signals(
+        make_rows(closes, volumes),
+        volume_multiplier=1.1,
+        exit_mode="ma77",
+        stop_loss_pct=0.04,
+    )
+
+    assert [signal.side for signal in signals] == [Side.BUY, Side.SELL]
+    assert signals[1].price == 121
