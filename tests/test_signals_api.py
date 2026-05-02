@@ -42,6 +42,15 @@ def test_standard_signals_endpoint_supports_ma_reversion_w_macd_strategy() -> No
     assert isinstance(response.json(), list)
 
 
+def test_standard_signals_endpoint_supports_main_wave_trend_strategy() -> None:
+    response = TestClient(app).get(
+        "/signals/standard?symbol=000001.SZ&strategy=main_wave_trend&limit=20000"
+    )
+
+    assert response.status_code == 200
+    assert isinstance(response.json(), list)
+
+
 def test_standard_signals_endpoint_accepts_full_history_limit() -> None:
     response = TestClient(app).get(
         "/signals/standard?symbol=000001.SZ&period=day&strategy=ma_reversion_w_macd&limit=20000"

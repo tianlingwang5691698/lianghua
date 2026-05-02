@@ -59,6 +59,7 @@ type QmtChecklistItem = {
 type ExecutionRailTabsProps = {
   activeSymbol: string;
   activePeriod: string;
+  activeStrategy: string;
   referencePrice: number;
   orderQuantity: number | string;
   bidAskRows: readonly (readonly [string, number, number])[];
@@ -237,7 +238,7 @@ function OrderTicket(props: ExecutionRailTabsProps) {
         <span>{props.risk.manual_stop ? "手动停止 ON" : "风控待检"}</span>
       </div>
       <p>手工下单未开放；当前按钮只执行“最新策略信号”，并经过风控后进入 Paper Broker。</p>
-      <ExecuteSignalButton symbol={props.activeSymbol} period={props.activePeriod} />
+      <ExecuteSignalButton symbol={props.activeSymbol} period={props.activePeriod} strategy={props.activeStrategy} />
       <SignalPerformancePanel performance={props.signalPerformance} />
       <div className="panelTitle subTitle"><h3>策略信号</h3><span>{props.strategySignals.length} SIGNALS</span></div>
       <div className="signalList">

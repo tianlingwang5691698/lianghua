@@ -9,6 +9,7 @@ from app.models import OrderRecord
 from packages.backtest.signal_performance import evaluate_signal_performance
 from packages.core.entities import Bar, Signal, Side
 from packages.strategies.ma_reversion_w_macd import ma_reversion_w_macd_signals
+from packages.strategies.main_wave_trend import main_wave_trend_signals
 from packages.strategies.moving_average import MovingAverageCrossStrategy
 
 router = APIRouter(prefix="/signals", tags=["signals"])
@@ -25,9 +26,11 @@ def standard_signals(
     rows = market_bars(symbol=symbol, limit=safe_limit, period=period)
     if strategy == "ma_reversion_w_macd":
         return [
-            _format_ma_reversion_signal(signal, strategy)
+            _format_timed_signal(signal, strategy)
             for signal in ma_reversion_w_macd_signals(rows, **_ma_reversion_params(period))
         ]
+    if strategy == "main_wave_trend":
+        return [_format_timed_signal(signal, strategy) for signal in main_wave_trend_signals(rows)]
 
     bars = []
     for row in rows:
@@ -124,7 +127,7 @@ def _format_signal(signal: Signal, bar: Bar, strategy: str) -> dict[str, object]
     }
 
 
-def _format_ma_reversion_signal(signal: object, strategy: str) -> dict[str, object]:
+def _format_timed_signal(signal: object, strategy: str) -> dict[str, object]:
     return {
         "symbol": getattr(signal, "symbol"),
         "time": getattr(signal, "time"),

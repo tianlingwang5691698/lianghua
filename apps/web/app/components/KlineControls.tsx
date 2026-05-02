@@ -8,14 +8,19 @@ type KlineControlsProps = {
   activePeriod: string;
   maQuery: string;
   indicators: string[];
+  activeStrategy: string;
 };
 
 const periods = ["1m", "5m", "15m", "30m", "60m", "day", "week", "month", "year"];
 const indicatorOptions = ["ma", "boll", "macd", "volume"];
+const strategyOptions = [
+  { value: "ma_reversion_w_macd", label: "反弹" },
+  { value: "main_wave_trend", label: "主升浪" },
+];
 const klineLayoutStorageKey = "quant.kline.layout.v1";
-const klineParamKeys = ["period", "ma", "indicators"];
+const klineParamKeys = ["period", "ma", "indicators", "strategy"];
 
-export function KlineControls({ activeSymbol, activePeriod, maQuery, indicators }: KlineControlsProps) {
+export function KlineControls({ activeSymbol, activePeriod, maQuery, indicators, activeStrategy }: KlineControlsProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const layoutReadyRef = useRef(false);
@@ -36,6 +41,7 @@ export function KlineControls({ activeSymbol, activePeriod, maQuery, indicators 
       if (typeof layout.period === "string") params.set("period", layout.period);
       if (typeof layout.ma === "string") params.set("ma", layout.ma);
       if (typeof layout.indicators === "string") params.set("indicators", layout.indicators);
+      if (typeof layout.strategy === "string") params.set("strategy", layout.strategy);
       if (params.toString() !== searchParams.toString()) router.replace(`/trading?${params.toString()}`, { scroll: false });
     } catch {
       // Ignore corrupt local layout state.
@@ -48,8 +54,9 @@ export function KlineControls({ activeSymbol, activePeriod, maQuery, indicators 
       period: activePeriod,
       ma: maQuery,
       indicators: indicators.join(","),
+      strategy: activeStrategy,
     }));
-  }, [activePeriod, indicators, maQuery]);
+  }, [activePeriod, activeStrategy, indicators, maQuery]);
 
   function update(next: Record<string, string>) {
     const params = new URLSearchParams(searchParams.toString());
@@ -84,6 +91,11 @@ export function KlineControls({ activeSymbol, activePeriod, maQuery, indicators 
       </div>
       <div className="indicatorControls">
         <label>均线<input value={maValue} onChange={(event) => setMaValue(event.target.value)} onBlur={() => update({ ma: maValue })} /></label>
+        {strategyOptions.map((item) => (
+          <button key={item.value} type="button" className={item.value === activeStrategy ? "active" : ""} onClick={() => update({ strategy: item.value })}>
+            {item.label}
+          </button>
+        ))}
         {indicatorOptions.map((item) => (
           <button key={item} type="button" className={indicators.includes(item) ? "active" : ""} onClick={() => toggleIndicator(item)}>
             {item.toUpperCase()}

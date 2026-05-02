@@ -162,3 +162,10 @@ Date: 2026-05-02
 
 Decision:
 The trading dashboard should compare the active strategy across all supported K-line periods for the same symbol, showing signal counts and paired-trade performance so period selection is based on measured results, not marker density alone.
+
+## D023: Main wave trend is a separate strategy
+Status: accepted
+Date: 2026-05-02
+
+Decision:
+The main-wave approach must be implemented as `main_wave_trend` instead of replacing `ma_reversion_w_macd`. It uses bullish MA7/MA13/MA77/MA99 alignment, rising long MAs, breakout, volume expansion, and MACD strength for entries, then trend-support or MACD weakening exits.

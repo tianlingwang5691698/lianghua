@@ -1,0 +1,185 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
+
+from packages.core.entities import Side
+
+
+@dataclass(frozen=True)
+class MainWaveTrendSignal:
+    symbol: str
+    time: str
+    side: Side
+    price: float
+    quantity: int
+    reason: str
+
+
+@dataclass(frozen=True)
+class _Row:
+    symbol: str
+    time: str
+    high: float
+    low: float
+    close: float
+    volume: float
+
+
+def main_wave_trend_signals(
+    rows: list[dict[str, Any]],
+    *,
+    quantity: int = 100,
+    breakout_lookback: int = 20,
+    volume_window: int = 20,
+    volume_multiplier: float = 1.2,
+) -> list[MainWaveTrendSignal]:
+    bars = [_to_row(row) for row in rows]
+    bars = [bar for bar in bars if bar is not None]
+    if len(bars) < 120:
+        return []
+
+    closes = [bar.close for bar in bars]
+    highs = [bar.high for bar in bars]
+    volumes = [bar.volume for bar in bars]
+    ma7 = _sma(closes, 7)
+    ma13 = _sma(closes, 13)
+    ma77 = _sma(closes, 77)
+    ma99 = _sma(closes, 99)
+    volume_ma = _sma(volumes, volume_window)
+    hist = _macd_hist(closes)
+    output: list[MainWaveTrendSignal] = []
+    in_position = False
+
+    for index in range(104, len(bars)):
+        if not _has_values((index, index - 1), ma7, ma13, ma77, ma99, volume_ma):
+            continue
+
+        if not in_position and _is_main_wave_entry(
+            bars,
+            highs,
+            hist,
+            index,
+            ma7,
+            ma13,
+            ma77,
+            ma99,
+            volume_ma,
+            breakout_lookback,
+            volume_multiplier,
+        ):
+            output.append(
+                MainWaveTrendSignal(
+                    symbol=bars[index].symbol,
+                    time=bars[index].time,
+                    side=Side.BUY,
+                    price=bars[index].close,
+                    quantity=quantity,
+                    reason="main wave trend breakout with bullish MA stack, volume expansion, and MACD strength",
+                )
+            )
+            in_position = True
+            continue
+
+        if in_position and _is_main_wave_exit(bars, hist, index, ma7, ma13, ma77):
+            output.append(
+                MainWaveTrendSignal(
+                    symbol=bars[index].symbol,
+                    time=bars[index].time,
+                    side=Side.SELL,
+                    price=bars[index].close,
+                    quantity=quantity,
+                    reason="main wave exit as trend support or MACD momentum weakens",
+                )
+            )
+            in_position = False
+
+    return output
+
+
+def _is_main_wave_entry(
+    bars: list[_Row],
+    highs: list[float],
+    hist: list[float],
+    index: int,
+    ma7: list[float | None],
+    ma13: list[float | None],
+    ma77: list[float | None],
+    ma99: list[float | None],
+    volume_ma: list[float | None],
+    breakout_lookback: int,
+    volume_multiplier: float,
+) -> bool:
+    if index < breakout_lookback + 1:
+        return False
+    trend_stack = ma7[index] > ma13[index] > ma77[index] > ma99[index]  # type: ignore[operator]
+    long_ma_rising = ma77[index] > ma77[index - 5] and ma99[index] >= ma99[index - 5] if index >= 109 else False  # type: ignore[operator]
+    previous_high = max(highs[index - breakout_lookback : index])
+    breakout = bars[index].close > previous_high
+    volume_expands = bars[index].volume >= volume_ma[index] * volume_multiplier  # type: ignore[operator]
+    macd_strength = hist[index] > 0 and hist[index] >= hist[index - 1]
+    return trend_stack and long_ma_rising and breakout and volume_expands and macd_strength
+
+
+def _is_main_wave_exit(
+    bars: list[_Row],
+    hist: list[float],
+    index: int,
+    ma7: list[float | None],
+    ma13: list[float | None],
+    ma77: list[float | None],
+) -> bool:
+    if not _has_values((index, index - 1), ma7, ma13, ma77):
+        return False
+    weak_ma13 = bars[index].close < ma13[index] and hist[index] < hist[index - 1] < hist[index - 2] if index >= 2 else False  # type: ignore[operator]
+    short_cross_down = ma7[index - 1] >= ma13[index - 1] and ma7[index] < ma13[index]  # type: ignore[operator]
+    lost_long_support = bars[index].close < ma77[index]  # type: ignore[operator]
+    return weak_ma13 or short_cross_down or lost_long_support
+
+
+def _to_row(row: dict[str, Any]) -> _Row | None:
+    try:
+        return _Row(
+            symbol=str(row["symbol"]),
+            time=str(row["trade_date"]),
+            high=float(row["high"]),
+            low=float(row["low"]),
+            close=float(row["close"]),
+            volume=float(row["volume"]),
+        )
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def _sma(values: list[float], window: int) -> list[float | None]:
+    output: list[float | None] = []
+    for index in range(len(values)):
+        if index + 1 < window:
+            output.append(None)
+        else:
+            output.append(sum(values[index + 1 - window : index + 1]) / window)
+    return output
+
+
+def _ema(values: list[float], period: int) -> list[float]:
+    multiplier = 2 / (period + 1)
+    output: list[float] = []
+    for index, value in enumerate(values):
+        output.append(value if index == 0 else value * multiplier + output[index - 1] * (1 - multiplier))
+    return output
+
+
+def _macd_hist(closes: list[float]) -> list[float]:
+    ema12 = _ema(closes, 12)
+    ema26 = _ema(closes, 26)
+    dif = [short - long for short, long in zip(ema12, ema26)]
+    dea = _ema(dif, 9)
+    return [(dif_value - dea_value) * 2 for dif_value, dea_value in zip(dif, dea)]
+
+
+def _has_values(indexes: tuple[int, ...], *series: list[float | None]) -> bool:
+    for row in series:
+        for index in indexes:
+            if row[index] is None:
+                return False
+    return True

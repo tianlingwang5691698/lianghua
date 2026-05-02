@@ -221,7 +221,7 @@ const emptySignalPerformance: SignalPerformance = {
 };
 
 type TradingPageProps = {
-  searchParams?: Promise<{ symbol?: string; period?: string; ma?: string; indicators?: string; sector?: string; market_sort?: string; core?: string }>;
+  searchParams?: Promise<{ symbol?: string; period?: string; ma?: string; indicators?: string; strategy?: string; sector?: string; market_sort?: string; core?: string }>;
 };
 
 async function fetchJson<T>(path: string, fallback: T): Promise<T> {
@@ -310,17 +310,18 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
   const activeSymbol = normalizeSymbol(params?.symbol ?? latestRun?.symbol ?? positions[0]?.symbol) ?? "000001.SZ";
   const activeName = symbolName(activeSymbol, symbols, positions);
   const activePeriod = normalizePeriod(params?.period);
+  const activeStrategy = normalizeStrategy(params?.strategy);
   const maWindows = normalizeMa(params?.ma);
   const maQuery = maWindows.join(",");
   const indicators = normalizeIndicators(params?.indicators);
   const barLimit = historyLimit(activePeriod);
   const bars = await fetchJson<Bar[]>(`/data/bars?symbol=${activeSymbol}&period=${activePeriod}&limit=${barLimit}`, []);
   const strategySignals = await fetchJson<StrategySignal[]>(
-    `/signals/status?symbol=${activeSymbol}&period=${activePeriod}&limit=${barLimit}&strategy=ma_reversion_w_macd`,
+    `/signals/status?symbol=${activeSymbol}&period=${activePeriod}&limit=${barLimit}&strategy=${activeStrategy}`,
     [],
   );
   const signalPerformance = await fetchJson<SignalPerformance>(
-    `/signals/performance?symbol=${activeSymbol}&period=${activePeriod}&limit=${barLimit}&strategy=ma_reversion_w_macd`,
+    `/signals/performance?symbol=${activeSymbol}&period=${activePeriod}&limit=${barLimit}&strategy=${activeStrategy}`,
     emptySignalPerformance,
   );
   const multiPeriodSignals: PeriodSignalSummary[] = await Promise.all(signalPeriods.map(async (period) => {
@@ -329,8 +330,8 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
     let performance = signalPerformance;
     if (period !== activePeriod) {
       [signals, performance] = await Promise.all([
-        fetchJson<StrategySignal[]>(`/signals/status?symbol=${activeSymbol}&period=${period}&limit=${limit}&strategy=ma_reversion_w_macd`, []),
-        fetchJson<SignalPerformance>(`/signals/performance?symbol=${activeSymbol}&period=${period}&limit=${limit}&strategy=ma_reversion_w_macd`, emptySignalPerformance),
+        fetchJson<StrategySignal[]>(`/signals/status?symbol=${activeSymbol}&period=${period}&limit=${limit}&strategy=${activeStrategy}`, []),
+        fetchJson<SignalPerformance>(`/signals/performance?symbol=${activeSymbol}&period=${period}&limit=${limit}&strategy=${activeStrategy}`, emptySignalPerformance),
       ]);
     }
     return {
@@ -428,6 +429,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
               maQuery={maQuery}
               marketSort={params?.market_sort}
               period={activePeriod}
+              strategy={activeStrategy}
               coreOnly={params?.core === "1"}
             />
           )}
@@ -462,13 +464,13 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
                 markers={signalMarkers}
                 maWindows={maWindows}
                 indicators={indicators}
-                controls={<KlineControls activeSymbol={activeSymbol} activePeriod={activePeriod} maQuery={maQuery} indicators={indicators} />}
+                controls={<KlineControls activeSymbol={activeSymbol} activePeriod={activePeriod} maQuery={maQuery} indicators={indicators} activeStrategy={activeStrategy} />}
               />
             ) : (
               <div className="tvChartWrap">
                 <div className="chartWindowBar">
                   <div className="chartEmbeddedControls">
-                    <KlineControls activeSymbol={activeSymbol} activePeriod={activePeriod} maQuery={maQuery} indicators={indicators} />
+                    <KlineControls activeSymbol={activeSymbol} activePeriod={activePeriod} maQuery={maQuery} indicators={indicators} activeStrategy={activeStrategy} />
                   </div>
                 </div>
                 <div className="emptyChart">该周期无原始行情，请刷新或接入更稳定数据源</div>
@@ -481,6 +483,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
         <ExecutionRailTabs
           activeSymbol={activeSymbol}
           activePeriod={activePeriod}
+          activeStrategy={activeStrategy}
           referencePrice={referencePrice}
           orderQuantity={orders[0]?.quantity ?? "策略信号自动生成"}
           bidAskRows={bidAskRows}
@@ -538,6 +541,7 @@ function SectorContextPanel({
   maQuery,
   marketSort,
   period,
+  strategy,
 }: {
   activeSymbol: string;
   context: SectorContext;
@@ -546,6 +550,7 @@ function SectorContextPanel({
   maQuery: string;
   marketSort: string | undefined;
   period: string;
+  strategy: string;
 }) {
   const switchRows = sortSectorSymbols(coreOnly ? context.symbols.filter((row) => row.leader) : context.symbols, marketSort);
   return (
@@ -571,10 +576,10 @@ function SectorContextPanel({
       </div>
       <div className="sectorSwitchBar">
         <span>板块切换</span>
-        <a className={coreOnly ? "active mode" : "mode"} href={sectorModeHref(context.id, period, maQuery, indicators, marketSort, true, activeSymbol)}>核心</a>
-        <a className={!coreOnly ? "active mode" : "mode"} href={sectorModeHref(context.id, period, maQuery, indicators, marketSort, false, activeSymbol)}>全部</a>
+        <a className={coreOnly ? "active mode" : "mode"} href={sectorModeHref(context.id, period, maQuery, indicators, marketSort, true, activeSymbol, strategy)}>核心</a>
+        <a className={!coreOnly ? "active mode" : "mode"} href={sectorModeHref(context.id, period, maQuery, indicators, marketSort, false, activeSymbol, strategy)}>全部</a>
         {switchRows.map((row) => (
-          <a key={row.symbol} className={row.symbol === activeSymbol ? "active" : ""} href={sectorSwitchHref(row.symbol, context.id, period, maQuery, indicators, marketSort, coreOnly)}>
+          <a key={row.symbol} className={row.symbol === activeSymbol ? "active" : ""} href={sectorSwitchHref(row.symbol, context.id, period, maQuery, indicators, marketSort, coreOnly, strategy)}>
             <strong>{row.symbol}</strong>
             <em>{row.name}</em>
             {row.leader ? <small>核心</small> : null}
@@ -586,8 +591,8 @@ function SectorContextPanel({
   );
 }
 
-function sectorModeHref(sectorId: string, period: string, maQuery: string, indicators: string[], marketSort: string | undefined, coreOnly: boolean, activeSymbol: string): string {
-  return sectorSwitchHref(activeSymbol, sectorId, period, maQuery, indicators, marketSort, coreOnly);
+function sectorModeHref(sectorId: string, period: string, maQuery: string, indicators: string[], marketSort: string | undefined, coreOnly: boolean, activeSymbol: string, strategy: string): string {
+  return sectorSwitchHref(activeSymbol, sectorId, period, maQuery, indicators, marketSort, coreOnly, strategy);
 }
 
 function sortSectorSymbols(rows: DataSymbol[], marketSort: string | undefined): DataSymbol[] {
@@ -601,12 +606,13 @@ function nullableNumber(value: number | null | undefined): number {
   return value ?? Number.NEGATIVE_INFINITY;
 }
 
-function sectorSwitchHref(symbol: string, sectorId: string, period: string, maQuery: string, indicators: string[], marketSort: string | undefined, coreOnly: boolean): string {
+function sectorSwitchHref(symbol: string, sectorId: string, period: string, maQuery: string, indicators: string[], marketSort: string | undefined, coreOnly: boolean, strategy: string): string {
   const params = new URLSearchParams({
     symbol,
     period,
     ma: maQuery,
     indicators: indicators.join(","),
+    strategy,
     view: "sector",
     sector: sectorId,
   });
@@ -691,6 +697,11 @@ function normalizePeriod(value: string | undefined): string {
   const period = value?.toLowerCase();
   if (period && ["1m", "5m", "15m", "30m", "60m", "day", "week", "month", "year"].includes(period)) return period;
   return "day";
+}
+
+function normalizeStrategy(value: string | undefined): string {
+  if (value === "main_wave_trend") return value;
+  return "ma_reversion_w_macd";
 }
 
 function historyLimit(period: string): number {

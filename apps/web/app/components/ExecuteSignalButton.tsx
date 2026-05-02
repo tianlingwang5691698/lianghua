@@ -5,9 +5,10 @@ import { useState } from "react";
 type ExecuteSignalButtonProps = {
   symbol: string;
   period: string;
+  strategy: string;
 };
 
-export function ExecuteSignalButton({ symbol, period }: ExecuteSignalButtonProps) {
+export function ExecuteSignalButton({ symbol, period, strategy }: ExecuteSignalButtonProps) {
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
 
@@ -18,7 +19,7 @@ export function ExecuteSignalButton({ symbol, period }: ExecuteSignalButtonProps
       const response = await fetch("/api/paper/execute-signal", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ symbol, period, strategy: "ma_reversion_w_macd" }),
+        body: JSON.stringify({ symbol, period, strategy }),
       });
       const data = await response.json();
       if (response.status === 409) {
