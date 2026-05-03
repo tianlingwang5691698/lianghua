@@ -76,13 +76,17 @@ type ScanResponse<T> = {
 
 const apiBase = process.env.API_BASE_URL ?? "http://localhost:8000";
 
-async function fetchJson<T>(path: string, fallback: T): Promise<T> {
+async function fetchJson<T>(path: string, fallback: T, timeoutMs = 8000): Promise<T> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const response = await fetch(`${apiBase}${path}`, { cache: "no-store" });
+    const response = await fetch(`${apiBase}${path}`, { cache: "no-store", signal: controller.signal });
     if (!response.ok) return fallback;
     return (await response.json()) as T;
   } catch {
     return fallback;
+  } finally {
+    clearTimeout(timeout);
   }
 }
 

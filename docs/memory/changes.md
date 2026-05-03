@@ -367,3 +367,4 @@
 - Phase 2 / research scoring: added an independent `main_wave_trend` research stock scan endpoint that ranks sector symbols by main-wave technical performance plus cached news/announcement research score, and wired the dashboard scan panel to that research-only endpoint.
 - Phase 2 / research scoring: added an independent `short_swing_1_2d` daily stock scan endpoint that ranks current-day short-swing buy candidates by signal quality plus cached news/announcement research score, and added a separate dashboard panel for short-swing selection.
 - Phase 3 / dashboard pages: added a `/daily-plan` page that aggregates Paper account/positions, main-wave research candidates, short-swing daily candidates, and cached news/announcement events into a daily review and tomorrow action checklist.
+- Phase 3 / dashboard pages: bounded `/daily-plan` backend fetches with request timeouts so heavy research scans degrade to empty sections instead of blocking the daily plan page open.
