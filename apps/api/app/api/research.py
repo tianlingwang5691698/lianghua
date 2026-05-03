@@ -227,6 +227,78 @@ def main_wave_research_scan(
     }
 
 
+@router.get("/short-swing/scan")
+def short_swing_research_scan(
+    limit: int = 20000,
+    max_symbols: int = 20,
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    seed_research_events_from_json(db, settings.research_events_path)
+    safe_limit = min(max(limit, 1), 20000)
+    symbols = _scan_symbols()[: min(max(max_symbols, 1), 80)]
+    rows: list[dict[str, object]] = []
+    for symbol in symbols:
+        bars = market_bars(symbol=symbol, limit=safe_limit, period="day")
+        if not bars:
+            continue
+        signals = short_swing_1_2d_signals(bars)
+        latest_buy = next((signal for signal in reversed(signals) if signal.side.value == "buy"), None)
+        if latest_buy is None or str(latest_buy.time) != str(bars[-1]["trade_date"]):
+            continue
+        performance = evaluate_signal_performance(_format_short_swing_signals(signals))
+        sector = _symbol_sector(symbol)
+        research_events = summarize_research_events(list_research_events(db, symbol))
+        score = score_stock_research(ResearchInput(
+            symbol=symbol,
+            name=symbol_name(symbol),
+            sector_code=str(sector["code"]),
+            sector_name=str(sector["name"]),
+            is_leader=bool(sector["leader"]),
+            strategy="short_swing_1_2d",
+            closed_trades=int(performance["closed_trades"]),
+            win_rate=float(performance["win_rate"]),
+            average_return=float(performance["average_return"]),
+            profit_factor=float(performance["profit_factor"]),
+            max_drawdown=float(performance["max_drawdown"]),
+            candidate=True,
+            news_sentiment=research_events["news_sentiment"],
+            notice_sentiment=research_events["notice_sentiment"],
+            news_count=int(research_events["news_count"]),
+            notice_count=int(research_events["notice_count"]),
+            research_source=str(research_events["source"]),
+        ))
+        rows.append({
+            "symbol": symbol,
+            "name": symbol_name(symbol),
+            "period": "day",
+            "sector_code": sector["code"],
+            "sector_name": sector["name"],
+            "is_leader": sector["leader"],
+            "signal_time": latest_buy.time,
+            "signal_price": latest_buy.price,
+            "quality_score": latest_buy.quality_score,
+            "quality_label": latest_buy.quality_label,
+            "research_score": score["final_score"],
+            "rating": score["rating"],
+            "components": score["components"],
+            "news_count": research_events["news_count"],
+            "notice_count": research_events["notice_count"],
+            "closed_trades": performance["closed_trades"],
+            "win_rate": performance["win_rate"],
+            "average_return": performance["average_return"],
+            "max_drawdown": performance["max_drawdown"],
+            "sort_reason": f"quality={latest_buy.quality_score};research={score['final_score']};rating={score['rating']}",
+        })
+    rows.sort(key=lambda row: (float(row["quality_score"] or 0), float(row["research_score"])), reverse=True)
+    return {
+        "period": "day",
+        "strategy": "short_swing_1_2d",
+        "research_only": True,
+        "scanned": len(symbols),
+        "candidates": rows,
+    }
+
+
 def _strategy_signals(
     rows: list[dict[str, object]],
     *,
@@ -258,6 +330,18 @@ def _strategy_signals(
         "quantity": getattr(signal, "quantity"),
         "reason": getattr(signal, "reason"),
         "strategy": strategy,
+    } for signal in signals]
+
+
+def _format_short_swing_signals(signals: list[object]) -> list[dict[str, object]]:
+    return [{
+        "symbol": getattr(signal, "symbol"),
+        "time": getattr(signal, "time"),
+        "side": getattr(signal, "side").value,
+        "price": getattr(signal, "price"),
+        "quantity": getattr(signal, "quantity"),
+        "reason": getattr(signal, "reason"),
+        "strategy": "short_swing_1_2d",
     } for signal in signals]
 
 

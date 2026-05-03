@@ -249,6 +249,30 @@ type MainWaveScanRow = MainWaveOptimizationRow & {
   sort_reason: string;
 };
 
+type ShortSwingScan = {
+  candidates: ShortSwingScanRow[];
+};
+
+type ShortSwingScanRow = {
+  symbol: string;
+  name: string;
+  period: string;
+  sector_code: string;
+  sector_name: string;
+  signal_time: string;
+  signal_price: number;
+  quality_score: number;
+  quality_label: string;
+  research_score: number;
+  rating: string;
+  components: ResearchScore["components"];
+  news_count: number;
+  notice_count: number;
+  average_return: number;
+  max_drawdown: number;
+  sort_reason: string;
+};
+
 type MainWaveStrategyParams = {
   breakout_lookback: number;
   volume_multiplier: number;
@@ -528,6 +552,9 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
   const mainWaveScan = activeStrategy === "main_wave_trend" && signalsEnabledForPeriod && scanEnabled
     ? await fetchJson<MainWaveScan>(`/research/main-wave/scan?period=${activePeriod}&limit=${Math.min(barLimit, 5000)}&min_closed_trades=10&max_symbols=8`, { candidates: [] })
     : { candidates: [] };
+  const shortSwingScan = activeStrategy === "short_swing_1_2d" && scanEnabled
+    ? await fetchJson<ShortSwingScan>(`/research/short-swing/scan?limit=${Math.min(barLimit, 5000)}&max_symbols=8`, { candidates: [] })
+    : { candidates: [] };
   const latestBar = bars.at(-1);
   const previousBar = bars.at(-2);
   const referencePrice = latestBar?.close ?? fills[0]?.price ?? positions[0]?.avg_cost ?? 12;
@@ -701,6 +728,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
           researchEventScoreTrace={researchEventScoreTrace}
           mainWaveOptimization={mainWaveOptimization.rows}
           mainWaveScan={mainWaveScan.candidates}
+          shortSwingScan={shortSwingScan.candidates}
           mainWaveScanEnabled={scanEnabled}
           multiPeriodSignals={multiPeriodSignals}
           risk={risk}

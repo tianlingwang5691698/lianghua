@@ -103,6 +103,33 @@ def test_main_wave_research_scan_is_research_only() -> None:
     session.close()
 
 
+def test_short_swing_research_scan_is_research_only() -> None:
+    session = make_session()
+
+    def override_db():
+        yield session
+
+    app.dependency_overrides[get_db] = override_db
+    response = TestClient(app).get("/research/short-swing/scan?limit=20000&max_symbols=5")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["strategy"] == "short_swing_1_2d"
+    assert payload["research_only"] is True
+    assert payload["period"] == "day"
+    assert payload["scanned"] <= 5
+    assert isinstance(payload["candidates"], list)
+    if payload["candidates"]:
+        row = payload["candidates"][0]
+        assert "quality_score" in row
+        assert "research_score" in row
+        assert "rating" in row
+        assert "signal_time" in row
+
+    app.dependency_overrides.clear()
+    session.close()
+
+
 def test_research_status_defaults_enabled() -> None:
     response = TestClient(app).get("/research/status")
 

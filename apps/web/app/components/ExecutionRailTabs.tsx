@@ -93,6 +93,26 @@ type MainWaveScanRow = MainWaveOptimizationRow & {
   sort_reason: string;
 };
 
+type ShortSwingScanRow = {
+  symbol: string;
+  name: string;
+  period: string;
+  sector_code: string;
+  sector_name: string;
+  signal_time: string;
+  signal_price: number;
+  quality_score: number;
+  quality_label: string;
+  research_score: number;
+  rating: string;
+  components: ResearchScore["components"];
+  news_count: number;
+  notice_count: number;
+  average_return: number;
+  max_drawdown: number;
+  sort_reason: string;
+};
+
 type MainWaveStrategyParams = {
   breakout_lookback: number;
   volume_multiplier: number;
@@ -216,6 +236,7 @@ type ExecutionRailTabsProps = {
   researchEventScoreTrace: ResearchEventScoreTrace;
   mainWaveOptimization: MainWaveOptimizationRow[];
   mainWaveScan: MainWaveScanRow[];
+  shortSwingScan: ShortSwingScanRow[];
   mainWaveScanEnabled: boolean;
   multiPeriodSignals: PeriodSignalSummary[];
   risk: RiskStatus;
@@ -397,6 +418,7 @@ function OrderTicket(props: ExecutionRailTabsProps) {
         <MainWaveOptimizationPanel rows={props.mainWaveOptimization} activeSymbol={props.activeSymbol} activePeriod={props.activePeriod} />
       )}
       {props.activeStrategy === "main_wave_trend" && <MainWaveScanPanel rows={props.mainWaveScan} activePeriod={props.activePeriod} enabled={props.mainWaveScanEnabled} />}
+      {props.activeStrategy === "short_swing_1_2d" && <ShortSwingScanPanel rows={props.shortSwingScan} enabled={props.mainWaveScanEnabled} />}
       {props.activeStrategy === "main_wave_trend" && props.showTradeDetails && (
         <MainWaveTradeDetails equityCurve={props.signalPerformance.equity_curve} trades={props.signalPerformance.trades} />
       )}
@@ -469,6 +491,35 @@ function MainWaveScanPanel({ rows, activePeriod, enabled }: { rows: MainWaveScan
       {rows.length === 0 && <span className="signalEmpty">暂无主升浪研究候选</span>}
     </div>
   );
+}
+
+function ShortSwingScanPanel({ rows, enabled }: { rows: ShortSwingScanRow[]; enabled: boolean }) {
+  return (
+    <div className="mainWaveScan">
+      <div className="panelTitle subTitle"><h3>短线每日选股</h3><span>{rows.length} HIT</span></div>
+      {!enabled && <a className="scanCandidateRow scanEnableRow" href="?period=day&strategy=short_swing_1_2d&scan=1">点击短线选股</a>}
+      {rows.slice(0, 5).map((row) => (
+        <a key={`${row.symbol}-${row.signal_time}`} className="scanCandidateRow" href={shortSwingScanHref(row)}>
+          <strong>{row.symbol}</strong>
+          <span>{row.name}</span>
+          <b title={row.sector_name}>{row.quality_label}</b>
+          <em>{row.quality_score.toFixed(1)}</em>
+          <small title={row.sort_reason}>研{row.research_score.toFixed(0)} / 闻{row.news_count} / 告{row.notice_count}</small>
+        </a>
+      ))}
+      {rows.length === 0 && <span className="signalEmpty">暂无当日短线候选</span>}
+    </div>
+  );
+}
+
+function shortSwingScanHref(row: ShortSwingScanRow): string {
+  const params = new URLSearchParams({
+    symbol: row.symbol,
+    period: "day",
+    strategy: "short_swing_1_2d",
+    rail: "ticket",
+  });
+  return `/trading?${params.toString()}`;
 }
 
 function mainWaveScanHref(row: MainWaveScanRow, period: string): string {

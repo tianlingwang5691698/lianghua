@@ -309,3 +309,10 @@ Date: 2026-05-03
 
 Decision:
 `main_wave_trend` stock selection should use a dedicated research-only scan that combines main-wave technical performance, sector context, and cached news/announcement scoring. It must remain separate from short-swing selection and must not trigger orders or bypass risk checks.
+
+## D044: Short swing stock selection is a daily research scan
+Status: accepted
+Date: 2026-05-03
+
+Decision:
+`short_swing_1_2d` stock selection should use a dedicated daily research-only scan. It should only surface symbols with a latest daily short-swing buy candidate, rank by signal quality plus cached news/announcement research score, remain separate from main-wave selection, and must not trigger orders or bypass risk checks.
