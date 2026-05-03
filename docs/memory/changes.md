@@ -370,3 +370,4 @@
 - Phase 3 / dashboard pages: bounded `/daily-plan` backend fetches with request timeouts so heavy research scans degrade to empty sections instead of blocking the daily plan page open.
 - Phase 3 / dashboard pages: added persistent `daily_plan_items` records with confirm/reject status, API upsert/list endpoints, audit logging, and `/daily-plan` confirm/reject buttons for tomorrow action items.
 - Phase 3 / dashboard pages: added daily plan review fields for execution status, outcome status, outcome return, and outcome notes; exposed summary hit-rate metrics and added `/daily-plan` buttons for executed/not executed/hit/miss review.
+- Phase 3 / dashboard pages: added `/daily-plan/auto-review` to calculate next-day close return for saved plan items, mark hit/miss/skipped outcomes, audit automatic reviews, and expose an `/daily-plan` auto-review button.

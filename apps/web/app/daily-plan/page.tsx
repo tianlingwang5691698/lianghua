@@ -1,4 +1,5 @@
 import { DailyPlanDecisionButtons } from "../components/DailyPlanDecisionButtons";
+import { DailyPlanAutoReviewButton } from "../components/DailyPlanAutoReviewButton";
 
 type RiskStatus = {
   trading_mode: string;
@@ -191,6 +192,7 @@ export default async function DailyPlanPage() {
         </PlanPanel>
 
         <PlanPanel title="计划复盘统计" badge={`${planSummary.total} ITEMS`}>
+          <DailyPlanAutoReviewButton />
           <div className="planReviewStats">
             <span>确认 <strong>{planSummary.confirmed}</strong></span>
             <span>驳回 <strong>{planSummary.rejected}</strong></span>

@@ -337,3 +337,10 @@ Date: 2026-05-03
 
 Decision:
 Daily plan review must track operator decision, execution status, and outcome status separately. Execution/outcome review fields are for analytics and accuracy tracking only; they must not execute orders, alter strategy defaults, or bypass risk checks.
+
+## D048: Daily plan auto-review uses next daily close return
+Status: accepted
+Date: 2026-05-03
+
+Decision:
+Daily plan auto-review should calculate outcome from the saved plan date daily close to the next available daily close. Positive return marks hit; non-positive return marks miss; rejected or not-executed items are skipped. Auto-review remains analytics-only and must not execute orders or alter strategies.

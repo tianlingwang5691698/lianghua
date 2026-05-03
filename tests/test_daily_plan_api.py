@@ -81,6 +81,74 @@ def test_daily_plan_item_can_record_execution_and_outcome() -> None:
     session.close()
 
 
+def test_daily_plan_auto_review_calculates_next_day_hit(monkeypatch) -> None:
+    session = make_session()
+
+    def override_db():
+        yield session
+
+    monkeypatch.setattr("app.api.daily_plan.market_bars", lambda **_kwargs: [
+        {"symbol": "300750.SZ", "trade_date": "2026-05-03", "close": 100},
+        {"symbol": "300750.SZ", "trade_date": "2026-05-04", "close": 105},
+    ])
+    app.dependency_overrides[get_db] = override_db
+    client = TestClient(app)
+    client.post("/daily-plan/items", json={
+        "plan_date": "2026-05-03",
+        "symbol": "300750.SZ",
+        "name": "宁德时代",
+        "action": "主升浪观察",
+        "strategy": "main_wave_trend",
+        "status": "confirmed",
+    })
+
+    response = client.post("/daily-plan/auto-review", json={"plan_date": "2026-05-03"})
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["reviewed"] == 1
+    assert payload["hit"] == 1
+    row = client.get("/daily-plan/items?plan_date=2026-05-03").json()[0]
+    assert row["outcome_status"] == "hit"
+    assert abs(row["outcome_return"] - 0.05) < 1e-9
+    assert "auto next-day close" in row["outcome_note"]
+
+    app.dependency_overrides.clear()
+    session.close()
+
+
+def test_daily_plan_auto_review_skips_rejected_items(monkeypatch) -> None:
+    session = make_session()
+
+    def override_db():
+        yield session
+
+    monkeypatch.setattr("app.api.daily_plan.market_bars", lambda **_kwargs: [
+        {"symbol": "300750.SZ", "trade_date": "2026-05-03", "close": 100},
+        {"symbol": "300750.SZ", "trade_date": "2026-05-04", "close": 105},
+    ])
+    app.dependency_overrides[get_db] = override_db
+    client = TestClient(app)
+    client.post("/daily-plan/items", json={
+        "plan_date": "2026-05-03",
+        "symbol": "300750.SZ",
+        "action": "短线观察",
+        "strategy": "short_swing_1_2d",
+        "status": "rejected",
+    })
+
+    response = client.post("/daily-plan/auto-review", json={"plan_date": "2026-05-03"})
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["reviewed"] == 0
+    assert payload["skipped"] == 1
+    assert payload["hit_rate"] == 0
+
+    app.dependency_overrides.clear()
+    session.close()
+
+
 def test_daily_plan_item_rejects_invalid_status() -> None:
     session = make_session()
 

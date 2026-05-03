@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from app.api.data import bars as market_bars
 from app.core.database import get_db
 from app.models import DailyPlanItemRecord
 from app.services.audit_logger import record_audit_event
@@ -31,6 +32,12 @@ class DailyPlanItemIn(BaseModel):
     actor: str = "user"
 
 
+class DailyPlanAutoReviewIn(BaseModel):
+    plan_date: str | None = None
+    actor: str = "system"
+    force: bool = False
+
+
 @router.get("/items")
 def daily_plan_items(plan_date: str | None = None, db: Session = Depends(get_db)) -> list[dict[str, object]]:
     safe_date = plan_date or date.today().isoformat()
@@ -55,6 +62,50 @@ def daily_plan_summary(plan_date: str | None = None, db: Session = Depends(get_d
         "hit": _count(rows, "outcome_status", "hit"),
         "miss": _count(rows, "outcome_status", "miss"),
         "hit_rate": _hit_rate(rows),
+    }
+
+
+@router.post("/auto-review")
+def auto_review_daily_plan(payload: DailyPlanAutoReviewIn, db: Session = Depends(get_db)) -> dict[str, object]:
+    plan_date = payload.plan_date or date.today().isoformat()
+    rows = (
+        db.query(DailyPlanItemRecord)
+        .filter(DailyPlanItemRecord.plan_date == plan_date)
+        .order_by(DailyPlanItemRecord.id.asc())
+        .all()
+    )
+    reviewed = 0
+    skipped = 0
+    for row in rows:
+        if row.status == "rejected" or row.execution_status == "not_executed":
+            row.outcome_status = "skipped"
+            skipped += 1
+            continue
+        if row.outcome_status != "unreviewed" and not payload.force:
+            skipped += 1
+            continue
+        result = _next_day_return(row.symbol, plan_date)
+        if result is None:
+            skipped += 1
+            continue
+        row.outcome_return = result["return_rate"]
+        row.outcome_status = "hit" if result["return_rate"] > 0 else "miss"
+        row.outcome_note = f"auto next-day close: {result['entry_date']}->{result['exit_date']}"
+        reviewed += 1
+        record_audit_event(
+            db,
+            action=f"daily_plan_auto_{row.outcome_status}",
+            target_type="daily_plan_item",
+            target_id=row.symbol,
+            actor=payload.actor,
+            detail=f"date={plan_date};return={result['return_rate']:.6f};entry={result['entry_date']};exit={result['exit_date']}",
+        )
+    db.commit()
+    return {
+        "plan_date": plan_date,
+        "reviewed": reviewed,
+        "skipped": skipped,
+        **daily_plan_summary(plan_date=plan_date, db=db),
     }
 
 
@@ -147,3 +198,31 @@ def _hit_rate(rows: list[dict[str, object]]) -> float:
     if not reviewed:
         return 0.0
     return _count(reviewed, "outcome_status", "hit") / len(reviewed)
+
+
+def _next_day_return(symbol: str, plan_date: str) -> dict[str, object] | None:
+    rows = market_bars(symbol=symbol, period="day", limit=20000)
+    daily_rows = sorted(
+        [
+            row for row in rows
+            if isinstance(row.get("trade_date"), str) and " " not in str(row.get("trade_date"))
+        ],
+        key=lambda row: str(row["trade_date"]),
+    )
+    entry_index = next((index for index, row in enumerate(daily_rows) if str(row["trade_date"]) >= plan_date), None)
+    if entry_index is None or entry_index + 1 >= len(daily_rows):
+        return None
+    entry = daily_rows[entry_index]
+    exit_row = daily_rows[entry_index + 1]
+    try:
+        entry_close = float(entry["close"])
+        exit_close = float(exit_row["close"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    if entry_close <= 0:
+        return None
+    return {
+        "entry_date": str(entry["trade_date"]),
+        "exit_date": str(exit_row["trade_date"]),
+        "return_rate": exit_close / entry_close - 1,
+    }

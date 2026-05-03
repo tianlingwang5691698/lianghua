@@ -3866,3 +3866,33 @@ th {
 @media (max-width: 980px) {
   .planReviewStats { grid-template-columns: 1fr; }
 }
+
+.planAutoReview {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-bottom: 8px;
+}
+
+.planAutoReview button {
+  background: rgba(141, 240, 178, 0.12);
+  border: 1px solid rgba(141, 240, 178, 0.45);
+  color: #8df0b2;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 900;
+  padding: 5px 9px;
+}
+
+.planAutoReview button:disabled {
+  cursor: wait;
+  opacity: 0.5;
+}
+
+.planAutoReview em {
+  color: rgba(238, 244, 219, 0.56);
+  font-size: 12px;
+  font-style: normal;
+}
