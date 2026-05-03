@@ -351,3 +351,4 @@
 - Phase 3 / dashboard pages: made main-wave the primary dashboard strategy by default and overlaid rebound signals on the same K-line chart with separate labels and legend colors.
 - Phase 3 / dashboard pages: defaulted the research news/announcement module to enabled, added research status/refresh endpoints, and added a dashboard refresh action that reads the cache without blocking on external fetchers.
 - Phase 2 / research data input: added the Cninfo announcement fetcher for manual research refresh, including timeout, cache merge, and failure fallback to local research events.
+- Phase 3 / dashboard pages: improved the research refresh result display to show Cninfo success/degraded state, fetched count, added count, cache count, and fetch error details.

@@ -129,6 +129,24 @@ type ResearchEvent = {
   impact: number;
 };
 
+type ResearchRefreshResult = {
+  status: string;
+  source?: string;
+  external_fetch_attempted?: boolean;
+  external_fetch_ok?: boolean;
+  external_fetch_error?: string;
+  fetched?: number;
+  merged?: {
+    before: number;
+    after: number;
+    added: number;
+    path: string;
+  } | null;
+  news_count?: number;
+  notice_count?: number;
+  message?: string;
+};
+
 type QmtStatus = {
   market_data: {
     enabled: boolean;
@@ -527,7 +545,7 @@ function SignalPerformancePanel({ performance }: { performance: SignalPerformanc
 function ResearchScorePanel({ score }: { score: ResearchScore }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
-  const [refreshMessage, setRefreshMessage] = useState<string | null>(null);
+  const [refreshResult, setRefreshResult] = useState<ResearchRefreshResult | null>(null);
   const rows = [
     ["技术", score.components.tech],
     ["板块", score.components.sector],
@@ -539,7 +557,7 @@ function ResearchScorePanel({ score }: { score: ResearchScore }) {
 
   async function refreshResearch() {
     setPending(true);
-    setRefreshMessage(null);
+    setRefreshResult(null);
     try {
       const response = await fetch("/api/research/refresh", {
         method: "POST",
@@ -547,7 +565,7 @@ function ResearchScorePanel({ score }: { score: ResearchScore }) {
         body: JSON.stringify({ symbol: score.symbol }),
       });
       const payload = await response.json();
-      setRefreshMessage(payload.message ?? (response.ok ? "研究缓存已读取" : "刷新失败"));
+      setRefreshResult(payload);
       if (response.ok) router.refresh();
     } finally {
       setPending(false);
@@ -576,7 +594,7 @@ function ResearchScorePanel({ score }: { score: ResearchScore }) {
       <button type="button" className="researchRefreshButton" disabled={pending || score.research_enabled === false} onClick={refreshResearch}>
         {pending ? "刷新中..." : "刷新新闻/公告缓存"}
       </button>
-      {refreshMessage && <small className="researchRefreshMessage">{refreshMessage}</small>}
+      {refreshResult && <ResearchRefreshResultView result={refreshResult} />}
       <div className="researchEventList">
         {score.research_events.slice(0, 3).map((event) => (
           <span key={`${event.type}-${event.published_at}-${event.title}`}>
@@ -587,6 +605,22 @@ function ResearchScorePanel({ score }: { score: ResearchScore }) {
         ))}
         {score.research_events.length === 0 && <small>暂无本地新闻/公告摘要</small>}
       </div>
+    </div>
+  );
+}
+
+function ResearchRefreshResultView({ result }: { result: ResearchRefreshResult }) {
+  const ok = result.external_fetch_ok || result.status === "cache_ready";
+  const added = result.merged?.added ?? 0;
+  const cacheTotal = result.merged?.after ?? (result.news_count ?? 0) + (result.notice_count ?? 0);
+  return (
+    <div className={`researchRefreshResult ${ok ? "ok" : "warn"}`}>
+      <strong>{result.external_fetch_ok ? "巨潮成功" : result.external_fetch_attempted ? "巨潮降级" : "仅读缓存"}</strong>
+      <span>拉取 {result.fetched ?? 0}</span>
+      <span>新增 {added}</span>
+      <span>缓存 {cacheTotal}</span>
+      <em>{result.message ?? "--"}</em>
+      {result.external_fetch_error ? <small>{result.external_fetch_error}</small> : null}
     </div>
   );
 }

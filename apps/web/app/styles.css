@@ -2005,11 +2005,6 @@ th {
   opacity: 0.5;
 }
 
-.researchRefreshMessage {
-  color: rgba(238, 244, 219, 0.5);
-  font-size: 10px;
-}
-
 .researchEventList span {
   align-items: center;
   background: rgba(238, 244, 219, 0.035);
@@ -2042,6 +2037,47 @@ th {
 .researchEventList em,
 .researchEventList small {
   color: rgba(238, 244, 219, 0.44);
+}
+
+.researchRefreshResult {
+  border: 1px solid rgba(238, 244, 219, 0.1);
+  display: grid;
+  gap: 4px;
+  grid-template-columns: 62px repeat(3, 1fr);
+  padding: 6px;
+}
+
+.researchRefreshResult.ok {
+  background: rgba(60, 171, 113, 0.09);
+  border-color: rgba(60, 171, 113, 0.24);
+}
+
+.researchRefreshResult.warn {
+  background: rgba(217, 164, 65, 0.08);
+  border-color: rgba(217, 164, 65, 0.28);
+}
+
+.researchRefreshResult strong,
+.researchRefreshResult span,
+.researchRefreshResult em,
+.researchRefreshResult small {
+  font-size: 10px;
+  font-style: normal;
+}
+
+.researchRefreshResult strong {
+  color: #d9a441;
+}
+
+.researchRefreshResult span {
+  color: rgba(238, 244, 219, 0.7);
+  font-variant-numeric: tabular-nums;
+}
+
+.researchRefreshResult em,
+.researchRefreshResult small {
+  color: rgba(238, 244, 219, 0.48);
+  grid-column: 1 / -1;
 }
 
 .orderBook div {
