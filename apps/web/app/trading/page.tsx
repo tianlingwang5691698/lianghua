@@ -308,7 +308,8 @@ type QmtChecklistItem = {
 };
 
 const apiBase = process.env.API_BASE_URL ?? process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:18082";
-const signalPeriods = ["1m", "5m", "15m", "30m", "60m", "day", "week", "month", "year"] as const;
+const signalPeriods = ["15m", "30m", "60m", "day"] as const;
+const signalPeriodSet = new Set<string>(signalPeriods);
 const emptySignalPerformance: SignalPerformance = {
   closed_trades: 0,
   open_trades: 0,
@@ -434,27 +435,28 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
   const maQuery = maWindows.join(",");
   const indicators = normalizeIndicators(params?.indicators);
   const barLimit = historyLimit(activePeriod);
+  const signalsEnabledForPeriod = signalPeriodSet.has(activePeriod);
   const bars = await fetchJson<Bar[]>(`/data/bars?symbol=${activeSymbol}&period=${activePeriod}&limit=${barLimit}`, []);
-  const strategySignals = await fetchJson<StrategySignal[]>(
+  const strategySignals = signalsEnabledForPeriod ? await fetchJson<StrategySignal[]>(
     `/signals/status?symbol=${activeSymbol}&period=${activePeriod}&limit=${barLimit}&strategy=${activeStrategy}${strategyQuery}`,
     [],
-  );
+  ) : [];
   const mainWaveSignals = activeStrategy === "main_wave_trend"
     ? strategySignals
-    : await fetchJson<StrategySignal[]>(
+    : signalsEnabledForPeriod ? await fetchJson<StrategySignal[]>(
       `/signals/status?symbol=${activeSymbol}&period=${activePeriod}&limit=${barLimit}&strategy=main_wave_trend${strategyParamQuery("main_wave_trend", strategyParams)}`,
       [],
-    );
+    ) : [];
   const reboundSignals = activeStrategy === "ma_reversion_w_macd"
     ? strategySignals
-    : await fetchJson<StrategySignal[]>(
+    : signalsEnabledForPeriod ? await fetchJson<StrategySignal[]>(
       `/signals/status?symbol=${activeSymbol}&period=${activePeriod}&limit=${barLimit}&strategy=ma_reversion_w_macd`,
       [],
-    );
-  const signalPerformance = await fetchJson<SignalPerformance>(
+    ) : [];
+  const signalPerformance = signalsEnabledForPeriod ? await fetchJson<SignalPerformance>(
     `/signals/performance?symbol=${activeSymbol}&period=${activePeriod}&limit=${barLimit}&strategy=${activeStrategy}${strategyQuery}`,
     emptySignalPerformance,
-  );
+  ) : emptySignalPerformance;
   const researchScore = await fetchJson<ResearchScore>(
     `/research/score?symbol=${activeSymbol}&period=${activePeriod}&limit=${barLimit}&strategy=${activeStrategy}${strategyQuery}`,
     { ...emptyResearchScore, symbol: activeSymbol, name: activeName, period: activePeriod, strategy: activeStrategy },
@@ -476,10 +478,10 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
       performance,
     };
   }));
-  const mainWaveOptimization = activeStrategy === "main_wave_trend"
+  const mainWaveOptimization = activeStrategy === "main_wave_trend" && signalsEnabledForPeriod
     ? await fetchJson<MainWaveOptimization>(`/signals/main-wave/optimize?symbol=${activeSymbol}&period=${activePeriod}&limit=${barLimit}&min_closed_trades=10`, { min_closed_trades: 10, rows: [], best: null, recommended: null })
     : { min_closed_trades: 10, rows: [], best: null, recommended: null };
-  const mainWaveScan = activeStrategy === "main_wave_trend"
+  const mainWaveScan = activeStrategy === "main_wave_trend" && signalsEnabledForPeriod
     ? await fetchJson<MainWaveScan>(`/signals/main-wave/scan?period=${activePeriod}&limit=${barLimit}&min_closed_trades=10&max_symbols=20`, { candidates: [] })
     : { candidates: [] };
   const latestBar = bars.at(-1);
@@ -608,8 +610,8 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
               <h3>{periodLabel(activePeriod)} K线</h3>
               <span>{bars.length} BARS</span>
               <span>{dateRangeLabel(bars)}</span>
-              <span>主买{buySignalCount} 主卖{sellSignalCount}</span>
-              <span>反买{reboundBuyCount} 反卖{reboundSellCount}</span>
+              {signalsEnabledForPeriod ? <span>主买{buySignalCount} 主卖{sellSignalCount}</span> : <span>当前周期不标买卖点</span>}
+              {signalsEnabledForPeriod ? <span>反买{reboundBuyCount} 反卖{reboundSellCount}</span> : <span>仅15/30/60/日</span>}
               <CacheWarmAction activeSymbol={activeSymbol} provider={dataStatus.provider} label="刷新全量缓存" className="inlineCacheWarm" />
             </div>
             {bars.length > 0 ? (

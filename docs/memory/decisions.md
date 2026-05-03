@@ -246,3 +246,10 @@ Date: 2026-05-03
 
 Decision:
 Eastmoney may be used as a supplemental stock-news source through the research refresh pipeline. It must not replace Cninfo/official announcement sources, and failures must degrade independently without blocking announcement refresh or dashboard scoring.
+
+## D035: Strategy buy/sell markers use four periods only
+Status: accepted
+Date: 2026-05-03
+
+Decision:
+Dashboard strategy buy/sell markers and signal performance should only be generated for 15m, 30m, 60m, and day K-line periods. Other K-line periods may remain available for visual chart review, but must not show strategy buy/sell points or produce paper-executable signals.

@@ -51,6 +51,15 @@ def test_standard_signals_endpoint_supports_main_wave_trend_strategy() -> None:
     assert isinstance(response.json(), list)
 
 
+def test_standard_signals_endpoint_suppresses_unsupported_signal_periods() -> None:
+    response = TestClient(app).get(
+        "/signals/standard?symbol=000001.SZ&period=week&strategy=main_wave_trend&limit=20000"
+    )
+
+    assert response.status_code == 200
+    assert response.json() == []
+
+
 def test_standard_signals_endpoint_accepts_main_wave_params() -> None:
     response = TestClient(app).get(
         "/signals/standard?symbol=000001.SZ&strategy=main_wave_trend&limit=20000"
@@ -115,6 +124,18 @@ def test_main_wave_scan_endpoint_returns_candidates() -> None:
     if payload["candidates"]:
         assert "sector_code" in payload["candidates"][0]
         assert "sort_reason" in payload["candidates"][0]
+
+
+def test_main_wave_optimize_endpoint_suppresses_unsupported_signal_periods() -> None:
+    response = TestClient(app).get(
+        "/signals/main-wave/optimize?symbol=000001.SZ&period=week&limit=20000"
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["period"] == "week"
+    assert payload["rows"] == []
+    assert payload["recommended"] is None
 
 
 def test_signal_status_endpoint_marks_executed_signal() -> None:

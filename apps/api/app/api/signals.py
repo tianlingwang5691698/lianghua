@@ -14,6 +14,7 @@ from packages.strategies.main_wave_trend import main_wave_trend_signals, normali
 from packages.strategies.moving_average import MovingAverageCrossStrategy
 
 router = APIRouter(prefix="/signals", tags=["signals"])
+SIGNAL_PERIODS = {"15m", "30m", "60m", "day"}
 
 
 @router.get("/standard")
@@ -27,6 +28,8 @@ def standard_signals(
     exit_mode: str = "any",
     stop_loss_pct: float = 0.0,
 ) -> list[dict[str, object]]:
+    if period.lower() not in SIGNAL_PERIODS:
+        return []
     safe_limit = min(max(limit, 1), 20000)
     rows = market_bars(symbol=symbol, limit=safe_limit, period=period)
     if strategy == "ma_reversion_w_macd":
@@ -133,6 +136,16 @@ def main_wave_optimize(
     limit: int = 20000,
     min_closed_trades: int = 10,
 ) -> dict[str, object]:
+    if period.lower() not in SIGNAL_PERIODS:
+        return {
+            "symbol": symbol,
+            "period": period,
+            "strategy": "main_wave_trend",
+            "min_closed_trades": min(max(min_closed_trades, 1), 100),
+            "rows": [],
+            "best": None,
+            "recommended": None,
+        }
     safe_limit = min(max(limit, 1), 20000)
     safe_min_trades = min(max(min_closed_trades, 1), 100)
     rows = market_bars(symbol=symbol, limit=safe_limit, period=period)
@@ -156,6 +169,14 @@ def main_wave_scan(
     min_closed_trades: int = 10,
     max_symbols: int = 20,
 ) -> dict[str, object]:
+    if period.lower() not in SIGNAL_PERIODS:
+        return {
+            "period": period,
+            "strategy": "main_wave_trend",
+            "min_closed_trades": min(max(min_closed_trades, 1), 100),
+            "scanned": 0,
+            "candidates": [],
+        }
     safe_limit = min(max(limit, 1), 20000)
     safe_min_trades = min(max(min_closed_trades, 1), 100)
     symbols = _scan_symbols()[: min(max(max_symbols, 1), 80)]
