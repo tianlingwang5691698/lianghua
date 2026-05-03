@@ -89,6 +89,7 @@ export function TradingChart({ bars, markers, maWindows, indicators, controls }:
     () => maWindows.map((windowSize, index) => ({
       color: maColors[index % maColors.length],
       data: movingAverage(chartData, windowSize),
+      key: `${windowSize}-${index}`,
       windowSize,
     })),
     [chartData, maWindows],
@@ -252,7 +253,7 @@ export function TradingChart({ bars, markers, maWindows, indicators, controls }:
         <ReadoutCell label="成交量" value={hoverBar ? formatVolume(hoverBar.volume) : "--"} />
         <ReadoutCell label={hoverBar?.amountEstimated ? "成交额估" : "成交额"} value={hoverBar ? formatAmount(hoverBar.amount) : "--"} />
         <div className="readoutIndicators">
-          {visibleIndicators.has("ma") && hoverBar?.maValues.map((row) => <span key={row.windowSize} style={{ color: row.color }}>MA{row.windowSize} {formatNumber(row.value)}</span>)}
+          {visibleIndicators.has("ma") && hoverBar?.maValues.map((row, index) => <span key={`${row.windowSize}-${index}`} style={{ color: row.color }}>MA{row.windowSize} {formatNumber(row.value)}</span>)}
           {visibleIndicators.has("boll") && hoverBar?.boll ? <span>BOLL {formatNumber(hoverBar.boll.upper)} / {formatNumber(hoverBar.boll.middle)} / {formatNumber(hoverBar.boll.lower)}</span> : null}
           {visibleIndicators.has("macd") && hoverBar?.macd ? <span>MACD {formatNumber(hoverBar.macd.dif)} / {formatNumber(hoverBar.macd.dea)} / {formatNumber(hoverBar.macd.hist)}</span> : null}
         </div>
@@ -297,8 +298,8 @@ export function TradingChart({ bars, markers, maWindows, indicators, controls }:
             <b>{formatNumber(cursorPrice.price)}</b>
             {visibleIndicators.has("ma") && hoverBar?.maValues.length ? (
               <span className="cursorMaValues">
-                {hoverBar.maValues.map((row) => (
-                  <em key={row.windowSize} style={{ color: row.color }}>MA{row.windowSize} {formatNumber(row.value)}</em>
+                {hoverBar.maValues.map((row, index) => (
+                  <em key={`${row.windowSize}-${index}`} style={{ color: row.color }}>MA{row.windowSize} {formatNumber(row.value)}</em>
                 ))}
               </span>
             ) : null}
@@ -306,7 +307,7 @@ export function TradingChart({ bars, markers, maWindows, indicators, controls }:
         )}
       </div>
       <div className="chartLegend">
-        {visibleIndicators.has("ma") && maLines.map((line) => <span key={line.windowSize} style={{ color: line.color }}>MA{line.windowSize}</span>)}
+        {visibleIndicators.has("ma") && maLines.map((line) => <span key={line.key} style={{ color: line.color }}>MA{line.windowSize}</span>)}
         {visibleIndicators.has("boll") && <span>BOLL</span>}
         {visibleIndicators.has("macd") && <span>MACD</span>}
         {visibleIndicators.has("volume") && <span>成交量</span>}

@@ -657,7 +657,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
                 markers={signalMarkers}
                 maWindows={maWindows}
                 indicators={indicators}
-                controls={<KlineControls activeSymbol={activeSymbol} activePeriod={activePeriod} maQuery={maQuery} indicators={indicators} activeStrategy={activeStrategy} />}
+                controls={<div key="kline-controls"><KlineControls activeSymbol={activeSymbol} activePeriod={activePeriod} maQuery={maQuery} indicators={indicators} activeStrategy={activeStrategy} /></div>}
               />
             ) : (
               <div className="tvChartWrap">
