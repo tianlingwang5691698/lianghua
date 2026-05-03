@@ -336,6 +336,11 @@ th {
   text-align: right;
 }
 
+.scanEnableRow {
+  display: block;
+  text-align: center;
+}
+
 .applyStrategyParams {
   background: rgba(217, 164, 65, 0.18);
   border: 1px solid rgba(217, 164, 65, 0.55);

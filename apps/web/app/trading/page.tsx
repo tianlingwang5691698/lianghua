@@ -371,7 +371,7 @@ const emptyResearchEventScoreTrace: ResearchEventScoreTrace = {
 };
 
 type TradingPageProps = {
-  searchParams?: Promise<{ symbol?: string; period?: string; ma?: string; indicators?: string; strategy?: string; breakout_lookback?: string; volume_multiplier?: string; exit_mode?: string; stop_loss_pct?: string; detail?: string; sector?: string; market_sort?: string; core?: string }>;
+  searchParams?: Promise<{ symbol?: string; period?: string; ma?: string; indicators?: string; strategy?: string; breakout_lookback?: string; volume_multiplier?: string; exit_mode?: string; stop_loss_pct?: string; detail?: string; sector?: string; market_sort?: string; core?: string; scan?: string }>;
 };
 
 async function fetchJson<T>(path: string, fallback: T): Promise<T> {
@@ -517,8 +517,9 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
   const mainWaveOptimization = activeStrategy === "main_wave_trend" && signalsEnabledForPeriod
     ? await fetchJson<MainWaveOptimization>(`/signals/main-wave/optimize?symbol=${activeSymbol}&period=${activePeriod}&limit=${barLimit}&min_closed_trades=10`, { min_closed_trades: 10, rows: [], best: null, recommended: null })
     : { min_closed_trades: 10, rows: [], best: null, recommended: null };
-  const mainWaveScan = activeStrategy === "main_wave_trend" && signalsEnabledForPeriod
-    ? await fetchJson<MainWaveScan>(`/signals/main-wave/scan?period=${activePeriod}&limit=${barLimit}&min_closed_trades=10&max_symbols=20`, { candidates: [] })
+  const scanEnabled = params?.scan === "1";
+  const mainWaveScan = activeStrategy === "main_wave_trend" && signalsEnabledForPeriod && scanEnabled
+    ? await fetchJson<MainWaveScan>(`/signals/main-wave/scan?period=${activePeriod}&limit=${Math.min(barLimit, 5000)}&min_closed_trades=10&max_symbols=6`, { candidates: [] })
     : { candidates: [] };
   const latestBar = bars.at(-1);
   const previousBar = bars.at(-2);
@@ -687,6 +688,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
           researchEventScoreTrace={researchEventScoreTrace}
           mainWaveOptimization={mainWaveOptimization.rows}
           mainWaveScan={mainWaveScan.candidates}
+          mainWaveScanEnabled={scanEnabled}
           multiPeriodSignals={multiPeriodSignals}
           risk={risk}
           qmt={qmt}

@@ -267,3 +267,10 @@ Date: 2026-05-03
 
 Decision:
 Research event score traces may explain how news and announcement sentiment/impact affect research scores, but they remain research-only and must not trigger orders, bypass risk checks, or change live/paper execution behavior.
+
+## D038: Heavy research scans do not block dashboard open
+Status: accepted
+Date: 2026-05-03
+
+Decision:
+Cross-symbol strategy/research scans must be explicit user-triggered actions or background jobs. The default trading dashboard load should not wait for expensive scans that can make the panel appear unavailable.

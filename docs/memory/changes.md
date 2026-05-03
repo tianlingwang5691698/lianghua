@@ -358,3 +358,4 @@
 - Phase 3 / dashboard pages: added a research-only event score trace API that explains each SQLite news/announcement event's sentiment, impact share, component delta, and final score delta.
 - Phase 3 / dashboard pages: connected the research event score trace API to the right-side research panel, showing news/announcement component scores and top event score deltas.
 - Phase 3 / dashboard pages: added clickable research event score details in the right-side research panel, showing summary, source, date, sentiment, impact, and score-delta explanation.
+- Phase 3 / dashboard pages: made main-wave cross-symbol scanning explicit instead of blocking the default trading dashboard load, reducing first-page open time.

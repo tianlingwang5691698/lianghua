@@ -209,6 +209,7 @@ type ExecutionRailTabsProps = {
   researchEventScoreTrace: ResearchEventScoreTrace;
   mainWaveOptimization: MainWaveOptimizationRow[];
   mainWaveScan: MainWaveScanRow[];
+  mainWaveScanEnabled: boolean;
   multiPeriodSignals: PeriodSignalSummary[];
   risk: RiskStatus;
   qmt: QmtStatus;
@@ -388,7 +389,7 @@ function OrderTicket(props: ExecutionRailTabsProps) {
       {props.activeStrategy === "main_wave_trend" && (
         <MainWaveOptimizationPanel rows={props.mainWaveOptimization} activeSymbol={props.activeSymbol} activePeriod={props.activePeriod} />
       )}
-      {props.activeStrategy === "main_wave_trend" && <MainWaveScanPanel rows={props.mainWaveScan} activePeriod={props.activePeriod} />}
+      {props.activeStrategy === "main_wave_trend" && <MainWaveScanPanel rows={props.mainWaveScan} activePeriod={props.activePeriod} enabled={props.mainWaveScanEnabled} />}
       {props.activeStrategy === "main_wave_trend" && props.showTradeDetails && (
         <MainWaveTradeDetails equityCurve={props.signalPerformance.equity_curve} trades={props.signalPerformance.trades} />
       )}
@@ -442,10 +443,11 @@ function optimizationKey(row: MainWaveOptimizationRow): string {
   return `${row.breakout_lookback}-${row.volume_multiplier}-${row.exit_mode}-${row.stop_loss_pct}`;
 }
 
-function MainWaveScanPanel({ rows, activePeriod }: { rows: MainWaveScanRow[]; activePeriod: string }) {
+function MainWaveScanPanel({ rows, activePeriod, enabled }: { rows: MainWaveScanRow[]; activePeriod: string; enabled: boolean }) {
   return (
     <div className="mainWaveScan">
       <div className="panelTitle subTitle"><h3>主升浪候选股</h3><span>{rows.length} HIT</span></div>
+      {!enabled && <a className="scanCandidateRow scanEnableRow" href={`?period=${activePeriod}&strategy=main_wave_trend&scan=1`}>点击扫描候选股</a>}
       {rows.slice(0, 5).map((row) => (
         <a key={`${row.symbol}-${row.breakout_lookback}-${row.volume_multiplier}-${row.exit_mode}-${row.stop_loss_pct}`} className="scanCandidateRow" href={mainWaveScanHref(row, activePeriod)}>
           <strong>{row.symbol}</strong>
