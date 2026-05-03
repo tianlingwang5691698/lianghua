@@ -21,6 +21,7 @@ from packages.research import (
 )
 from packages.strategies.ma_reversion_w_macd import ma_reversion_w_macd_signals
 from packages.strategies.main_wave_trend import main_wave_trend_signals, normalize_main_wave_params
+from packages.strategies.short_swing_1_2d import short_swing_1_2d_signals
 
 router = APIRouter(prefix="/research", tags=["research"])
 
@@ -175,6 +176,8 @@ def _strategy_signals(
                 stop_loss_pct=stop_loss_pct,
             ),
         )
+    elif strategy == "short_swing_1_2d":
+        signals = short_swing_1_2d_signals(rows)
     else:
         signals = ma_reversion_w_macd_signals(rows)
     return [{

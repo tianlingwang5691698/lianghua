@@ -295,3 +295,10 @@ Date: 2026-05-03
 
 Decision:
 `main_wave_trend` buy signals may include quality metadata such as `quality_score` and `quality_label` to explain breakout strength. This metadata is signal explanation only and must not bypass risk checks or enable execution by itself.
+
+## D042: Short swing is a separate 1-2 day strategy
+Status: accepted
+Date: 2026-05-03
+
+Decision:
+The 1-2 day short-term operation model must be implemented as `short_swing_1_2d`, separate from `main_wave_trend` and `ma_reversion_w_macd`. It is signal-only, daily by default, uses volume-breakout candidate entries and 1-2 day exits, and must still pass risk checks before Paper Broker execution.

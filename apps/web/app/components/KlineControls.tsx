@@ -14,6 +14,7 @@ type KlineControlsProps = {
 const periods = ["1m", "5m", "15m", "30m", "60m", "day", "week", "month", "year"];
 const indicatorOptions = ["ma", "boll", "macd", "volume"];
 const strategyOptions = [
+  { value: "short_swing_1_2d", label: "短线" },
   { value: "ma_reversion_w_macd", label: "反弹" },
   { value: "main_wave_trend", label: "主升浪" },
 ];

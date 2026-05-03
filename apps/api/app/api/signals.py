@@ -12,6 +12,7 @@ from packages.core.entities import Bar, Signal, Side
 from packages.strategies.ma_reversion_w_macd import ma_reversion_w_macd_signals
 from packages.strategies.main_wave_trend import main_wave_trend_signals, normalize_main_wave_params
 from packages.strategies.moving_average import MovingAverageCrossStrategy
+from packages.strategies.short_swing_1_2d import short_swing_1_2d_signals
 
 router = APIRouter(prefix="/signals", tags=["signals"])
 SIGNAL_PERIODS = {"15m", "30m", "60m", "day"}
@@ -47,6 +48,10 @@ def standard_signals(
                 stop_loss_pct=stop_loss_pct,
             ))
         ]
+    if strategy == "short_swing_1_2d":
+        if period.lower() != "day":
+            return []
+        return [_format_timed_signal(signal, strategy) for signal in short_swing_1_2d_signals(rows)]
 
     bars = []
     for row in rows:

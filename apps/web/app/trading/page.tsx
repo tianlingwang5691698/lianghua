@@ -541,6 +541,12 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
   const reboundBuyCount = reboundSignals.filter((signal) => signal.side === "buy").length;
   const reboundSellCount = reboundSignals.filter((signal) => signal.side === "sell").length;
   const signalMarkers = [
+    ...(activeStrategy === "short_swing_1_2d" ? strategySignals.map((signal) => ({
+      time: signal.time,
+      side: signal.side,
+      kind: "active" as const,
+      text: `短${signal.side === "buy" ? (signal.quality_label ?? "买") : "卖"} ${money(signal.price)}`,
+    })) : []),
     ...mainWaveSignals.map((signal) => ({
       time: signal.time,
       side: signal.side,
@@ -922,6 +928,7 @@ function normalizePeriod(value: string | undefined): string {
 }
 
 function normalizeStrategy(value: string | undefined): string {
+  if (value === "short_swing_1_2d") return value;
   if (value === "ma_reversion_w_macd") return value;
   return "main_wave_trend";
 }

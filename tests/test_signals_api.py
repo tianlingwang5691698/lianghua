@@ -40,10 +40,6 @@ def test_standard_signals_endpoint_supports_ma_reversion_w_macd_strategy() -> No
 
     assert response.status_code == 200
     assert isinstance(response.json(), list)
-    buy = next((row for row in response.json() if row["side"] == "buy"), None)
-    if buy is not None:
-        assert "quality_score" in buy
-        assert buy["quality_label"] in {"强买", "观察买"}
 
 
 def test_standard_signals_endpoint_supports_main_wave_trend_strategy() -> None:
@@ -53,6 +49,28 @@ def test_standard_signals_endpoint_supports_main_wave_trend_strategy() -> None:
 
     assert response.status_code == 200
     assert isinstance(response.json(), list)
+    buy = next((row for row in response.json() if row["side"] == "buy"), None)
+    if buy is not None:
+        assert "quality_score" in buy
+        assert buy["quality_label"] in {"强买", "观察买"}
+
+
+def test_standard_signals_endpoint_supports_short_swing_strategy() -> None:
+    response = TestClient(app).get(
+        "/signals/standard?symbol=000001.SZ&period=day&strategy=short_swing_1_2d&limit=20000"
+    )
+
+    assert response.status_code == 200
+    assert isinstance(response.json(), list)
+
+
+def test_short_swing_strategy_is_daily_only() -> None:
+    response = TestClient(app).get(
+        "/signals/standard?symbol=000001.SZ&period=30m&strategy=short_swing_1_2d&limit=5000"
+    )
+
+    assert response.status_code == 200
+    assert response.json() == []
 
 
 def test_standard_signals_endpoint_suppresses_unsupported_signal_periods() -> None:
