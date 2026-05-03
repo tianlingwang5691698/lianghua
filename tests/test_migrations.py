@@ -54,6 +54,13 @@ def test_daily_plan_items_migration_exists() -> None:
     assert 'revision = "0007"' in migration.read_text()
 
 
+def test_daily_plan_outcomes_migration_exists() -> None:
+    migration = Path("apps/api/migrations/versions/0008_add_daily_plan_outcomes.py")
+
+    assert migration.exists()
+    assert 'revision = "0008"' in migration.read_text()
+
+
 def test_alembic_upgrade_creates_trading_tables(tmp_path) -> None:
     db_path = tmp_path / "migration-test.db"
     config = Config("apps/api/alembic.ini")

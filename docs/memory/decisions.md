@@ -330,3 +330,10 @@ Date: 2026-05-03
 
 Decision:
 Daily plan confirm/reject actions should persist to `daily_plan_items` and write audit logs for later review. They are operator annotations only and must not execute orders, change strategy defaults, or bypass Paper Broker and risk checks.
+
+## D047: Daily plan review tracks execution and outcome separately
+Status: accepted
+Date: 2026-05-03
+
+Decision:
+Daily plan review must track operator decision, execution status, and outcome status separately. Execution/outcome review fields are for analytics and accuracy tracking only; they must not execute orders, alter strategy defaults, or bypass risk checks.

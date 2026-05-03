@@ -81,6 +81,18 @@ type SavedPlanItem = {
   action: string;
   strategy: string;
   status: string;
+  execution_status: string;
+  outcome_status: string;
+};
+
+type DailyPlanSummary = {
+  total: number;
+  confirmed: number;
+  rejected: number;
+  executed: number;
+  hit: number;
+  miss: number;
+  hit_rate: number;
 };
 
 const apiBase = process.env.API_BASE_URL ?? "http://localhost:8000";
@@ -114,7 +126,7 @@ function tone(value: number): string {
 }
 
 export default async function DailyPlanPage() {
-  const [risk, account, positions, mainWave, shortSwing, savedPlans] = await Promise.all([
+  const [risk, account, positions, mainWave, shortSwing, savedPlans, planSummary] = await Promise.all([
     fetchJson<RiskStatus>("/risk/status", {
       trading_mode: "paper",
       live_trading_enabled: false,
@@ -129,6 +141,7 @@ export default async function DailyPlanPage() {
     fetchJson<ScanResponse<MainWaveCandidate>>("/research/main-wave/scan?period=day&limit=5000&min_closed_trades=1&max_symbols=12", { scanned: 0, candidates: [] }),
     fetchJson<ScanResponse<ShortSwingCandidate>>("/research/short-swing/scan?limit=5000&max_symbols=12", { scanned: 0, candidates: [] }),
     fetchJson<SavedPlanItem[]>("/daily-plan/items", []),
+    fetchJson<DailyPlanSummary>("/daily-plan/summary", { total: 0, confirmed: 0, rejected: 0, executed: 0, hit: 0, miss: 0, hit_rate: 0 }),
   ]);
   const symbols = [...new Set([
     ...positions.map((row) => row.symbol),
@@ -161,7 +174,7 @@ export default async function DailyPlanPage() {
         <article><span>总资产</span><strong>{money(account.total_assets)}</strong></article>
         <article><span>持仓市值</span><strong>{money(account.market_value)}</strong></article>
         <article><span>浮动盈亏</span><strong className={tone(account.unrealized_pnl)}>{money(account.unrealized_pnl)}</strong></article>
-        <article><span>明日动作</span><strong>{tomorrowActions.length}</strong></article>
+        <article><span>命中率</span><strong>{pct(planSummary.hit_rate)}</strong></article>
       </section>
 
       <section className="dailyPlanGrid">
@@ -171,10 +184,21 @@ export default async function DailyPlanPage() {
               <a className="planActionRow" href={`/trading?symbol=${row.symbol}&period=day&strategy=${row.strategy}&scan=1`}>
                 <strong>{row.action}</strong><span>{row.symbol} {row.name}</span><em>{row.reason}</em>
               </a>
-              <DailyPlanDecisionButtons item={row} initialStatus={planStatus(savedPlans, row)} />
+              <DailyPlanDecisionButtons item={row} initialState={planState(savedPlans, row)} />
             </div>
           ))}
           {tomorrowActions.length === 0 && <p className="planEmpty">暂无明确动作，保持观察。</p>}
+        </PlanPanel>
+
+        <PlanPanel title="计划复盘统计" badge={`${planSummary.total} ITEMS`}>
+          <div className="planReviewStats">
+            <span>确认 <strong>{planSummary.confirmed}</strong></span>
+            <span>驳回 <strong>{planSummary.rejected}</strong></span>
+            <span>执行 <strong>{planSummary.executed}</strong></span>
+            <span>命中 <strong className="upText">{planSummary.hit}</strong></span>
+            <span>未中 <strong className="downText">{planSummary.miss}</strong></span>
+            <span>命中率 <strong>{pct(planSummary.hit_rate)}</strong></span>
+          </div>
         </PlanPanel>
 
         <PlanPanel title="持仓复盘" badge={`${positions.length} POS`}>
@@ -239,6 +263,6 @@ function buildActions({ positions, mainWave, shortSwing, risk }: { positions: Po
   return rows.slice(0, 10);
 }
 
-function planStatus(savedPlans: SavedPlanItem[], row: { symbol: string; action: string; strategy: string }): string {
-  return savedPlans.find((item) => item.symbol === row.symbol && item.action === row.action && item.strategy === row.strategy)?.status ?? "pending";
+function planState(savedPlans: SavedPlanItem[], row: { symbol: string; action: string; strategy: string }): SavedPlanItem | undefined {
+  return savedPlans.find((item) => item.symbol === row.symbol && item.action === row.action && item.strategy === row.strategy);
 }
