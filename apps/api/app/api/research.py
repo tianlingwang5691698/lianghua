@@ -112,6 +112,7 @@ def research_refresh(symbol: str = "000001.SZ") -> dict[str, object]:
         settings.research_events_path,
         enabled=settings.research_enabled,
         fetch_enabled=settings.research_fetch_enabled,
+        timeout=settings.research_fetch_timeout,
     )
 
 

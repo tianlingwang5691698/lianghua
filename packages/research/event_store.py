@@ -34,6 +34,32 @@ def load_research_events(path: str | Path, symbol: str) -> list[ResearchEvent]:
     )
 
 
+def load_all_research_events(path: str | Path) -> list[ResearchEvent]:
+    source_path = Path(path)
+    if not source_path.exists():
+        return []
+    payload = json.loads(source_path.read_text(encoding="utf-8"))
+    if not isinstance(payload, list):
+        return []
+    return [row for row in (_parse_event(item) for item in payload if isinstance(item, dict)) if row is not None]
+
+
+def merge_research_events(path: str | Path, events: list[ResearchEvent]) -> dict[str, Any]:
+    source_path = Path(path)
+    source_path.parent.mkdir(parents=True, exist_ok=True)
+    existing = load_all_research_events(source_path)
+    rows = {event_key(event): event for event in existing}
+    before = len(rows)
+    for event in events:
+        rows[event_key(event)] = event
+    merged = sorted(rows.values(), key=lambda row: row.published_at, reverse=True)
+    source_path.write_text(
+        json.dumps([event.__dict__ for event in merged], ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    return {"before": before, "after": len(merged), "added": max(0, len(merged) - before), "path": str(source_path)}
+
+
 def summarize_research_events(events: list[ResearchEvent]) -> dict[str, Any]:
     news = [event for event in events if event.type == "news"]
     notices = [event for event in events if event.type == "notice"]
@@ -45,6 +71,10 @@ def summarize_research_events(events: list[ResearchEvent]) -> dict[str, Any]:
         "latest": [event.__dict__ for event in events[:5]],
         "source": "local_research_cache" if events else "empty_local_research_cache",
     }
+
+
+def event_key(event: ResearchEvent) -> tuple[str, str, str, str, str]:
+    return (event.symbol, event.type, event.source, event.published_at, event.title)
 
 
 def _parse_event(row: dict[str, object]) -> ResearchEvent | None:

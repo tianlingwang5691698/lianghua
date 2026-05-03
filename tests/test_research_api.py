@@ -42,12 +42,14 @@ def test_research_status_defaults_enabled() -> None:
     assert {row["id"] for row in payload["providers"]} >= {"cninfo", "sse", "szse", "eastmoney"}
 
 
-def test_research_refresh_reads_cache_without_blocking_on_external_fetch() -> None:
+def test_research_refresh_reads_cache_without_blocking_on_external_fetch(monkeypatch) -> None:
+    monkeypatch.setattr("packages.research.fetcher.fetch_cninfo_announcements", lambda *_args, **_kwargs: [])
+
     response = TestClient(app).post("/research/refresh?symbol=300750.SZ")
 
     assert response.status_code == 200
     payload = response.json()
     assert payload["enabled"] is True
     assert payload["fetch_enabled"] is True
-    assert payload["external_fetch_attempted"] is False
+    assert payload["external_fetch_attempted"] is True
     assert payload["status"] == "cache_ready"

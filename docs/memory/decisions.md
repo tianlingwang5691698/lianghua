@@ -232,3 +232,10 @@ Date: 2026-05-02
 
 Decision:
 News and announcement research should be enabled by default for dashboard scoring. Dashboard reads remain cache-first; external fetch attempts must run through explicit refresh/scheduled jobs, use timeout/fallback, and write normalized events to the local research cache before scores consume them.
+
+## D033: Cninfo is the first real announcement fetcher
+Status: accepted
+Date: 2026-05-03
+
+Decision:
+Cninfo may be used as the first real announcement fetcher for manual research refresh. Fetch failures must degrade to local cached research events, and fetched announcements must be normalized and merged into the local research cache before dashboard scoring reads them.
