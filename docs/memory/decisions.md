@@ -274,3 +274,10 @@ Date: 2026-05-03
 
 Decision:
 Cross-symbol strategy/research scans must be explicit user-triggered actions or background jobs. The default trading dashboard load should not wait for expensive scans that can make the panel appear unavailable.
+
+## D039: Main wave default exit avoids small swing sells
+Status: accepted
+Date: 2026-05-03
+
+Decision:
+The default `main_wave_trend` exit should model a daily main-wave hold, not a short swing exit. Default sells require protective loss, confirmed long-support failure after the trade has reached a meaningful wave gain, or trailing protection after a meaningful peak gain. MA13/MACD and MA7-cross exits remain available only as explicit exit modes.

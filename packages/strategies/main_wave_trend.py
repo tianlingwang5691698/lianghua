@@ -53,6 +53,8 @@ def main_wave_trend_signals(
     output: list[MainWaveTrendSignal] = []
     in_position = False
     entry_price = 0.0
+    entry_index = 0
+    peak_price = 0.0
 
     for index in range(104, len(bars)):
         if not _has_values((index, index - 1), ma7, ma13, ma77, ma99, volume_ma):
@@ -83,9 +85,25 @@ def main_wave_trend_signals(
             )
             in_position = True
             entry_price = bars[index].close
+            entry_index = index
+            peak_price = bars[index].close
             continue
 
-        if in_position and _is_main_wave_exit(bars, hist, index, ma7, ma13, ma77, entry_price, exit_mode, stop_loss_pct):
+        if in_position:
+            peak_price = max(peak_price, bars[index].close)
+        if in_position and _is_main_wave_exit(
+            bars,
+            hist,
+            index,
+            ma7,
+            ma13,
+            ma77,
+            entry_price,
+            peak_price,
+            index - entry_index,
+            exit_mode,
+            stop_loss_pct,
+        ):
             output.append(
                 MainWaveTrendSignal(
                     symbol=bars[index].symbol,
@@ -93,7 +111,7 @@ def main_wave_trend_signals(
                     side=Side.SELL,
                     price=bars[index].close,
                     quantity=quantity,
-                    reason="main wave exit as trend support or MACD momentum weakens",
+                    reason="main wave exit after confirmed trend failure or protective stop",
                 )
             )
             in_position = False
@@ -149,23 +167,44 @@ def _is_main_wave_exit(
     ma13: list[float | None],
     ma77: list[float | None],
     entry_price: float,
+    peak_price: float,
+    bars_held: int,
     exit_mode: str,
     stop_loss_pct: float,
 ) -> bool:
     if not _has_values((index, index - 1), ma7, ma13, ma77):
         return False
-    if stop_loss_pct > 0 and entry_price > 0 and bars[index].close <= entry_price * (1 - stop_loss_pct):
+    active_stop_loss = stop_loss_pct if stop_loss_pct > 0 else 0.08
+    if entry_price > 0 and bars[index].close <= entry_price * (1 - active_stop_loss):
         return True
-    weak_ma13 = bars[index].close < ma13[index] and hist[index] < hist[index - 1] < hist[index - 2] if index >= 2 else False  # type: ignore[operator]
-    short_cross_down = ma7[index - 1] >= ma13[index - 1] and ma7[index] < ma13[index]  # type: ignore[operator]
-    lost_long_support = bars[index].close < ma77[index]  # type: ignore[operator]
+    confirmed = bars_held >= 10
+    weak_ma13 = (
+        confirmed
+        and bars[index].close < ma13[index]
+        and hist[index] < 0
+        and hist[index] < hist[index - 1] < hist[index - 2]
+        if index >= 2
+        else False
+    )  # type: ignore[operator]
+    short_cross_down = (
+        confirmed
+        and bars[index].close < ma13[index]
+        and hist[index] < 0
+        and ma7[index - 1] >= ma13[index - 1]
+        and ma7[index] < ma13[index]
+    )  # type: ignore[operator]
+    lost_long_support = bars[index].close < ma77[index] * 0.97  # type: ignore[operator]
+    peak_gain = (peak_price - entry_price) / entry_price if entry_price else 0.0
+    peak_drawdown = (peak_price - bars[index].close) / peak_price if peak_price else 0.0
+    confirmed_main_wave = peak_gain >= 0.12
+    trend_take_profit = confirmed and peak_gain >= 0.12 and peak_drawdown >= 0.05 and bars[index].close < ma13[index]  # type: ignore[operator]
     if exit_mode == "ma13_macd":
         return weak_ma13
     if exit_mode == "ma7_cross":
         return short_cross_down
     if exit_mode == "ma77":
         return lost_long_support
-    return weak_ma13 or short_cross_down or lost_long_support
+    return (lost_long_support and confirmed_main_wave) or trend_take_profit
 
 
 def _to_row(row: dict[str, Any]) -> _Row | None:

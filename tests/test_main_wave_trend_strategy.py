@@ -49,6 +49,24 @@ def test_main_wave_trend_sells_when_trend_support_breaks() -> None:
     assert signals[1].price == 112
 
 
+def test_main_wave_trend_default_does_not_sell_small_daily_pullback() -> None:
+    closes = [100 + index * 0.12 for index in range(120)] + [122, 124, 127, 126, 125, 124, 123, 122, 123, 124, 123, 122]
+    volumes = [10000] * 120 + [10000, 10000, 18000] + [10000] * 9
+
+    signals = main_wave_trend_signals(make_rows(closes, volumes), volume_multiplier=1.1)
+
+    assert [signal.side for signal in signals] == [Side.BUY]
+
+
+def test_main_wave_trend_default_waits_for_real_wave_before_long_support_exit() -> None:
+    closes = [100 + index * 0.12 for index in range(120)] + [122, 124, 127, 126, 125, 124, 123, 122, 121, 120, 119]
+    volumes = [10000] * 120 + [10000, 10000, 18000] + [10000] * 8
+
+    signals = main_wave_trend_signals(make_rows(closes, volumes), volume_multiplier=1.1)
+
+    assert [signal.side for signal in signals] == [Side.BUY]
+
+
 def test_main_wave_trend_stop_loss_can_exit_before_long_support_breaks() -> None:
     closes = [100 + index * 0.12 for index in range(120)] + [122, 124, 127, 121]
     volumes = [10000] * 120 + [10000, 10000, 18000, 10000]
