@@ -1,13 +1,15 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
+from sqlalchemy.orm import Session
 
 from app.api.data import MARKET_MONITOR_GROUPS, bars as market_bars, symbol_name
 from app.core.config import settings
+from app.core.database import get_db
+from app.services.research_event_store import list_research_events, merge_research_events, seed_research_events_from_json
 from packages.backtest.main_wave_optimizer import optimize_main_wave_trend
 from packages.backtest.signal_performance import evaluate_signal_performance
 from packages.research import (
     ResearchInput,
-    load_research_events,
-    refresh_research_cache,
+    fetch_research_sources,
     research_fetch_status,
     score_stock_research,
     summarize_research_events,
@@ -28,9 +30,11 @@ def research_score(
     volume_multiplier: float = 1.2,
     exit_mode: str = "any",
     stop_loss_pct: float = 0.0,
+    db: Session = Depends(get_db),
 ) -> dict[str, object]:
     if not settings.research_enabled:
         return _disabled_score(symbol=symbol, period=period, strategy=strategy)
+    seed_research_events_from_json(db, settings.research_events_path)
     safe_limit = min(max(limit, 1), 20000)
     rows = market_bars(symbol=symbol, limit=safe_limit, period=period)
     signals = _strategy_signals(
@@ -43,7 +47,7 @@ def research_score(
     )
     performance = evaluate_signal_performance(signals)
     sector = _symbol_sector(symbol)
-    research_events = summarize_research_events(load_research_events(settings.research_events_path, symbol))
+    research_events = summarize_research_events(list_research_events(db, symbol))
     candidate = False
     if strategy == "main_wave_trend":
         optimization = optimize_main_wave_trend(rows, min_closed_trades=10)
@@ -83,8 +87,9 @@ def research_score(
 
 
 @router.get("/events")
-def research_events(symbol: str = "000001.SZ") -> dict[str, object]:
-    events = load_research_events(settings.research_events_path, symbol)
+def research_events(symbol: str = "000001.SZ", db: Session = Depends(get_db)) -> dict[str, object]:
+    seed_research_events_from_json(db, settings.research_events_path)
+    events = list_research_events(db, symbol)
     summary = summarize_research_events(events)
     return {
         "symbol": symbol,
@@ -106,14 +111,34 @@ def research_status() -> dict[str, object]:
 
 
 @router.post("/refresh")
-def research_refresh(symbol: str = "000001.SZ") -> dict[str, object]:
-    return refresh_research_cache(
-        symbol,
-        settings.research_events_path,
-        enabled=settings.research_enabled,
-        fetch_enabled=settings.research_fetch_enabled,
-        timeout=settings.research_fetch_timeout,
-    )
+def research_refresh(symbol: str = "000001.SZ", db: Session = Depends(get_db)) -> dict[str, object]:
+    seed_research_events_from_json(db, settings.research_events_path)
+    provider_results: list[dict[str, object]] = []
+    fetched_events = []
+    if settings.research_enabled and settings.research_fetch_enabled:
+        fetched_events, provider_results = fetch_research_sources(symbol, timeout=settings.research_fetch_timeout)
+    merge_result = merge_research_events(db, fetched_events) if fetched_events else None
+    events = list_research_events(db, symbol)
+    summary = summarize_research_events(events)
+    fetched = len(fetched_events)
+    errors = "; ".join(str(row["error"]) for row in provider_results if row["error"])
+    return {
+        "symbol": symbol,
+        "enabled": settings.research_enabled,
+        "fetch_enabled": settings.research_fetch_enabled,
+        "status": "cache_ready" if events else "cache_empty",
+        "external_fetch_attempted": settings.research_enabled and settings.research_fetch_enabled,
+        "external_fetch_ok": any(bool(row["ok"]) for row in provider_results),
+        "external_fetch_error": errors,
+        "fetched": fetched,
+        "merged": merge_result,
+        "providers": provider_results,
+        "message": _refresh_message(fetched=fetched, provider_results=provider_results, cached=len(events)),
+        "source": summary["source"],
+        "news_count": summary["news_count"],
+        "notice_count": summary["notice_count"],
+        "events": summary["latest"],
+    }
 
 
 def _strategy_signals(
@@ -160,6 +185,14 @@ def _symbol_sector(symbol: str) -> dict[str, object]:
                 "leader": symbol in group["leaders"],
             }
     return {"code": "", "name": "", "leader": False}
+
+
+def _refresh_message(*, fetched: int, provider_results: list[dict[str, object]], cached: int) -> str:
+    if fetched:
+        return f"研究刷新完成，拉取 {fetched} 条，当前缓存 {cached} 条。"
+    if any(row["error"] for row in provider_results):
+        return f"研究刷新失败，已降级读取数据库缓存；当前缓存 {cached} 条。"
+    return f"暂无新新闻/公告，当前数据库缓存 {cached} 条。"
 
 
 def _disabled_score(symbol: str, period: str, strategy: str) -> dict[str, object]:

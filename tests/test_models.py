@@ -9,4 +9,5 @@ def test_trading_tables_registered() -> None:
         "trade_logs",
         "audit_logs",
         "paper_run_results",
+        "research_events",
     }.issubset(Base.metadata.tables.keys())

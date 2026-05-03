@@ -1,7 +1,7 @@
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import DateTime, Integer, Numeric, String, Text, func
+from sqlalchemy import DateTime, Float, Integer, Numeric, String, Text, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
@@ -83,4 +83,22 @@ class PaperRunResultRecord(Base):
     evaluation_status: Mapped[str] = mapped_column(String(16), default="pending", index=True)
     evaluation_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     status: Mapped[str] = mapped_column(String(16), default="completed", index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class ResearchEventRecord(Base):
+    __tablename__ = "research_events"
+    __table_args__ = (
+        UniqueConstraint("symbol", "type", "source", "published_at", "title", name="uq_research_event_identity"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    symbol: Mapped[str] = mapped_column(String(32), index=True)
+    type: Mapped[str] = mapped_column(String(16), index=True)
+    source: Mapped[str] = mapped_column(String(32), index=True)
+    title: Mapped[str] = mapped_column(String(512))
+    summary: Mapped[str] = mapped_column(Text, default="")
+    published_at: Mapped[str] = mapped_column(String(16), index=True)
+    sentiment: Mapped[float] = mapped_column(Float, default=0)
+    impact: Mapped[float] = mapped_column(Float, default=1)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

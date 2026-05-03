@@ -354,3 +354,4 @@
 - Phase 3 / dashboard pages: improved the research refresh result display to show Cninfo success/degraded state, fetched count, added count, cache count, and fetch error details.
 - Phase 2 / research data input: added Eastmoney stock-news fetching as a supplemental source through AkShare, merged its normalized news events into the local research cache, and displayed per-source refresh results.
 - Phase 2 / strategy signal generation: restricted buy/sell signal generation, optimization, scan, and dashboard markers to 15m, 30m, 60m, and day periods only.
+- Phase 3 / dashboard data persistence: added the `research_events` database table and switched research score/events/refresh APIs to seed from JSON once, then read and write SQLite for deduplication and history.

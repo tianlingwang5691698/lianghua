@@ -253,3 +253,10 @@ Date: 2026-05-03
 
 Decision:
 Dashboard strategy buy/sell markers and signal performance should only be generated for 15m, 30m, 60m, and day K-line periods. Other K-line periods may remain available for visual chart review, but must not show strategy buy/sell points or produce paper-executable signals.
+
+## D036: Research events persist in SQLite
+Status: accepted
+Date: 2026-05-03
+
+Decision:
+News and announcement research events should persist in the `research_events` SQLite/database table. JSON research files are seed/import inputs only; refreshes and scoring should read and write the database table for deduplication, history lookup, and scoring replay.

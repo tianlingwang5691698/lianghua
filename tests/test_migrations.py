@@ -40,6 +40,13 @@ def test_paper_run_evaluation_migration_exists() -> None:
     assert 'revision = "0005"' in migration.read_text()
 
 
+def test_research_events_migration_exists() -> None:
+    migration = Path("apps/api/migrations/versions/0006_add_research_events.py")
+
+    assert migration.exists()
+    assert 'revision = "0006"' in migration.read_text()
+
+
 def test_alembic_upgrade_creates_trading_tables(tmp_path) -> None:
     db_path = tmp_path / "migration-test.db"
     config = Config("apps/api/alembic.ini")
@@ -57,5 +64,6 @@ def test_alembic_upgrade_creates_trading_tables(tmp_path) -> None:
         "trade_logs",
         "audit_logs",
         "paper_run_results",
+        "research_events",
         "alembic_version",
     }.issubset(tables)

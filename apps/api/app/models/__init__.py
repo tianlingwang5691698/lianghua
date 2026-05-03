@@ -5,6 +5,7 @@ from app.models.trading import (
     OrderRecord,
     PaperRunResultRecord,
     PositionRecord,
+    ResearchEventRecord,
     TradeLogRecord,
 )
 
@@ -15,5 +16,6 @@ __all__ = [
     "OrderRecord",
     "PaperRunResultRecord",
     "PositionRecord",
+    "ResearchEventRecord",
     "TradeLogRecord",
 ]
