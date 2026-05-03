@@ -323,3 +323,10 @@ Date: 2026-05-03
 
 Decision:
 The daily review and tomorrow plan page should aggregate research scans, cached news/announcements, risk status, and Paper positions into an operator checklist. It remains research/Paper-only and must not trigger live orders, bypass risk checks, or replace the trading dashboard execution flow.
+
+## D046: Daily plan decisions are persistent but non-executing
+Status: accepted
+Date: 2026-05-03
+
+Decision:
+Daily plan confirm/reject actions should persist to `daily_plan_items` and write audit logs for later review. They are operator annotations only and must not execute orders, change strategy defaults, or bypass Paper Broker and risk checks.

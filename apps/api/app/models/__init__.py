@@ -1,6 +1,7 @@
 from app.models.base import Base
 from app.models.trading import (
     AuditLogRecord,
+    DailyPlanItemRecord,
     FillRecord,
     OrderRecord,
     PaperRunResultRecord,
@@ -12,6 +13,7 @@ from app.models.trading import (
 __all__ = [
     "AuditLogRecord",
     "Base",
+    "DailyPlanItemRecord",
     "FillRecord",
     "OrderRecord",
     "PaperRunResultRecord",

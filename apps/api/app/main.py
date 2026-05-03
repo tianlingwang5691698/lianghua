@@ -2,6 +2,7 @@ from fastapi import FastAPI
 
 from app.api.audit import router as audit_router
 from app.api.config import router as config_router
+from app.api.daily_plan import router as daily_plan_router
 from app.api.data import router as data_router
 from app.api.health import router as health_router
 from app.api.paper import router as paper_router
@@ -15,6 +16,7 @@ app = FastAPI(title="Quant Trading API")
 app.include_router(health_router)
 app.include_router(config_router)
 app.include_router(audit_router)
+app.include_router(daily_plan_router)
 app.include_router(data_router)
 app.include_router(paper_router)
 app.include_router(qmt_router)

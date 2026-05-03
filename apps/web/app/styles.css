@@ -3782,3 +3782,53 @@ th {
   .dailyPlanStatus, .dailyPlanCards, .dailyPlanGrid { grid-template-columns: 1fr; }
   .planActionRow, .planTableRow, .eventRow { grid-template-columns: 1fr; }
 }
+
+.planActionBlock {
+  display: grid;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.planActionBlock .planActionRow {
+  margin-top: 0;
+}
+
+.planDecisionButtons {
+  align-items: center;
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+.planDecisionButtons button {
+  background: rgba(217, 164, 65, 0.16);
+  border: 1px solid rgba(217, 164, 65, 0.45);
+  color: #d9a441;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  padding: 4px 8px;
+}
+
+.planDecisionButtons button:disabled {
+  cursor: wait;
+  opacity: 0.5;
+}
+
+.planDecisionStatus {
+  color: rgba(238, 244, 219, 0.48);
+  font-size: 12px;
+  font-style: normal;
+  min-width: 54px;
+  text-align: right;
+}
+
+.planDecisionStatus.confirmed {
+  color: #8df0b2;
+}
+
+.planDecisionStatus.rejected,
+.planDecisionStatus.save_failed {
+  color: #ff8f8a;
+}

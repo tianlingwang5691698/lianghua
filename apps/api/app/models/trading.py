@@ -102,3 +102,23 @@ class ResearchEventRecord(Base):
     sentiment: Mapped[float] = mapped_column(Float, default=0)
     impact: Mapped[float] = mapped_column(Float, default=1)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class DailyPlanItemRecord(Base):
+    __tablename__ = "daily_plan_items"
+    __table_args__ = (
+        UniqueConstraint("plan_date", "symbol", "action", "strategy", name="uq_daily_plan_item_identity"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    plan_date: Mapped[str] = mapped_column(String(16), index=True)
+    symbol: Mapped[str] = mapped_column(String(32), index=True)
+    name: Mapped[str] = mapped_column(String(128), default="")
+    action: Mapped[str] = mapped_column(String(64), index=True)
+    strategy: Mapped[str] = mapped_column(String(64), index=True)
+    reason: Mapped[str] = mapped_column(Text, default="")
+    source: Mapped[str] = mapped_column(String(32), default="daily_plan", index=True)
+    status: Mapped[str] = mapped_column(String(16), default="pending", index=True)
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now())

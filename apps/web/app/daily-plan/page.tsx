@@ -1,3 +1,5 @@
+import { DailyPlanDecisionButtons } from "../components/DailyPlanDecisionButtons";
+
 type RiskStatus = {
   trading_mode: string;
   live_trading_enabled: boolean;
@@ -74,6 +76,13 @@ type ScanResponse<T> = {
   candidates: T[];
 };
 
+type SavedPlanItem = {
+  symbol: string;
+  action: string;
+  strategy: string;
+  status: string;
+};
+
 const apiBase = process.env.API_BASE_URL ?? "http://localhost:8000";
 
 async function fetchJson<T>(path: string, fallback: T, timeoutMs = 8000): Promise<T> {
@@ -105,7 +114,7 @@ function tone(value: number): string {
 }
 
 export default async function DailyPlanPage() {
-  const [risk, account, positions, mainWave, shortSwing] = await Promise.all([
+  const [risk, account, positions, mainWave, shortSwing, savedPlans] = await Promise.all([
     fetchJson<RiskStatus>("/risk/status", {
       trading_mode: "paper",
       live_trading_enabled: false,
@@ -119,6 +128,7 @@ export default async function DailyPlanPage() {
     fetchJson<Position[]>("/paper/positions", []),
     fetchJson<ScanResponse<MainWaveCandidate>>("/research/main-wave/scan?period=day&limit=5000&min_closed_trades=1&max_symbols=12", { scanned: 0, candidates: [] }),
     fetchJson<ScanResponse<ShortSwingCandidate>>("/research/short-swing/scan?limit=5000&max_symbols=12", { scanned: 0, candidates: [] }),
+    fetchJson<SavedPlanItem[]>("/daily-plan/items", []),
   ]);
   const symbols = [...new Set([
     ...positions.map((row) => row.symbol),
@@ -157,9 +167,12 @@ export default async function DailyPlanPage() {
       <section className="dailyPlanGrid">
         <PlanPanel title="明日操作清单" badge={`${tomorrowActions.length} TODO`}>
           {tomorrowActions.map((row) => (
-            <a key={`${row.symbol}-${row.action}`} className="planActionRow" href={`/trading?symbol=${row.symbol}&period=day&strategy=${row.strategy}&scan=1`}>
-              <strong>{row.action}</strong><span>{row.symbol} {row.name}</span><em>{row.reason}</em>
-            </a>
+            <div key={`${row.symbol}-${row.action}`} className="planActionBlock">
+              <a className="planActionRow" href={`/trading?symbol=${row.symbol}&period=day&strategy=${row.strategy}&scan=1`}>
+                <strong>{row.action}</strong><span>{row.symbol} {row.name}</span><em>{row.reason}</em>
+              </a>
+              <DailyPlanDecisionButtons item={row} initialStatus={planStatus(savedPlans, row)} />
+            </div>
           ))}
           {tomorrowActions.length === 0 && <p className="planEmpty">暂无明确动作，保持观察。</p>}
         </PlanPanel>
@@ -224,4 +237,8 @@ function buildActions({ positions, mainWave, shortSwing, risk }: { positions: Po
   for (const row of mainWave.slice(0, 3)) rows.push({ symbol: row.symbol, name: row.name, action: "主升浪观察", strategy: "main_wave_trend", reason: `${row.rating} ${row.research_score.toFixed(1)}` });
   for (const row of shortSwing.slice(0, 3)) rows.push({ symbol: row.symbol, name: row.name, action: "短线观察", strategy: "short_swing_1_2d", reason: `${row.quality_label} ${row.quality_score.toFixed(1)}` });
   return rows.slice(0, 10);
+}
+
+function planStatus(savedPlans: SavedPlanItem[], row: { symbol: string; action: string; strategy: string }): string {
+  return savedPlans.find((item) => item.symbol === row.symbol && item.action === row.action && item.strategy === row.strategy)?.status ?? "pending";
 }
