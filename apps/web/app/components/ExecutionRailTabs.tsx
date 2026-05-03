@@ -642,6 +642,7 @@ function ResearchScorePanel({ score, trace }: { score: ResearchScore; trace: Res
 }
 
 function ResearchEventTraceView({ trace }: { trace: ResearchEventScoreTrace }) {
+  const [selected, setSelected] = useState<ResearchEventDelta | null>(null);
   const rows = [
     ["新闻", trace.news],
     ["公告", trace.notice],
@@ -664,14 +665,42 @@ function ResearchEventTraceView({ trace }: { trace: ResearchEventScoreTrace }) {
       </div>
       <div className="researchTraceRows">
         {topEvents.map((event) => (
-          <span key={`${event.type}-${event.published_at}-${event.title}`}>
+          <button
+            key={`${event.type}-${event.published_at}-${event.title}`}
+            type="button"
+            className={selected?.title === event.title && selected?.published_at === event.published_at ? "active" : ""}
+            onClick={() => setSelected(event)}
+          >
             <b className={event.final_score_delta >= 0 ? "upText" : "downText"}>{signedNumber(event.final_score_delta)}</b>
             <strong>{event.title}</strong>
             <em>{event.type === "notice" ? "公告" : "新闻"} / 权重{Math.round(event.impact_share * 100)}%</em>
-          </span>
+          </button>
         ))}
         {topEvents.length === 0 && <small>暂无评分回溯</small>}
       </div>
+      {selected && <ResearchEventDetail event={selected} />}
+    </div>
+  );
+}
+
+function ResearchEventDetail({ event }: { event: ResearchEventDelta }) {
+  const direction = event.final_score_delta > 0 ? "拉高评分" : event.final_score_delta < 0 ? "拉低评分" : "不改变评分";
+  return (
+    <div className="researchTraceDetail">
+      <div>
+        <strong>{event.title}</strong>
+        <button type="button" disabled>详情</button>
+      </div>
+      <p>{event.summary || "暂无摘要"}</p>
+      <div className="researchTraceMeta">
+        <span>{event.type === "notice" ? "公告" : "新闻"}</span>
+        <span>{researchProviderLabel(event.source)}</span>
+        <span>{event.published_at}</span>
+        <span>情绪 {event.sentiment.toFixed(2)}</span>
+        <span>影响 {event.impact.toFixed(2)}</span>
+        <span className={event.final_score_delta >= 0 ? "upText" : "downText"}>{direction} {signedNumber(event.final_score_delta)}</span>
+      </div>
+      <small>解释：情绪分按影响权重折算到新闻/公告组件，再按组件权重折算到最终研究分。</small>
     </div>
   );
 }
