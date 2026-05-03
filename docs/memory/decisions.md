@@ -281,3 +281,10 @@ Date: 2026-05-03
 
 Decision:
 The default `main_wave_trend` exit should model a daily main-wave hold, not a short swing exit. Default sells require protective loss, confirmed long-support failure after the trade has reached a meaningful wave gain, or trailing protection after a meaningful peak gain. MA13/MACD and MA7-cross exits remain available only as explicit exit modes.
+
+## D040: Main wave default entry requires confirmed breakout quality
+Status: accepted
+Date: 2026-05-03
+
+Decision:
+The default `main_wave_trend` buy signal should avoid weak or marginal breakouts. A default主买 requires bullish MA7/MA13/MA77/MA99 stacking, rising short and long MAs, close at least 1% above the prior breakout high, volume expansion, and MACD histogram strength near the recent peak.

@@ -361,3 +361,4 @@
 - Phase 3 / dashboard pages: made main-wave cross-symbol scanning explicit instead of blocking the default trading dashboard load, reducing first-page open time.
 - Phase 2 / strategy signal generation: tightened the default `main_wave_trend` daily exit so主卖 no longer fires on minor MA/MACD weakness; it now uses protective loss, confirmed long-support failure after a real wave, or 5% trailing drawdown after a 12% peak gain.
 - Phase 3 / dashboard pages: fixed the TradingChart React key warning by giving embedded K-line controls and MA legend/readout rows stable keys.
+- Phase 2 / strategy signal generation: tightened the default `main_wave_trend` entry to require confirmed breakout quality: at least 1% above prior high, rising short/long MAs, volume expansion, and MACD strength near the recent histogram peak.

@@ -39,6 +39,15 @@ def test_main_wave_trend_rejects_breakout_without_volume() -> None:
     assert signals == []
 
 
+def test_main_wave_trend_rejects_weak_breakout_margin() -> None:
+    closes = [100 + index * 0.12 for index in range(120)] + [122, 124, 124.7]
+    volumes = [10000] * 120 + [10000, 10000, 18000]
+
+    signals = main_wave_trend_signals(make_rows(closes, volumes), volume_multiplier=1.1)
+
+    assert signals == []
+
+
 def test_main_wave_trend_sells_when_trend_support_breaks() -> None:
     closes = [100 + index * 0.12 for index in range(120)] + [122, 124, 127, 126, 125, 112]
     volumes = [10000] * 120 + [10000, 10000, 18000, 10000, 10000, 10000]

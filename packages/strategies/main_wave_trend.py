@@ -80,7 +80,7 @@ def main_wave_trend_signals(
                     side=Side.BUY,
                     price=bars[index].close,
                     quantity=quantity,
-                    reason="main wave trend breakout with bullish MA stack, volume expansion, and MACD strength",
+                    reason="main wave trend confirmed breakout with bullish MA stack, rising short MAs, volume expansion, and MACD strength",
                 )
             )
             in_position = True
@@ -151,12 +151,14 @@ def _is_main_wave_entry(
     if index < breakout_lookback + 1:
         return False
     trend_stack = ma7[index] > ma13[index] > ma77[index] > ma99[index]  # type: ignore[operator]
-    long_ma_rising = ma77[index] > ma77[index - 5] and ma99[index] >= ma99[index - 5] if index >= 109 else False  # type: ignore[operator]
+    short_ma_rising = ma7[index] > ma7[index - 3] and ma13[index] > ma13[index - 5] if index >= 109 else False  # type: ignore[operator]
+    long_ma_rising = ma77[index] > ma77[index - 10] and ma99[index] >= ma99[index - 10] if index >= 114 else False  # type: ignore[operator]
     previous_high = max(highs[index - breakout_lookback : index])
-    breakout = bars[index].close > previous_high
+    breakout = bars[index].close >= previous_high * 1.01
     volume_expands = bars[index].volume >= volume_ma[index] * volume_multiplier  # type: ignore[operator]
-    macd_strength = hist[index] > 0 and hist[index] >= hist[index - 1]
-    return trend_stack and long_ma_rising and breakout and volume_expands and macd_strength
+    recent_hist_peak = max(hist[max(0, index - 5) : index])
+    macd_strength = hist[index] > 0 and hist[index] >= hist[index - 1] and hist[index] >= recent_hist_peak * 0.9
+    return trend_stack and short_ma_rising and long_ma_rising and breakout and volume_expands and macd_strength
 
 
 def _is_main_wave_exit(
