@@ -3641,7 +3641,7 @@ th {
 }
 
 .dailyPlanStatus {
-  grid-template-columns: repeat(3, auto);
+  grid-template-columns: repeat(auto-fit, minmax(86px, max-content));
 }
 
 .dailyPlanStatus span,
@@ -3657,6 +3657,15 @@ th {
   color: #8df0b2;
   font-weight: 800;
   padding: 7px 10px;
+}
+
+.dailyPlanStatus a {
+  border: 1px solid rgba(217, 164, 65, 0.45);
+  border-radius: 4px;
+  color: #d9a441;
+  font-weight: 900;
+  padding: 7px 10px;
+  text-decoration: none;
 }
 
 .dailyPlanCards {
@@ -3895,4 +3904,40 @@ th {
   color: rgba(238, 244, 219, 0.56);
   font-size: 12px;
   font-style: normal;
+}
+
+.historyTable {
+  display: grid;
+  gap: 6px;
+}
+
+.historyTableHead,
+.historyTableRow {
+  align-items: center;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: 130px repeat(7, minmax(58px, 1fr));
+}
+
+.historyTableHead {
+  color: rgba(238, 244, 219, 0.48);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  padding: 0 10px;
+}
+
+.historyTableRow {
+  background: rgba(5, 11, 8, 0.46);
+  border: 1px solid rgba(238, 244, 219, 0.08);
+  color: #eef4db;
+  padding: 10px;
+  text-decoration: none;
+}
+
+.historyTableRow:hover {
+  border-color: rgba(217, 164, 65, 0.8);
+}
+
+.historyTableRow strong {
+  color: #d9a441;
 }

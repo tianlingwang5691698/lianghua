@@ -344,3 +344,10 @@ Date: 2026-05-03
 
 Decision:
 Daily plan auto-review should calculate outcome from the saved plan date daily close to the next available daily close. Positive return marks hit; non-positive return marks miss; rejected or not-executed items are skipped. Auto-review remains analytics-only and must not execute orders or alter strategies.
+
+## D049: Daily plan history is analytics-only
+Status: accepted
+Date: 2026-05-03
+
+Decision:
+Daily plan history should aggregate saved daily plan items by date for review statistics only. It must not alter plan decisions, execute orders, change strategy defaults, or bypass Paper Broker and risk checks.

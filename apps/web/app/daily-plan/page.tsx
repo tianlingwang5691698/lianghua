@@ -165,6 +165,7 @@ export default async function DailyPlanPage() {
           <p>研究清单只做 Paper 决策辅助，不触发实盘或自动下单。</p>
         </div>
         <div className="dailyPlanStatus">
+          <a href="/daily-plan/history">历史复盘</a>
           <span>模式 {risk.trading_mode}</span>
           <span>实盘 {risk.live_trading_enabled ? "ON" : "OFF"}</span>
           <span>手停 {risk.manual_stop ? "ON" : "OFF"}</span>

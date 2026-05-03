@@ -53,15 +53,41 @@ def daily_plan_items(plan_date: str | None = None, db: Session = Depends(get_db)
 @router.get("/summary")
 def daily_plan_summary(plan_date: str | None = None, db: Session = Depends(get_db)) -> dict[str, object]:
     rows = daily_plan_items(plan_date=plan_date, db=db)
+    return _summary_payload(plan_date or date.today().isoformat(), rows)
+
+
+@router.get("/history")
+def daily_plan_history(limit: int = 30, db: Session = Depends(get_db)) -> dict[str, object]:
+    safe_limit = min(max(limit, 1), 120)
+    plan_dates = [
+        row[0]
+        for row in (
+            db.query(DailyPlanItemRecord.plan_date)
+            .distinct()
+            .order_by(DailyPlanItemRecord.plan_date.desc())
+            .limit(safe_limit)
+            .all()
+        )
+    ]
+    days = []
+    for plan_date in plan_dates:
+        rows = [
+            _payload(row)
+            for row in (
+                db.query(DailyPlanItemRecord)
+                .filter(DailyPlanItemRecord.plan_date == plan_date)
+                .order_by(DailyPlanItemRecord.id.desc())
+                .all()
+            )
+        ]
+        days.append(_summary_payload(plan_date, rows))
+    reviewed_days = [row for row in days if row["reviewed"]]
     return {
-        "plan_date": plan_date or date.today().isoformat(),
-        "total": len(rows),
-        "confirmed": _count(rows, "status", "confirmed"),
-        "rejected": _count(rows, "status", "rejected"),
-        "executed": _count(rows, "execution_status", "executed"),
-        "hit": _count(rows, "outcome_status", "hit"),
-        "miss": _count(rows, "outcome_status", "miss"),
-        "hit_rate": _hit_rate(rows),
+        "days": days,
+        "total_days": len(days),
+        "reviewed_days": len(reviewed_days),
+        "avg_hit_rate": sum(float(row["hit_rate"]) for row in reviewed_days) / len(reviewed_days) if reviewed_days else 0.0,
+        "avg_return": sum(float(row["avg_return"]) for row in reviewed_days) / len(reviewed_days) if reviewed_days else 0.0,
     }
 
 
@@ -198,6 +224,23 @@ def _hit_rate(rows: list[dict[str, object]]) -> float:
     if not reviewed:
         return 0.0
     return _count(reviewed, "outcome_status", "hit") / len(reviewed)
+
+
+def _summary_payload(plan_date: str, rows: list[dict[str, object]]) -> dict[str, object]:
+    reviewed = [row for row in rows if row.get("outcome_status") in {"hit", "miss"}]
+    returns = [float(row["outcome_return"]) for row in reviewed if row.get("outcome_return") is not None]
+    return {
+        "plan_date": plan_date,
+        "total": len(rows),
+        "confirmed": _count(rows, "status", "confirmed"),
+        "rejected": _count(rows, "status", "rejected"),
+        "executed": _count(rows, "execution_status", "executed"),
+        "reviewed": len(reviewed),
+        "hit": _count(rows, "outcome_status", "hit"),
+        "miss": _count(rows, "outcome_status", "miss"),
+        "hit_rate": _hit_rate(rows),
+        "avg_return": sum(returns) / len(returns) if returns else 0.0,
+    }
 
 
 def _next_day_return(symbol: str, plan_date: str) -> dict[str, object] | None:

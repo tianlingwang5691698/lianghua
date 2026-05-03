@@ -149,6 +149,46 @@ def test_daily_plan_auto_review_skips_rejected_items(monkeypatch) -> None:
     session.close()
 
 
+def test_daily_plan_history_groups_by_date() -> None:
+    session = make_session()
+
+    def override_db():
+        yield session
+
+    app.dependency_overrides[get_db] = override_db
+    client = TestClient(app)
+    client.post("/daily-plan/items", json={
+        "plan_date": "2026-05-02",
+        "symbol": "300750.SZ",
+        "action": "短线观察",
+        "strategy": "short_swing_1_2d",
+        "status": "confirmed",
+        "outcome_status": "hit",
+        "outcome_return": 0.03,
+    })
+    client.post("/daily-plan/items", json={
+        "plan_date": "2026-05-03",
+        "symbol": "600519.SH",
+        "action": "主升浪观察",
+        "strategy": "main_wave_trend",
+        "status": "confirmed",
+        "outcome_status": "miss",
+        "outcome_return": -0.01,
+    })
+
+    response = client.get("/daily-plan/history?limit=10")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["total_days"] == 2
+    assert payload["reviewed_days"] == 2
+    assert payload["days"][0]["plan_date"] == "2026-05-03"
+    assert payload["days"][1]["hit"] == 1
+
+    app.dependency_overrides.clear()
+    session.close()
+
+
 def test_daily_plan_item_rejects_invalid_status() -> None:
     session = make_session()
 
