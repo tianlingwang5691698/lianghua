@@ -1,0 +1,223 @@
+type RiskStatus = {
+  trading_mode: string;
+  live_trading_enabled: boolean;
+  manual_stop: boolean;
+  max_order_quantity: number;
+  max_single_position_ratio: number;
+  max_total_position_ratio: number;
+  daily_loss_limit: number;
+};
+
+type Account = {
+  cash: number;
+  market_value: number;
+  total_assets: number;
+  unrealized_pnl: number;
+};
+
+type Position = {
+  symbol: string;
+  name: string;
+  quantity: number;
+  available_quantity: number;
+  avg_cost: number;
+  latest_price: number;
+  market_value: number;
+  unrealized_pnl: number;
+  pnl_rate: number;
+};
+
+type ResearchEvent = {
+  symbol: string;
+  type: string;
+  source: string;
+  title: string;
+  published_at: string;
+  sentiment: number;
+  impact: number;
+};
+
+type ResearchEventsResponse = {
+  events: ResearchEvent[];
+};
+
+type MainWaveCandidate = {
+  symbol: string;
+  name: string;
+  sector_code: string;
+  sector_name: string;
+  research_score: number;
+  rating: string;
+  average_return: number;
+  max_drawdown: number;
+  breakout_lookback: number;
+  volume_multiplier: number;
+  exit_mode: string;
+  stop_loss_pct: number;
+};
+
+type ShortSwingCandidate = {
+  symbol: string;
+  name: string;
+  sector_code: string;
+  sector_name: string;
+  signal_time: string;
+  signal_price: number;
+  quality_score: number;
+  quality_label: string;
+  research_score: number;
+  rating: string;
+};
+
+type ScanResponse<T> = {
+  scanned: number;
+  candidates: T[];
+};
+
+const apiBase = process.env.API_BASE_URL ?? "http://localhost:8000";
+
+async function fetchJson<T>(path: string, fallback: T): Promise<T> {
+  try {
+    const response = await fetch(`${apiBase}${path}`, { cache: "no-store" });
+    if (!response.ok) return fallback;
+    return (await response.json()) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+function money(value: number): string {
+  return value.toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function pct(value: number): string {
+  return `${(value * 100).toFixed(2)}%`;
+}
+
+function tone(value: number): string {
+  if (value > 0) return "upText";
+  if (value < 0) return "downText";
+  return "mutedText";
+}
+
+export default async function DailyPlanPage() {
+  const [risk, account, positions, mainWave, shortSwing] = await Promise.all([
+    fetchJson<RiskStatus>("/risk/status", {
+      trading_mode: "paper",
+      live_trading_enabled: false,
+      manual_stop: false,
+      max_order_quantity: 0,
+      max_single_position_ratio: 0,
+      max_total_position_ratio: 0,
+      daily_loss_limit: 0,
+    }),
+    fetchJson<Account>("/paper/account", { cash: 0, market_value: 0, total_assets: 0, unrealized_pnl: 0 }),
+    fetchJson<Position[]>("/paper/positions", []),
+    fetchJson<ScanResponse<MainWaveCandidate>>("/research/main-wave/scan?period=day&limit=5000&min_closed_trades=1&max_symbols=12", { scanned: 0, candidates: [] }),
+    fetchJson<ScanResponse<ShortSwingCandidate>>("/research/short-swing/scan?limit=5000&max_symbols=12", { scanned: 0, candidates: [] }),
+  ]);
+  const symbols = [...new Set([
+    ...positions.map((row) => row.symbol),
+    ...mainWave.candidates.slice(0, 3).map((row) => row.symbol),
+    ...shortSwing.candidates.slice(0, 3).map((row) => row.symbol),
+  ])].slice(0, 8);
+  const eventGroups = await Promise.all(symbols.map(async (symbol) => ({
+    symbol,
+    ...(await fetchJson<ResearchEventsResponse>(`/research/events?symbol=${symbol}`, { events: [] })),
+  })));
+  const latestEvents = eventGroups.flatMap((group) => group.events.map((event) => ({ ...event, symbol: group.symbol }))).slice(0, 10);
+  const tomorrowActions = buildActions({ positions, mainWave: mainWave.candidates, shortSwing: shortSwing.candidates, risk });
+
+  return (
+    <main className="dailyPlanShell">
+      <section className="dailyPlanHero">
+        <div>
+          <p className="eyebrow">DAILY TRADING PLAN</p>
+          <h1>今日复盘 / 明日计划</h1>
+          <p>研究清单只做 Paper 决策辅助，不触发实盘或自动下单。</p>
+        </div>
+        <div className="dailyPlanStatus">
+          <span>模式 {risk.trading_mode}</span>
+          <span>实盘 {risk.live_trading_enabled ? "ON" : "OFF"}</span>
+          <span>手停 {risk.manual_stop ? "ON" : "OFF"}</span>
+        </div>
+      </section>
+
+      <section className="dailyPlanCards">
+        <article><span>总资产</span><strong>{money(account.total_assets)}</strong></article>
+        <article><span>持仓市值</span><strong>{money(account.market_value)}</strong></article>
+        <article><span>浮动盈亏</span><strong className={tone(account.unrealized_pnl)}>{money(account.unrealized_pnl)}</strong></article>
+        <article><span>明日动作</span><strong>{tomorrowActions.length}</strong></article>
+      </section>
+
+      <section className="dailyPlanGrid">
+        <PlanPanel title="明日操作清单" badge={`${tomorrowActions.length} TODO`}>
+          {tomorrowActions.map((row) => (
+            <a key={`${row.symbol}-${row.action}`} className="planActionRow" href={`/trading?symbol=${row.symbol}&period=day&strategy=${row.strategy}&scan=1`}>
+              <strong>{row.action}</strong><span>{row.symbol} {row.name}</span><em>{row.reason}</em>
+            </a>
+          ))}
+          {tomorrowActions.length === 0 && <p className="planEmpty">暂无明确动作，保持观察。</p>}
+        </PlanPanel>
+
+        <PlanPanel title="持仓复盘" badge={`${positions.length} POS`}>
+          {positions.map((row) => (
+            <a key={row.symbol} className="planTableRow" href={`/trading?symbol=${row.symbol}&period=day&strategy=main_wave_trend`}>
+              <strong>{row.symbol}</strong><span>{row.name}</span><em>{row.quantity}</em><b className={tone(row.pnl_rate)}>{pct(row.pnl_rate)}</b>
+            </a>
+          ))}
+          {positions.length === 0 && <p className="planEmpty">暂无 Paper 持仓。</p>}
+        </PlanPanel>
+
+        <PlanPanel title="主升浪研究选股" badge={`${mainWave.candidates.length}/${mainWave.scanned}`}>
+          {mainWave.candidates.slice(0, 8).map((row) => (
+            <a key={row.symbol} className="planTableRow" href={`/trading?symbol=${row.symbol}&period=day&strategy=main_wave_trend&scan=1&breakout_lookback=${row.breakout_lookback}&volume_multiplier=${row.volume_multiplier}&exit_mode=${row.exit_mode}&stop_loss_pct=${row.stop_loss_pct}`}>
+              <strong>{row.symbol}</strong><span>{row.name}</span><em>{row.rating}</em><b>{row.research_score.toFixed(1)}</b>
+            </a>
+          ))}
+          {mainWave.candidates.length === 0 && <p className="planEmpty">暂无主升浪候选。</p>}
+        </PlanPanel>
+
+        <PlanPanel title="短线每日选股" badge={`${shortSwing.candidates.length}/${shortSwing.scanned}`}>
+          {shortSwing.candidates.slice(0, 8).map((row) => (
+            <a key={`${row.symbol}-${row.signal_time}`} className="planTableRow" href={`/trading?symbol=${row.symbol}&period=day&strategy=short_swing_1_2d&scan=1`}>
+              <strong>{row.symbol}</strong><span>{row.name}</span><em>{row.quality_label}</em><b>{row.quality_score.toFixed(1)}</b>
+            </a>
+          ))}
+          {shortSwing.candidates.length === 0 && <p className="planEmpty">暂无当日短线候选。</p>}
+        </PlanPanel>
+
+        <PlanPanel title="新闻 / 公告提醒" badge={`${latestEvents.length} EVENTS`} wide>
+          {latestEvents.map((row) => (
+            <a key={`${row.symbol}-${row.type}-${row.published_at}-${row.title}`} className="eventRow" href={`/trading?symbol=${row.symbol}&period=day&strategy=main_wave_trend`}>
+              <strong>{row.symbol}</strong><span>{row.published_at} {row.type === "notice" ? "公告" : "新闻"}</span><em>{row.title}</em>
+            </a>
+          ))}
+          {latestEvents.length === 0 && <p className="planEmpty">暂无缓存新闻/公告。</p>}
+        </PlanPanel>
+      </section>
+    </main>
+  );
+}
+
+function PlanPanel({ title, badge, wide, children }: { title: string; badge: string; wide?: boolean; children: React.ReactNode }) {
+  return (
+    <section className={wide ? "planPanel wide" : "planPanel"}>
+      <div className="planPanelTitle"><h2>{title}</h2><span>{badge}</span></div>
+      {children}
+    </section>
+  );
+}
+
+function buildActions({ positions, mainWave, shortSwing, risk }: { positions: Position[]; mainWave: MainWaveCandidate[]; shortSwing: ShortSwingCandidate[]; risk: RiskStatus }) {
+  if (risk.manual_stop) {
+    return [{ symbol: "RISK", name: "风控", action: "禁止开仓", strategy: "main_wave_trend", reason: "手动停止已开启" }];
+  }
+  const rows = [];
+  for (const row of positions) {
+    rows.push({ symbol: row.symbol, name: row.name, action: row.pnl_rate < -risk.daily_loss_limit ? "检查止损" : "持仓复盘", strategy: "main_wave_trend", reason: row.pnl_rate < -risk.daily_loss_limit ? `浮亏 ${pct(row.pnl_rate)}` : `浮盈亏 ${pct(row.pnl_rate)}` });
+  }
+  for (const row of mainWave.slice(0, 3)) rows.push({ symbol: row.symbol, name: row.name, action: "主升浪观察", strategy: "main_wave_trend", reason: `${row.rating} ${row.research_score.toFixed(1)}` });
+  for (const row of shortSwing.slice(0, 3)) rows.push({ symbol: row.symbol, name: row.name, action: "短线观察", strategy: "short_swing_1_2d", reason: `${row.quality_label} ${row.quality_score.toFixed(1)}` });
+  return rows.slice(0, 10);
+}

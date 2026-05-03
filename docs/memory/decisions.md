@@ -316,3 +316,10 @@ Date: 2026-05-03
 
 Decision:
 `short_swing_1_2d` stock selection should use a dedicated daily research-only scan. It should only surface symbols with a latest daily short-swing buy candidate, rank by signal quality plus cached news/announcement research score, remain separate from main-wave selection, and must not trigger orders or bypass risk checks.
+
+## D045: Daily plan page is research and paper-only
+Status: accepted
+Date: 2026-05-03
+
+Decision:
+The daily review and tomorrow plan page should aggregate research scans, cached news/announcements, risk status, and Paper positions into an operator checklist. It remains research/Paper-only and must not trigger live orders, bypass risk checks, or replace the trading dashboard execution flow.

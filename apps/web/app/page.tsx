@@ -208,6 +208,7 @@ export default async function Home() {
         <p className="eyebrow">A-Share Quant Trading</p>
         <h1>量化交易控制台</h1>
         <p>模拟盘验证中，实盘接入默认关闭。</p>
+        <p><a className="primaryButton" href="/daily-plan">今日复盘 / 明日计划</a></p>
         <RunSampleButton />
       </section>
 
