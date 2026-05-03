@@ -144,6 +144,12 @@ type ResearchRefreshResult = {
   } | null;
   news_count?: number;
   notice_count?: number;
+  providers?: {
+    provider: string;
+    ok: boolean;
+    fetched: number;
+    error: string;
+  }[];
   message?: string;
 };
 
@@ -620,9 +626,21 @@ function ResearchRefreshResultView({ result }: { result: ResearchRefreshResult }
       <span>新增 {added}</span>
       <span>缓存 {cacheTotal}</span>
       <em>{result.message ?? "--"}</em>
+      {result.providers?.map((row) => (
+        <small key={row.provider} className={row.ok ? "okText" : "warnText"}>
+          {researchProviderLabel(row.provider)} {row.ok ? "OK" : "FAIL"} / {row.fetched}
+          {row.error ? ` / ${row.error}` : ""}
+        </small>
+      ))}
       {result.external_fetch_error ? <small>{result.external_fetch_error}</small> : null}
     </div>
   );
+}
+
+function researchProviderLabel(value: string): string {
+  if (value === "cninfo") return "巨潮";
+  if (value === "eastmoney") return "东方财富";
+  return value;
 }
 
 function signalSideCount(signals: StrategySignal[], side: StrategySignal["side"]) {

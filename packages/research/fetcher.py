@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Any
 
 from packages.research.cninfo_fetcher import fetch_cninfo_announcements
+from packages.research.eastmoney_news_fetcher import fetch_eastmoney_news
 from packages.research.event_store import load_research_events, merge_research_events, summarize_research_events
 
 
@@ -41,8 +42,8 @@ RESEARCH_PROVIDERS = [
         "role": "新闻补充源",
         "enabled": True,
         "priority": 2,
-        "status": "planned",
-        "note": "覆盖快但非唯一主源，适合新闻补充和交叉验证。",
+        "status": "active",
+        "note": "通过 AkShare 包装东方财富个股新闻，手动刷新写入本地研究缓存。",
     },
 ]
 
@@ -66,17 +67,14 @@ def refresh_research_cache(
     fetch_enabled: bool,
     timeout: float = 3.0,
 ) -> dict[str, Any]:
-    fetch_error = ""
+    provider_results: list[dict[str, Any]] = []
     fetched = 0
     merge_result: dict[str, Any] | None = None
     if enabled and fetch_enabled:
-        try:
-            events = fetch_cninfo_announcements(symbol, timeout=timeout)
-            fetched = len(events)
-            if events:
-                merge_result = merge_research_events(path, events)
-        except Exception as exc:  # noqa: BLE001 - refresh must degrade to cache.
-            fetch_error = f"{type(exc).__name__}: {exc}"
+        events, provider_results = _fetch_all_sources(symbol, timeout=timeout)
+        fetched = len(events)
+        if events:
+            merge_result = merge_research_events(path, events)
     events = load_research_events(path, symbol)
     summary = summarize_research_events(events)
     return {
@@ -85,11 +83,12 @@ def refresh_research_cache(
         "fetch_enabled": fetch_enabled,
         "status": "cache_ready" if events else "cache_empty",
         "external_fetch_attempted": enabled and fetch_enabled,
-        "external_fetch_ok": bool(fetched) and not fetch_error,
-        "external_fetch_error": fetch_error,
+        "external_fetch_ok": any(bool(row["ok"]) for row in provider_results),
+        "external_fetch_error": "; ".join(str(row["error"]) for row in provider_results if row["error"]),
         "fetched": fetched,
         "merged": merge_result,
-        "message": _refresh_message(fetched=fetched, fetch_error=fetch_error, cached=len(events)),
+        "providers": provider_results,
+        "message": _refresh_message(fetched=fetched, provider_results=provider_results, cached=len(events)),
         "source": summary["source"],
         "news_count": summary["news_count"],
         "notice_count": summary["notice_count"],
@@ -97,9 +96,25 @@ def refresh_research_cache(
     }
 
 
-def _refresh_message(*, fetched: int, fetch_error: str, cached: int) -> str:
+def _fetch_all_sources(symbol: str, *, timeout: float) -> tuple[list[Any], list[dict[str, Any]]]:
+    events: list[Any] = []
+    results: list[dict[str, Any]] = []
+    for provider, fetcher in (
+        ("cninfo", lambda: fetch_cninfo_announcements(symbol, timeout=timeout)),
+        ("eastmoney", lambda: fetch_eastmoney_news(symbol, timeout=timeout)),
+    ):
+        try:
+            rows = fetcher()
+            events.extend(rows)
+            results.append({"provider": provider, "ok": True, "fetched": len(rows), "error": ""})
+        except Exception as exc:  # noqa: BLE001 - each provider degrades independently.
+            results.append({"provider": provider, "ok": False, "fetched": 0, "error": f"{type(exc).__name__}: {exc}"})
+    return events, results
+
+
+def _refresh_message(*, fetched: int, provider_results: list[dict[str, Any]], cached: int) -> str:
     if fetched:
-        return f"巨潮公告刷新成功，新增/更新 {fetched} 条，当前缓存 {cached} 条。"
-    if fetch_error:
-        return f"巨潮公告刷新失败，已降级读取本地缓存；当前缓存 {cached} 条。"
-    return f"巨潮暂无新公告，当前缓存 {cached} 条。"
+        return f"研究刷新完成，拉取 {fetched} 条，当前缓存 {cached} 条。"
+    if any(row["error"] for row in provider_results):
+        return f"研究刷新失败，已降级读取本地缓存；当前缓存 {cached} 条。"
+    return f"暂无新新闻/公告，当前缓存 {cached} 条。"

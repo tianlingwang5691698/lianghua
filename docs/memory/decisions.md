@@ -239,3 +239,10 @@ Date: 2026-05-03
 
 Decision:
 Cninfo may be used as the first real announcement fetcher for manual research refresh. Fetch failures must degrade to local cached research events, and fetched announcements must be normalized and merged into the local research cache before dashboard scoring reads them.
+
+## D034: Eastmoney news is a supplemental research source
+Status: accepted
+Date: 2026-05-03
+
+Decision:
+Eastmoney may be used as a supplemental stock-news source through the research refresh pipeline. It must not replace Cninfo/official announcement sources, and failures must degrade independently without blocking announcement refresh or dashboard scoring.

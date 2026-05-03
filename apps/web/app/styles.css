@@ -2080,6 +2080,14 @@ th {
   grid-column: 1 / -1;
 }
 
+.researchRefreshResult small.okText {
+  color: #8df0b2;
+}
+
+.researchRefreshResult small.warnText {
+  color: #ffb0b0;
+}
+
 .orderBook div {
   align-items: center;
   background: rgba(238, 244, 219, 0.035);
