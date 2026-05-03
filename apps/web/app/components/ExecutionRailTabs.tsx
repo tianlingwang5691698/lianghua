@@ -129,6 +129,30 @@ type ResearchEvent = {
   impact: number;
 };
 
+type ResearchEventDelta = ResearchEvent & {
+  impact_share: number;
+  component_score_delta: number;
+  final_score_delta: number;
+};
+
+type ResearchEventScoreGroup = {
+  count: number;
+  component_weight: number;
+  weighted_sentiment: number | null;
+  component_score: number;
+  final_score_contribution: number;
+  event_deltas: ResearchEventDelta[];
+};
+
+type ResearchEventScoreTrace = {
+  symbol: string;
+  source: string;
+  research_only: boolean;
+  model: string;
+  news: ResearchEventScoreGroup;
+  notice: ResearchEventScoreGroup;
+};
+
 type ResearchRefreshResult = {
   status: string;
   source?: string;
@@ -182,6 +206,7 @@ type ExecutionRailTabsProps = {
   strategySignals: StrategySignal[];
   signalPerformance: SignalPerformance;
   researchScore: ResearchScore;
+  researchEventScoreTrace: ResearchEventScoreTrace;
   mainWaveOptimization: MainWaveOptimizationRow[];
   mainWaveScan: MainWaveScanRow[];
   multiPeriodSignals: PeriodSignalSummary[];
@@ -359,7 +384,7 @@ function OrderTicket(props: ExecutionRailTabsProps) {
       <p>手工下单未开放；当前按钮只执行“最新策略信号”，并经过风控后进入 Paper Broker。</p>
       <ExecuteSignalButton symbol={props.activeSymbol} period={props.activePeriod} strategy={props.activeStrategy} strategyParams={props.strategyParams} />
       <SignalPerformancePanel performance={props.signalPerformance} />
-      <ResearchScorePanel score={props.researchScore} />
+      <ResearchScorePanel score={props.researchScore} trace={props.researchEventScoreTrace} />
       {props.activeStrategy === "main_wave_trend" && (
         <MainWaveOptimizationPanel rows={props.mainWaveOptimization} activeSymbol={props.activeSymbol} activePeriod={props.activePeriod} />
       )}
@@ -548,7 +573,7 @@ function SignalPerformancePanel({ performance }: { performance: SignalPerformanc
   );
 }
 
-function ResearchScorePanel({ score }: { score: ResearchScore }) {
+function ResearchScorePanel({ score, trace }: { score: ResearchScore; trace: ResearchEventScoreTrace }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [refreshResult, setRefreshResult] = useState<ResearchRefreshResult | null>(null);
@@ -597,6 +622,7 @@ function ResearchScorePanel({ score }: { score: ResearchScore }) {
       <div className="researchScoreExplain">
         {score.explain.slice(0, 3).map((row) => <span key={row}>{row}</span>)}
       </div>
+      <ResearchEventTraceView trace={trace} />
       <button type="button" className="researchRefreshButton" disabled={pending || score.research_enabled === false} onClick={refreshResearch}>
         {pending ? "刷新中..." : "刷新新闻/公告缓存"}
       </button>
@@ -610,6 +636,41 @@ function ResearchScorePanel({ score }: { score: ResearchScore }) {
           </span>
         ))}
         {score.research_events.length === 0 && <small>暂无本地新闻/公告摘要</small>}
+      </div>
+    </div>
+  );
+}
+
+function ResearchEventTraceView({ trace }: { trace: ResearchEventScoreTrace }) {
+  const rows = [
+    ["新闻", trace.news],
+    ["公告", trace.notice],
+  ] as const;
+  const topEvents = [...trace.news.event_deltas, ...trace.notice.event_deltas]
+    .sort((left, right) => Math.abs(right.final_score_delta) - Math.abs(left.final_score_delta))
+    .slice(0, 4);
+  return (
+    <div className="researchTracePanel">
+      <div className="researchTraceSummary">
+        {rows.map(([label, group]) => (
+          <span key={label}>
+            <em>{label}</em>
+            <strong className={group.component_score >= 60 ? "upText" : group.component_score < 45 ? "downText" : ""}>
+              {group.component_score.toFixed(1)}
+            </strong>
+            <small>贡献 {signedNumber(group.final_score_contribution)}</small>
+          </span>
+        ))}
+      </div>
+      <div className="researchTraceRows">
+        {topEvents.map((event) => (
+          <span key={`${event.type}-${event.published_at}-${event.title}`}>
+            <b className={event.final_score_delta >= 0 ? "upText" : "downText"}>{signedNumber(event.final_score_delta)}</b>
+            <strong>{event.title}</strong>
+            <em>{event.type === "notice" ? "公告" : "新闻"} / 权重{Math.round(event.impact_share * 100)}%</em>
+          </span>
+        ))}
+        {topEvents.length === 0 && <small>暂无评分回溯</small>}
       </div>
     </div>
   );
@@ -701,6 +762,11 @@ function money(value: number): string {
 function signedPercent(value: number): string {
   const sign = value > 0 ? "+" : "";
   return `${sign}${(value * 100).toFixed(2)}%`;
+}
+
+function signedNumber(value: number): string {
+  const sign = value > 0 ? "+" : "";
+  return `${sign}${value.toFixed(2)}`;
 }
 
 function plainPercent(value: number): string {

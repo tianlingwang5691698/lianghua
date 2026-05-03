@@ -285,6 +285,30 @@ type ResearchEvent = {
   impact: number;
 };
 
+type ResearchEventDelta = ResearchEvent & {
+  impact_share: number;
+  component_score_delta: number;
+  final_score_delta: number;
+};
+
+type ResearchEventScoreGroup = {
+  count: number;
+  component_weight: number;
+  weighted_sentiment: number | null;
+  component_score: number;
+  final_score_contribution: number;
+  event_deltas: ResearchEventDelta[];
+};
+
+type ResearchEventScoreTrace = {
+  symbol: string;
+  source: string;
+  research_only: boolean;
+  model: string;
+  news: ResearchEventScoreGroup;
+  notice: ResearchEventScoreGroup;
+};
+
 type QmtStatus = {
   enabled: boolean;
   configured: boolean;
@@ -336,6 +360,14 @@ const emptyResearchScore: ResearchScore = {
   data_status: {},
   explain: [],
   research_events: [],
+};
+const emptyResearchEventScoreTrace: ResearchEventScoreTrace = {
+  symbol: "",
+  source: "empty",
+  research_only: true,
+  model: "deterministic_sentiment_impact_v1",
+  news: { count: 0, component_weight: 0.1, weighted_sentiment: null, component_score: 50, final_score_contribution: 5, event_deltas: [] },
+  notice: { count: 0, component_weight: 0.15, weighted_sentiment: null, component_score: 50, final_score_contribution: 7.5, event_deltas: [] },
 };
 
 type TradingPageProps = {
@@ -460,6 +492,10 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
   const researchScore = await fetchJson<ResearchScore>(
     `/research/score?symbol=${activeSymbol}&period=${activePeriod}&limit=${barLimit}&strategy=${activeStrategy}${strategyQuery}`,
     { ...emptyResearchScore, symbol: activeSymbol, name: activeName, period: activePeriod, strategy: activeStrategy },
+  );
+  const researchEventScoreTrace = await fetchJson<ResearchEventScoreTrace>(
+    `/research/event-score-trace?symbol=${activeSymbol}&limit=80`,
+    { ...emptyResearchEventScoreTrace, symbol: activeSymbol },
   );
   const multiPeriodSignals: PeriodSignalSummary[] = await Promise.all(signalPeriods.map(async (period) => {
     const limit = historyLimit(period);
@@ -648,6 +684,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
           strategySignals={strategySignals}
           signalPerformance={signalPerformance}
           researchScore={researchScore}
+          researchEventScoreTrace={researchEventScoreTrace}
           mainWaveOptimization={mainWaveOptimization.rows}
           mainWaveScan={mainWaveScan.candidates}
           multiPeriodSignals={multiPeriodSignals}
