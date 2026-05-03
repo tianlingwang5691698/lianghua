@@ -163,6 +163,8 @@ type StrategySignal = {
   quantity: number;
   reason: string;
   strategy: string;
+  quality_score?: number;
+  quality_label?: string;
   execution_status?: "pending" | "executed" | "risk_rejected" | string;
   order_id?: number | null;
 };
@@ -543,7 +545,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
       time: signal.time,
       side: signal.side,
       kind: "main_wave" as const,
-      text: `主${signal.side === "buy" ? "买" : "卖"} ${money(signal.price)}`,
+      text: `主${signal.side === "buy" ? (signal.quality_label ?? "买") : "卖"} ${money(signal.price)}`,
     })),
     ...reboundSignals.map((signal) => ({
       time: signal.time,

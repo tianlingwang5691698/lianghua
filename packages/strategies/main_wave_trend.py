@@ -14,6 +14,8 @@ class MainWaveTrendSignal:
     price: float
     quantity: int
     reason: str
+    quality_score: float | None = None
+    quality_label: str | None = None
 
 
 @dataclass(frozen=True)
@@ -60,7 +62,7 @@ def main_wave_trend_signals(
         if not _has_values((index, index - 1), ma7, ma13, ma77, ma99, volume_ma):
             continue
 
-        if not in_position and _is_main_wave_entry(
+        is_entry, quality_score, quality_label = _main_wave_entry_quality(
             bars,
             highs,
             hist,
@@ -72,7 +74,8 @@ def main_wave_trend_signals(
             volume_ma,
             breakout_lookback,
             volume_multiplier,
-        ):
+        )
+        if not in_position and is_entry:
             output.append(
                 MainWaveTrendSignal(
                     symbol=bars[index].symbol,
@@ -81,6 +84,8 @@ def main_wave_trend_signals(
                     price=bars[index].close,
                     quantity=quantity,
                     reason="main wave trend confirmed breakout with bullish MA stack, rising short MAs, volume expansion, and MACD strength",
+                    quality_score=quality_score,
+                    quality_label=quality_label,
                 )
             )
             in_position = True
@@ -148,17 +153,69 @@ def _is_main_wave_entry(
     breakout_lookback: int,
     volume_multiplier: float,
 ) -> bool:
+    return _main_wave_entry_quality(
+        bars,
+        highs,
+        hist,
+        index,
+        ma7,
+        ma13,
+        ma77,
+        ma99,
+        volume_ma,
+        breakout_lookback,
+        volume_multiplier,
+    )[0]
+
+
+def _main_wave_entry_quality(
+    bars: list[_Row],
+    highs: list[float],
+    hist: list[float],
+    index: int,
+    ma7: list[float | None],
+    ma13: list[float | None],
+    ma77: list[float | None],
+    ma99: list[float | None],
+    volume_ma: list[float | None],
+    breakout_lookback: int,
+    volume_multiplier: float,
+) -> tuple[bool, float, str]:
     if index < breakout_lookback + 1:
-        return False
+        return False, 0.0, "过滤"
     trend_stack = ma7[index] > ma13[index] > ma77[index] > ma99[index]  # type: ignore[operator]
     short_ma_rising = ma7[index] > ma7[index - 3] and ma13[index] > ma13[index - 5] if index >= 109 else False  # type: ignore[operator]
     long_ma_rising = ma77[index] > ma77[index - 10] and ma99[index] >= ma99[index - 10] if index >= 114 else False  # type: ignore[operator]
     previous_high = max(highs[index - breakout_lookback : index])
-    breakout = bars[index].close >= previous_high * 1.01
-    volume_expands = bars[index].volume >= volume_ma[index] * volume_multiplier  # type: ignore[operator]
+    breakout_ratio = bars[index].close / previous_high - 1 if previous_high else 0.0
+    breakout = breakout_ratio >= 0.01
+    volume_ratio = bars[index].volume / volume_ma[index] if volume_ma[index] else 0.0  # type: ignore[operator]
+    volume_expands = volume_ratio >= volume_multiplier
     recent_hist_peak = max(hist[max(0, index - 5) : index])
-    macd_strength = hist[index] > 0 and hist[index] >= hist[index - 1] and hist[index] >= recent_hist_peak * 0.9
-    return trend_stack and short_ma_rising and long_ma_rising and breakout and volume_expands and macd_strength
+    hist_ratio = hist[index] / recent_hist_peak if recent_hist_peak > 0 else 0.0
+    macd_strength = hist[index] > 0 and hist[index] >= hist[index - 1] and hist_ratio >= 0.9
+    ma_spread = ma7[index] / ma99[index] - 1 if ma99[index] else 0.0  # type: ignore[operator]
+    score = _bounded(
+        45
+        + min(max((breakout_ratio - 0.01) / 0.06, 0), 1) * 18
+        + min(max((volume_ratio - volume_multiplier) / max(volume_multiplier, 0.01), 0), 1) * 16
+        + min(max((hist_ratio - 0.9) / 0.4, 0), 1) * 12
+        + min(max(ma_spread / 0.18, 0), 1) * 9
+    )
+    passed = trend_stack and short_ma_rising and long_ma_rising and breakout and volume_expands and macd_strength
+    return passed, round(score, 1), _quality_label(score)
+
+
+def _quality_label(score: float) -> str:
+    if score >= 80:
+        return "强买"
+    if score >= 65:
+        return "观察买"
+    return "过滤"
+
+
+def _bounded(value: float) -> float:
+    return min(100.0, max(0.0, value))
 
 
 def _is_main_wave_exit(

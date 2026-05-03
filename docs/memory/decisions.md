@@ -288,3 +288,10 @@ Date: 2026-05-03
 
 Decision:
 The default `main_wave_trend` buy signal should avoid weak or marginal breakouts. A default主买 requires bullish MA7/MA13/MA77/MA99 stacking, rising short and long MAs, close at least 1% above the prior breakout high, volume expansion, and MACD histogram strength near the recent peak.
+
+## D041: Main wave buy quality is explanatory signal metadata
+Status: accepted
+Date: 2026-05-03
+
+Decision:
+`main_wave_trend` buy signals may include quality metadata such as `quality_score` and `quality_label` to explain breakout strength. This metadata is signal explanation only and must not bypass risk checks or enable execution by itself.

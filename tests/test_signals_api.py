@@ -40,6 +40,10 @@ def test_standard_signals_endpoint_supports_ma_reversion_w_macd_strategy() -> No
 
     assert response.status_code == 200
     assert isinstance(response.json(), list)
+    buy = next((row for row in response.json() if row["side"] == "buy"), None)
+    if buy is not None:
+        assert "quality_score" in buy
+        assert buy["quality_label"] in {"强买", "观察买"}
 
 
 def test_standard_signals_endpoint_supports_main_wave_trend_strategy() -> None:

@@ -264,7 +264,7 @@ def _format_signal(signal: Signal, bar: Bar, strategy: str) -> dict[str, object]
 
 
 def _format_timed_signal(signal: object, strategy: str) -> dict[str, object]:
-    return {
+    row = {
         "symbol": getattr(signal, "symbol"),
         "time": getattr(signal, "time"),
         "side": getattr(signal, "side").value,
@@ -273,6 +273,13 @@ def _format_timed_signal(signal: object, strategy: str) -> dict[str, object]:
         "reason": getattr(signal, "reason"),
         "strategy": strategy,
     }
+    quality_score = getattr(signal, "quality_score", None)
+    quality_label = getattr(signal, "quality_label", None)
+    if quality_score is not None:
+        row["quality_score"] = quality_score
+    if quality_label is not None:
+        row["quality_label"] = quality_label
+    return row
 
 
 def _execution_status(signal: dict[str, object], orders: list[OrderRecord]) -> dict[str, object]:

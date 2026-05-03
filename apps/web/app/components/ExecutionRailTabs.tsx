@@ -19,6 +19,8 @@ type StrategySignal = {
   time: string;
   side: "buy" | "sell";
   price: number;
+  quality_score?: number;
+  quality_label?: string;
   execution_status?: "pending" | "executed" | "risk_rejected" | string;
 };
 
@@ -398,7 +400,9 @@ function OrderTicket(props: ExecutionRailTabsProps) {
         {props.strategySignals.slice(-4).reverse().map((signal) => (
           <div key={`${signal.time}-${signal.side}`}>
             <strong>{signal.time} {signal.side === "buy" ? "买入" : "卖出"} {money(signal.price)}</strong>
-            <span className={`signalBadge ${signalStatusClass(signal.execution_status)}`}>{signalStatusLabel(signal.execution_status)}</span>
+            <span className={`signalBadge ${signal.quality_label ? qualityClass(signal.quality_label) : signalStatusClass(signal.execution_status)}`}>
+              {signal.quality_label ? `${signal.quality_label} ${signal.quality_score?.toFixed(0) ?? ""}` : signalStatusLabel(signal.execution_status)}
+            </span>
           </div>
         ))}
         {props.strategySignals.length === 0 && <span className="signalEmpty">暂无标准信号</span>}
@@ -814,6 +818,12 @@ function signalStatusClass(value: string | undefined): string {
   if (value === "executed") return "executed";
   if (value === "risk_rejected") return "rejected";
   return "pending";
+}
+
+function qualityClass(value: string): string {
+  if (value === "强买") return "executed";
+  if (value === "观察买") return "pending";
+  return "rejected";
 }
 
 function qmtMarketStatusLabel(value: string): string {

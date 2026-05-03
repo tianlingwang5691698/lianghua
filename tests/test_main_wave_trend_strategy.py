@@ -29,6 +29,8 @@ def test_main_wave_trend_buys_breakout_in_bullish_stack() -> None:
     assert len(signals) == 1
     assert signals[0].side == Side.BUY
     assert signals[0].price == 127
+    assert signals[0].quality_score is not None
+    assert signals[0].quality_label in {"强买", "观察买"}
 
 
 def test_main_wave_trend_rejects_breakout_without_volume() -> None:
