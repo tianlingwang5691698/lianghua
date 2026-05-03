@@ -9,6 +9,20 @@ type HistoryDay = {
   miss: number;
   hit_rate: number;
   avg_return: number;
+  items: HistoryItem[];
+};
+
+type HistoryItem = {
+  symbol: string;
+  name: string;
+  action: string;
+  strategy: string;
+  reason: string;
+  status: string;
+  execution_status: string;
+  outcome_status: string;
+  outcome_return: number | null;
+  outcome_note: string | null;
 };
 
 type DailyPlanHistory = {
@@ -76,20 +90,39 @@ export default async function DailyPlanHistoryPage() {
             <span>日期</span><span>计划</span><span>确认</span><span>执行</span><span>命中</span><span>未中</span><span>命中率</span><span>均收益</span>
           </div>
           {history.days.map((row) => (
-            <a key={row.plan_date} className="historyTableRow" href={`/daily-plan?plan_date=${row.plan_date}`}>
-              <strong>{row.plan_date}</strong>
-              <span>{row.total}</span>
-              <span>{row.confirmed}</span>
-              <span>{row.executed}</span>
-              <span className="upText">{row.hit}</span>
-              <span className="downText">{row.miss}</span>
-              <span>{pct(row.hit_rate)}</span>
-              <span className={tone(row.avg_return)}>{pct(row.avg_return)}</span>
-            </a>
+            <details key={row.plan_date} className="historyDay">
+              <summary className="historyTableRow">
+                <strong>{row.plan_date}</strong>
+                <span>{row.total}</span>
+                <span>{row.confirmed}</span>
+                <span>{row.executed}</span>
+                <span className="upText">{row.hit}</span>
+                <span className="downText">{row.miss}</span>
+                <span>{pct(row.hit_rate)}</span>
+                <span className={tone(row.avg_return)}>{pct(row.avg_return)}</span>
+              </summary>
+              <div className="historyItems">
+                {row.items.map((item) => (
+                  <a key={`${row.plan_date}-${item.symbol}-${item.action}-${item.strategy}`} className="historyItemRow" href={`/trading?symbol=${item.symbol}&period=day&strategy=${item.strategy}`}>
+                    <strong>{item.symbol}</strong>
+                    <span>{item.name || "--"}</span>
+                    <span>{item.action}</span>
+                    <span>{item.strategy}</span>
+                    <span>{statusLabel(item.status, item.execution_status, item.outcome_status)}</span>
+                    <span className={tone(item.outcome_return ?? 0)}>{item.outcome_return === null ? "--" : pct(item.outcome_return)}</span>
+                    <em>{item.reason || item.outcome_note || "--"}</em>
+                  </a>
+                ))}
+              </div>
+            </details>
           ))}
           {history.days.length === 0 && <p className="planEmpty">暂无历史计划。</p>}
         </div>
       </section>
     </main>
   );
+}
+
+function statusLabel(status: string, execution: string, outcome: string): string {
+  return `${status}/${execution}/${outcome}`;
 }

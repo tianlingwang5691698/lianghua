@@ -183,6 +183,7 @@ def test_daily_plan_history_groups_by_date() -> None:
     assert payload["total_days"] == 2
     assert payload["reviewed_days"] == 2
     assert payload["days"][0]["plan_date"] == "2026-05-03"
+    assert payload["days"][0]["items"][0]["symbol"] == "600519.SH"
     assert payload["days"][1]["hit"] == 1
 
     app.dependency_overrides.clear()

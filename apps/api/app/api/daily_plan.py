@@ -240,6 +240,7 @@ def _summary_payload(plan_date: str, rows: list[dict[str, object]]) -> dict[str,
         "miss": _count(rows, "outcome_status", "miss"),
         "hit_rate": _hit_rate(rows),
         "avg_return": sum(returns) / len(returns) if returns else 0.0,
+        "items": rows,
     }
 
 

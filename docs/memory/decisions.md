@@ -351,3 +351,10 @@ Date: 2026-05-03
 
 Decision:
 Daily plan history should aggregate saved daily plan items by date for review statistics only. It must not alter plan decisions, execute orders, change strategy defaults, or bypass Paper Broker and risk checks.
+
+## D050: Historical plan details stay read-only
+Status: accepted
+Date: 2026-05-03
+
+Decision:
+Daily plan history detail rows should expose saved symbols, actions, strategies, review status, and returns for audit review only. Expanding history must not change plan records, execute orders, or alter strategy behavior.
