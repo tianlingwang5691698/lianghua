@@ -241,6 +241,11 @@ type MainWaveScanRow = MainWaveOptimizationRow & {
   sector_name: string;
   sector_code: string;
   period: string;
+  research_score?: number;
+  rating?: string;
+  components?: ResearchScore["components"];
+  news_count?: number;
+  notice_count?: number;
   sort_reason: string;
 };
 
@@ -521,7 +526,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
     : { min_closed_trades: 10, rows: [], best: null, recommended: null };
   const scanEnabled = params?.scan === "1";
   const mainWaveScan = activeStrategy === "main_wave_trend" && signalsEnabledForPeriod && scanEnabled
-    ? await fetchJson<MainWaveScan>(`/signals/main-wave/scan?period=${activePeriod}&limit=${Math.min(barLimit, 5000)}&min_closed_trades=10&max_symbols=6`, { candidates: [] })
+    ? await fetchJson<MainWaveScan>(`/research/main-wave/scan?period=${activePeriod}&limit=${Math.min(barLimit, 5000)}&min_closed_trades=10&max_symbols=8`, { candidates: [] })
     : { candidates: [] };
   const latestBar = bars.at(-1);
   const previousBar = bars.at(-2);

@@ -364,3 +364,4 @@
 - Phase 2 / strategy signal generation: tightened the default `main_wave_trend` entry to require confirmed breakout quality: at least 1% above prior high, rising short/long MAs, volume expansion, and MACD strength near the recent histogram peak.
 - Phase 2 / strategy signal generation: added `main_wave_trend` buy quality scoring and labels, exposed them through signal APIs, and displayed quality labels in chart markers and the strategy signal list.
 - Phase 2 / strategy signal generation: added `short_swing_1_2d` as a separate daily 1-2 day short-swing strategy with volume-breakout entries, 1-2 day exits, API integration, and dashboard strategy selection.
+- Phase 2 / research scoring: added an independent `main_wave_trend` research stock scan endpoint that ranks sector symbols by main-wave technical performance plus cached news/announcement research score, and wired the dashboard scan panel to that research-only endpoint.

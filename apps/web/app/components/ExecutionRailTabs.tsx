@@ -85,6 +85,11 @@ type MainWaveScanRow = MainWaveOptimizationRow & {
   sector_name: string;
   sector_code: string;
   period: string;
+  research_score?: number;
+  rating?: string;
+  components?: ResearchScore["components"];
+  news_count?: number;
+  notice_count?: number;
   sort_reason: string;
 };
 
@@ -450,18 +455,18 @@ function optimizationKey(row: MainWaveOptimizationRow): string {
 function MainWaveScanPanel({ rows, activePeriod, enabled }: { rows: MainWaveScanRow[]; activePeriod: string; enabled: boolean }) {
   return (
     <div className="mainWaveScan">
-      <div className="panelTitle subTitle"><h3>主升浪候选股</h3><span>{rows.length} HIT</span></div>
-      {!enabled && <a className="scanCandidateRow scanEnableRow" href={`?period=${activePeriod}&strategy=main_wave_trend&scan=1`}>点击扫描候选股</a>}
+      <div className="panelTitle subTitle"><h3>主升浪研究选股</h3><span>{rows.length} HIT</span></div>
+      {!enabled && <a className="scanCandidateRow scanEnableRow" href={`?period=${activePeriod}&strategy=main_wave_trend&scan=1`}>点击研究选股</a>}
       {rows.slice(0, 5).map((row) => (
         <a key={`${row.symbol}-${row.breakout_lookback}-${row.volume_multiplier}-${row.exit_mode}-${row.stop_loss_pct}`} className="scanCandidateRow" href={mainWaveScanHref(row, activePeriod)}>
           <strong>{row.symbol}</strong>
           <span>{row.name}</span>
-          <b title={row.sector_name}>{row.sector_code}</b>
-          <em>{plainPercent(row.average_return)}</em>
-          <small title={row.sort_reason}>回撤 {plainPercent(row.max_drawdown)}</small>
+          <b title={row.sector_name}>{row.rating ?? row.sector_code}</b>
+          <em>{(row.research_score ?? row.score).toFixed(1)}</em>
+          <small title={row.sort_reason}>技{row.components?.tech?.toFixed(0) ?? "--"} / 闻{row.news_count ?? 0} / 告{row.notice_count ?? 0}</small>
         </a>
       ))}
-      {rows.length === 0 && <span className="signalEmpty">暂无跨股候选</span>}
+      {rows.length === 0 && <span className="signalEmpty">暂无主升浪研究候选</span>}
     </div>
   );
 }

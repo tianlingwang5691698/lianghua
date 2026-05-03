@@ -302,3 +302,10 @@ Date: 2026-05-03
 
 Decision:
 The 1-2 day short-term operation model must be implemented as `short_swing_1_2d`, separate from `main_wave_trend` and `ma_reversion_w_macd`. It is signal-only, daily by default, uses volume-breakout candidate entries and 1-2 day exits, and must still pass risk checks before Paper Broker execution.
+
+## D043: Main wave stock selection has an independent research scan
+Status: accepted
+Date: 2026-05-03
+
+Decision:
+`main_wave_trend` stock selection should use a dedicated research-only scan that combines main-wave technical performance, sector context, and cached news/announcement scoring. It must remain separate from short-swing selection and must not trigger orders or bypass risk checks.

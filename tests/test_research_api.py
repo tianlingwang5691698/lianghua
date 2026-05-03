@@ -75,6 +75,34 @@ def test_research_event_score_trace_endpoint_is_research_only() -> None:
     session.close()
 
 
+def test_main_wave_research_scan_is_research_only() -> None:
+    session = make_session()
+
+    def override_db():
+        yield session
+
+    app.dependency_overrides[get_db] = override_db
+    response = TestClient(app).get(
+        "/research/main-wave/scan?period=day&limit=20000&min_closed_trades=1&max_symbols=5"
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["strategy"] == "main_wave_trend"
+    assert payload["research_only"] is True
+    assert payload["scanned"] <= 5
+    assert isinstance(payload["candidates"], list)
+    if payload["candidates"]:
+        row = payload["candidates"][0]
+        assert "research_score" in row
+        assert "rating" in row
+        assert "components" in row
+        assert "sort_reason" in row
+
+    app.dependency_overrides.clear()
+    session.close()
+
+
 def test_research_status_defaults_enabled() -> None:
     response = TestClient(app).get("/research/status")
 

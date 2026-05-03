@@ -157,6 +157,76 @@ def research_refresh(symbol: str = "000001.SZ", db: Session = Depends(get_db)) -
     }
 
 
+@router.get("/main-wave/scan")
+def main_wave_research_scan(
+    period: str = "day",
+    limit: int = 20000,
+    min_closed_trades: int = 10,
+    max_symbols: int = 20,
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    seed_research_events_from_json(db, settings.research_events_path)
+    safe_limit = min(max(limit, 1), 20000)
+    safe_min_trades = min(max(min_closed_trades, 1), 100)
+    symbols = _scan_symbols()[: min(max(max_symbols, 1), 80)]
+    rows: list[dict[str, object]] = []
+    for symbol in symbols:
+        bars = market_bars(symbol=symbol, limit=safe_limit, period=period)
+        optimization = optimize_main_wave_trend(bars, min_closed_trades=safe_min_trades)
+        best = next((row for row in optimization if bool(row["candidate"])), None) or (optimization[0] if optimization else None)
+        if best is None:
+            continue
+        performance = {
+            "closed_trades": int(best["closed_trades"]),
+            "win_rate": float(best["win_rate"]),
+            "average_return": float(best["average_return"]),
+            "profit_factor": float(best["profit_factor"]),
+            "max_drawdown": float(best["max_drawdown"]),
+        }
+        sector = _symbol_sector(symbol)
+        research_events = summarize_research_events(list_research_events(db, symbol))
+        score = score_stock_research(ResearchInput(
+            symbol=symbol,
+            name=symbol_name(symbol),
+            sector_code=str(sector["code"]),
+            sector_name=str(sector["name"]),
+            is_leader=bool(sector["leader"]),
+            strategy="main_wave_trend",
+            candidate=bool(best["candidate"]),
+            news_sentiment=research_events["news_sentiment"],
+            notice_sentiment=research_events["notice_sentiment"],
+            news_count=int(research_events["news_count"]),
+            notice_count=int(research_events["notice_count"]),
+            research_source=str(research_events["source"]),
+            **performance,
+        ))
+        rows.append({
+            "symbol": symbol,
+            "name": symbol_name(symbol),
+            "period": period,
+            "sector_id": str(sector["code"]).lower(),
+            "sector_code": sector["code"],
+            "sector_name": sector["name"],
+            "is_leader": sector["leader"],
+            "research_score": score["final_score"],
+            "rating": score["rating"],
+            "components": score["components"],
+            "news_count": research_events["news_count"],
+            "notice_count": research_events["notice_count"],
+            "sort_reason": f"research={score['final_score']};tech={score['components']['tech']};rating={score['rating']}",
+            **best,
+        })
+    rows.sort(key=lambda row: (float(row["research_score"]), bool(row["candidate"]), float(row["score"])), reverse=True)
+    return {
+        "period": period,
+        "strategy": "main_wave_trend",
+        "research_only": True,
+        "min_closed_trades": safe_min_trades,
+        "scanned": len(symbols),
+        "candidates": rows,
+    }
+
+
 def _strategy_signals(
     rows: list[dict[str, object]],
     *,
@@ -189,6 +259,14 @@ def _strategy_signals(
         "reason": getattr(signal, "reason"),
         "strategy": strategy,
     } for signal in signals]
+
+
+def _scan_symbols() -> list[str]:
+    rows: list[str] = []
+    for group in MARKET_MONITOR_GROUPS:
+        if group["mode"] == "sector":
+            rows.extend(str(symbol) for symbol in group["symbols"])
+    return list(dict.fromkeys(rows))
 
 
 def _symbol_sector(symbol: str) -> dict[str, object]:
