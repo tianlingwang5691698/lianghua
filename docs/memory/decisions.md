@@ -260,3 +260,10 @@ Date: 2026-05-03
 
 Decision:
 News and announcement research events should persist in the `research_events` SQLite/database table. JSON research files are seed/import inputs only; refreshes and scoring should read and write the database table for deduplication, history lookup, and scoring replay.
+
+## D037: Research score trace is explanatory only
+Status: accepted
+Date: 2026-05-03
+
+Decision:
+Research event score traces may explain how news and announcement sentiment/impact affect research scores, but they remain research-only and must not trigger orders, bypass risk checks, or change live/paper execution behavior.

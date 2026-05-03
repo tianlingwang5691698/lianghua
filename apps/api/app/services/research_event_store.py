@@ -24,6 +24,16 @@ def list_research_events(session: Session, symbol: str, *, limit: int = 100) -> 
     return [_record_to_event(record) for record in records]
 
 
+def trace_research_event_scores(session: Session, symbol: str, *, limit: int = 100) -> dict[str, object]:
+    events = list_research_events(session, symbol, limit=limit)
+    return {
+        "symbol": symbol.upper(),
+        "source": "sqlite:research_events" if events else "empty_sqlite_research_events",
+        "news": _trace_group([event for event in events if event.type == "news"], component_weight=0.10),
+        "notice": _trace_group([event for event in events if event.type == "notice"], component_weight=0.15),
+    }
+
+
 def merge_research_events(session: Session, events: list[ResearchEvent]) -> dict[str, object]:
     before = session.query(ResearchEventRecord).count()
     added = 0
@@ -39,6 +49,35 @@ def merge_research_events(session: Session, events: list[ResearchEvent]) -> dict
     session.commit()
     after = session.query(ResearchEventRecord).count()
     return {"before": before, "after": after, "added": added, "path": "sqlite:research_events"}
+
+
+def _trace_group(events: list[ResearchEvent], *, component_weight: float) -> dict[str, object]:
+    total_impact = sum(max(event.impact, 0.01) for event in events)
+    weighted_sentiment = None
+    component_score = 50.0
+    if total_impact > 0:
+        weighted_sentiment = sum(event.sentiment * max(event.impact, 0.01) for event in events) / total_impact
+        component_score = min(100, max(0, 50 + weighted_sentiment * 50))
+    return {
+        "count": len(events),
+        "component_weight": component_weight,
+        "weighted_sentiment": weighted_sentiment,
+        "component_score": round(component_score, 2),
+        "final_score_contribution": round(component_score * component_weight, 2),
+        "event_deltas": [_trace_event(event, total_impact=total_impact, component_weight=component_weight) for event in events],
+    }
+
+
+def _trace_event(event: ResearchEvent, *, total_impact: float, component_weight: float) -> dict[str, object]:
+    impact = max(event.impact, 0.01)
+    impact_share = impact / total_impact if total_impact > 0 else 0
+    sentiment_delta = event.sentiment * 50 * impact_share
+    return {
+        **event.__dict__,
+        "impact_share": round(impact_share, 4),
+        "component_score_delta": round(sentiment_delta, 2),
+        "final_score_delta": round(sentiment_delta * component_weight, 2),
+    }
 
 
 def _exists(session: Session, event: ResearchEvent) -> bool:

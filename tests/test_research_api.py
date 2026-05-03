@@ -54,6 +54,27 @@ def test_research_events_endpoint_returns_local_cache_rows() -> None:
     session.close()
 
 
+def test_research_event_score_trace_endpoint_is_research_only() -> None:
+    session = make_session()
+
+    def override_db():
+        yield session
+
+    app.dependency_overrides[get_db] = override_db
+    response = TestClient(app).get("/research/event-score-trace?symbol=300750.SZ")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["symbol"] == "300750.SZ"
+    assert payload["research_only"] is True
+    assert payload["model"] == "deterministic_sentiment_impact_v1"
+    assert payload["news"]["count"] >= 1
+    assert "final_score_delta" in payload["news"]["event_deltas"][0]
+
+    app.dependency_overrides.clear()
+    session.close()
+
+
 def test_research_status_defaults_enabled() -> None:
     response = TestClient(app).get("/research/status")
 

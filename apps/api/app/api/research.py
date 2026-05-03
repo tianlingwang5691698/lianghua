@@ -4,7 +4,12 @@ from sqlalchemy.orm import Session
 from app.api.data import MARKET_MONITOR_GROUPS, bars as market_bars, symbol_name
 from app.core.config import settings
 from app.core.database import get_db
-from app.services.research_event_store import list_research_events, merge_research_events, seed_research_events_from_json
+from app.services.research_event_store import (
+    list_research_events,
+    merge_research_events,
+    seed_research_events_from_json,
+    trace_research_event_scores,
+)
 from packages.backtest.main_wave_optimizer import optimize_main_wave_trend
 from packages.backtest.signal_performance import evaluate_signal_performance
 from packages.research import (
@@ -98,6 +103,16 @@ def research_events(symbol: str = "000001.SZ", db: Session = Depends(get_db)) ->
         "notice_count": summary["notice_count"],
         "events": summary["latest"],
     }
+
+
+@router.get("/event-score-trace")
+def research_event_score_trace(symbol: str = "000001.SZ", limit: int = 100, db: Session = Depends(get_db)) -> dict[str, object]:
+    seed_research_events_from_json(db, settings.research_events_path)
+    safe_limit = min(max(limit, 1), 500)
+    trace = trace_research_event_scores(db, symbol, limit=safe_limit)
+    trace["research_only"] = True
+    trace["model"] = "deterministic_sentiment_impact_v1"
+    return trace
 
 
 @router.get("/status")
