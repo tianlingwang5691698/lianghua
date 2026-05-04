@@ -24,30 +24,60 @@ def _intraday_candidates() -> list[dict[str, Any]]:
         for breakout in (8, 12, 16):
             for volume in (1.1, 1.25, 1.45):
                 for target, stop in target_set:
-                    for structure_name, entry_filters in _intraday_structures():
-                        suffix = f"q1_{period}_b{breakout}_v{str(volume).replace('.', '')}_t{str(target).replace('.', '')}_s{str(stop).replace('.', '')}_{structure_name}"
-                        params: dict[str, Any] = {
-                            "breakout_lookback": breakout,
-                            "min_volume_ratio": volume,
-                            "target_pct": target,
-                            "stop_loss_pct": stop,
-                            "max_hold_bars": max_hold,
-                            "consolidation_bars": 8,
-                            "max_consolidation_range_pct": 0.075,
-                            "min_close_position": 0.62,
-                            "max_upper_shadow_pct": 0.018,
-                            "entry_filters": entry_filters,
-                        }
-                        rows.append({
-                            "id": f"auto_intraday_{suffix}",
-                            "description": f"自动候选 超短 short_quick_v1 {period} breakout{breakout} vol{volume} target{target} stop{stop} {structure_name}",
-                            "strategy": "short_quick_v1",
-                            "playbook": "intraday_quick",
-                            "periods": [period],
-                            "symbols": [],
-                            "params": params,
-                        })
+                    for setup_name, setup_params in _short_quick_setup_profiles(period):
+                        for structure_name, entry_filters in _intraday_structures():
+                            suffix = f"q1_{period}_b{breakout}_v{str(volume).replace('.', '')}_t{str(target).replace('.', '')}_s{str(stop).replace('.', '')}_{setup_name}_{structure_name}"
+                            params: dict[str, Any] = {
+                                "breakout_lookback": breakout,
+                                "min_volume_ratio": volume,
+                                "target_pct": target,
+                                "stop_loss_pct": stop,
+                                "max_hold_bars": max_hold,
+                                "entry_filters": entry_filters,
+                                **setup_params,
+                            }
+                            rows.append({
+                                "id": f"auto_intraday_{suffix}",
+                                "description": f"自动候选 超短 short_quick_v1 {period} breakout{breakout} vol{volume} target{target} stop{stop} {setup_name} {structure_name}",
+                                "strategy": "short_quick_v1",
+                                "playbook": "intraday_quick",
+                                "periods": [period],
+                                "symbols": [],
+                                "params": params,
+                            })
     return rows
+
+
+def _short_quick_setup_profiles(period: str) -> list[tuple[str, dict[str, float | int]]]:
+    base = {
+        "consolidation_bars": 8,
+        "max_consolidation_range_pct": 0.075,
+        "min_close_position": 0.62,
+        "max_upper_shadow_pct": 0.018,
+        "max_chase_pct": 0.035,
+        "min_reclaim_pct": 0.002,
+    }
+    if period != "60m":
+        return [("strict", base)]
+    return [
+        ("strict", base),
+        ("balanced", {
+            "consolidation_bars": 6,
+            "max_consolidation_range_pct": 0.105,
+            "min_close_position": 0.58,
+            "max_upper_shadow_pct": 0.026,
+            "max_chase_pct": 0.05,
+            "min_reclaim_pct": 0.0,
+        }),
+        ("sample", {
+            "consolidation_bars": 5,
+            "max_consolidation_range_pct": 0.13,
+            "min_close_position": 0.55,
+            "max_upper_shadow_pct": 0.032,
+            "max_chase_pct": 0.065,
+            "min_reclaim_pct": -0.001,
+        }),
+    ]
 
 
 def _day_candidates() -> list[dict[str, Any]]:

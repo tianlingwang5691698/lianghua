@@ -498,3 +498,10 @@ Date: 2026-05-05
 
 Decision:
 Strategy optimization must report separate best candidates for 15m, 30m, 60m, and day periods. A global average leaderboard is insufficient for selecting trading playbooks because each period has different holding time, sample size, return, and drawdown constraints. These per-period choices remain research-only and must not execute orders, change live defaults, bypass risk checks, or enable live trading.
+
+## D071: Period-by-period optimization starts with 60m
+Status: accepted
+Date: 2026-05-05
+
+Decision:
+Strategy optimization should proceed one K-line level at a time, starting with 60m because it was closest to positive expectancy. New period-specific candidates may improve sample size and score, but a candidate must remain unqualified when average return is not positive or other playbook constraints fail. This remains research-only and must not execute orders, change live defaults, bypass risk checks, or enable live trading.

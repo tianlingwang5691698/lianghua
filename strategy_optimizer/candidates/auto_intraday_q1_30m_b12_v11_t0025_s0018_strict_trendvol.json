@@ -1,0 +1,28 @@
+{
+  "id": "auto_intraday_q1_30m_b12_v11_t0025_s0018_strict_trendvol",
+  "description": "自动候选 超短 short_quick_v1 30m breakout12 vol1.1 target0.025 stop0.018 strict trendvol",
+  "strategy": "short_quick_v1",
+  "playbook": "intraday_quick",
+  "periods": [
+    "30m"
+  ],
+  "symbols": [],
+  "params": {
+    "breakout_lookback": 12,
+    "min_volume_ratio": 1.1,
+    "target_pct": 0.025,
+    "stop_loss_pct": 0.018,
+    "max_hold_bars": 8,
+    "entry_filters": {
+      "min_trend_strength": 0.01,
+      "min_volume_ratio": 0.9,
+      "max_chase_pct": 0.045
+    },
+    "consolidation_bars": 8,
+    "max_consolidation_range_pct": 0.075,
+    "min_close_position": 0.62,
+    "max_upper_shadow_pct": 0.018,
+    "max_chase_pct": 0.035,
+    "min_reclaim_pct": 0.002
+  }
+}
