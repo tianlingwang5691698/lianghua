@@ -131,6 +131,17 @@ def test_signal_compare_endpoint_returns_strategy_rows() -> None:
     assert payload["best"] is None or "average_return" in payload["best"]
 
 
+def test_signal_compare_endpoint_uses_ttl_cache() -> None:
+    client = TestClient(app)
+    first = client.get("/signals/compare?symbol=000001.SZ&period=day&limit=20000&refresh=true")
+    second = client.get("/signals/compare?symbol=000001.SZ&period=day&limit=20000")
+
+    assert first.status_code == 200
+    assert second.status_code == 200
+    assert first.json()["cached"] is False
+    assert second.json()["cached"] is True
+
+
 def test_main_wave_optimize_endpoint_returns_ranked_rows() -> None:
     response = TestClient(app).get(
         "/signals/main-wave/optimize?symbol=000001.SZ&period=day&limit=20000"

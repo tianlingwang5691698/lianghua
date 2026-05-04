@@ -1,4 +1,5 @@
 from datetime import date
+from time import monotonic
 
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
@@ -17,6 +18,8 @@ from packages.strategies.short_swing_1_2d import short_swing_1_2d_signals
 
 router = APIRouter(prefix="/signals", tags=["signals"])
 SIGNAL_PERIODS = {"15m", "30m", "60m", "day"}
+COMPARE_CACHE_TTL_SECONDS = 600
+_compare_cache: dict[tuple[str, str, int], tuple[float, dict[str, object]]] = {}
 
 
 @router.get("/standard")
@@ -142,10 +145,17 @@ def signal_compare(
     symbol: str = "000001.SZ",
     period: str = "day",
     limit: int = 20000,
+    refresh: bool = False,
 ) -> dict[str, object]:
+    safe_limit = min(max(limit, 1), 20000)
+    cache_key = (symbol.upper(), period.lower(), safe_limit)
+    now = monotonic()
+    cached = _compare_cache.get(cache_key)
+    if cached is not None and not refresh and now - cached[0] < COMPARE_CACHE_TTL_SECONDS:
+        return {**cached[1], "cached": True}
     strategies = ["main_wave_trend", "main_wave_trend_v2", "ma_reversion_w_macd"]
     rows = [
-        signal_performance(symbol=symbol, period=period, limit=limit, strategy=strategy)
+        signal_performance(symbol=symbol, period=period, limit=safe_limit, strategy=strategy)
         for strategy in strategies
     ]
     ranked = sorted(
@@ -157,14 +167,18 @@ def signal_compare(
         ),
         reverse=True,
     )
-    return {
+    payload = {
         "symbol": symbol,
         "name": symbol_name(symbol),
         "period": period,
-        "limit": min(max(limit, 1), 20000),
+        "limit": safe_limit,
+        "cached": False,
+        "cache_ttl_seconds": COMPARE_CACHE_TTL_SECONDS,
         "strategies": rows,
         "best": ranked[0] if ranked else None,
     }
+    _compare_cache[cache_key] = (now, payload)
+    return payload
 
 
 @router.get("/main-wave/optimize")

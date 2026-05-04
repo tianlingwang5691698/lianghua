@@ -400,3 +400,10 @@ Date: 2026-05-04
 
 Decision:
 Strategy comparison should aggregate signal performance for multiple strategies on the same symbol and period for research review only. It must not change strategy defaults, generate orders, or bypass Paper Broker and risk checks.
+
+## D057: Strategy compare cache is short-lived and research-only
+Status: accepted
+Date: 2026-05-04
+
+Decision:
+Strategy comparison can use a short-lived in-process TTL cache to speed repeated research views. Cached comparison results must not drive orders, change strategy defaults, or bypass risk checks.

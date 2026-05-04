@@ -18,6 +18,8 @@ type CompareResponse = {
   name: string;
   period: string;
   limit: number;
+  cached: boolean;
+  cache_ttl_seconds?: number;
   strategies: StrategyMetric[];
   best: StrategyMetric | null;
 };
@@ -43,7 +45,7 @@ async function fetchCompare(symbol: string, period: string): Promise<CompareResp
 }
 
 function emptyCompare(symbol: string, period: string): CompareResponse {
-  return { symbol, name: "--", period, limit: 20000, strategies: [], best: null };
+  return { symbol, name: "--", period, limit: 20000, cached: false, strategies: [], best: null };
 }
 
 function normalizeSymbol(value: string | undefined): string {
@@ -93,6 +95,7 @@ export default async function StrategyComparePage({ searchParams }: PageProps) {
           <a href={`/trading?symbol=${symbol}&period=${period}&strategy=main_wave_trend_v2`}>回交易面板</a>
           <span>{symbol}</span>
           <span>{period}</span>
+          <span>{compare.cached ? "CACHE" : "FRESH"}</span>
         </div>
       </section>
 
@@ -110,7 +113,7 @@ export default async function StrategyComparePage({ searchParams }: PageProps) {
         <article><span>标的</span><strong>{compare.symbol}</strong></article>
         <article><span>名称</span><strong>{compare.name}</strong></article>
         <article><span>最佳策略</span><strong>{bestName}</strong></article>
-        <article><span>样本</span><strong>{compare.limit}</strong></article>
+        <article><span>缓存</span><strong>{compare.cached ? `${compare.cache_ttl_seconds ?? 0}s` : "新算"}</strong></article>
       </section>
 
       <section className="planPanel wide">
