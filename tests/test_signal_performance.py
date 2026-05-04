@@ -15,7 +15,9 @@ def test_evaluate_signal_performance_pairs_buy_and_sell() -> None:
     assert result["average_return"] == 0.0
     assert result["profit_factor"] == 1.0
     assert result["max_drawdown"] > 0
+    assert result["average_holding_days"] == 1.0
     assert result["trades"][0]["return_rate"] == 0.1
+    assert result["trades"][0]["holding_days"] == 1.0
     assert result["trades"][0]["entry_reason"] == ""
     assert result["trades"][0]["exit_reason"] == ""
     assert result["equity_curve"][0]["equity"] == 1.1

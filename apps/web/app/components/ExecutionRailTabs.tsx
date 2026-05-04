@@ -40,6 +40,7 @@ type SignalPerformance = {
   profit_factor: number;
   max_drawdown: number;
   average_holding_signals: number;
+  average_holding_days?: number;
   equity_curve: EquityPoint[];
   trades: SignalTrade[];
 };
@@ -58,6 +59,7 @@ type SignalTrade = {
   exit_price: number;
   return_rate: number;
   holding_signals: number;
+  holding_days?: number;
   entry_reason: string;
   exit_reason: string;
 };
@@ -630,9 +632,15 @@ function SignalPerformancePanel({ performance }: { performance: SignalPerformanc
       <span>均收 <strong className={performance.average_return >= 0 ? "upText" : "downText"}>{plainPercent(performance.average_return)}</strong></span>
       <span>盈亏比 <strong>{performance.profit_factor.toFixed(2)}</strong></span>
       <span>回撤 <strong className="downText">{plainPercent(performance.max_drawdown)}</strong></span>
+      <span>持有 <strong>{holdingDays(performance.average_holding_days)}</strong></span>
       <span>未平 <strong>{performance.open_trades}</strong></span>
     </div>
   );
+}
+
+function holdingDays(value: number | undefined): string {
+  if (!value || value <= 0) return "--";
+  return `${value.toFixed(1)}天`;
 }
 
 function ResearchScorePanel({ score, trace }: { score: ResearchScore; trace: ResearchEventScoreTrace }) {

@@ -435,3 +435,10 @@ Date: 2026-05-04
 
 Decision:
 Strategy comparison should choose the displayed best strategy by a risk-adjusted score that penalizes high drawdown and too few closed trades, rather than average return alone. This is research-only and must not execute orders or change strategy defaults.
+
+## D062: Strategy reports use real holding days
+Status: accepted
+Date: 2026-05-04
+
+Decision:
+Signal performance reports should calculate average holding time from buy and sell timestamps as `average_holding_days`. `average_holding_signals` remains backward-compatible but must not be used as the trading hold-time metric.

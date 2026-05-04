@@ -185,6 +185,7 @@ type SignalPerformance = {
   profit_factor: number;
   max_drawdown: number;
   average_holding_signals: number;
+  average_holding_days?: number;
   equity_curve: EquityPoint[];
   trades: SignalTrade[];
 };
@@ -203,6 +204,7 @@ type SignalTrade = {
   exit_price: number;
   return_rate: number;
   holding_signals: number;
+  holding_days?: number;
   entry_reason: string;
   exit_reason: string;
 };
@@ -374,6 +376,7 @@ const emptySignalPerformance: SignalPerformance = {
   profit_factor: 0,
   max_drawdown: 0,
   average_holding_signals: 0,
+  average_holding_days: 0,
   equity_curve: [],
   trades: [],
 };

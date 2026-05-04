@@ -14,6 +14,7 @@ type StrategyMetric = {
   max_drawdown: number;
   risk_adjusted_score?: number;
   average_holding_signals: number;
+  average_holding_days?: number;
 };
 
 type CompareResponse = {
@@ -139,13 +140,14 @@ export default async function StrategyComparePage({ searchParams }: PageProps) {
         <div className="planPanelTitle"><h2>策略表现</h2><span>{compare.strategies.length} ROWS</span></div>
         <div className="compareTable">
           <div className="compareTableHead">
-            <span>策略</span><span>信号</span><span>闭合</span><span>胜率</span><span>均收益</span><span>均赢</span><span>均亏</span><span>PF</span><span>回撤</span><span>风险分</span>
+            <span>策略</span><span>信号</span><span>闭合</span><span>持有</span><span>胜率</span><span>均收益</span><span>均赢</span><span>均亏</span><span>PF</span><span>回撤</span><span>风险分</span>
           </div>
           {compare.strategies.map((row) => (
             <a key={row.strategy} className={compare.best?.strategy === row.strategy ? "compareTableRow best" : "compareTableRow"} href={`/trading?symbol=${symbol}&period=${period}&strategy=${row.strategy}`}>
               <strong>{strategyName(row.strategy)}</strong>
               <span>{row.signal_count}</span>
               <span>{row.closed_trades}</span>
+              <span>{holdingDays(row.average_holding_days)}</span>
               <span>{pct(row.win_rate)}</span>
               <span className={tone(row.average_return)}>{pct(row.average_return)}</span>
               <span className="upText">{pct(row.average_win)}</span>
@@ -160,4 +162,9 @@ export default async function StrategyComparePage({ searchParams }: PageProps) {
       </section>
     </main>
   );
+}
+
+function holdingDays(value: number | undefined): string {
+  if (!value || value <= 0) return "--";
+  return `${value.toFixed(1)}天`;
 }
