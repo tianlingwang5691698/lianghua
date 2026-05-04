@@ -374,3 +374,4 @@
 - Phase 3 / dashboard pages: added daily plan history review with `/daily-plan/history` API and `/daily-plan/history` page for per-date hit rate, execution count, and average reviewed return.
 - Phase 3 / dashboard pages: expanded daily plan history so each reviewed date includes saved plan item details and the web history page can open per-day symbol/action/outcome rows.
 - Phase 3 / dashboard pages: added strategy-level review statistics to daily plan history, separating hit rate and average return by saved strategy.
+- Phase 3 / dashboard pages: fixed fixed-panel startup on macOS by launching API/Web through launchctl so localhost:13001 and 127.0.0.1:18082 remain available after the start command exits.

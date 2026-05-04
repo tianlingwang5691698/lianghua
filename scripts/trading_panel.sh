@@ -10,10 +10,16 @@ LOG_DIR="${ROOT_DIR}/.codex/logs"
 API_LOG="${LOG_DIR}/trading-api-${API_PORT}.log"
 WEB_LOG="${LOG_DIR}/trading-web-${WEB_PORT}.log"
 PID_DIR="${ROOT_DIR}/.codex/pids"
+LAUNCHD_DIR="${ROOT_DIR}/.codex/launchd"
 API_PID_FILE="${PID_DIR}/trading-api-${API_PORT}.pid"
 WEB_PID_FILE="${PID_DIR}/trading-web-${WEB_PORT}.pid"
+API_LABEL="com.codex.quant.trading-api-${API_PORT}"
+WEB_LABEL="com.codex.quant.trading-web-${WEB_PORT}"
+API_PLIST="${LAUNCHD_DIR}/${API_LABEL}.plist"
+WEB_PLIST="${LAUNCHD_DIR}/${WEB_LABEL}.plist"
+USE_LAUNCHCTL="${USE_LAUNCHCTL:-auto}"
 
-mkdir -p "${LOG_DIR}" "${PID_DIR}"
+mkdir -p "${LOG_DIR}" "${PID_DIR}" "${LAUNCHD_DIR}"
 
 pid_on_port() {
   lsof -tiTCP:"$1" -sTCP:LISTEN 2>/dev/null || true
@@ -27,6 +33,53 @@ stop_port() {
     echo "stop port ${port}: ${pids}"
     kill ${pids} 2>/dev/null || true
   fi
+}
+
+use_launchctl() {
+  [[ "${USE_LAUNCHCTL}" == "1" ]] && command -v launchctl >/dev/null 2>&1 && return 0
+  [[ "${USE_LAUNCHCTL}" == "auto" && "$(uname -s)" == "Darwin" ]] && command -v launchctl >/dev/null 2>&1
+}
+
+launchctl_domain() {
+  echo "gui/$(id -u)"
+}
+
+bootout_plist() {
+  local plist="$1"
+  if [[ -f "${plist}" ]]; then
+    launchctl bootout "$(launchctl_domain)" "${plist}" >/dev/null 2>&1 || true
+  fi
+}
+
+write_plist() {
+  local label="$1"
+  local command="$2"
+  local log_file="$3"
+  local plist="$4"
+  cat >"${plist}" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>${label}</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>-lc</string>
+    <string>${command}</string>
+  </array>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>StandardOutPath</key>
+  <string>${log_file}</string>
+  <key>StandardErrorPath</key>
+  <string>${log_file}</string>
+</dict>
+</plist>
+EOF
 }
 
 wait_url() {
@@ -45,33 +98,32 @@ wait_url() {
 
 start_api() {
   stop_port "${API_PORT}"
-  ROOT_DIR="${ROOT_DIR}" \
-  API_PORT="${API_PORT}" \
-  MARKET_DATA_PROVIDER="${MARKET_DATA_PROVIDER:-akshare}" \
-  AKSHARE_ENABLED="${AKSHARE_ENABLED:-true}" \
-  DATABASE_URL="${DATABASE_URL:-sqlite:///${ROOT_DIR}/local-dev-18082.db}" \
-  nohup bash -lc '
-    cd "${ROOT_DIR}"
-    export PYTHONPATH=apps/api
-    exec python3 -m uvicorn app.main:app --host 127.0.0.1 --port "${API_PORT}" --reload --reload-dir apps/api --reload-dir packages
-  ' >"${API_LOG}" 2>&1 &
-  echo $! >"${API_PID_FILE}"
+  local command
+  command="cd '${ROOT_DIR}' && export PYTHONPATH=apps/api MARKET_DATA_PROVIDER='${MARKET_DATA_PROVIDER:-akshare}' AKSHARE_ENABLED='${AKSHARE_ENABLED:-true}' DATABASE_URL='${DATABASE_URL:-sqlite:///${ROOT_DIR}/local-dev-18082.db}' && exec python3 -m uvicorn app.main:app --host 127.0.0.1 --port '${API_PORT}' --reload --reload-dir apps/api --reload-dir packages"
+  if use_launchctl; then
+    bootout_plist "${API_PLIST}"
+    write_plist "${API_LABEL}" "${command}" "${API_LOG}" "${API_PLIST}"
+    launchctl bootstrap "$(launchctl_domain)" "${API_PLIST}"
+  else
+    nohup bash -lc "${command}" >"${API_LOG}" 2>&1 &
+    echo $! >"${API_PID_FILE}"
+  fi
   wait_url "${API_URL}/health" "api"
 }
 
 start_web() {
   stop_port "${WEB_PORT}"
   rm -rf "${ROOT_DIR}/apps/web/.next"
-  ROOT_DIR="${ROOT_DIR}" \
-  API_URL="${API_URL}" \
-  WEB_PORT="${WEB_PORT}" \
-  nohup bash -lc '
-    cd "${ROOT_DIR}/apps/web"
-    export API_BASE_URL="${API_URL}"
-    export NEXT_PUBLIC_API_BASE_URL="${API_URL}"
-    exec npx next dev --port "${WEB_PORT}"
-  ' >"${WEB_LOG}" 2>&1 &
-  echo $! >"${WEB_PID_FILE}"
+  local command
+  command="cd '${ROOT_DIR}/apps/web' && export API_BASE_URL='${API_URL}' NEXT_PUBLIC_API_BASE_URL='${API_URL}' && exec npx next dev --port '${WEB_PORT}'"
+  if use_launchctl; then
+    bootout_plist "${WEB_PLIST}"
+    write_plist "${WEB_LABEL}" "${command}" "${WEB_LOG}" "${WEB_PLIST}"
+    launchctl bootstrap "$(launchctl_domain)" "${WEB_PLIST}"
+  else
+    nohup bash -lc "${command}" >"${WEB_LOG}" 2>&1 &
+    echo $! >"${WEB_PID_FILE}"
+  fi
   wait_url "${WEB_URL}" "web"
 }
 
@@ -84,6 +136,10 @@ start_all() {
 }
 
 stop_all() {
+  if use_launchctl; then
+    bootout_plist "${WEB_PLIST}"
+    bootout_plist "${API_PLIST}"
+  fi
   stop_port "${WEB_PORT}"
   stop_port "${API_PORT}"
   rm -f "${API_PID_FILE}" "${WEB_PID_FILE}"

@@ -365,3 +365,10 @@ Date: 2026-05-04
 
 Decision:
 Strategy-level daily plan review should aggregate persisted plan item outcomes by strategy name. It is analytics-only and must not recalculate signals, change strategy defaults, execute orders, or bypass risk checks.
+
+## D052: Fixed local panel services use launchctl on macOS
+Status: accepted
+Date: 2026-05-04
+
+Decision:
+The fixed local trading panel should use launchctl on macOS to keep the API and web services alive after startup commands exit. This only manages local development services and must not enable live trading or bypass Paper Broker and risk checks.
