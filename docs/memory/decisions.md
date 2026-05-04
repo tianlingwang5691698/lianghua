@@ -414,3 +414,10 @@ Date: 2026-05-04
 
 Decision:
 The trading panel may link to strategy comparison using the current symbol and period. This is a navigation-only research action and must not execute orders, change strategy defaults, or bypass risk checks.
+
+## D059: Strategy compare plan action saves local plan only
+Status: accepted
+Date: 2026-05-04
+
+Decision:
+The strategy comparison page may save the best strategy candidate into `daily_plan_items` as a confirmed local plan item. This is a planning annotation only and must not create orders, fills, positions, or bypass risk checks.

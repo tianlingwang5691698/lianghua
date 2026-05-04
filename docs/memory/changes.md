@@ -381,3 +381,4 @@
 - Phase 2/3 / strategy research: added `/signals/compare` and `/strategy-compare` to compare original main-wave, main-wave v2, and rebound strategy metrics for the same symbol and period.
 - Phase 2/3 / strategy research: added a 10-minute in-process TTL cache for `/signals/compare` and surfaced cache status on the strategy comparison page.
 - Phase 3 / dashboard pages: added a topbar strategy comparison link on `/trading` that carries the current symbol and period into `/strategy-compare`.
+- Phase 3 / dashboard pages: added a strategy comparison action that saves the current best strategy as a confirmed local daily plan item through the existing daily plan API proxy.

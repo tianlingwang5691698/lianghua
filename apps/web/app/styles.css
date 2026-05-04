@@ -4108,3 +4108,36 @@ th {
 .compareTableRow strong {
   color: #d9a441;
 }
+
+.strategyBestCard {
+  position: relative;
+}
+
+.addStrategyPlan {
+  align-items: center;
+  display: flex;
+  gap: 7px;
+  margin-top: 10px;
+}
+
+.addStrategyPlan button {
+  background: rgba(217, 164, 65, 0.92);
+  border: 1px solid rgba(217, 164, 65, 0.92);
+  color: #071108;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 900;
+  padding: 6px 8px;
+}
+
+.addStrategyPlan button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.addStrategyPlan em {
+  color: rgba(238, 244, 219, 0.55);
+  font-size: 12px;
+  font-style: normal;
+}

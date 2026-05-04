@@ -1,3 +1,5 @@
+import { AddStrategyPlanButton } from "../components/AddStrategyPlanButton";
+
 type StrategyMetric = {
   strategy: string;
   signal_count: number;
@@ -112,7 +114,22 @@ export default async function StrategyComparePage({ searchParams }: PageProps) {
       <section className="dailyPlanCards">
         <article><span>标的</span><strong>{compare.symbol}</strong></article>
         <article><span>名称</span><strong>{compare.name}</strong></article>
-        <article><span>最佳策略</span><strong>{bestName}</strong></article>
+        <article className="strategyBestCard">
+          <span>最佳策略</span>
+          <strong>{bestName}</strong>
+          {compare.best && (
+            <AddStrategyPlanButton
+              symbol={compare.symbol}
+              name={compare.name}
+              strategy={compare.best.strategy}
+              strategyLabel={bestName}
+              period={period}
+              averageReturn={compare.best.average_return}
+              winRate={compare.best.win_rate}
+              maxDrawdown={compare.best.max_drawdown}
+            />
+          )}
+        </article>
         <article><span>缓存</span><strong>{compare.cached ? `${compare.cache_ttl_seconds ?? 0}s` : "新算"}</strong></article>
       </section>
 
