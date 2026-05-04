@@ -393,3 +393,10 @@ Date: 2026-05-04
 
 Decision:
 `main_wave_trend_v2` should exist alongside the original `main_wave_trend` and focus on strong-trend pullback reclaim entries instead of chasing confirmed breakouts. It is signal/research only and must not replace live execution defaults or bypass risk checks.
+
+## D056: Strategy comparison is research-only
+Status: accepted
+Date: 2026-05-04
+
+Decision:
+Strategy comparison should aggregate signal performance for multiple strategies on the same symbol and period for research review only. It must not change strategy defaults, generate orders, or bypass Paper Broker and risk checks.

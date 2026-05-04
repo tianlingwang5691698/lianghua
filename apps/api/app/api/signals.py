@@ -137,6 +137,36 @@ def signal_performance(
     }
 
 
+@router.get("/compare")
+def signal_compare(
+    symbol: str = "000001.SZ",
+    period: str = "day",
+    limit: int = 20000,
+) -> dict[str, object]:
+    strategies = ["main_wave_trend", "main_wave_trend_v2", "ma_reversion_w_macd"]
+    rows = [
+        signal_performance(symbol=symbol, period=period, limit=limit, strategy=strategy)
+        for strategy in strategies
+    ]
+    ranked = sorted(
+        rows,
+        key=lambda row: (
+            float(row["average_return"]),
+            float(row["profit_factor"]),
+            -float(row["max_drawdown"]),
+        ),
+        reverse=True,
+    )
+    return {
+        "symbol": symbol,
+        "name": symbol_name(symbol),
+        "period": period,
+        "limit": min(max(limit, 1), 20000),
+        "strategies": rows,
+        "best": ranked[0] if ranked else None,
+    }
+
+
 @router.get("/main-wave/optimize")
 def main_wave_optimize(
     symbol: str = "000001.SZ",

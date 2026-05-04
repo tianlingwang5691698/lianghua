@@ -115,6 +115,22 @@ def test_signal_performance_endpoint_returns_metrics() -> None:
     assert isinstance(payload["trades"], list)
 
 
+def test_signal_compare_endpoint_returns_strategy_rows() -> None:
+    response = TestClient(app).get(
+        "/signals/compare?symbol=000001.SZ&period=day&limit=20000"
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["symbol"] == "000001.SZ"
+    assert [row["strategy"] for row in payload["strategies"]] == [
+        "main_wave_trend",
+        "main_wave_trend_v2",
+        "ma_reversion_w_macd",
+    ]
+    assert payload["best"] is None or "average_return" in payload["best"]
+
+
 def test_main_wave_optimize_endpoint_returns_ranked_rows() -> None:
     response = TestClient(app).get(
         "/signals/main-wave/optimize?symbol=000001.SZ&period=day&limit=20000"
