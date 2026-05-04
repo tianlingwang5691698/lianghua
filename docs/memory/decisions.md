@@ -421,3 +421,17 @@ Date: 2026-05-04
 
 Decision:
 The strategy comparison page may save the best strategy candidate into `daily_plan_items` as a confirmed local plan item. This is a planning annotation only and must not create orders, fills, positions, or bypass risk checks.
+
+## D060: Main wave v3 is a stricter research variant
+Status: accepted
+Date: 2026-05-04
+
+Decision:
+`main_wave_trend_v3` should exist alongside previous main-wave strategies as a stricter research-only variant focused on reducing early failed entries with tighter support/volume/quality filters and early-failure exits. It must not replace live execution defaults or bypass risk checks.
+
+## D061: Strategy comparison ranks by risk-adjusted score
+Status: accepted
+Date: 2026-05-04
+
+Decision:
+Strategy comparison should choose the displayed best strategy by a risk-adjusted score that penalizes high drawdown and too few closed trades, rather than average return alone. This is research-only and must not execute orders or change strategy defaults.

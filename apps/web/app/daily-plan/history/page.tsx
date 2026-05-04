@@ -162,5 +162,7 @@ function statusLabel(status: string, execution: string, outcome: string): string
 function strategyName(strategy: string): string {
   if (strategy === "short_swing_1_2d") return "短线 1-2 天";
   if (strategy === "main_wave_trend") return "主升浪";
+  if (strategy === "main_wave_trend_v2") return "主升V2";
+  if (strategy === "main_wave_trend_v3") return "主升V3";
   return strategy;
 }

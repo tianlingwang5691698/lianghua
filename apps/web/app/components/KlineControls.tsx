@@ -18,6 +18,7 @@ const strategyOptions = [
   { value: "ma_reversion_w_macd", label: "反弹" },
   { value: "main_wave_trend", label: "主升浪" },
   { value: "main_wave_trend_v2", label: "主升V2" },
+  { value: "main_wave_trend_v3", label: "主升V3" },
 ];
 const klineLayoutStorageKey = "quant.kline.layout.v1";
 const klineParamKeys = ["period", "ma", "indicators", "strategy"];

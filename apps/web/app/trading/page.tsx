@@ -975,6 +975,7 @@ function normalizeStrategy(value: string | undefined): string {
   if (value === "short_swing_1_2d") return value;
   if (value === "ma_reversion_w_macd") return value;
   if (value === "main_wave_trend_v2") return value;
+  if (value === "main_wave_trend_v3") return value;
   return "main_wave_trend";
 }
 

@@ -4082,7 +4082,7 @@ th {
   align-items: center;
   display: grid;
   gap: 8px;
-  grid-template-columns: 130px repeat(8, minmax(62px, 1fr));
+  grid-template-columns: 130px repeat(9, minmax(62px, 1fr));
 }
 
 .compareTableHead {

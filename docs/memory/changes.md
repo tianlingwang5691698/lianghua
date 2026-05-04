@@ -382,3 +382,4 @@
 - Phase 2/3 / strategy research: added a 10-minute in-process TTL cache for `/signals/compare` and surfaced cache status on the strategy comparison page.
 - Phase 3 / dashboard pages: added a topbar strategy comparison link on `/trading` that carries the current symbol and period into `/strategy-compare`.
 - Phase 3 / dashboard pages: added a strategy comparison action that saves the current best strategy as a confirmed local daily plan item through the existing daily plan API proxy.
+- Phase 2 / strategy signal generation: added `main_wave_trend_v3` as a stricter pullback-reclaim main-wave strategy with high-quality entry filtering, early-failure exits, API/UI strategy selection, tests, and risk-adjusted strategy comparison scoring.

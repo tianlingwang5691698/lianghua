@@ -13,6 +13,7 @@ from packages.core.entities import Bar, Signal, Side
 from packages.strategies.ma_reversion_w_macd import ma_reversion_w_macd_signals
 from packages.strategies.main_wave_trend import main_wave_trend_signals, normalize_main_wave_params
 from packages.strategies.main_wave_trend_v2 import main_wave_trend_v2_signals
+from packages.strategies.main_wave_trend_v3 import main_wave_trend_v3_signals
 from packages.strategies.moving_average import MovingAverageCrossStrategy
 from packages.strategies.short_swing_1_2d import short_swing_1_2d_signals
 
@@ -54,6 +55,8 @@ def standard_signals(
         ]
     if strategy == "main_wave_trend_v2":
         return [_format_timed_signal(signal, strategy) for signal in main_wave_trend_v2_signals(rows)]
+    if strategy == "main_wave_trend_v3":
+        return [_format_timed_signal(signal, strategy) for signal in main_wave_trend_v3_signals(rows)]
     if strategy == "short_swing_1_2d":
         if period.lower() != "day":
             return []
@@ -153,15 +156,16 @@ def signal_compare(
     cached = _compare_cache.get(cache_key)
     if cached is not None and not refresh and now - cached[0] < COMPARE_CACHE_TTL_SECONDS:
         return {**cached[1], "cached": True}
-    strategies = ["main_wave_trend", "main_wave_trend_v2", "ma_reversion_w_macd"]
+    strategies = ["main_wave_trend", "main_wave_trend_v2", "main_wave_trend_v3", "ma_reversion_w_macd"]
     rows = [
         signal_performance(symbol=symbol, period=period, limit=safe_limit, strategy=strategy)
         for strategy in strategies
     ]
+    rows = [{**row, "risk_adjusted_score": _risk_adjusted_score(row)} for row in rows]
     ranked = sorted(
         rows,
         key=lambda row: (
-            float(row["average_return"]),
+            float(row["risk_adjusted_score"]),
             float(row["profit_factor"]),
             -float(row["max_drawdown"]),
         ),
@@ -179,6 +183,17 @@ def signal_compare(
     }
     _compare_cache[cache_key] = (now, payload)
     return payload
+
+
+def _risk_adjusted_score(row: dict[str, object]) -> float:
+    closed = int(row.get("closed_trades") or 0)
+    if closed < 10:
+        return -100.0 + closed
+    average_return = float(row.get("average_return") or 0)
+    profit_factor = float(row.get("profit_factor") or 0)
+    win_rate = float(row.get("win_rate") or 0)
+    max_drawdown = float(row.get("max_drawdown") or 0)
+    return round(average_return * 100 + profit_factor * 2 + win_rate * 3 - max_drawdown * 12, 4)
 
 
 @router.get("/main-wave/optimize")

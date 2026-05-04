@@ -55,6 +55,15 @@ def test_standard_signals_endpoint_supports_main_wave_trend_strategy() -> None:
         assert buy["quality_label"] in {"强买", "观察买"}
 
 
+def test_standard_signals_endpoint_supports_main_wave_trend_v3_strategy() -> None:
+    response = TestClient(app).get(
+        "/signals/standard?symbol=000001.SZ&strategy=main_wave_trend_v3&limit=20000"
+    )
+
+    assert response.status_code == 200
+    assert isinstance(response.json(), list)
+
+
 def test_standard_signals_endpoint_supports_short_swing_strategy() -> None:
     response = TestClient(app).get(
         "/signals/standard?symbol=000001.SZ&period=day&strategy=short_swing_1_2d&limit=20000"
@@ -126,6 +135,7 @@ def test_signal_compare_endpoint_returns_strategy_rows() -> None:
     assert [row["strategy"] for row in payload["strategies"]] == [
         "main_wave_trend",
         "main_wave_trend_v2",
+        "main_wave_trend_v3",
         "ma_reversion_w_macd",
     ]
     assert payload["best"] is None or "average_return" in payload["best"]
