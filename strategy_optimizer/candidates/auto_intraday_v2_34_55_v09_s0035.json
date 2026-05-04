@@ -1,0 +1,20 @@
+{
+  "id": "auto_intraday_v2_34_55_v09_s0035",
+  "description": "自动候选 分钟超短 main_wave_trend_v2 MA34/55 vol0.9 support0.035",
+  "strategy": "main_wave_trend_v2",
+  "playbook": "intraday_quick",
+  "periods": [
+    "30m",
+    "60m"
+  ],
+  "symbols": [],
+  "params": {
+    "long_ma_fast_window": 34,
+    "long_ma_slow_window": 55,
+    "min_setup_bars": 65,
+    "breakout_lookback": 34,
+    "support_tolerance": 0.035,
+    "reclaim_volume_multiplier": 0.9,
+    "intraday_mode": true
+  }
+}

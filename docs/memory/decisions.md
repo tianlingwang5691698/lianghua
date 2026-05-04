@@ -463,3 +463,10 @@ Date: 2026-05-04
 
 Decision:
 The project-local strategy optimizer should validate candidates against a random sample of locally cached A-share symbols by default, with a fixed seed for reproducibility. The optimizer is research-only: it must not execute orders, change strategy defaults, bypass risk checks, or enable live trading.
+
+## D066: Strategy optimizer scores playbooks, not just strategy names
+Status: accepted
+Date: 2026-05-04
+
+Decision:
+Strategy optimizer ranking should score candidate playbooks such as intraday quick, rebound, and day main-wave with separate holding-time, sample-size, drawdown, win-rate, and return rules. Negative average return must be penalized strongly. This remains research-only and must not execute orders, change defaults, bypass risk checks, or enable live trading.

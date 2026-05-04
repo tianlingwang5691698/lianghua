@@ -22,10 +22,10 @@ def test_strategy_score_penalizes_long_holding_for_intraday() -> None:
     }
     slow = {**fast, "average_holding_days": 8.0}
 
-    assert strategy_score(fast, period="30m", strategy="main_wave_trend_v2") > strategy_score(
+    assert strategy_score(fast, period="30m", playbook="intraday_quick") > strategy_score(
         slow,
         period="30m",
-        strategy="main_wave_trend_v2",
+        playbook="intraday_quick",
     )
 
 
@@ -37,9 +37,9 @@ def test_is_qualified_requires_positive_return_and_enough_trades() -> None:
         "average_holding_days": 1.0,
     }
 
-    assert is_qualified(metrics, "30m") is True
-    assert is_qualified({**metrics, "closed_trades": 2}, "30m") is False
-    assert is_qualified({**metrics, "average_return": -0.01}, "30m") is False
+    assert is_qualified(metrics, "30m", "intraday_quick") is True
+    assert is_qualified({**metrics, "closed_trades": 2}, "30m", "intraday_quick") is False
+    assert is_qualified({**metrics, "average_return": -0.01}, "30m", "intraday_quick") is False
 
 
 def test_validate_candidate_returns_rankable_payload() -> None:
@@ -47,6 +47,7 @@ def test_validate_candidate_returns_rankable_payload() -> None:
         id="empty_case",
         description="empty test",
         strategy="main_wave_trend_v2",
+        playbook="main_wave_swing",
         periods=["day"],
         symbols=["000001.SZ"],
         params={},
@@ -85,6 +86,7 @@ def test_with_random_symbols_overrides_fixed_candidate_symbols(tmp_path) -> None
         id="case",
         description="fixed",
         strategy="main_wave_trend_v3",
+        playbook="main_wave_swing",
         periods=["day"],
         symbols=["000001.SZ"],
         params={},
@@ -94,3 +96,4 @@ def test_with_random_symbols_overrides_fixed_candidate_symbols(tmp_path) -> None
 
     assert sampled.symbols != ["000001.SZ"]
     assert len(sampled.symbols) == 1
+    assert sampled.playbook == "main_wave_swing"

@@ -1,0 +1,13 @@
+{
+  "id": "auto_rebound_baseline",
+  "description": "反弹策略基准线，用于和主升候选对照",
+  "strategy": "ma_reversion_w_macd",
+  "playbook": "rebound",
+  "periods": [
+    "30m",
+    "60m",
+    "day"
+  ],
+  "symbols": [],
+  "params": {}
+}
