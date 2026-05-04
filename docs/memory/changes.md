@@ -377,3 +377,4 @@
 - Phase 3 / dashboard pages: fixed fixed-panel startup on macOS by launching API/Web through launchctl so localhost:13001 and 127.0.0.1:18082 remain available after the start command exits.
 - Phase 3 / dashboard pages: added a local daily plan history seed script and Makefile target to populate sample analytics-only review data for the history dashboard.
 - Phase 3 / dashboard pages: reduced `/trading` server-render wait time by shortening non-critical dashboard fetch timeouts and parallelizing primary bars/signals/research requests.
+- Phase 2 / strategy signal generation: added `main_wave_trend_v2` as a separate pullback-reclaim main-wave strategy, exposed it through signals API and trading chart controls, and kept the old main-wave strategy unchanged for comparison.

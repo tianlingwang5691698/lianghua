@@ -11,6 +11,7 @@ from packages.backtest.signal_performance import evaluate_signal_performance
 from packages.core.entities import Bar, Signal, Side
 from packages.strategies.ma_reversion_w_macd import ma_reversion_w_macd_signals
 from packages.strategies.main_wave_trend import main_wave_trend_signals, normalize_main_wave_params
+from packages.strategies.main_wave_trend_v2 import main_wave_trend_v2_signals
 from packages.strategies.moving_average import MovingAverageCrossStrategy
 from packages.strategies.short_swing_1_2d import short_swing_1_2d_signals
 
@@ -48,6 +49,8 @@ def standard_signals(
                 stop_loss_pct=stop_loss_pct,
             ))
         ]
+    if strategy == "main_wave_trend_v2":
+        return [_format_timed_signal(signal, strategy) for signal in main_wave_trend_v2_signals(rows)]
     if strategy == "short_swing_1_2d":
         if period.lower() != "day":
             return []

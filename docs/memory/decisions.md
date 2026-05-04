@@ -386,3 +386,10 @@ Date: 2026-05-04
 
 Decision:
 The trading dashboard should prefer a fast first render with fallback values over waiting for every secondary signal, research, scan, and optimization request. This does not change strategy logic, order execution, or risk checks.
+
+## D055: Main wave v2 is a separate research strategy
+Status: accepted
+Date: 2026-05-04
+
+Decision:
+`main_wave_trend_v2` should exist alongside the original `main_wave_trend` and focus on strong-trend pullback reclaim entries instead of chasing confirmed breakouts. It is signal/research only and must not replace live execution defaults or bypass risk checks.

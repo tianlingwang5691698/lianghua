@@ -17,6 +17,7 @@ const strategyOptions = [
   { value: "short_swing_1_2d", label: "短线" },
   { value: "ma_reversion_w_macd", label: "反弹" },
   { value: "main_wave_trend", label: "主升浪" },
+  { value: "main_wave_trend_v2", label: "主升V2" },
 ];
 const klineLayoutStorageKey = "quant.kline.layout.v1";
 const klineParamKeys = ["period", "ma", "indicators", "strategy"];
