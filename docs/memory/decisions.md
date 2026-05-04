@@ -456,3 +456,10 @@ Date: 2026-05-04
 
 Decision:
 Main-wave strategy behavior should be period-specific. Day K remains a swing-style main-wave setup with holding-time score penalties, while 15m/30m/60m use intraday parameters, shorter long-MA windows, shorter preheat windows, and quick failure/profit exits to match ultra-short trading behavior. This remains signal-only and must not bypass risk checks.
+
+## D065: Strategy optimizer uses random stock validation
+Status: accepted
+Date: 2026-05-04
+
+Decision:
+The project-local strategy optimizer should validate candidates against a random sample of locally cached A-share symbols by default, with a fixed seed for reproducibility. The optimizer is research-only: it must not execute orders, change strategy defaults, bypass risk checks, or enable live trading.

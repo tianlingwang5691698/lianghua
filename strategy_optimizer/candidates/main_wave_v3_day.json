@@ -1,0 +1,13 @@
+{
+  "id": "main_wave_v3_day",
+  "description": "主升V3日K：更严格回踩再上，控制回撤",
+  "strategy": "main_wave_trend_v3",
+  "periods": ["day"],
+  "symbols": ["000001.SZ", "300750.SZ", "600519.SH"],
+  "params": {
+    "support_tolerance": 0.012,
+    "reclaim_volume_multiplier": 1.15,
+    "stop_loss_pct": 0.045,
+    "min_quality_score": 82
+  }
+}

@@ -1,4 +1,4 @@
-.PHONY: help dev panel panel-stop panel-status test check migrate api real-market-api backtest memory config guardrails qmt-env paper-report acceptance warm-market-cache warm-minute-cache seed-daily-plan-history
+.PHONY: help dev panel panel-stop panel-status test check migrate api real-market-api backtest memory config guardrails qmt-env paper-report acceptance warm-market-cache warm-minute-cache seed-daily-plan-history strategy-optimize
 
 help:
 	@echo "make dev       Start local development stack"
@@ -20,6 +20,7 @@ help:
 	@echo "make warm-market-cache Warm local dashboard market cache; pass provider/period args through ARGS"
 	@echo "make warm-minute-cache Warm all minute periods for dashboard symbols"
 	@echo "make seed-daily-plan-history Seed local sample daily plan review data"
+	@echo "make strategy-optimize Rank research-only strategy candidates"
 
 dev:
 	./scripts/dev.sh
@@ -77,3 +78,6 @@ warm-minute-cache:
 
 seed-daily-plan-history:
 	DATABASE_URL="sqlite:///$(PWD)/local-dev-18082.db" PYTHONPATH=.:apps/api python3 scripts/seed_daily_plan_history.py
+
+strategy-optimize:
+	PYTHONPATH=.:apps/api python3 strategy_optimizer/search_strategy_candidates.py
