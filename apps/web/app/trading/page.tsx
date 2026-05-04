@@ -628,6 +628,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
           </span>
           <span className="statusPill muted">非实时 / 非Level2</span>
           <span className="statusPill muted">API {apiBase.replace("http://", "")}</span>
+          <a className="statusPill action" href={`/strategy-compare?symbol=${activeSymbol}&period=${activePeriod}`}>策略对比</a>
           <span className={risk.manual_stop ? "statusPill danger" : "statusPill safe"}>
             {risk.manual_stop ? "手动停止 ON" : "模拟交易 ON"}
           </span>

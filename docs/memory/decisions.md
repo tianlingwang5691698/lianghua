@@ -407,3 +407,10 @@ Date: 2026-05-04
 
 Decision:
 Strategy comparison can use a short-lived in-process TTL cache to speed repeated research views. Cached comparison results must not drive orders, change strategy defaults, or bypass risk checks.
+
+## D058: Trading panel strategy compare link is navigation-only
+Status: accepted
+Date: 2026-05-04
+
+Decision:
+The trading panel may link to strategy comparison using the current symbol and period. This is a navigation-only research action and must not execute orders, change strategy defaults, or bypass risk checks.
