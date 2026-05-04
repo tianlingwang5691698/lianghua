@@ -20,33 +20,28 @@ def main() -> None:
 
 def _intraday_candidates() -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
-    for strategy in ("main_wave_trend_v2", "main_wave_trend_v3"):
-        for fast, slow in ((21, 34), (34, 55), (55, 89)):
-            for volume in (0.75, 0.9, 1.05):
-                for support in (0.025, 0.035):
-                    for structure_name, entry_filters in _intraday_structures():
-                        suffix = f"{strategy[-2:]}_{fast}_{slow}_v{str(volume).replace('.', '')}_s{str(support).replace('.', '')}_{structure_name}"
-                        params: dict[str, Any] = {
-                            "long_ma_fast_window": fast,
-                            "long_ma_slow_window": slow,
-                            "min_setup_bars": max(slow + 10, 45),
-                            "breakout_lookback": fast,
-                            "support_tolerance": support,
-                            "reclaim_volume_multiplier": volume,
-                            "intraday_mode": True,
-                            "entry_filters": entry_filters,
-                        }
-                        if strategy == "main_wave_trend_v3":
-                            params["min_quality_score"] = 70
-                        rows.append({
-                            "id": f"auto_intraday_{suffix}",
-                            "description": f"自动候选 分钟超短 {strategy} MA{fast}/{slow} vol{volume} support{support} {structure_name}",
-                            "strategy": strategy,
-                            "playbook": "intraday_quick",
-                            "periods": ["30m", "60m"],
-                            "symbols": [],
-                            "params": params,
-                        })
+    for breakout in (8, 12, 16):
+        for volume in (1.1, 1.25, 1.45):
+            for target, stop in ((0.018, 0.012), (0.025, 0.018), (0.035, 0.022)):
+                for structure_name, entry_filters in _intraday_structures():
+                    suffix = f"q1_b{breakout}_v{str(volume).replace('.', '')}_t{str(target).replace('.', '')}_s{str(stop).replace('.', '')}_{structure_name}"
+                    params: dict[str, Any] = {
+                        "breakout_lookback": breakout,
+                        "min_volume_ratio": volume,
+                        "target_pct": target,
+                        "stop_loss_pct": stop,
+                        "max_hold_bars": 12,
+                        "entry_filters": entry_filters,
+                    }
+                    rows.append({
+                        "id": f"auto_intraday_{suffix}",
+                        "description": f"自动候选 超短 short_quick_v1 breakout{breakout} vol{volume} target{target} stop{stop} {structure_name}",
+                        "strategy": "short_quick_v1",
+                        "playbook": "intraday_quick",
+                        "periods": ["15m", "30m", "60m"],
+                        "symbols": [],
+                        "params": params,
+                    })
     return rows
 
 

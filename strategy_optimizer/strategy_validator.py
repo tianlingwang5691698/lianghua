@@ -7,6 +7,7 @@ from packages.backtest.signal_performance import evaluate_signal_performance
 from packages.strategies.ma_reversion_w_macd import ma_reversion_w_macd_signals
 from packages.strategies.main_wave_trend_v2 import main_wave_trend_v2_signals
 from packages.strategies.main_wave_trend_v3 import main_wave_trend_v3_signals
+from packages.strategies.short_quick_v1 import short_quick_v1_signals
 
 
 @dataclass(frozen=True)
@@ -127,6 +128,20 @@ def _run_strategy(strategy: str, bars: list[dict[str, Any]], params: dict[str, A
     if strategy == "ma_reversion_w_macd":
         allowed = {key: value for key, value in params.items() if key in {"quantity"}}
         return list(ma_reversion_w_macd_signals(bars, **allowed))
+    if strategy == "short_quick_v1":
+        allowed_keys = {
+            "quantity",
+            "volume_window",
+            "breakout_lookback",
+            "min_volume_ratio",
+            "min_reclaim_pct",
+            "max_chase_pct",
+            "target_pct",
+            "stop_loss_pct",
+            "max_hold_bars",
+        }
+        allowed = {key: value for key, value in params.items() if key in allowed_keys}
+        return list(short_quick_v1_signals(bars, **allowed))
     raise ValueError(f"unsupported strategy: {strategy}")
 
 
@@ -241,15 +256,15 @@ def _period_params(period: str) -> dict[str, object]:
 def _playbook_rule(period: str, playbook: str) -> dict[str, float]:
     if playbook == "intraday_quick":
         return {
-            "target_holding_days": {"30m": 3.0, "60m": 6.0}.get(period, 3.0),
-            "min_trades": {"30m": 8, "60m": 4}.get(period, 6),
-            "max_drawdown": {"30m": 0.08, "60m": 0.12}.get(period, 0.1),
-            "return_weight": 130.0,
-            "profit_factor_weight": 2.2,
-            "win_rate_weight": 3.2,
-            "drawdown_weight": 13.0,
-            "holding_penalty": {"30m": 2.0, "60m": 1.2}.get(period, 1.5),
-            "sample_penalty": 3.5,
+            "target_holding_days": {"15m": 2.0, "30m": 3.0, "60m": 4.0}.get(period, 3.0),
+            "min_trades": {"15m": 10, "30m": 8, "60m": 5}.get(period, 6),
+            "max_drawdown": {"15m": 0.06, "30m": 0.08, "60m": 0.1}.get(period, 0.1),
+            "return_weight": 150.0,
+            "profit_factor_weight": 2.4,
+            "win_rate_weight": 4.0,
+            "drawdown_weight": 16.0,
+            "holding_penalty": {"15m": 2.4, "30m": 2.0, "60m": 1.6}.get(period, 1.8),
+            "sample_penalty": 3.8,
         }
     if playbook == "rebound":
         return {

@@ -1,0 +1,246 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
+
+from packages.core.entities import Side
+
+
+@dataclass(frozen=True)
+class ShortQuickSignal:
+    symbol: str
+    time: str
+    side: Side
+    price: float
+    quantity: int
+    reason: str
+    quality_score: float | None = None
+    quality_label: str | None = None
+
+
+@dataclass(frozen=True)
+class _Row:
+    symbol: str
+    time: str
+    open: float
+    high: float
+    low: float
+    close: float
+    volume: float
+
+
+def short_quick_v1_signals(
+    rows: list[dict[str, Any]],
+    *,
+    quantity: int = 100,
+    volume_window: int = 20,
+    breakout_lookback: int = 12,
+    min_volume_ratio: float = 1.25,
+    min_reclaim_pct: float = 0.002,
+    max_chase_pct: float = 0.035,
+    target_pct: float = 0.025,
+    stop_loss_pct: float = 0.018,
+    max_hold_bars: int = 12,
+) -> list[ShortQuickSignal]:
+    bars = [row for row in (_to_row(item) for item in rows) if row is not None]
+    if len(bars) < max(45, volume_window + breakout_lookback + 5):
+        return []
+
+    closes = [bar.close for bar in bars]
+    volumes = [bar.volume for bar in bars]
+    ma7 = _sma(closes, 7)
+    ma13 = _sma(closes, 13)
+    ma34 = _sma(closes, 34)
+    volume_ma = _sma(volumes, volume_window)
+    hist = _macd_hist(closes)
+    output: list[ShortQuickSignal] = []
+    in_position = False
+    entry_price = 0.0
+    entry_index = 0
+    peak_price = 0.0
+
+    for index in range(40, len(bars)):
+        if not _has_values((index, index - 1), ma7, ma13, ma34, volume_ma):
+            continue
+        if not in_position:
+            passed, score, label = _entry_quality(
+                bars,
+                index,
+                ma7,
+                ma13,
+                ma34,
+                volume_ma,
+                hist,
+                breakout_lookback,
+                min_volume_ratio,
+                min_reclaim_pct,
+                max_chase_pct,
+            )
+            if not passed:
+                continue
+            output.append(ShortQuickSignal(
+                symbol=bars[index].symbol,
+                time=bars[index].time,
+                side=Side.BUY,
+                price=bars[index].close,
+                quantity=quantity,
+                reason="short quick v1 entry: compact trend reclaim with volume and MACD follow-through",
+                quality_score=score,
+                quality_label=label,
+            ))
+            in_position = True
+            entry_price = bars[index].close
+            peak_price = bars[index].close
+            entry_index = index
+            continue
+
+        peak_price = max(peak_price, bars[index].close)
+        bars_held = index - entry_index
+        should_exit, reason = _exit_reason(
+            bars[index],
+            hist[index],
+            hist[index - 1],
+            entry_price=entry_price,
+            peak_price=peak_price,
+            bars_held=bars_held,
+            ma7=ma7[index],
+            target_pct=target_pct,
+            stop_loss_pct=stop_loss_pct,
+            max_hold_bars=max_hold_bars,
+        )
+        if should_exit:
+            output.append(ShortQuickSignal(
+                symbol=bars[index].symbol,
+                time=bars[index].time,
+                side=Side.SELL,
+                price=bars[index].close,
+                quantity=quantity,
+                reason=reason,
+            ))
+            in_position = False
+
+    return output
+
+
+def _entry_quality(
+    bars: list[_Row],
+    index: int,
+    ma7: list[float | None],
+    ma13: list[float | None],
+    ma34: list[float | None],
+    volume_ma: list[float | None],
+    hist: list[float],
+    breakout_lookback: int,
+    min_volume_ratio: float,
+    min_reclaim_pct: float,
+    max_chase_pct: float,
+) -> tuple[bool, float, str]:
+    bar = bars[index]
+    trend_ok = bar.close > ma7[index] > ma13[index] > ma34[index]  # type: ignore[operator]
+    compact = bar.close <= ma13[index] * (1 + max_chase_pct)  # type: ignore[operator]
+    previous_high = max(item.high for item in bars[max(0, index - breakout_lookback):index])
+    reclaim_pct = bar.close / previous_high - 1 if previous_high else 0.0
+    volume_ratio = bar.volume / volume_ma[index] if volume_ma[index] else 0.0  # type: ignore[operator]
+    macd_ok = hist[index] > hist[index - 1] and hist[index] > min(hist[index - 3:index]) if index >= 3 else False
+    close_position = (bar.close - bar.low) / (bar.high - bar.low) if bar.high > bar.low else 0.0
+    strong_close = close_position >= 0.55
+    score = _bounded(
+        35
+        + min(max((reclaim_pct - min_reclaim_pct) / 0.025, 0), 1) * 20
+        + min(max((volume_ratio - min_volume_ratio) / 1.2, 0), 1) * 22
+        + (10 if trend_ok else 0)
+        + (8 if macd_ok else 0)
+        + (5 if strong_close else 0)
+    )
+    passed = trend_ok and compact and reclaim_pct >= min_reclaim_pct and volume_ratio >= min_volume_ratio and macd_ok and strong_close
+    return passed, round(score, 1), _quality_label(score)
+
+
+def _exit_reason(
+    bar: _Row,
+    hist: float,
+    previous_hist: float,
+    *,
+    entry_price: float,
+    peak_price: float,
+    bars_held: int,
+    ma7: float | None,
+    target_pct: float,
+    stop_loss_pct: float,
+    max_hold_bars: int,
+) -> tuple[bool, str]:
+    if entry_price <= 0:
+        return False, ""
+    return_rate = bar.close / entry_price - 1
+    if return_rate >= target_pct:
+        return True, "short quick v1 take profit"
+    if return_rate <= -stop_loss_pct:
+        return True, "short quick v1 protective stop"
+    if peak_price > entry_price * 1.015 and bar.close < peak_price * 0.988:
+        return True, "short quick v1 trailing giveback exit"
+    if ma7 is not None and bar.close < ma7 and hist < previous_hist:
+        return True, "short quick v1 momentum exit"
+    if bars_held >= max_hold_bars:
+        return True, "short quick v1 time exit"
+    return False, ""
+
+
+def _quality_label(score: float) -> str:
+    if score >= 76:
+        return "超短强"
+    if score >= 62:
+        return "超短观察"
+    return "过滤"
+
+
+def _to_row(row: dict[str, Any]) -> _Row | None:
+    try:
+        return _Row(
+            symbol=str(row["symbol"]),
+            time=str(row["trade_date"]),
+            open=float(row["open"]),
+            high=float(row["high"]),
+            low=float(row["low"]),
+            close=float(row["close"]),
+            volume=float(row["volume"]),
+        )
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def _sma(values: list[float], window: int) -> list[float | None]:
+    output: list[float | None] = []
+    for index in range(len(values)):
+        if index + 1 < window:
+            output.append(None)
+        else:
+            output.append(sum(values[index + 1 - window:index + 1]) / window)
+    return output
+
+
+def _ema(values: list[float], period: int) -> list[float]:
+    multiplier = 2 / (period + 1)
+    output: list[float] = []
+    for index, value in enumerate(values):
+        output.append(value if index == 0 else value * multiplier + output[index - 1] * (1 - multiplier))
+    return output
+
+
+def _macd_hist(closes: list[float]) -> list[float]:
+    ema12 = _ema(closes, 12)
+    ema26 = _ema(closes, 26)
+    dif = [short - long for short, long in zip(ema12, ema26)]
+    dea = _ema(dif, 9)
+    return [(dif_value - dea_value) * 2 for dif_value, dea_value in zip(dif, dea)]
+
+
+def _has_values(indexes: tuple[int, ...], *series: list[float | None]) -> bool:
+    for row in series:
+        for index in indexes:
+            if row[index] is None:
+                return False
+    return True
+
+
+def _bounded(value: float) -> float:
+    return min(100.0, max(0.0, value))

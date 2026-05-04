@@ -73,6 +73,24 @@ def test_standard_signals_endpoint_supports_short_swing_strategy() -> None:
     assert isinstance(response.json(), list)
 
 
+def test_standard_signals_endpoint_supports_short_quick_strategy() -> None:
+    response = TestClient(app).get(
+        "/signals/standard?symbol=000001.SZ&period=30m&strategy=short_quick_v1&limit=20000"
+    )
+
+    assert response.status_code == 200
+    assert isinstance(response.json(), list)
+
+
+def test_short_quick_strategy_is_intraday_only() -> None:
+    response = TestClient(app).get(
+        "/signals/standard?symbol=000001.SZ&period=day&strategy=short_quick_v1&limit=20000"
+    )
+
+    assert response.status_code == 200
+    assert response.json() == []
+
+
 def test_short_swing_strategy_is_daily_only() -> None:
     response = TestClient(app).get(
         "/signals/standard?symbol=000001.SZ&period=30m&strategy=short_swing_1_2d&limit=5000"
@@ -135,9 +153,23 @@ def test_signal_compare_endpoint_returns_strategy_rows() -> None:
     assert [row["strategy"] for row in payload["strategies"]] == [
         "main_wave_trend_v2",
         "main_wave_trend_v3",
-        "ma_reversion_w_macd",
+        "short_swing_1_2d",
     ]
     assert payload["best"] is None or "average_return" in payload["best"]
+
+
+def test_signal_compare_endpoint_uses_intraday_strategy_split() -> None:
+    response = TestClient(app).get(
+        "/signals/compare?symbol=000001.SZ&period=30m&limit=20000&refresh=true"
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert [row["strategy"] for row in payload["strategies"]] == [
+        "short_quick_v1",
+        "main_wave_trend_v3",
+        "ma_reversion_w_macd",
+    ]
 
 
 def test_signal_compare_endpoint_uses_ttl_cache() -> None:

@@ -484,3 +484,10 @@ Date: 2026-05-05
 
 Decision:
 Strategy optimizer candidates may declare `entry_filters` for historical research, including trend strength, volume ratio, chase-distance, and quality thresholds. These filters are applied only during optimizer validation by filtering candidate buy/sell pairs, must avoid future data, and must not change strategy implementations, dashboard defaults, broker execution, or risk checks.
+
+## D069: Short quick and main-wave are separate strategy families
+Status: accepted
+Date: 2026-05-05
+
+Decision:
+Short-term quick trading should use a separate `short_quick_v1` strategy family for 15m/30m/60m validation, with low drawdown, short holding, and positive expectancy as the primary goal. Main-wave strategies should remain separate for swing/main-wave validation and should not be treated as the default intraday quick strategy. This remains signal/research only and must not execute orders, change live defaults, bypass risk checks, or enable live trading.

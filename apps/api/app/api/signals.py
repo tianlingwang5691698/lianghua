@@ -14,6 +14,7 @@ from packages.strategies.ma_reversion_w_macd import ma_reversion_w_macd_signals
 from packages.strategies.main_wave_trend_v2 import main_wave_trend_v2_signals
 from packages.strategies.main_wave_trend_v3 import main_wave_trend_v3_signals
 from packages.strategies.moving_average import MovingAverageCrossStrategy
+from packages.strategies.short_quick_v1 import short_quick_v1_signals
 from packages.strategies.short_swing_1_2d import short_swing_1_2d_signals
 
 router = APIRouter(prefix="/signals", tags=["signals"])
@@ -56,6 +57,13 @@ def standard_signals(
         return [
             _format_timed_signal(signal, strategy)
             for signal in main_wave_trend_v3_signals(rows, **_main_wave_period_params(period))
+        ]
+    if strategy == "short_quick_v1":
+        if period.lower() not in {"15m", "30m", "60m"}:
+            return []
+        return [
+            _format_timed_signal(signal, strategy)
+            for signal in short_quick_v1_signals(rows, **_short_quick_period_params(period))
         ]
     if strategy == "short_swing_1_2d":
         if period.lower() != "day":
@@ -156,7 +164,7 @@ def signal_compare(
     cached = _compare_cache.get(cache_key)
     if cached is not None and not refresh and now - cached[0] < COMPARE_CACHE_TTL_SECONDS:
         return {**cached[1], "cached": True}
-    strategies = ["main_wave_trend_v2", "main_wave_trend_v3", "ma_reversion_w_macd"]
+    strategies = _compare_strategies(period)
     rows = [
         signal_performance(symbol=symbol, period=period, limit=safe_limit, strategy=strategy)
         for strategy in strategies
@@ -206,6 +214,20 @@ def _main_wave_holding_limit_days(period: str) -> float:
         "60m": 6.0,
         "day": 10.0,
     }.get(period.lower(), 10.0)
+
+
+def _compare_strategies(period: str) -> list[str]:
+    if period.lower() in {"15m", "30m", "60m"}:
+        return ["short_quick_v1", "main_wave_trend_v3", "ma_reversion_w_macd"]
+    return ["main_wave_trend_v2", "main_wave_trend_v3", "short_swing_1_2d"]
+
+
+def _short_quick_period_params(period: str) -> dict[str, float | int]:
+    if period.lower() == "15m":
+        return {"max_hold_bars": 16, "target_pct": 0.018, "stop_loss_pct": 0.012, "min_volume_ratio": 1.15}
+    if period.lower() == "30m":
+        return {"max_hold_bars": 12, "target_pct": 0.025, "stop_loss_pct": 0.018, "min_volume_ratio": 1.2}
+    return {"max_hold_bars": 8, "target_pct": 0.035, "stop_loss_pct": 0.022, "min_volume_ratio": 1.25}
 
 
 def _main_wave_period_params(period: str) -> dict[str, float | int]:

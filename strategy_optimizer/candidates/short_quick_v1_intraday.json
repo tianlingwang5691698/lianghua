@@ -1,0 +1,25 @@
+{
+  "id": "short_quick_v1_intraday",
+  "description": "超短V1分钟级：独立短平快策略，不复用主升逻辑",
+  "strategy": "short_quick_v1",
+  "periods": [
+    "15m",
+    "30m",
+    "60m"
+  ],
+  "symbols": [
+    "000001.SZ",
+    "300750.SZ",
+    "600519.SH"
+  ],
+  "params": {
+    "breakout_lookback": 8,
+    "min_volume_ratio": 1.1,
+    "min_reclaim_pct": 0.0,
+    "max_chase_pct": 0.045,
+    "target_pct": 0.025,
+    "stop_loss_pct": 0.018,
+    "max_hold_bars": 12
+  },
+  "playbook": "intraday_quick"
+}

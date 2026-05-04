@@ -1,0 +1,53 @@
+from packages.strategies.short_quick_v1 import short_quick_v1_signals
+
+
+def make_rows(closes: list[float], volumes: list[float] | None = None) -> list[dict[str, object]]:
+    rows = []
+    volumes = volumes or [1000.0 for _ in closes]
+    for index, close in enumerate(closes):
+        rows.append({
+            "symbol": "000001.SZ",
+            "trade_date": f"2026-01-01 09:{index:02d}:00",
+            "open": close * 0.995,
+            "high": close * 1.002,
+            "low": close * 0.995,
+            "close": close,
+            "volume": volumes[index],
+            "amount": close * volumes[index],
+        })
+    return rows
+
+
+def test_short_quick_buys_compact_volume_reclaim_and_exits_fast() -> None:
+    base = [10 + index * 0.02 for index in range(45)]
+    closes = base + [10.98, 11.08, 11.25, 11.20]
+    volumes = [1000.0 for _ in closes]
+    volumes[45] = 2500
+
+    signals = short_quick_v1_signals(
+        make_rows(closes, volumes),
+        min_volume_ratio=1.05,
+        min_reclaim_pct=0.0,
+        target_pct=0.015,
+        max_chase_pct=0.08,
+    )
+
+    assert [signal.side.value for signal in signals][:2] == ["buy", "sell"]
+    assert signals[0].quality_label in {"超短强", "超短观察"}
+    assert "short quick v1" in signals[0].reason
+
+
+def test_short_quick_rejects_overheated_chase() -> None:
+    base = [10 + index * 0.01 for index in range(45)]
+    closes = base + [12.5, 12.7, 12.8]
+    volumes = [1000.0 for _ in closes]
+    volumes[45] = 2500
+
+    signals = short_quick_v1_signals(
+        make_rows(closes, volumes),
+        min_volume_ratio=1.05,
+        min_reclaim_pct=0.0,
+        max_chase_pct=0.02,
+    )
+
+    assert signals == []

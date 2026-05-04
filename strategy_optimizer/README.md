@@ -36,6 +36,11 @@ strategy_optimizer/candidates/*.json
 - `main_wave_swing`: 日K主升，允许更长持仓，但仍要求正收益和样本数。
 - `rebound`: 反弹基准，用于和主升候选做横向对照。
 
+策略族拆分：
+
+- `short_quick_v1`: 独立超短策略，只用于 15m/30m/60m，目标是低回撤、短持仓、正期望。
+- `main_wave_trend_v2/v3`: 主升策略，主要用于日K/波段，不再作为超短默认研究对象。
+
 每个案例输出：
 
 - `technical_score`: 只看回测表现和打法约束。
