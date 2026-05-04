@@ -379,3 +379,10 @@ Date: 2026-05-04
 
 Decision:
 Seeded daily plan history samples are local demo/review data for the dashboard. They must use `sample_seed` source, must not create orders/fills/positions, and must not affect strategy defaults or live trading.
+
+## D054: Trading dashboard prioritizes fast first paint
+Status: accepted
+Date: 2026-05-04
+
+Decision:
+The trading dashboard should prefer a fast first render with fallback values over waiting for every secondary signal, research, scan, and optimization request. This does not change strategy logic, order execution, or risk checks.

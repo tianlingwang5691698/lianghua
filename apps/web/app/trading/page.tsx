@@ -405,9 +405,9 @@ type TradingPageProps = {
   searchParams?: Promise<{ symbol?: string; period?: string; ma?: string; indicators?: string; strategy?: string; breakout_lookback?: string; volume_multiplier?: string; exit_mode?: string; stop_loss_pct?: string; detail?: string; sector?: string; market_sort?: string; core?: string; scan?: string }>;
 };
 
-async function fetchJson<T>(path: string, fallback: T): Promise<T> {
+async function fetchJson<T>(path: string, fallback: T, timeoutMs = 800): Promise<T> {
   try {
-    const response = await fetch(`${apiBase}${path}`, { cache: "no-store", signal: AbortSignal.timeout(8000) });
+    const response = await fetch(`${apiBase}${path}`, { cache: "no-store", signal: AbortSignal.timeout(timeoutMs) });
     if (!response.ok) return fallback;
     return (await response.json()) as T;
   } catch {
@@ -499,43 +499,53 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
   const indicators = normalizeIndicators(params?.indicators);
   const barLimit = historyLimit(activePeriod);
   const signalsEnabledForPeriod = signalPeriodSet.has(activePeriod);
-  const bars = await fetchJson<Bar[]>(`/data/bars?symbol=${activeSymbol}&period=${activePeriod}&limit=${barLimit}`, []);
-  const strategySignals = signalsEnabledForPeriod ? await fetchJson<StrategySignal[]>(
-    `/signals/status?symbol=${activeSymbol}&period=${activePeriod}&limit=${barLimit}&strategy=${activeStrategy}${strategyQuery}`,
-    [],
-  ) : [];
-  const mainWaveSignals = activeStrategy === "main_wave_trend"
-    ? strategySignals
-    : signalsEnabledForPeriod ? await fetchJson<StrategySignal[]>(
-      `/signals/status?symbol=${activeSymbol}&period=${activePeriod}&limit=${barLimit}&strategy=main_wave_trend${strategyParamQuery("main_wave_trend", strategyParams)}`,
+  const [bars, strategySignals, alternateMainWaveSignals, alternateReboundSignals, signalPerformance, researchScore, researchEventScoreTrace] = await Promise.all([
+    fetchJson<Bar[]>(`/data/bars?symbol=${activeSymbol}&period=${activePeriod}&limit=${barLimit}`, [], 2500),
+    signalsEnabledForPeriod ? fetchJson<StrategySignal[]>(
+      `/signals/status?symbol=${activeSymbol}&period=${activePeriod}&limit=${barLimit}&strategy=${activeStrategy}${strategyQuery}`,
       [],
-    ) : [];
-  const reboundSignals = activeStrategy === "ma_reversion_w_macd"
-    ? strategySignals
-    : signalsEnabledForPeriod ? await fetchJson<StrategySignal[]>(
-      `/signals/status?symbol=${activeSymbol}&period=${activePeriod}&limit=${barLimit}&strategy=ma_reversion_w_macd`,
-      [],
-    ) : [];
-  const signalPerformance = signalsEnabledForPeriod ? await fetchJson<SignalPerformance>(
-    `/signals/performance?symbol=${activeSymbol}&period=${activePeriod}&limit=${barLimit}&strategy=${activeStrategy}${strategyQuery}`,
-    emptySignalPerformance,
-  ) : emptySignalPerformance;
-  const researchScore = await fetchJson<ResearchScore>(
-    `/research/score?symbol=${activeSymbol}&period=${activePeriod}&limit=${barLimit}&strategy=${activeStrategy}${strategyQuery}`,
-    { ...emptyResearchScore, symbol: activeSymbol, name: activeName, period: activePeriod, strategy: activeStrategy },
-  );
-  const researchEventScoreTrace = await fetchJson<ResearchEventScoreTrace>(
-    `/research/event-score-trace?symbol=${activeSymbol}&limit=80`,
-    { ...emptyResearchEventScoreTrace, symbol: activeSymbol },
-  );
+      1000,
+    ) : Promise.resolve([]),
+    activeStrategy === "main_wave_trend"
+      ? Promise.resolve([])
+      : signalsEnabledForPeriod ? fetchJson<StrategySignal[]>(
+        `/signals/status?symbol=${activeSymbol}&period=${activePeriod}&limit=${barLimit}&strategy=main_wave_trend${strategyParamQuery("main_wave_trend", strategyParams)}`,
+        [],
+        1000,
+      ) : Promise.resolve([]),
+    activeStrategy === "ma_reversion_w_macd"
+      ? Promise.resolve([])
+      : signalsEnabledForPeriod ? fetchJson<StrategySignal[]>(
+        `/signals/status?symbol=${activeSymbol}&period=${activePeriod}&limit=${barLimit}&strategy=ma_reversion_w_macd`,
+        [],
+        1000,
+      ) : Promise.resolve([]),
+    signalsEnabledForPeriod ? fetchJson<SignalPerformance>(
+      `/signals/performance?symbol=${activeSymbol}&period=${activePeriod}&limit=${barLimit}&strategy=${activeStrategy}${strategyQuery}`,
+      emptySignalPerformance,
+      1000,
+    ) : Promise.resolve(emptySignalPerformance),
+    fetchJson<ResearchScore>(
+      `/research/score?symbol=${activeSymbol}&period=${activePeriod}&limit=${barLimit}&strategy=${activeStrategy}${strategyQuery}`,
+      { ...emptyResearchScore, symbol: activeSymbol, name: activeName, period: activePeriod, strategy: activeStrategy },
+      800,
+    ),
+    fetchJson<ResearchEventScoreTrace>(
+      `/research/event-score-trace?symbol=${activeSymbol}&limit=80`,
+      { ...emptyResearchEventScoreTrace, symbol: activeSymbol },
+      500,
+    ),
+  ]);
+  const mainWaveSignals = activeStrategy === "main_wave_trend" ? strategySignals : alternateMainWaveSignals;
+  const reboundSignals = activeStrategy === "ma_reversion_w_macd" ? strategySignals : alternateReboundSignals;
   const multiPeriodSignals: PeriodSignalSummary[] = await Promise.all(signalPeriods.map(async (period) => {
     const limit = historyLimit(period);
     let signals = strategySignals;
     let performance = signalPerformance;
     if (period !== activePeriod) {
       [signals, performance] = await Promise.all([
-        fetchJson<StrategySignal[]>(`/signals/status?symbol=${activeSymbol}&period=${period}&limit=${limit}&strategy=${activeStrategy}${strategyQuery}`, []),
-        fetchJson<SignalPerformance>(`/signals/performance?symbol=${activeSymbol}&period=${period}&limit=${limit}&strategy=${activeStrategy}${strategyQuery}`, emptySignalPerformance),
+        fetchJson<StrategySignal[]>(`/signals/status?symbol=${activeSymbol}&period=${period}&limit=${limit}&strategy=${activeStrategy}${strategyQuery}`, [], 500),
+        fetchJson<SignalPerformance>(`/signals/performance?symbol=${activeSymbol}&period=${period}&limit=${limit}&strategy=${activeStrategy}${strategyQuery}`, emptySignalPerformance, 500),
       ]);
     }
     return {
@@ -546,14 +556,14 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
     };
   }));
   const mainWaveOptimization = activeStrategy === "main_wave_trend" && signalsEnabledForPeriod
-    ? await fetchJson<MainWaveOptimization>(`/signals/main-wave/optimize?symbol=${activeSymbol}&period=${activePeriod}&limit=${barLimit}&min_closed_trades=10`, { min_closed_trades: 10, rows: [], best: null, recommended: null })
+    ? await fetchJson<MainWaveOptimization>(`/signals/main-wave/optimize?symbol=${activeSymbol}&period=${activePeriod}&limit=${barLimit}&min_closed_trades=10`, { min_closed_trades: 10, rows: [], best: null, recommended: null }, 500)
     : { min_closed_trades: 10, rows: [], best: null, recommended: null };
   const scanEnabled = params?.scan === "1";
   const mainWaveScan = activeStrategy === "main_wave_trend" && signalsEnabledForPeriod && scanEnabled
-    ? await fetchJson<MainWaveScan>(`/research/main-wave/scan?period=${activePeriod}&limit=${Math.min(barLimit, 5000)}&min_closed_trades=10&max_symbols=8`, { candidates: [] })
+    ? await fetchJson<MainWaveScan>(`/research/main-wave/scan?period=${activePeriod}&limit=${Math.min(barLimit, 5000)}&min_closed_trades=10&max_symbols=8`, { candidates: [] }, 500)
     : { candidates: [] };
   const shortSwingScan = activeStrategy === "short_swing_1_2d" && scanEnabled
-    ? await fetchJson<ShortSwingScan>(`/research/short-swing/scan?limit=${Math.min(barLimit, 5000)}&max_symbols=8`, { candidates: [] })
+    ? await fetchJson<ShortSwingScan>(`/research/short-swing/scan?limit=${Math.min(barLimit, 5000)}&max_symbols=8`, { candidates: [] }, 500)
     : { candidates: [] };
   const latestBar = bars.at(-1);
   const previousBar = bars.at(-2);
