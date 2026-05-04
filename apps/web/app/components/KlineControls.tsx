@@ -16,7 +16,6 @@ const indicatorOptions = ["ma", "boll", "macd", "volume"];
 const strategyOptions = [
   { value: "short_swing_1_2d", label: "短线" },
   { value: "ma_reversion_w_macd", label: "反弹" },
-  { value: "main_wave_trend", label: "主升浪" },
   { value: "main_wave_trend_v2", label: "主升V2" },
   { value: "main_wave_trend_v3", label: "主升V3" },
 ];
@@ -44,7 +43,7 @@ export function KlineControls({ activeSymbol, activePeriod, maQuery, indicators,
       if (typeof layout.period === "string") params.set("period", layout.period);
       if (typeof layout.ma === "string") params.set("ma", layout.ma);
       if (typeof layout.indicators === "string") params.set("indicators", layout.indicators);
-      params.set("strategy", "main_wave_trend");
+      params.set("strategy", "main_wave_trend_v2");
       if (params.toString() !== searchParams.toString()) router.replace(`/trading?${params.toString()}`, { scroll: false });
     } catch {
       // Ignore corrupt local layout state.

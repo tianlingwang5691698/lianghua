@@ -74,7 +74,6 @@ function tone(value: number): string {
 }
 
 function strategyName(value: string): string {
-  if (value === "main_wave_trend") return "旧主升浪";
   if (value === "main_wave_trend_v2") return "主升V2";
   if (value === "main_wave_trend_v3") return "主升V3";
   if (value === "ma_reversion_w_macd") return "反弹";

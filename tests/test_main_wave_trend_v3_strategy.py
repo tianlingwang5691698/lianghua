@@ -56,3 +56,15 @@ def test_main_wave_v3_exits_early_failed_reclaim() -> None:
 
     assert [signal.side for signal in signals] == [Side.BUY, Side.SELL]
     assert signals[1].price == 126
+
+
+def test_main_wave_v3_sells_at_max_holding_days() -> None:
+    base = [100 + index * 0.18 for index in range(115)]
+    closes = base + [122, 126, 130, 134, 131, 128, 126, 125, 126, 127, 129, 132, 133, 134, 135]
+    volumes = [10000] * len(base) + [18000, 19000, 21000, 22000] + [9000] * 6 + [22000, 25000, 12000, 12000, 12000]
+
+    signals = main_wave_trend_v3_signals(make_rows(closes, volumes), reclaim_volume_multiplier=1.05, max_holding_days=2)
+
+    assert [signal.side for signal in signals] == [Side.BUY, Side.SELL]
+    assert signals[1].time == "2026-05-08"
+    assert "timed exit" in signals[1].reason

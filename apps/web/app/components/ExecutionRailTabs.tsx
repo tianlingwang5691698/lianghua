@@ -416,12 +416,12 @@ function OrderTicket(props: ExecutionRailTabsProps) {
       <ExecuteSignalButton symbol={props.activeSymbol} period={props.activePeriod} strategy={props.activeStrategy} strategyParams={props.strategyParams} />
       <SignalPerformancePanel performance={props.signalPerformance} />
       <ResearchScorePanel score={props.researchScore} trace={props.researchEventScoreTrace} />
-      {props.activeStrategy === "main_wave_trend" && (
+      {isMainWaveStrategy(props.activeStrategy) && props.mainWaveOptimization.length > 0 && (
         <MainWaveOptimizationPanel rows={props.mainWaveOptimization} activeSymbol={props.activeSymbol} activePeriod={props.activePeriod} />
       )}
-      {props.activeStrategy === "main_wave_trend" && <MainWaveScanPanel rows={props.mainWaveScan} activePeriod={props.activePeriod} enabled={props.mainWaveScanEnabled} />}
+      {isMainWaveStrategy(props.activeStrategy) && props.mainWaveScan.length > 0 && <MainWaveScanPanel rows={props.mainWaveScan} activePeriod={props.activePeriod} enabled={props.mainWaveScanEnabled} />}
       {props.activeStrategy === "short_swing_1_2d" && <ShortSwingScanPanel rows={props.shortSwingScan} enabled={props.mainWaveScanEnabled} />}
-      {props.activeStrategy === "main_wave_trend" && props.showTradeDetails && (
+      {isMainWaveStrategy(props.activeStrategy) && props.showTradeDetails && (
         <MainWaveTradeDetails equityCurve={props.signalPerformance.equity_curve} trades={props.signalPerformance.trades} />
       )}
       <div className="panelTitle subTitle"><h3>策略信号</h3><span>{props.strategySignals.length} SIGNALS</span></div>
@@ -480,7 +480,7 @@ function MainWaveScanPanel({ rows, activePeriod, enabled }: { rows: MainWaveScan
   return (
     <div className="mainWaveScan">
       <div className="panelTitle subTitle"><h3>主升浪研究选股</h3><span>{rows.length} HIT</span></div>
-      {!enabled && <a className="scanCandidateRow scanEnableRow" href={`?period=${activePeriod}&strategy=main_wave_trend&scan=1`}>点击研究选股</a>}
+      {!enabled && <a className="scanCandidateRow scanEnableRow" href={`?period=${activePeriod}&strategy=main_wave_trend_v2&scan=1`}>点击研究选股</a>}
       {rows.slice(0, 5).map((row) => (
         <a key={`${row.symbol}-${row.breakout_lookback}-${row.volume_multiplier}-${row.exit_mode}-${row.stop_loss_pct}`} className="scanCandidateRow" href={mainWaveScanHref(row, activePeriod)}>
           <strong>{row.symbol}</strong>
@@ -528,7 +528,7 @@ function mainWaveScanHref(row: MainWaveScanRow, period: string): string {
   const params = new URLSearchParams({
     symbol: row.symbol,
     period,
-    strategy: "main_wave_trend",
+    strategy: "main_wave_trend_v2",
     breakout_lookback: String(row.breakout_lookback),
     volume_multiplier: String(row.volume_multiplier),
     exit_mode: row.exit_mode,
@@ -592,7 +592,7 @@ function mainWaveDetailHref(symbol: string, period: string, row: MainWaveOptimiz
   const params = new URLSearchParams({
     symbol,
     period,
-    strategy: "main_wave_trend",
+    strategy: "main_wave_trend_v2",
     breakout_lookback: String(row.breakout_lookback),
     volume_multiplier: String(row.volume_multiplier),
     exit_mode: row.exit_mode,
@@ -607,7 +607,7 @@ function mainWaveApplyHref(symbol: string, period: string, row: MainWaveOptimiza
   const params = new URLSearchParams({
     symbol,
     period,
-    strategy: "main_wave_trend",
+    strategy: "main_wave_trend_v2",
     breakout_lookback: String(row.breakout_lookback),
     volume_multiplier: String(row.volume_multiplier),
     exit_mode: row.exit_mode,
@@ -641,6 +641,10 @@ function SignalPerformancePanel({ performance }: { performance: SignalPerformanc
 function holdingDays(value: number | undefined): string {
   if (!value || value <= 0) return "--";
   return `${value.toFixed(1)}天`;
+}
+
+function isMainWaveStrategy(value: string): boolean {
+  return value === "main_wave_trend_v2" || value === "main_wave_trend_v3";
 }
 
 function ResearchScorePanel({ score, trace }: { score: ResearchScore; trace: ResearchEventScoreTrace }) {

@@ -52,7 +52,7 @@ def test_standard_signals_endpoint_supports_main_wave_trend_strategy() -> None:
     buy = next((row for row in response.json() if row["side"] == "buy"), None)
     if buy is not None:
         assert "quality_score" in buy
-        assert buy["quality_label"] in {"强买", "观察买"}
+        assert buy["quality_label"] in {"主升买", "观察买"}
 
 
 def test_standard_signals_endpoint_supports_main_wave_trend_v3_strategy() -> None:
@@ -133,7 +133,6 @@ def test_signal_compare_endpoint_returns_strategy_rows() -> None:
     payload = response.json()
     assert payload["symbol"] == "000001.SZ"
     assert [row["strategy"] for row in payload["strategies"]] == [
-        "main_wave_trend",
         "main_wave_trend_v2",
         "main_wave_trend_v3",
         "ma_reversion_w_macd",

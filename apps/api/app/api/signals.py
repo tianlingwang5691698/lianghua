@@ -11,7 +11,6 @@ from packages.backtest.main_wave_optimizer import optimize_main_wave_trend
 from packages.backtest.signal_performance import evaluate_signal_performance
 from packages.core.entities import Bar, Signal, Side
 from packages.strategies.ma_reversion_w_macd import ma_reversion_w_macd_signals
-from packages.strategies.main_wave_trend import main_wave_trend_signals, normalize_main_wave_params
 from packages.strategies.main_wave_trend_v2 import main_wave_trend_v2_signals
 from packages.strategies.main_wave_trend_v3 import main_wave_trend_v3_signals
 from packages.strategies.moving_average import MovingAverageCrossStrategy
@@ -46,17 +45,18 @@ def standard_signals(
     if strategy == "main_wave_trend":
         return [
             _format_timed_signal(signal, strategy)
-            for signal in main_wave_trend_signals(rows, **normalize_main_wave_params(
-                breakout_lookback=breakout_lookback,
-                volume_multiplier=volume_multiplier,
-                exit_mode=exit_mode,
-                stop_loss_pct=stop_loss_pct,
-            ))
+            for signal in main_wave_trend_v2_signals(rows, **_main_wave_period_params(period))
         ]
     if strategy == "main_wave_trend_v2":
-        return [_format_timed_signal(signal, strategy) for signal in main_wave_trend_v2_signals(rows)]
+        return [
+            _format_timed_signal(signal, strategy)
+            for signal in main_wave_trend_v2_signals(rows, **_main_wave_period_params(period))
+        ]
     if strategy == "main_wave_trend_v3":
-        return [_format_timed_signal(signal, strategy) for signal in main_wave_trend_v3_signals(rows)]
+        return [
+            _format_timed_signal(signal, strategy)
+            for signal in main_wave_trend_v3_signals(rows, **_main_wave_period_params(period))
+        ]
     if strategy == "short_swing_1_2d":
         if period.lower() != "day":
             return []
@@ -156,12 +156,12 @@ def signal_compare(
     cached = _compare_cache.get(cache_key)
     if cached is not None and not refresh and now - cached[0] < COMPARE_CACHE_TTL_SECONDS:
         return {**cached[1], "cached": True}
-    strategies = ["main_wave_trend", "main_wave_trend_v2", "main_wave_trend_v3", "ma_reversion_w_macd"]
+    strategies = ["main_wave_trend_v2", "main_wave_trend_v3", "ma_reversion_w_macd"]
     rows = [
         signal_performance(symbol=symbol, period=period, limit=safe_limit, strategy=strategy)
         for strategy in strategies
     ]
-    rows = [{**row, "risk_adjusted_score": _risk_adjusted_score(row)} for row in rows]
+    rows = [{**row, "risk_adjusted_score": _risk_adjusted_score(row, period)} for row in rows]
     ranked = sorted(
         rows,
         key=lambda row: (
@@ -185,7 +185,7 @@ def signal_compare(
     return payload
 
 
-def _risk_adjusted_score(row: dict[str, object]) -> float:
+def _risk_adjusted_score(row: dict[str, object], period: str) -> float:
     closed = int(row.get("closed_trades") or 0)
     if closed < 10:
         return -100.0 + closed
@@ -193,7 +193,39 @@ def _risk_adjusted_score(row: dict[str, object]) -> float:
     profit_factor = float(row.get("profit_factor") or 0)
     win_rate = float(row.get("win_rate") or 0)
     max_drawdown = float(row.get("max_drawdown") or 0)
-    return round(average_return * 100 + profit_factor * 2 + win_rate * 3 - max_drawdown * 12, 4)
+    holding_days = float(row.get("average_holding_days") or 0)
+    holding_limit = _main_wave_holding_limit_days(period)
+    overstay_penalty = max(holding_days - holding_limit, 0.0) * 0.45 if _is_main_wave_strategy(str(row.get("strategy"))) else 0.0
+    return round(average_return * 100 + profit_factor * 2 + win_rate * 3 - max_drawdown * 12 - overstay_penalty, 4)
+
+
+def _main_wave_holding_limit_days(period: str) -> float:
+    return {
+        "15m": 2.0,
+        "30m": 3.0,
+        "60m": 6.0,
+        "day": 10.0,
+    }.get(period.lower(), 10.0)
+
+
+def _main_wave_period_params(period: str) -> dict[str, float | int]:
+    holding_limit = _main_wave_holding_limit_days(period)
+    if period.lower() in {"15m", "30m", "60m"}:
+        return {
+            "max_holding_days": holding_limit,
+            "long_ma_fast_window": 34,
+            "long_ma_slow_window": 55,
+            "min_setup_bars": 65,
+            "breakout_lookback": 34,
+            "support_tolerance": 0.03,
+            "reclaim_volume_multiplier": 0.9,
+            "intraday_mode": True,
+        }
+    return {}
+
+
+def _is_main_wave_strategy(strategy: str) -> bool:
+    return strategy in {"main_wave_trend_v2", "main_wave_trend_v3"}
 
 
 @router.get("/main-wave/optimize")

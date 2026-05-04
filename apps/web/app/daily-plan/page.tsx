@@ -206,7 +206,7 @@ export default async function DailyPlanPage() {
 
         <PlanPanel title="持仓复盘" badge={`${positions.length} POS`}>
           {positions.map((row) => (
-            <a key={row.symbol} className="planTableRow" href={`/trading?symbol=${row.symbol}&period=day&strategy=main_wave_trend`}>
+            <a key={row.symbol} className="planTableRow" href={`/trading?symbol=${row.symbol}&period=day&strategy=main_wave_trend_v2`}>
               <strong>{row.symbol}</strong><span>{row.name}</span><em>{row.quantity}</em><b className={tone(row.pnl_rate)}>{pct(row.pnl_rate)}</b>
             </a>
           ))}
@@ -215,7 +215,7 @@ export default async function DailyPlanPage() {
 
         <PlanPanel title="主升浪研究选股" badge={`${mainWave.candidates.length}/${mainWave.scanned}`}>
           {mainWave.candidates.slice(0, 8).map((row) => (
-            <a key={row.symbol} className="planTableRow" href={`/trading?symbol=${row.symbol}&period=day&strategy=main_wave_trend&scan=1&breakout_lookback=${row.breakout_lookback}&volume_multiplier=${row.volume_multiplier}&exit_mode=${row.exit_mode}&stop_loss_pct=${row.stop_loss_pct}`}>
+            <a key={row.symbol} className="planTableRow" href={`/trading?symbol=${row.symbol}&period=day&strategy=main_wave_trend_v2&scan=1&breakout_lookback=${row.breakout_lookback}&volume_multiplier=${row.volume_multiplier}&exit_mode=${row.exit_mode}&stop_loss_pct=${row.stop_loss_pct}`}>
               <strong>{row.symbol}</strong><span>{row.name}</span><em>{row.rating}</em><b>{row.research_score.toFixed(1)}</b>
             </a>
           ))}
@@ -233,7 +233,7 @@ export default async function DailyPlanPage() {
 
         <PlanPanel title="新闻 / 公告提醒" badge={`${latestEvents.length} EVENTS`} wide>
           {latestEvents.map((row) => (
-            <a key={`${row.symbol}-${row.type}-${row.published_at}-${row.title}`} className="eventRow" href={`/trading?symbol=${row.symbol}&period=day&strategy=main_wave_trend`}>
+            <a key={`${row.symbol}-${row.type}-${row.published_at}-${row.title}`} className="eventRow" href={`/trading?symbol=${row.symbol}&period=day&strategy=main_wave_trend_v2`}>
               <strong>{row.symbol}</strong><span>{row.published_at} {row.type === "notice" ? "公告" : "新闻"}</span><em>{row.title}</em>
             </a>
           ))}
@@ -255,13 +255,13 @@ function PlanPanel({ title, badge, wide, children }: { title: string; badge: str
 
 function buildActions({ positions, mainWave, shortSwing, risk }: { positions: Position[]; mainWave: MainWaveCandidate[]; shortSwing: ShortSwingCandidate[]; risk: RiskStatus }) {
   if (risk.manual_stop) {
-    return [{ symbol: "RISK", name: "风控", action: "禁止开仓", strategy: "main_wave_trend", reason: "手动停止已开启" }];
+    return [{ symbol: "RISK", name: "风控", action: "禁止开仓", strategy: "main_wave_trend_v2", reason: "手动停止已开启" }];
   }
   const rows = [];
   for (const row of positions) {
-    rows.push({ symbol: row.symbol, name: row.name, action: row.pnl_rate < -risk.daily_loss_limit ? "检查止损" : "持仓复盘", strategy: "main_wave_trend", reason: row.pnl_rate < -risk.daily_loss_limit ? `浮亏 ${pct(row.pnl_rate)}` : `浮盈亏 ${pct(row.pnl_rate)}` });
+    rows.push({ symbol: row.symbol, name: row.name, action: row.pnl_rate < -risk.daily_loss_limit ? "检查止损" : "持仓复盘", strategy: "main_wave_trend_v2", reason: row.pnl_rate < -risk.daily_loss_limit ? `浮亏 ${pct(row.pnl_rate)}` : `浮盈亏 ${pct(row.pnl_rate)}` });
   }
-  for (const row of mainWave.slice(0, 3)) rows.push({ symbol: row.symbol, name: row.name, action: "主升浪观察", strategy: "main_wave_trend", reason: `${row.rating} ${row.research_score.toFixed(1)}` });
+  for (const row of mainWave.slice(0, 3)) rows.push({ symbol: row.symbol, name: row.name, action: "主升浪观察", strategy: "main_wave_trend_v2", reason: `${row.rating} ${row.research_score.toFixed(1)}` });
   for (const row of shortSwing.slice(0, 3)) rows.push({ symbol: row.symbol, name: row.name, action: "短线观察", strategy: "short_swing_1_2d", reason: `${row.quality_label} ${row.quality_score.toFixed(1)}` });
   return rows.slice(0, 10);
 }

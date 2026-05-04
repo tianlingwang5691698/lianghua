@@ -442,3 +442,17 @@ Date: 2026-05-04
 
 Decision:
 Signal performance reports should calculate average holding time from buy and sell timestamps as `average_holding_days`. `average_holding_signals` remains backward-compatible but must not be used as the trading hold-time metric.
+
+## D063: Old main-wave entry is retired
+Status: accepted
+Date: 2026-05-04
+
+Decision:
+The original `main_wave_trend` should no longer appear as a selectable dashboard or strategy-comparison option. Existing `main_wave_trend` API/query links may remain as a compatibility alias to `main_wave_trend_v2`, but new UI paths should use V2 or V3 explicitly.
+
+## D064: Main-wave playbook is period-specific
+Status: accepted
+Date: 2026-05-04
+
+Decision:
+Main-wave strategy behavior should be period-specific. Day K remains a swing-style main-wave setup with holding-time score penalties, while 15m/30m/60m use intraday parameters, shorter long-MA windows, shorter preheat windows, and quick failure/profit exits to match ultra-short trading behavior. This remains signal-only and must not bypass risk checks.

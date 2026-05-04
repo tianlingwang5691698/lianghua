@@ -386,7 +386,7 @@ const emptyResearchScore: ResearchScore = {
   period: "day",
   sector_code: "",
   sector_name: "",
-  strategy: "main_wave_trend",
+  strategy: "main_wave_trend_v2",
   research_only: true,
   final_score: 0,
   rating: "中性",
@@ -495,6 +495,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
   const activeName = symbolName(activeSymbol, symbols, positions);
   const activePeriod = normalizePeriod(params?.period);
   const activeStrategy = normalizeStrategy(params?.strategy);
+  const activeMainWave = isMainWaveStrategy(activeStrategy);
   const strategyParams = normalizeMainWaveParams(params);
   const strategyQuery = strategyParamQuery(activeStrategy, strategyParams);
   const maWindows = normalizeMa(params?.ma);
@@ -509,10 +510,10 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
       [],
       1000,
     ) : Promise.resolve([]),
-    activeStrategy === "main_wave_trend"
+    activeMainWave
       ? Promise.resolve([])
       : signalsEnabledForPeriod ? fetchJson<StrategySignal[]>(
-        `/signals/status?symbol=${activeSymbol}&period=${activePeriod}&limit=${barLimit}&strategy=main_wave_trend${strategyParamQuery("main_wave_trend", strategyParams)}`,
+        `/signals/status?symbol=${activeSymbol}&period=${activePeriod}&limit=${barLimit}&strategy=main_wave_trend_v2`,
         [],
         1000,
       ) : Promise.resolve([]),
@@ -539,7 +540,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
       500,
     ),
   ]);
-  const mainWaveSignals = activeStrategy === "main_wave_trend" ? strategySignals : alternateMainWaveSignals;
+  const mainWaveSignals = activeMainWave ? strategySignals : alternateMainWaveSignals;
   const reboundSignals = activeStrategy === "ma_reversion_w_macd" ? strategySignals : alternateReboundSignals;
   const multiPeriodSignals: PeriodSignalSummary[] = await Promise.all(signalPeriods.map(async (period) => {
     const limit = historyLimit(period);
@@ -558,13 +559,9 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
       performance,
     };
   }));
-  const mainWaveOptimization = activeStrategy === "main_wave_trend" && signalsEnabledForPeriod
-    ? await fetchJson<MainWaveOptimization>(`/signals/main-wave/optimize?symbol=${activeSymbol}&period=${activePeriod}&limit=${barLimit}&min_closed_trades=10`, { min_closed_trades: 10, rows: [], best: null, recommended: null }, 500)
-    : { min_closed_trades: 10, rows: [], best: null, recommended: null };
+  const mainWaveOptimization = { min_closed_trades: 10, rows: [], best: null, recommended: null };
   const scanEnabled = params?.scan === "1";
-  const mainWaveScan = activeStrategy === "main_wave_trend" && signalsEnabledForPeriod && scanEnabled
-    ? await fetchJson<MainWaveScan>(`/research/main-wave/scan?period=${activePeriod}&limit=${Math.min(barLimit, 5000)}&min_closed_trades=10&max_symbols=8`, { candidates: [] }, 500)
-    : { candidates: [] };
+  const mainWaveScan = { candidates: [] };
   const shortSwingScan = activeStrategy === "short_swing_1_2d" && scanEnabled
     ? await fetchJson<ShortSwingScan>(`/research/short-swing/scan?limit=${Math.min(barLimit, 5000)}&max_symbols=8`, { candidates: [] }, 500)
     : { candidates: [] };
@@ -687,7 +684,6 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
             <span>{dataStatus.provider.toUpperCase()}</span>
             <LiveQuoteAction activeSymbol={activeSymbol} provider={dataStatus.provider} />
           </div>
-          {activeStrategy === "main_wave_trend" && <MainWaveParamStrip params={strategyParams} />}
           <div className="quoteBoard">
             <QuoteCell label="今开" value={money(dayOpen)} className={dayOpen >= previousClose ? "upText" : "downText"} />
             <QuoteCell label="昨收" value={money(previousClose)} />
@@ -977,9 +973,14 @@ function normalizePeriod(value: string | undefined): string {
 function normalizeStrategy(value: string | undefined): string {
   if (value === "short_swing_1_2d") return value;
   if (value === "ma_reversion_w_macd") return value;
+  if (value === "main_wave_trend") return "main_wave_trend_v2";
   if (value === "main_wave_trend_v2") return value;
   if (value === "main_wave_trend_v3") return value;
-  return "main_wave_trend";
+  return "main_wave_trend_v2";
+}
+
+function isMainWaveStrategy(value: string): boolean {
+  return value === "main_wave_trend_v2" || value === "main_wave_trend_v3";
 }
 
 function normalizeMainWaveParams(params: Awaited<TradingPageProps["searchParams"]>): MainWaveStrategyParams {
