@@ -358,3 +358,10 @@ Date: 2026-05-03
 
 Decision:
 Daily plan history detail rows should expose saved symbols, actions, strategies, review status, and returns for audit review only. Expanding history must not change plan records, execute orders, or alter strategy behavior.
+
+## D051: Strategy review aggregates saved plan outcomes only
+Status: accepted
+Date: 2026-05-04
+
+Decision:
+Strategy-level daily plan review should aggregate persisted plan item outcomes by strategy name. It is analytics-only and must not recalculate signals, change strategy defaults, execute orders, or bypass risk checks.

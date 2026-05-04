@@ -27,9 +27,22 @@ type HistoryItem = {
 
 type DailyPlanHistory = {
   days: HistoryDay[];
+  strategies: StrategyReview[];
   total_days: number;
   reviewed_days: number;
   avg_hit_rate: number;
+  avg_return: number;
+};
+
+type StrategyReview = {
+  strategy: string;
+  total: number;
+  confirmed: number;
+  executed: number;
+  reviewed: number;
+  hit: number;
+  miss: number;
+  hit_rate: number;
   avg_return: number;
 };
 
@@ -46,7 +59,7 @@ async function fetchHistory(): Promise<DailyPlanHistory> {
 }
 
 function emptyHistory(): DailyPlanHistory {
-  return { days: [], total_days: 0, reviewed_days: 0, avg_hit_rate: 0, avg_return: 0 };
+  return { days: [], strategies: [], total_days: 0, reviewed_days: 0, avg_hit_rate: 0, avg_return: 0 };
 }
 
 function pct(value: number): string {
@@ -81,6 +94,25 @@ export default async function DailyPlanHistoryPage() {
         <article><span>平均命中率</span><strong>{pct(history.avg_hit_rate)}</strong></article>
         <article><span>平均收益</span><strong className={tone(history.avg_return)}>{pct(history.avg_return)}</strong></article>
         <article><span>计划天数</span><strong>{history.total_days}</strong></article>
+      </section>
+
+      <section className="planPanel wide">
+        <div className="planPanelTitle"><h2>策略复盘</h2><span>{history.strategies.length} STRATEGIES</span></div>
+        <div className="strategyReviewGrid">
+          {history.strategies.map((row) => (
+            <article key={row.strategy} className="strategyReviewCard">
+              <strong>{strategyName(row.strategy)}</strong>
+              <div><span>计划</span><b>{row.total}</b></div>
+              <div><span>确认</span><b>{row.confirmed}</b></div>
+              <div><span>执行</span><b>{row.executed}</b></div>
+              <div><span>命中</span><b className="upText">{row.hit}</b></div>
+              <div><span>未中</span><b className="downText">{row.miss}</b></div>
+              <div><span>命中率</span><b>{pct(row.hit_rate)}</b></div>
+              <div><span>均收益</span><b className={tone(row.avg_return)}>{pct(row.avg_return)}</b></div>
+            </article>
+          ))}
+          {history.strategies.length === 0 && <p className="planEmpty">暂无策略复盘。</p>}
+        </div>
       </section>
 
       <section className="planPanel wide">
@@ -125,4 +157,10 @@ export default async function DailyPlanHistoryPage() {
 
 function statusLabel(status: string, execution: string, outcome: string): string {
   return `${status}/${execution}/${outcome}`;
+}
+
+function strategyName(strategy: string): string {
+  if (strategy === "short_swing_1_2d") return "短线 1-2 天";
+  if (strategy === "main_wave_trend") return "主升浪";
+  return strategy;
 }

@@ -185,6 +185,9 @@ def test_daily_plan_history_groups_by_date() -> None:
     assert payload["days"][0]["plan_date"] == "2026-05-03"
     assert payload["days"][0]["items"][0]["symbol"] == "600519.SH"
     assert payload["days"][1]["hit"] == 1
+    assert payload["strategies"][0]["strategy"] == "main_wave_trend"
+    assert payload["strategies"][1]["strategy"] == "short_swing_1_2d"
+    assert payload["strategies"][1]["hit_rate"] == 1
 
     app.dependency_overrides.clear()
     session.close()

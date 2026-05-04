@@ -3998,3 +3998,41 @@ th {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.strategyReviewGrid {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+}
+
+.strategyReviewCard {
+  background: rgba(5, 11, 8, 0.42);
+  border: 1px solid rgba(238, 244, 219, 0.08);
+  display: grid;
+  gap: 7px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 12px;
+}
+
+.strategyReviewCard > strong {
+  color: #d9a441;
+  font-size: 16px;
+  grid-column: 1 / -1;
+}
+
+.strategyReviewCard div {
+  align-items: center;
+  border-top: 1px solid rgba(238, 244, 219, 0.06);
+  display: flex;
+  justify-content: space-between;
+  padding-top: 6px;
+}
+
+.strategyReviewCard span {
+  color: rgba(238, 244, 219, 0.52);
+  font-size: 12px;
+}
+
+.strategyReviewCard b {
+  font-size: 13px;
+}

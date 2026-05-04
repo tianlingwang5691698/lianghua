@@ -373,3 +373,4 @@
 - Phase 3 / dashboard pages: added `/daily-plan/auto-review` to calculate next-day close return for saved plan items, mark hit/miss/skipped outcomes, audit automatic reviews, and expose an `/daily-plan` auto-review button.
 - Phase 3 / dashboard pages: added daily plan history review with `/daily-plan/history` API and `/daily-plan/history` page for per-date hit rate, execution count, and average reviewed return.
 - Phase 3 / dashboard pages: expanded daily plan history so each reviewed date includes saved plan item details and the web history page can open per-day symbol/action/outcome rows.
+- Phase 3 / dashboard pages: added strategy-level review statistics to daily plan history, separating hit rate and average return by saved strategy.

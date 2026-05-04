@@ -82,8 +82,10 @@ def daily_plan_history(limit: int = 30, db: Session = Depends(get_db)) -> dict[s
         ]
         days.append(_summary_payload(plan_date, rows))
     reviewed_days = [row for row in days if row["reviewed"]]
+    all_rows = [item for day in days for item in day["items"]]
     return {
         "days": days,
+        "strategies": _strategy_summaries(all_rows),
         "total_days": len(days),
         "reviewed_days": len(reviewed_days),
         "avg_hit_rate": sum(float(row["hit_rate"]) for row in reviewed_days) / len(reviewed_days) if reviewed_days else 0.0,
@@ -242,6 +244,27 @@ def _summary_payload(plan_date: str, rows: list[dict[str, object]]) -> dict[str,
         "avg_return": sum(returns) / len(returns) if returns else 0.0,
         "items": rows,
     }
+
+
+def _strategy_summaries(rows: list[dict[str, object]]) -> list[dict[str, object]]:
+    strategies = sorted({str(row.get("strategy") or "unknown") for row in rows})
+    summaries = []
+    for strategy in strategies:
+        strategy_rows = [row for row in rows if str(row.get("strategy") or "unknown") == strategy]
+        reviewed = [row for row in strategy_rows if row.get("outcome_status") in {"hit", "miss"}]
+        returns = [float(row["outcome_return"]) for row in reviewed if row.get("outcome_return") is not None]
+        summaries.append({
+            "strategy": strategy,
+            "total": len(strategy_rows),
+            "confirmed": _count(strategy_rows, "status", "confirmed"),
+            "executed": _count(strategy_rows, "execution_status", "executed"),
+            "reviewed": len(reviewed),
+            "hit": _count(strategy_rows, "outcome_status", "hit"),
+            "miss": _count(strategy_rows, "outcome_status", "miss"),
+            "hit_rate": _hit_rate(strategy_rows),
+            "avg_return": sum(returns) / len(returns) if returns else 0.0,
+        })
+    return summaries
 
 
 def _next_day_return(symbol: str, plan_date: str) -> dict[str, object] | None:
