@@ -30,6 +30,7 @@ def test_short_quick_buys_compact_volume_reclaim_and_exits_fast() -> None:
         min_reclaim_pct=0.0,
         target_pct=0.015,
         max_chase_pct=0.08,
+        max_consolidation_range_pct=0.12,
     )
 
     assert [signal.side.value for signal in signals][:2] == ["buy", "sell"]
@@ -48,6 +49,22 @@ def test_short_quick_rejects_overheated_chase() -> None:
         min_volume_ratio=1.05,
         min_reclaim_pct=0.0,
         max_chase_pct=0.02,
+    )
+
+    assert signals == []
+
+
+def test_short_quick_requires_pre_breakout_consolidation() -> None:
+    closes = [10 + index * 0.08 for index in range(45)] + [13.65, 13.95, 14.05]
+    volumes = [1000.0 for _ in closes]
+    volumes[45] = 2600
+
+    signals = short_quick_v1_signals(
+        make_rows(closes, volumes),
+        min_volume_ratio=1.05,
+        min_reclaim_pct=0.0,
+        max_chase_pct=0.2,
+        max_consolidation_range_pct=0.03,
     )
 
     assert signals == []

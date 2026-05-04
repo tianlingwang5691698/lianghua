@@ -20,6 +20,15 @@ PYTHONPATH=.:apps/api python3 strategy_optimizer/search_strategy_candidates.py -
 strategy_optimizer/artifacts/leaderboard.json
 ```
 
+重点读取：
+
+- `best_by_period.15m`
+- `best_by_period.30m`
+- `best_by_period.60m`
+- `best_by_period.day`
+
+每个级别单独排名，不能用总榜平均分替代周期策略选择。
+
 候选配置放在：
 
 ```text

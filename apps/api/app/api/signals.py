@@ -224,10 +224,10 @@ def _compare_strategies(period: str) -> list[str]:
 
 def _short_quick_period_params(period: str) -> dict[str, float | int]:
     if period.lower() == "15m":
-        return {"max_hold_bars": 16, "target_pct": 0.018, "stop_loss_pct": 0.012, "min_volume_ratio": 1.15}
+        return {"max_hold_bars": 10, "target_pct": 0.018, "stop_loss_pct": 0.012, "min_volume_ratio": 1.15}
     if period.lower() == "30m":
-        return {"max_hold_bars": 12, "target_pct": 0.025, "stop_loss_pct": 0.018, "min_volume_ratio": 1.2}
-    return {"max_hold_bars": 8, "target_pct": 0.035, "stop_loss_pct": 0.022, "min_volume_ratio": 1.25}
+        return {"max_hold_bars": 8, "target_pct": 0.025, "stop_loss_pct": 0.018, "min_volume_ratio": 1.2}
+    return {"max_hold_bars": 6, "target_pct": 0.035, "stop_loss_pct": 0.022, "min_volume_ratio": 1.25}
 
 
 def _main_wave_period_params(period: str) -> dict[str, float | int]:

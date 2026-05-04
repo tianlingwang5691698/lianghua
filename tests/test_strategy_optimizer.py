@@ -3,6 +3,7 @@ from __future__ import annotations
 import random
 
 from strategy_optimizer.search_strategy_candidates import _symbol_from_cache_name
+from strategy_optimizer.search_strategy_candidates import _best_by_period
 from strategy_optimizer.search_strategy_candidates import _make_research_provider
 from strategy_optimizer.search_strategy_candidates import _symbols_with_periods
 from strategy_optimizer.search_strategy_candidates import _with_random_symbols
@@ -184,3 +185,34 @@ def test_research_provider_scores_sector_and_cached_events(tmp_path) -> None:
 
     assert score["research_score"] > 60
     assert score["components"]["news"] > 50
+
+
+def test_best_by_period_ranks_each_period_independently() -> None:
+    leaderboard = [
+        {
+            "candidate_id": "mixed",
+            "description": "mixed",
+            "strategy": "short_quick_v1",
+            "playbook": "intraday_quick",
+            "cases": [
+                {"period": "15m", "score": -5, "technical_score": -5, "research_score": 50, "closed_trades": 8, "win_rate": 0.5, "average_return": 0.01, "profit_factor": 1.2, "max_drawdown": 0.03, "average_holding_days": 1, "qualified": True},
+                {"period": "30m", "score": -20, "technical_score": -20, "research_score": 50, "closed_trades": 1, "win_rate": 0, "average_return": -0.02, "profit_factor": 0, "max_drawdown": 0.08, "average_holding_days": 1, "qualified": False},
+            ],
+        },
+        {
+            "candidate_id": "thirty",
+            "description": "thirty",
+            "strategy": "short_quick_v1",
+            "playbook": "intraday_quick",
+            "cases": [
+                {"period": "30m", "score": -4, "technical_score": -4, "research_score": 50, "closed_trades": 9, "win_rate": 0.6, "average_return": 0.02, "profit_factor": 1.4, "max_drawdown": 0.04, "average_holding_days": 1, "qualified": True},
+            ],
+        },
+    ]
+
+    result = _best_by_period(leaderboard)
+
+    assert result["15m"]["best"]["candidate_id"] == "mixed"
+    assert result["30m"]["best"]["candidate_id"] == "thirty"
+    assert result["15m"]["qualified"] is True
+    assert result["day"]["best"] is None

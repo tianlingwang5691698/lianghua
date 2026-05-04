@@ -38,6 +38,10 @@ def short_quick_v1_signals(
     min_volume_ratio: float = 1.25,
     min_reclaim_pct: float = 0.002,
     max_chase_pct: float = 0.035,
+    consolidation_bars: int = 8,
+    max_consolidation_range_pct: float = 0.08,
+    min_close_position: float = 0.62,
+    max_upper_shadow_pct: float = 0.018,
     target_pct: float = 0.025,
     stop_loss_pct: float = 0.018,
     max_hold_bars: int = 12,
@@ -75,6 +79,10 @@ def short_quick_v1_signals(
                 min_volume_ratio,
                 min_reclaim_pct,
                 max_chase_pct,
+                consolidation_bars,
+                max_consolidation_range_pct,
+                min_close_position,
+                max_upper_shadow_pct,
             )
             if not passed:
                 continue
@@ -134,6 +142,10 @@ def _entry_quality(
     min_volume_ratio: float,
     min_reclaim_pct: float,
     max_chase_pct: float,
+    consolidation_bars: int,
+    max_consolidation_range_pct: float,
+    min_close_position: float,
+    max_upper_shadow_pct: float,
 ) -> tuple[bool, float, str]:
     bar = bars[index]
     trend_ok = bar.close > ma7[index] > ma13[index] > ma34[index]  # type: ignore[operator]
@@ -143,7 +155,15 @@ def _entry_quality(
     volume_ratio = bar.volume / volume_ma[index] if volume_ma[index] else 0.0  # type: ignore[operator]
     macd_ok = hist[index] > hist[index - 1] and hist[index] > min(hist[index - 3:index]) if index >= 3 else False
     close_position = (bar.close - bar.low) / (bar.high - bar.low) if bar.high > bar.low else 0.0
-    strong_close = close_position >= 0.55
+    strong_close = close_position >= min_close_position
+    upper_shadow_pct = (bar.high - bar.close) / bar.close if bar.close else 1.0
+    shadow_ok = upper_shadow_pct <= max_upper_shadow_pct
+    consolidation_ok = _consolidation_ok(
+        bars,
+        index,
+        consolidation_bars=consolidation_bars,
+        max_range_pct=max_consolidation_range_pct,
+    )
     score = _bounded(
         35
         + min(max((reclaim_pct - min_reclaim_pct) / 0.025, 0), 1) * 20
@@ -151,9 +171,40 @@ def _entry_quality(
         + (10 if trend_ok else 0)
         + (8 if macd_ok else 0)
         + (5 if strong_close else 0)
+        + (8 if consolidation_ok else 0)
+        + (4 if shadow_ok else 0)
     )
-    passed = trend_ok and compact and reclaim_pct >= min_reclaim_pct and volume_ratio >= min_volume_ratio and macd_ok and strong_close
+    passed = (
+        trend_ok
+        and compact
+        and reclaim_pct >= min_reclaim_pct
+        and volume_ratio >= min_volume_ratio
+        and macd_ok
+        and strong_close
+        and shadow_ok
+        and consolidation_ok
+    )
     return passed, round(score, 1), _quality_label(score)
+
+
+def _consolidation_ok(
+    bars: list[_Row],
+    index: int,
+    *,
+    consolidation_bars: int,
+    max_range_pct: float,
+) -> bool:
+    if consolidation_bars <= 1:
+        return True
+    if index < consolidation_bars:
+        return False
+    window = bars[index - consolidation_bars:index]
+    highest = max(row.high for row in window)
+    lowest = min(row.low for row in window)
+    midpoint = (highest + lowest) / 2
+    if midpoint <= 0:
+        return False
+    return (highest - lowest) / midpoint <= max_range_pct
 
 
 def _exit_reason(

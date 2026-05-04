@@ -491,3 +491,10 @@ Date: 2026-05-05
 
 Decision:
 Short-term quick trading should use a separate `short_quick_v1` strategy family for 15m/30m/60m validation, with low drawdown, short holding, and positive expectancy as the primary goal. Main-wave strategies should remain separate for swing/main-wave validation and should not be treated as the default intraday quick strategy. This remains signal/research only and must not execute orders, change live defaults, bypass risk checks, or enable live trading.
+
+## D070: Optimizer must choose strategy candidates per K-line level
+Status: accepted
+Date: 2026-05-05
+
+Decision:
+Strategy optimization must report separate best candidates for 15m, 30m, 60m, and day periods. A global average leaderboard is insufficient for selecting trading playbooks because each period has different holding time, sample size, return, and drawdown constraints. These per-period choices remain research-only and must not execute orders, change live defaults, bypass risk checks, or enable live trading.

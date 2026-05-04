@@ -20,28 +20,33 @@ def main() -> None:
 
 def _intraday_candidates() -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
-    for breakout in (8, 12, 16):
-        for volume in (1.1, 1.25, 1.45):
-            for target, stop in ((0.018, 0.012), (0.025, 0.018), (0.035, 0.022)):
-                for structure_name, entry_filters in _intraday_structures():
-                    suffix = f"q1_b{breakout}_v{str(volume).replace('.', '')}_t{str(target).replace('.', '')}_s{str(stop).replace('.', '')}_{structure_name}"
-                    params: dict[str, Any] = {
-                        "breakout_lookback": breakout,
-                        "min_volume_ratio": volume,
-                        "target_pct": target,
-                        "stop_loss_pct": stop,
-                        "max_hold_bars": 12,
-                        "entry_filters": entry_filters,
-                    }
-                    rows.append({
-                        "id": f"auto_intraday_{suffix}",
-                        "description": f"自动候选 超短 short_quick_v1 breakout{breakout} vol{volume} target{target} stop{stop} {structure_name}",
-                        "strategy": "short_quick_v1",
-                        "playbook": "intraday_quick",
-                        "periods": ["15m", "30m", "60m"],
-                        "symbols": [],
-                        "params": params,
-                    })
+    for period, max_hold, target_set in _intraday_period_profiles():
+        for breakout in (8, 12, 16):
+            for volume in (1.1, 1.25, 1.45):
+                for target, stop in target_set:
+                    for structure_name, entry_filters in _intraday_structures():
+                        suffix = f"q1_{period}_b{breakout}_v{str(volume).replace('.', '')}_t{str(target).replace('.', '')}_s{str(stop).replace('.', '')}_{structure_name}"
+                        params: dict[str, Any] = {
+                            "breakout_lookback": breakout,
+                            "min_volume_ratio": volume,
+                            "target_pct": target,
+                            "stop_loss_pct": stop,
+                            "max_hold_bars": max_hold,
+                            "consolidation_bars": 8,
+                            "max_consolidation_range_pct": 0.075,
+                            "min_close_position": 0.62,
+                            "max_upper_shadow_pct": 0.018,
+                            "entry_filters": entry_filters,
+                        }
+                        rows.append({
+                            "id": f"auto_intraday_{suffix}",
+                            "description": f"自动候选 超短 short_quick_v1 {period} breakout{breakout} vol{volume} target{target} stop{stop} {structure_name}",
+                            "strategy": "short_quick_v1",
+                            "playbook": "intraday_quick",
+                            "periods": [period],
+                            "symbols": [],
+                            "params": params,
+                        })
     return rows
 
 
@@ -88,6 +93,14 @@ def _intraday_structures() -> list[tuple[str, dict[str, float]]]:
         ("base", {}),
         ("trendvol", {"min_trend_strength": 0.01, "min_volume_ratio": 0.9, "max_chase_pct": 0.045}),
         ("tight", {"min_trend_strength": 0.015, "min_volume_ratio": 1.05, "max_chase_pct": 0.035}),
+    ]
+
+
+def _intraday_period_profiles() -> list[tuple[str, int, tuple[tuple[float, float], ...]]]:
+    return [
+        ("15m", 10, ((0.014, 0.010), (0.018, 0.012), (0.024, 0.016))),
+        ("30m", 8, ((0.018, 0.012), (0.025, 0.018), (0.032, 0.020))),
+        ("60m", 6, ((0.024, 0.016), (0.032, 0.020), (0.040, 0.024))),
     ]
 
 
