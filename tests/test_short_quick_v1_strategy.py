@@ -68,3 +68,21 @@ def test_short_quick_requires_pre_breakout_consolidation() -> None:
     )
 
     assert signals == []
+
+
+def test_short_quick_requires_ma_slope_quality() -> None:
+    closes = [14 - index * 0.04 for index in range(45)] + [12.25, 12.42, 12.50]
+    volumes = [1000.0 for _ in closes]
+    volumes[45] = 2600
+
+    signals = short_quick_v1_signals(
+        make_rows(closes, volumes),
+        min_volume_ratio=1.05,
+        min_reclaim_pct=-0.02,
+        max_chase_pct=0.2,
+        max_consolidation_range_pct=0.2,
+        min_ma13_slope=0.01,
+        min_ma34_slope=0.01,
+    )
+
+    assert signals == []

@@ -42,6 +42,9 @@ def short_quick_v1_signals(
     max_consolidation_range_pct: float = 0.08,
     min_close_position: float = 0.62,
     max_upper_shadow_pct: float = 0.018,
+    slope_bars: int = 3,
+    min_ma13_slope: float = 0.0,
+    min_ma34_slope: float = -0.002,
     target_pct: float = 0.025,
     stop_loss_pct: float = 0.018,
     max_hold_bars: int = 12,
@@ -83,6 +86,9 @@ def short_quick_v1_signals(
                 max_consolidation_range_pct,
                 min_close_position,
                 max_upper_shadow_pct,
+                slope_bars,
+                min_ma13_slope,
+                min_ma34_slope,
             )
             if not passed:
                 continue
@@ -146,9 +152,13 @@ def _entry_quality(
     max_consolidation_range_pct: float,
     min_close_position: float,
     max_upper_shadow_pct: float,
+    slope_bars: int,
+    min_ma13_slope: float,
+    min_ma34_slope: float,
 ) -> tuple[bool, float, str]:
     bar = bars[index]
     trend_ok = bar.close > ma7[index] > ma13[index] > ma34[index]  # type: ignore[operator]
+    slope_ok = _slope_ok(ma13, index, slope_bars, min_ma13_slope) and _slope_ok(ma34, index, slope_bars, min_ma34_slope)
     compact = bar.close <= ma13[index] * (1 + max_chase_pct)  # type: ignore[operator]
     previous_high = max(item.high for item in bars[max(0, index - breakout_lookback):index])
     reclaim_pct = bar.close / previous_high - 1 if previous_high else 0.0
@@ -170,12 +180,14 @@ def _entry_quality(
         + min(max((volume_ratio - min_volume_ratio) / 1.2, 0), 1) * 22
         + (10 if trend_ok else 0)
         + (8 if macd_ok else 0)
+        + (8 if slope_ok else 0)
         + (5 if strong_close else 0)
         + (8 if consolidation_ok else 0)
         + (4 if shadow_ok else 0)
     )
     passed = (
         trend_ok
+        and slope_ok
         and compact
         and reclaim_pct >= min_reclaim_pct
         and volume_ratio >= min_volume_ratio
@@ -185,6 +197,19 @@ def _entry_quality(
         and consolidation_ok
     )
     return passed, round(score, 1), _quality_label(score)
+
+
+def _slope_ok(values: list[float | None], index: int, slope_bars: int, min_slope: float) -> bool:
+    if slope_bars <= 0:
+        return True
+    previous_index = index - slope_bars
+    if previous_index < 0 or values[index] is None or values[previous_index] is None:
+        return False
+    previous = values[previous_index]
+    current = values[index]
+    if previous is None or current is None or previous <= 0:
+        return False
+    return current / previous - 1 >= min_slope
 
 
 def _consolidation_ok(

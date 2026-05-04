@@ -68,6 +68,9 @@ def _short_quick_setup_profiles(period: str) -> list[tuple[str, dict[str, float 
             "max_upper_shadow_pct": 0.026,
             "max_chase_pct": 0.05,
             "min_reclaim_pct": 0.0,
+            "slope_bars": 3,
+            "min_ma13_slope": 0.001,
+            "min_ma34_slope": -0.001,
         }),
         ("sample", {
             "consolidation_bars": 5,
@@ -76,6 +79,20 @@ def _short_quick_setup_profiles(period: str) -> list[tuple[str, dict[str, float 
             "max_upper_shadow_pct": 0.032,
             "max_chase_pct": 0.065,
             "min_reclaim_pct": -0.001,
+            "slope_bars": 2,
+            "min_ma13_slope": 0.0,
+            "min_ma34_slope": -0.002,
+        }),
+        ("rising", {
+            "consolidation_bars": 5,
+            "max_consolidation_range_pct": 0.11,
+            "min_close_position": 0.58,
+            "max_upper_shadow_pct": 0.026,
+            "max_chase_pct": 0.055,
+            "min_reclaim_pct": 0.0,
+            "slope_bars": 4,
+            "min_ma13_slope": 0.002,
+            "min_ma34_slope": 0.0,
         }),
     ]
 

@@ -505,3 +505,10 @@ Date: 2026-05-05
 
 Decision:
 Strategy optimization should proceed one K-line level at a time, starting with 60m because it was closest to positive expectancy. New period-specific candidates may improve sample size and score, but a candidate must remain unqualified when average return is not positive or other playbook constraints fail. This remains research-only and must not execute orders, change live defaults, bypass risk checks, or enable live trading.
+
+## D072: 60m short-quick candidates require MA slope quality search
+Status: accepted
+Date: 2026-05-05
+
+Decision:
+60m short-quick optimization may search MA13/MA34 slope quality filters to reduce weak-trend entries. A candidate is still research-only and must not be promoted to trading defaults, live execution, or broker orders solely because one random validation run turns slightly positive.
