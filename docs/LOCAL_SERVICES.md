@@ -23,6 +23,12 @@ make panel-stop
 make panel-status
 ```
 
+生成本地历史复盘样本：
+
+```bash
+make seed-daily-plan-history
+```
+
 运行方式：
 
 - API 使用 `uvicorn --reload`，修改 `apps/api` 或 `packages` 后自动重载。

@@ -372,3 +372,10 @@ Date: 2026-05-04
 
 Decision:
 The fixed local trading panel should use launchctl on macOS to keep the API and web services alive after startup commands exit. This only manages local development services and must not enable live trading or bypass Paper Broker and risk checks.
+
+## D053: Daily plan sample history is local analytics data only
+Status: accepted
+Date: 2026-05-04
+
+Decision:
+Seeded daily plan history samples are local demo/review data for the dashboard. They must use `sample_seed` source, must not create orders/fills/positions, and must not affect strategy defaults or live trading.
