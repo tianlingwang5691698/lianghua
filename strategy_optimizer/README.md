@@ -41,3 +41,4 @@ strategy_optimizer/candidates/*.json
 - `technical_score`: 只看回测表现和打法约束。
 - `research_score`: 板块、核心股、新闻、公告、价值、风险的研究分。
 - `research_bonus`: 研究分换算成排序加分，权重较小，不能覆盖负收益策略。
+- `entry_filter`: 候选声明的入场结构过滤记录，例如趋势强度、放量质量、追高限制。

@@ -1,0 +1,26 @@
+{
+  "id": "auto_intraday_v3_21_34_v09_s0025_tight",
+  "description": "自动候选 分钟超短 main_wave_trend_v3 MA21/34 vol0.9 support0.025 tight",
+  "strategy": "main_wave_trend_v3",
+  "playbook": "intraday_quick",
+  "periods": [
+    "30m",
+    "60m"
+  ],
+  "symbols": [],
+  "params": {
+    "long_ma_fast_window": 21,
+    "long_ma_slow_window": 34,
+    "min_setup_bars": 45,
+    "breakout_lookback": 21,
+    "support_tolerance": 0.025,
+    "reclaim_volume_multiplier": 0.9,
+    "intraday_mode": true,
+    "entry_filters": {
+      "min_trend_strength": 0.015,
+      "min_volume_ratio": 1.05,
+      "max_chase_pct": 0.035
+    },
+    "min_quality_score": 70
+  }
+}

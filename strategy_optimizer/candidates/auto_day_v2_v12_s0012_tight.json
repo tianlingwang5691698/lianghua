@@ -1,0 +1,20 @@
+{
+  "id": "auto_day_v2_v12_s0012_tight",
+  "description": "自动候选 日K主升 main_wave_trend_v2 vol1.2 support0.012 tight",
+  "strategy": "main_wave_trend_v2",
+  "playbook": "main_wave_swing",
+  "periods": [
+    "day"
+  ],
+  "symbols": [],
+  "params": {
+    "support_tolerance": 0.012,
+    "reclaim_volume_multiplier": 1.2,
+    "stop_loss_pct": 0.06,
+    "entry_filters": {
+      "min_trend_strength": 0.06,
+      "min_volume_ratio": 1.15,
+      "max_chase_pct": 0.045
+    }
+  }
+}

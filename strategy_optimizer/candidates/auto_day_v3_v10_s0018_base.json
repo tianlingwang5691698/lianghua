@@ -1,0 +1,17 @@
+{
+  "id": "auto_day_v3_v10_s0018_base",
+  "description": "自动候选 日K主升 main_wave_trend_v3 vol1.0 support0.018 base",
+  "strategy": "main_wave_trend_v3",
+  "playbook": "main_wave_swing",
+  "periods": [
+    "day"
+  ],
+  "symbols": [],
+  "params": {
+    "support_tolerance": 0.018,
+    "reclaim_volume_multiplier": 1.0,
+    "stop_loss_pct": 0.045,
+    "entry_filters": {},
+    "min_quality_score": 76
+  }
+}

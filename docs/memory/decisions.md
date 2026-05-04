@@ -477,3 +477,10 @@ Date: 2026-05-04
 
 Decision:
 Strategy optimizer candidates may include local sector, core-stock, news, announcement, value, and risk research scores as `research_score` and `research_bonus`. The bonus must stay small relative to technical backtest performance so research context cannot make a negative-return strategy look production-ready. This remains research-only and must not execute orders, change defaults, bypass risk checks, or enable live trading.
+
+## D068: Entry-structure filters belong to strategy optimizer research
+Status: accepted
+Date: 2026-05-05
+
+Decision:
+Strategy optimizer candidates may declare `entry_filters` for historical research, including trend strength, volume ratio, chase-distance, and quality thresholds. These filters are applied only during optimizer validation by filtering candidate buy/sell pairs, must avoid future data, and must not change strategy implementations, dashboard defaults, broker execution, or risk checks.

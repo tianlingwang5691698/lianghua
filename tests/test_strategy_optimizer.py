@@ -7,6 +7,8 @@ from strategy_optimizer.search_strategy_candidates import _make_research_provide
 from strategy_optimizer.search_strategy_candidates import _symbols_with_periods
 from strategy_optimizer.search_strategy_candidates import _with_random_symbols
 from strategy_optimizer.strategy_validator import StrategyCandidate
+from strategy_optimizer.strategy_validator import _apply_entry_filters
+from strategy_optimizer.strategy_validator import _strategy_params
 from strategy_optimizer.strategy_validator import is_qualified
 from strategy_optimizer.strategy_validator import strategy_score
 from strategy_optimizer.strategy_validator import validate_candidate
@@ -86,6 +88,30 @@ def test_validate_candidate_adds_research_bonus_without_changing_strategy_logic(
     assert row["research_score"] == 75.0
     assert row["research_bonus"] == 2.0
     assert row["score"] == row["technical_score"] + row["research_bonus"]
+
+
+def test_entry_filters_keep_only_structurally_valid_trade_pairs() -> None:
+    bars = [
+        {"trade_date": f"2026-01-{day:02d}", "close": 10 + day * 0.01, "volume": 1000}
+        for day in range(1, 90)
+    ]
+    bars[80] = {"trade_date": "2026-01-81", "close": 12.0, "volume": 1800}
+    bars[84] = {"trade_date": "2026-01-85", "close": 11.0, "volume": 600}
+    signals = [
+        {"time": "2026-01-81", "side": "buy", "price": 12.0},
+        {"time": "2026-01-82", "side": "sell", "price": 12.4},
+        {"time": "2026-01-85", "side": "buy", "price": 11.0},
+        {"time": "2026-01-86", "side": "sell", "price": 11.2},
+    ]
+
+    result = _apply_entry_filters(signals, bars, {"min_trend_strength": 0.02, "min_volume_ratio": 1.1})
+
+    assert result["summary"]["rejected_buys"] == 1
+    assert [row["time"] for row in result["signals"]] == ["2026-01-81", "2026-01-82"]
+
+
+def test_strategy_params_strip_optimizer_only_entry_filters() -> None:
+    assert _strategy_params({"entry_filters": {"min_volume_ratio": 1.1}, "quantity": 100}) == {"quantity": 100}
 
 
 def test_symbol_from_cache_name_formats_a_share_symbol() -> None:

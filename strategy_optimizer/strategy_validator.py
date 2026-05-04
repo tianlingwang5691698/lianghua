@@ -50,8 +50,10 @@ def evaluate_candidate_case(
     bars: list[dict[str, Any]],
     research_provider: Callable[[StrategyCandidate, str, str, dict[str, object]], dict[str, object]] | None = None,
 ) -> dict[str, object]:
-    signals = _run_strategy(candidate.strategy, bars, {**candidate.params, **_period_params(period)})
-    metrics = evaluate_signal_performance([_format_signal(signal, candidate.strategy) for signal in signals])
+    signals = _run_strategy(candidate.strategy, bars, {**_strategy_params(candidate.params), **_period_params(period)})
+    formatted_signals = [_format_signal(signal, candidate.strategy) for signal in signals]
+    filter_result = _apply_entry_filters(formatted_signals, bars, candidate.params.get("entry_filters", {}))
+    metrics = evaluate_signal_performance(filter_result["signals"])
     technical_score = strategy_score(metrics, period=period, playbook=candidate.playbook)
     research = research_provider(candidate, symbol, period, metrics) if research_provider else _neutral_research_score()
     research_score = float(research.get("research_score", 50))
@@ -69,6 +71,8 @@ def evaluate_candidate_case(
         "research_rating": str(research.get("rating", "中性")),
         "research_components": research.get("components", {}),
         "signal_count": len(signals),
+        "filtered_signal_count": len(filter_result["signals"]),
+        "entry_filter": filter_result["summary"],
         "closed_trades": metrics["closed_trades"],
         "win_rate": metrics["win_rate"],
         "average_return": metrics["average_return"],
@@ -124,6 +128,94 @@ def _run_strategy(strategy: str, bars: list[dict[str, Any]], params: dict[str, A
         allowed = {key: value for key, value in params.items() if key in {"quantity"}}
         return list(ma_reversion_w_macd_signals(bars, **allowed))
     raise ValueError(f"unsupported strategy: {strategy}")
+
+
+def _strategy_params(params: dict[str, Any]) -> dict[str, Any]:
+    return {key: value for key, value in params.items() if key != "entry_filters"}
+
+
+def _apply_entry_filters(
+    signals: list[dict[str, object]],
+    bars: list[dict[str, Any]],
+    raw_filters: object,
+) -> dict[str, object]:
+    filters = raw_filters if isinstance(raw_filters, dict) else {}
+    if not filters:
+        return {"signals": signals, "summary": {"enabled": False, "rejected_buys": 0}}
+    bars_by_time = {str(row.get("trade_date") or row.get("time") or ""): (index, row) for index, row in enumerate(bars)}
+    output: list[dict[str, object]] = []
+    accepted_position = False
+    rejected_buys = 0
+    for signal in signals:
+        side = str(signal.get("side", "")).lower()
+        if side == "buy":
+            match = bars_by_time.get(str(signal.get("time", "")))
+            if match is not None and _entry_filter_passes(match[0], match[1], bars, filters):
+                output.append(signal)
+                accepted_position = True
+            else:
+                rejected_buys += 1
+                accepted_position = False
+            continue
+        if side == "sell":
+            if accepted_position:
+                output.append(signal)
+                accepted_position = False
+            continue
+        output.append(signal)
+    return {
+        "signals": output,
+        "summary": {
+            "enabled": True,
+            "rejected_buys": rejected_buys,
+            "min_trend_strength": filters.get("min_trend_strength"),
+            "min_volume_ratio": filters.get("min_volume_ratio"),
+            "max_chase_pct": filters.get("max_chase_pct"),
+            "min_quality_score": filters.get("min_quality_score"),
+        },
+    }
+
+
+def _entry_filter_passes(index: int, bar: dict[str, Any], bars: list[dict[str, Any]], filters: dict[str, object]) -> bool:
+    closes = [_float(row.get("close")) for row in bars[: index + 1]]
+    volumes = [_float(row.get("volume")) for row in bars[: index + 1]]
+    ma13 = _sma_value(closes, 13)
+    ma77 = _sma_value(closes, 77)
+    volume_ma20 = _sma_value(volumes, 20)
+    close = _float(bar.get("close"))
+    volume = _float(bar.get("volume"))
+    if close <= 0:
+        return False
+    min_trend_strength = float(filters.get("min_trend_strength") or 0)
+    if min_trend_strength and (ma77 <= 0 or close / ma77 - 1 < min_trend_strength):
+        return False
+    min_volume_ratio = float(filters.get("min_volume_ratio") or 0)
+    if min_volume_ratio and (volume_ma20 <= 0 or volume / volume_ma20 < min_volume_ratio):
+        return False
+    max_chase_pct = float(filters.get("max_chase_pct") or 0)
+    if max_chase_pct and ma13 > 0 and close / ma13 - 1 > max_chase_pct:
+        return False
+    min_quality_score = float(filters.get("min_quality_score") or 0)
+    if min_quality_score and index >= 20:
+        recent_low = min(closes[-20:])
+        recent_high = max(closes[-20:])
+        quality = ((close - recent_low) / recent_low * 100 if recent_low else 0) + (volume / volume_ma20 * 10 if volume_ma20 else 0)
+        if quality < min_quality_score:
+            return False
+    return True
+
+
+def _sma_value(values: list[float], window: int) -> float:
+    if len(values) < window:
+        return 0.0
+    return sum(values[-window:]) / window
+
+
+def _float(value: object) -> float:
+    try:
+        return float(value or 0)
+    except (TypeError, ValueError):
+        return 0.0
 
 
 def _format_signal(signal: object, strategy: str) -> dict[str, object]:
