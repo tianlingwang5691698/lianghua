@@ -23,11 +23,12 @@ class StrategyCandidate:
 def validate_candidate(
     candidate: StrategyCandidate,
     load_bars: Callable[[str, str], list[dict[str, Any]]],
+    research_provider: Callable[[StrategyCandidate, str, str, dict[str, object]], dict[str, object]] | None = None,
 ) -> dict[str, object]:
     rows: list[dict[str, object]] = []
     for period in candidate.periods:
         for symbol in candidate.symbols:
-            metrics = evaluate_candidate_case(candidate, symbol, period, load_bars(symbol, period))
+            metrics = evaluate_candidate_case(candidate, symbol, period, load_bars(symbol, period), research_provider)
             rows.append(metrics)
     average_score = round(sum(float(row["score"]) for row in rows) / max(len(rows), 1), 4)
     return {
@@ -47,16 +48,26 @@ def evaluate_candidate_case(
     symbol: str,
     period: str,
     bars: list[dict[str, Any]],
+    research_provider: Callable[[StrategyCandidate, str, str, dict[str, object]], dict[str, object]] | None = None,
 ) -> dict[str, object]:
     signals = _run_strategy(candidate.strategy, bars, {**candidate.params, **_period_params(period)})
     metrics = evaluate_signal_performance([_format_signal(signal, candidate.strategy) for signal in signals])
-    score = strategy_score(metrics, period=period, playbook=candidate.playbook)
+    technical_score = strategy_score(metrics, period=period, playbook=candidate.playbook)
+    research = research_provider(candidate, symbol, period, metrics) if research_provider else _neutral_research_score()
+    research_score = float(research.get("research_score", 50))
+    research_bonus = round((research_score - 50.0) * 0.08, 4)
+    score = round(technical_score + research_bonus, 4)
     return {
         "symbol": symbol,
         "period": period,
         "strategy": candidate.strategy,
         "playbook": candidate.playbook,
         "score": score,
+        "technical_score": technical_score,
+        "research_score": round(research_score, 1),
+        "research_bonus": research_bonus,
+        "research_rating": str(research.get("rating", "中性")),
+        "research_components": research.get("components", {}),
         "signal_count": len(signals),
         "closed_trades": metrics["closed_trades"],
         "win_rate": metrics["win_rate"],
@@ -170,4 +181,12 @@ def _playbook_rule(period: str, playbook: str) -> dict[str, float]:
         "drawdown_weight": 12.0,
         "holding_penalty": {"day": 0.45, "60m": 1.2, "30m": 2.0}.get(period, 1.0),
         "sample_penalty": 3.5,
+    }
+
+
+def _neutral_research_score() -> dict[str, object]:
+    return {
+        "research_score": 50.0,
+        "rating": "中性",
+        "components": {"tech": 50.0, "sector": 50.0, "news": 50.0, "notice": 50.0, "value": 50.0, "risk": 50.0},
     }

@@ -7,15 +7,18 @@ import random
 from pathlib import Path
 from typing import Any
 
-from app.api.data import bars as market_bars
+from app.api.data import MARKET_MONITOR_GROUPS, bars as market_bars, symbol_name
 
-from strategy_optimizer.strategy_validator import StrategyCandidate, validate_candidate
+from packages.research import ResearchInput, score_stock_research, summarize_research_events
+from packages.research.event_store import load_all_research_events
+from strategy_optimizer.strategy_validator import StrategyCandidate, is_qualified, validate_candidate
 
 
 OPTIMIZER_ROOT = Path(__file__).resolve().parent
 DEFAULT_CANDIDATES_DIR = OPTIMIZER_ROOT / "candidates"
 DEFAULT_ARTIFACTS_DIR = OPTIMIZER_ROOT / "artifacts"
 DEFAULT_MARKET_CACHE_DIR = Path("data/cache/market")
+DEFAULT_RESEARCH_EVENTS_PATH = Path("data/research/events.json")
 
 
 def main() -> None:
@@ -23,6 +26,8 @@ def main() -> None:
     parser.add_argument("--candidates-dir", type=Path, default=DEFAULT_CANDIDATES_DIR)
     parser.add_argument("--artifacts-dir", type=Path, default=DEFAULT_ARTIFACTS_DIR)
     parser.add_argument("--market-cache-dir", type=Path, default=DEFAULT_MARKET_CACHE_DIR)
+    parser.add_argument("--research-events-path", type=Path, default=DEFAULT_RESEARCH_EVENTS_PATH)
+    parser.add_argument("--no-research-score", action="store_true")
     parser.add_argument("--limit", type=int, default=20000)
     parser.add_argument("--random-symbols", type=int, default=12)
     parser.add_argument("--seed", type=int, default=20260504)
@@ -38,14 +43,15 @@ def main() -> None:
     def load_bars(symbol: str, period: str) -> list[dict[str, Any]]:
         return market_bars(symbol=symbol, period=period, limit=args.limit)
 
-    leaderboard = [validate_candidate(candidate, load_bars) for candidate in candidates]
+    research_provider = None if args.no_research_score else _make_research_provider(args.research_events_path)
+    leaderboard = [validate_candidate(candidate, load_bars, research_provider) for candidate in candidates]
     leaderboard.sort(key=lambda row: float(row["average_score"]), reverse=True)
     payload = {
         "generated_at": dt.datetime.now(dt.timezone.utc).isoformat(),
         "mode": "research_only",
         "seed": args.seed,
         "random_symbols": args.random_symbols,
-        "ranking_rule": "return + profit_factor + win_rate - drawdown - holding_mismatch - sample_penalty",
+        "ranking_rule": "technical_playbook_score + research_bonus(sector/news/notice/value/risk)",
         "leaderboard": leaderboard,
     }
     output_path = args.artifacts_dir / "leaderboard.json"
@@ -116,6 +122,61 @@ def _symbol_from_cache_name(name: str, suffix: str) -> str:
         return ""
     code, market = parts
     return f"{code}.{market}".upper()
+
+
+def _make_research_provider(path: Path):
+    events_by_symbol: dict[str, list[object]] = {}
+    for event in load_all_research_events(path):
+        events_by_symbol.setdefault(event.symbol, []).append(event)
+
+    def provider(
+        candidate: StrategyCandidate,
+        symbol: str,
+        period: str,
+        metrics: dict[str, object],
+    ) -> dict[str, object]:
+        sector = _symbol_sector(symbol)
+        research_events = summarize_research_events(events_by_symbol.get(symbol, []))
+        score = score_stock_research(ResearchInput(
+            symbol=symbol,
+            name=symbol_name(symbol),
+            sector_code=str(sector["code"]),
+            sector_name=str(sector["name"]),
+            is_leader=bool(sector["leader"]),
+            strategy=f"{candidate.strategy}:{candidate.playbook}:{period}",
+            closed_trades=int(metrics.get("closed_trades") or 0),
+            win_rate=float(metrics.get("win_rate") or 0),
+            average_return=float(metrics.get("average_return") or 0),
+            profit_factor=float(metrics.get("profit_factor") or 0),
+            max_drawdown=float(metrics.get("max_drawdown") or 0),
+            candidate=is_qualified(metrics, period, candidate.playbook),
+            news_sentiment=research_events["news_sentiment"],
+            notice_sentiment=research_events["notice_sentiment"],
+            news_count=int(research_events["news_count"]),
+            notice_count=int(research_events["notice_count"]),
+            research_source=str(research_events["source"]),
+        ))
+        return {
+            "research_score": float(score["final_score"]),
+            "rating": str(score["rating"]),
+            "components": score["components"],
+        }
+
+    return provider
+
+
+def _symbol_sector(symbol: str) -> dict[str, object]:
+    for group in MARKET_MONITOR_GROUPS:
+        if group["mode"] != "sector":
+            continue
+        symbols = [str(row) for row in group["symbols"]]
+        if symbol in symbols:
+            return {
+                "code": str(group["code"]),
+                "name": str(group["name"]),
+                "leader": symbol in group["leaders"],
+            }
+    return {"code": "", "name": "", "leader": False}
 
 
 if __name__ == "__main__":

@@ -28,9 +28,16 @@ strategy_optimizer/candidates/*.json
 
 默认会从 `data/cache/market` 里按候选周期随机抽样股票，避免只验证少数固定标的。
 `--seed` 用于复现实验；`--random-symbols 0` 才会只使用候选文件里的固定股票。
+默认会读取 `data/research/events.json` 的本地新闻/公告缓存，把研究分转成小幅 `research_bonus` 参与排名；如只看纯技术分，可加 `--no-research-score`。
 
 候选按 `playbook` 评分，不绑定某一个策略名：
 
 - `intraday_quick`: 30m/60m 超短，重点惩罚持股过长、回撤和负收益。
 - `main_wave_swing`: 日K主升，允许更长持仓，但仍要求正收益和样本数。
 - `rebound`: 反弹基准，用于和主升候选做横向对照。
+
+每个案例输出：
+
+- `technical_score`: 只看回测表现和打法约束。
+- `research_score`: 板块、核心股、新闻、公告、价值、风险的研究分。
+- `research_bonus`: 研究分换算成排序加分，权重较小，不能覆盖负收益策略。

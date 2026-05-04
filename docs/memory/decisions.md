@@ -470,3 +470,10 @@ Date: 2026-05-04
 
 Decision:
 Strategy optimizer ranking should score candidate playbooks such as intraday quick, rebound, and day main-wave with separate holding-time, sample-size, drawdown, win-rate, and return rules. Negative average return must be penalized strongly. This remains research-only and must not execute orders, change defaults, bypass risk checks, or enable live trading.
+
+## D067: Strategy optimizer research score is a small ranking bonus
+Status: accepted
+Date: 2026-05-04
+
+Decision:
+Strategy optimizer candidates may include local sector, core-stock, news, announcement, value, and risk research scores as `research_score` and `research_bonus`. The bonus must stay small relative to technical backtest performance so research context cannot make a negative-return strategy look production-ready. This remains research-only and must not execute orders, change defaults, bypass risk checks, or enable live trading.

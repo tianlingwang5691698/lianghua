@@ -3,6 +3,7 @@ from __future__ import annotations
 import random
 
 from strategy_optimizer.search_strategy_candidates import _symbol_from_cache_name
+from strategy_optimizer.search_strategy_candidates import _make_research_provider
 from strategy_optimizer.search_strategy_candidates import _symbols_with_periods
 from strategy_optimizer.search_strategy_candidates import _with_random_symbols
 from strategy_optimizer.strategy_validator import StrategyCandidate
@@ -60,6 +61,33 @@ def test_validate_candidate_returns_rankable_payload() -> None:
     assert len(result["cases"]) == 1
 
 
+def test_validate_candidate_adds_research_bonus_without_changing_strategy_logic() -> None:
+    candidate = StrategyCandidate(
+        id="research_case",
+        description="research test",
+        strategy="main_wave_trend_v2",
+        playbook="main_wave_swing",
+        periods=["day"],
+        symbols=["300750.SZ"],
+        params={},
+    )
+
+    result = validate_candidate(
+        candidate,
+        lambda _symbol, _period: [],
+        lambda _candidate, _symbol, _period, _metrics: {
+            "research_score": 75.0,
+            "rating": "强关注",
+            "components": {"sector": 80.0},
+        },
+    )
+
+    row = result["cases"][0]
+    assert row["research_score"] == 75.0
+    assert row["research_bonus"] == 2.0
+    assert row["score"] == row["technical_score"] + row["research_bonus"]
+
+
 def test_symbol_from_cache_name_formats_a_share_symbol() -> None:
     assert _symbol_from_cache_name("300750_SZ_30m.json", "_30m.json") == "300750.SZ"
     assert _symbol_from_cache_name("600519_SH_day.json", "_day.json") == "600519.SH"
@@ -97,3 +125,36 @@ def test_with_random_symbols_overrides_fixed_candidate_symbols(tmp_path) -> None
     assert sampled.symbols != ["000001.SZ"]
     assert len(sampled.symbols) == 1
     assert sampled.playbook == "main_wave_swing"
+
+
+def test_research_provider_scores_sector_and_cached_events(tmp_path) -> None:
+    events_path = tmp_path / "events.json"
+    events_path.write_text(
+        """[
+  {"symbol":"300750.SZ","type":"news","source":"test","title":"good","summary":"","published_at":"2026-05-01","sentiment":0.8,"impact":1.0},
+  {"symbol":"300750.SZ","type":"notice","source":"test","title":"notice","summary":"","published_at":"2026-05-01","sentiment":0.4,"impact":1.0}
+]""",
+        encoding="utf-8",
+    )
+    candidate = StrategyCandidate(
+        id="case",
+        description="fixed",
+        strategy="main_wave_trend_v3",
+        playbook="main_wave_swing",
+        periods=["day"],
+        symbols=["300750.SZ"],
+        params={},
+    )
+    provider = _make_research_provider(events_path)
+
+    score = provider(candidate, "300750.SZ", "day", {
+        "closed_trades": 10,
+        "average_return": 0.02,
+        "profit_factor": 1.6,
+        "win_rate": 0.6,
+        "max_drawdown": 0.05,
+        "average_holding_days": 8.0,
+    })
+
+    assert score["research_score"] > 60
+    assert score["components"]["news"] > 50
