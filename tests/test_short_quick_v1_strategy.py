@@ -127,3 +127,45 @@ def test_short_quick_can_require_trend_pullback_before_entry() -> None:
     )
 
     assert signals == []
+
+
+def test_short_quick_can_filter_weak_recent_momentum() -> None:
+    base = [10 + index * 0.02 for index in range(45)]
+    closes = base + [10.98, 11.08, 11.25]
+    volumes = [1000.0 for _ in closes]
+    volumes[45] = 2500
+
+    signals = short_quick_v1_signals(
+        make_rows(closes, volumes),
+        min_volume_ratio=1.05,
+        min_reclaim_pct=0.0,
+        max_chase_pct=0.08,
+        max_consolidation_range_pct=0.12,
+        momentum_lookback=4,
+        min_momentum_pct=0.5,
+    )
+
+    assert signals == []
+
+
+def test_short_quick_can_protect_profit_with_breakeven_floor() -> None:
+    closes = [10 + index * 0.02 for index in range(45)] + [10.98, 11.08, 11.25, 11.10]
+    volumes = [1000.0 for _ in closes]
+    volumes[45] = 2500
+
+    signals = short_quick_v1_signals(
+        make_rows(closes, volumes),
+        min_volume_ratio=1.05,
+        min_reclaim_pct=0.0,
+        target_pct=0.08,
+        stop_loss_pct=0.08,
+        max_hold_bars=10,
+        max_chase_pct=0.08,
+        max_consolidation_range_pct=0.12,
+        trailing_activation_pct=0.08,
+        breakeven_activation_pct=0.012,
+        breakeven_floor_pct=0.015,
+    )
+
+    assert signals[1].side.value == "sell"
+    assert "breakeven" in signals[1].reason

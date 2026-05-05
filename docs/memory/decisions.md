@@ -533,3 +533,10 @@ Date: 2026-05-05
 
 Decision:
 For 60m ultra-short research, if the 8% average-return target is not generally supported by random cached-symbol validation, optimization should focus on positive expectancy with acceptable win rate, enough trades, controlled drawdown, and short holding time. Candidates below the strict target remain research-only and must not become execution defaults automatically.
+
+## D076: 30m optimization requires its own technical structure
+Status: accepted
+Date: 2026-05-06
+
+Decision:
+30m optimization must not blindly reuse the 60m short_quick_v1 structure when random cached-symbol validation shows weak win rate and insufficient positive return. Continue treating 30m candidates as research-only until a separate 30m structure meets explicit return, win-rate, trade-count, drawdown, and holding-time targets.

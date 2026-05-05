@@ -40,6 +40,10 @@ def short_quick_v1_signals(
     max_chase_pct: float = 0.035,
     pullback_lookback: int = 0,
     pullback_ma_pct: float = 0.0,
+    momentum_lookback: int = 0,
+    min_momentum_pct: float = -1.0,
+    max_momentum_pct: float = 1.0,
+    min_macd_hist_pct: float = -1.0,
     consolidation_bars: int = 8,
     max_consolidation_range_pct: float = 0.08,
     min_close_position: float = 0.62,
@@ -51,6 +55,8 @@ def short_quick_v1_signals(
     stop_loss_pct: float = 0.018,
     trailing_activation_pct: float = 0.015,
     trailing_giveback_pct: float = 0.012,
+    breakeven_activation_pct: float = 0.0,
+    breakeven_floor_pct: float = 0.0,
     momentum_exit_min_return_pct: float = -1.0,
     max_hold_bars: int = 12,
 ) -> list[ShortQuickSignal]:
@@ -89,6 +95,10 @@ def short_quick_v1_signals(
                 max_chase_pct,
                 pullback_lookback,
                 pullback_ma_pct,
+                momentum_lookback,
+                min_momentum_pct,
+                max_momentum_pct,
+                min_macd_hist_pct,
                 consolidation_bars,
                 max_consolidation_range_pct,
                 min_close_position,
@@ -129,6 +139,8 @@ def short_quick_v1_signals(
             stop_loss_pct=stop_loss_pct,
             trailing_activation_pct=trailing_activation_pct,
             trailing_giveback_pct=trailing_giveback_pct,
+            breakeven_activation_pct=breakeven_activation_pct,
+            breakeven_floor_pct=breakeven_floor_pct,
             momentum_exit_min_return_pct=momentum_exit_min_return_pct,
             max_hold_bars=max_hold_bars,
         )
@@ -160,6 +172,10 @@ def _entry_quality(
     max_chase_pct: float,
     pullback_lookback: int,
     pullback_ma_pct: float,
+    momentum_lookback: int,
+    min_momentum_pct: float,
+    max_momentum_pct: float,
+    min_macd_hist_pct: float,
     consolidation_bars: int,
     max_consolidation_range_pct: float,
     min_close_position: float,
@@ -176,7 +192,9 @@ def _entry_quality(
     previous_high = max(item.high for item in bars[max(0, index - breakout_lookback):index])
     reclaim_pct = bar.close / previous_high - 1 if previous_high else 0.0
     volume_ratio = bar.volume / volume_ma[index] if volume_ma[index] else 0.0  # type: ignore[operator]
-    macd_ok = hist[index] > hist[index - 1] and hist[index] > min(hist[index - 3:index]) if index >= 3 else False
+    hist_pct = hist[index] / bar.close if bar.close else -1.0
+    macd_ok = hist_pct >= min_macd_hist_pct and hist[index] > hist[index - 1] and hist[index] > min(hist[index - 3:index]) if index >= 3 else False
+    momentum_ok = _momentum_ok(bars, index, momentum_lookback, min_momentum_pct, max_momentum_pct)
     close_position = (bar.close - bar.low) / (bar.high - bar.low) if bar.high > bar.low else 0.0
     strong_close = close_position >= min_close_position
     upper_shadow_pct = (bar.high - bar.close) / bar.close if bar.close else 1.0
@@ -195,6 +213,7 @@ def _entry_quality(
         + (8 if macd_ok else 0)
         + (8 if slope_ok else 0)
         + (8 if pullback_ok else 0)
+        + (8 if momentum_ok else 0)
         + (5 if strong_close else 0)
         + (8 if consolidation_ok else 0)
         + (4 if shadow_ok else 0)
@@ -207,11 +226,28 @@ def _entry_quality(
         and reclaim_pct >= min_reclaim_pct
         and volume_ratio >= min_volume_ratio
         and macd_ok
+        and momentum_ok
         and strong_close
         and shadow_ok
         and consolidation_ok
     )
     return passed, round(score, 1), _quality_label(score)
+
+
+def _momentum_ok(
+    bars: list[_Row],
+    index: int,
+    lookback: int,
+    min_momentum_pct: float,
+    max_momentum_pct: float,
+) -> bool:
+    if lookback <= 0:
+        return True
+    previous_index = index - lookback
+    if previous_index < 0 or bars[previous_index].close <= 0:
+        return False
+    momentum = bars[index].close / bars[previous_index].close - 1
+    return min_momentum_pct <= momentum <= max_momentum_pct
 
 
 def _pullback_ok(
@@ -279,6 +315,8 @@ def _exit_reason(
     stop_loss_pct: float,
     trailing_activation_pct: float,
     trailing_giveback_pct: float,
+    breakeven_activation_pct: float,
+    breakeven_floor_pct: float,
     momentum_exit_min_return_pct: float,
     max_hold_bars: int,
 ) -> tuple[bool, str]:
@@ -289,6 +327,8 @@ def _exit_reason(
         return True, "short quick v1 take profit"
     if return_rate <= -stop_loss_pct:
         return True, "short quick v1 protective stop"
+    if breakeven_activation_pct > 0 and peak_price > entry_price * (1 + breakeven_activation_pct) and return_rate <= breakeven_floor_pct:
+        return True, "short quick v1 breakeven floor exit"
     if peak_price > entry_price * (1 + trailing_activation_pct) and bar.close < peak_price * (1 - trailing_giveback_pct):
         return True, "short quick v1 trailing giveback exit"
     if ma7 is not None and return_rate >= momentum_exit_min_return_pct and bar.close < ma7 and hist < previous_hist:
