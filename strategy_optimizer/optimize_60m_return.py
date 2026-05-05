@@ -1,0 +1,210 @@
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import random
+from pathlib import Path
+from typing import Any
+
+from app.api.data import bars as market_bars
+
+from strategy_optimizer.search_strategy_candidates import DEFAULT_ARTIFACTS_DIR
+from strategy_optimizer.search_strategy_candidates import DEFAULT_MARKET_CACHE_DIR
+from strategy_optimizer.search_strategy_candidates import _symbols_with_periods
+from strategy_optimizer.strategy_validator import StrategyCandidate
+from strategy_optimizer.strategy_validator import validate_candidate
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Karpathy-style local search for 60m short_quick_v1 return.")
+    parser.add_argument("--market-cache-dir", type=Path, default=DEFAULT_MARKET_CACHE_DIR)
+    parser.add_argument("--artifacts-dir", type=Path, default=DEFAULT_ARTIFACTS_DIR)
+    parser.add_argument("--trials", type=int, default=160)
+    parser.add_argument("--random-symbols", type=int, default=24)
+    parser.add_argument("--seed", type=int, default=20260505)
+    parser.add_argument("--limit", type=int, default=20000)
+    parser.add_argument("--write-best", type=Path, default=None)
+    args = parser.parse_args()
+
+    rng = random.Random(args.seed)
+    symbols = _sample_symbols(args.market_cache_dir, args.random_symbols, rng)
+    leaderboard = []
+    for trial in range(args.trials):
+        candidate = _build_candidate(trial, symbols, rng)
+        result = validate_candidate(
+            candidate,
+            lambda symbol, period: market_bars(symbol=symbol, period=period, limit=args.limit),
+            None,
+        )
+        summary = _summary(result, candidate.params)
+        leaderboard.append(summary)
+
+    leaderboard.sort(key=lambda row: float(row["objective_score"]), reverse=True)
+    payload = {
+        "generated_at": dt.datetime.now(dt.timezone.utc).isoformat(),
+        "mode": "research_only_60m_return_local_search",
+        "seed": args.seed,
+        "trials": args.trials,
+        "symbols": symbols,
+        "ranking_rule": "primary average_return, then profit_factor/win_rate, with drawdown/holding/sample penalties",
+        "best": leaderboard[0] if leaderboard else None,
+        "leaderboard": leaderboard[:50],
+    }
+    output_path = args.artifacts_dir / "60m_return_optimizer.json"
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    if args.write_best and leaderboard:
+        args.write_best.parent.mkdir(parents=True, exist_ok=True)
+        args.write_best.write_text(json.dumps(_candidate_file_payload(leaderboard[0]), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps({
+        "status": "ok",
+        "output": str(output_path),
+        "best_candidate": payload["best"]["candidate_id"] if payload["best"] else None,
+        "best_average_return": payload["best"]["average_return"] if payload["best"] else None,
+        "best_closed_trades": payload["best"]["closed_trades"] if payload["best"] else None,
+    }, ensure_ascii=False))
+
+
+def _sample_symbols(market_cache_dir: Path, random_symbols: int, rng: random.Random) -> list[str]:
+    pool = _symbols_with_periods(market_cache_dir, ["60m"])
+    if not pool:
+        return []
+    return sorted(rng.sample(pool, min(random_symbols, len(pool))))
+
+
+def _build_candidate(trial: int, symbols: list[str], rng: random.Random) -> StrategyCandidate:
+    setup = rng.choice(_setup_space())
+    params: dict[str, Any] = {
+        "breakout_lookback": rng.choice([8, 10, 12, 14, 16, 20]),
+        "min_volume_ratio": rng.choice([1.0, 1.08, 1.15, 1.25, 1.38, 1.55]),
+        "target_pct": rng.choice([0.024, 0.032, 0.04, 0.05, 0.065]),
+        "stop_loss_pct": rng.choice([0.012, 0.016, 0.02, 0.024, 0.03]),
+        "max_hold_bars": rng.choice([4, 5, 6, 7, 8]),
+        "entry_filters": rng.choice(_entry_filter_space()),
+        **setup,
+    }
+    candidate_id = f"karpathy_60m_return_{trial:04d}"
+    return StrategyCandidate(
+        id=candidate_id,
+        description=f"60m收益率局部搜索 short_quick_v1 trial={trial}",
+        strategy="short_quick_v1",
+        playbook="intraday_quick",
+        periods=["60m"],
+        symbols=symbols,
+        params=params,
+    )
+
+
+def _setup_space() -> list[dict[str, float | int]]:
+    rows = []
+    for consolidation_bars in (4, 5, 6, 8):
+        for max_range in (0.09, 0.11, 0.13, 0.16):
+            for min_close in (0.52, 0.56, 0.60, 0.64):
+                rows.append({
+                    "consolidation_bars": consolidation_bars,
+                    "max_consolidation_range_pct": max_range,
+                    "min_close_position": min_close,
+                    "max_upper_shadow_pct": 0.024 if min_close >= 0.60 else 0.034,
+                    "max_chase_pct": 0.045 if max_range <= 0.11 else 0.065,
+                    "min_reclaim_pct": -0.001 if consolidation_bars <= 5 else 0.0,
+                    "slope_bars": 3 if min_close >= 0.60 else 2,
+                    "min_ma13_slope": 0.001 if min_close >= 0.60 else 0.0,
+                    "min_ma34_slope": 0.0 if max_range <= 0.11 else -0.002,
+                })
+    return rows
+
+
+def _entry_filter_space() -> list[dict[str, float]]:
+    return [
+        {},
+        {"min_trend_strength": 0.006, "min_volume_ratio": 0.9, "max_chase_pct": 0.05},
+        {"min_trend_strength": 0.012, "min_volume_ratio": 1.0, "max_chase_pct": 0.045},
+        {"min_trend_strength": 0.018, "min_volume_ratio": 1.08, "max_chase_pct": 0.038},
+    ]
+
+
+def _summary(result: dict[str, object], params: dict[str, Any]) -> dict[str, object]:
+    cases = [case for case in result.get("cases", []) if isinstance(case, dict)]
+    closed_trades = _average(cases, "closed_trades")
+    average_return = _average(cases, "average_return")
+    profit_factor = _average(cases, "profit_factor")
+    win_rate = _average(cases, "win_rate")
+    max_drawdown = _average(cases, "max_drawdown")
+    average_holding_days = _average(cases, "average_holding_days")
+    qualified_cases = sum(1 for case in cases if bool(case.get("qualified")))
+    objective_score = _objective_score(
+        average_return=average_return,
+        profit_factor=profit_factor,
+        win_rate=win_rate,
+        max_drawdown=max_drawdown,
+        average_holding_days=average_holding_days,
+        closed_trades=closed_trades,
+        qualified_cases=qualified_cases,
+    )
+    return {
+        "candidate_id": result["candidate_id"],
+        "description": result["description"],
+        "strategy": result["strategy"],
+        "playbook": result["playbook"],
+        "period": "60m",
+        "objective_score": objective_score,
+        "average_score": result["average_score"],
+        "closed_trades": closed_trades,
+        "win_rate": win_rate,
+        "average_return": average_return,
+        "profit_factor": profit_factor,
+        "max_drawdown": max_drawdown,
+        "average_holding_days": average_holding_days,
+        "qualified_cases": qualified_cases,
+        "case_count": len(cases),
+        "params": params,
+    }
+
+
+def _objective_score(
+    *,
+    average_return: float,
+    profit_factor: float,
+    win_rate: float,
+    max_drawdown: float,
+    average_holding_days: float,
+    closed_trades: float,
+    qualified_cases: int,
+) -> float:
+    sample_penalty = max(6.0 - closed_trades, 0.0) * 10.0
+    qualified_penalty = max(6 - qualified_cases, 0) * 1.5
+    holding_penalty = max(average_holding_days - 6.0, 0.0) * 2.0
+    negative_penalty = 20.0 if average_return <= 0 else 0.0
+    return round(
+        average_return * 1400.0
+        + profit_factor * 1.8
+        + win_rate * 5.0
+        + qualified_cases * 0.25
+        - max_drawdown * 70.0
+        - sample_penalty
+        - qualified_penalty
+        - holding_penalty
+        - negative_penalty,
+        4,
+    )
+
+
+def _candidate_file_payload(row: dict[str, object]) -> dict[str, object]:
+    return {
+        "id": "optimized_60m_return",
+        "description": f"60m收益率局部搜索最优候选，来源 {row['candidate_id']}",
+        "strategy": "short_quick_v1",
+        "playbook": "intraday_quick",
+        "periods": ["60m"],
+        "symbols": [],
+        "params": row["params"],
+    }
+
+
+def _average(rows: list[dict[str, object]], key: str) -> float:
+    return round(sum(float(row.get(key) or 0) for row in rows) / max(len(rows), 1), 4)
+
+
+if __name__ == "__main__":
+    main()

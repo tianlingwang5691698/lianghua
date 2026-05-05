@@ -512,3 +512,10 @@ Date: 2026-05-05
 
 Decision:
 60m short-quick optimization may search MA13/MA34 slope quality filters to reduce weak-trend entries. A candidate is still research-only and must not be promoted to trading defaults, live execution, or broker orders solely because one random validation run turns slightly positive.
+
+## D073: 60m return optimization keeps sample-size guardrails
+Status: accepted
+Date: 2026-05-05
+
+Decision:
+Karpathy-style 60m strategy optimization may search many short_quick_v1 parameter candidates for higher average return, but return leaders must still require enough closed trades to avoid overfitting. The output remains research-only and must not change broker execution, live settings, or dashboard defaults automatically.

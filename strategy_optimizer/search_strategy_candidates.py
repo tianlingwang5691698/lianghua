@@ -53,6 +53,7 @@ def main() -> None:
         "random_symbols": args.random_symbols,
         "ranking_rule": "technical_playbook_score + research_bonus(sector/news/notice/value/risk)",
         "best_by_period": _best_by_period(leaderboard),
+        "return_leader_by_period": _return_leader_by_period(leaderboard),
         "leaderboard": leaderboard,
     }
     output_path = args.artifacts_dir / "leaderboard.json"
@@ -136,6 +137,25 @@ def _best_by_period(leaderboard: list[dict[str, object]]) -> dict[str, object]:
             "period": period,
             "best": best,
             "qualified": bool(best and int(best["qualified_cases"]) > 0 and float(best["average_return"]) > 0),
+            "top": rows[:10],
+        }
+    return output
+
+
+def _return_leader_by_period(leaderboard: list[dict[str, object]]) -> dict[str, object]:
+    output: dict[str, object] = {}
+    for period in ("15m", "30m", "60m", "day"):
+        rows = [_period_candidate_summary(candidate, period) for candidate in leaderboard]
+        rows = [
+            row for row in rows
+            if row is not None
+            and float(row["average_return"]) > 0
+            and float(row["closed_trades"]) >= 5
+        ]
+        rows.sort(key=lambda row: (float(row["average_return"]), float(row["closed_trades"]), int(row["qualified_cases"])), reverse=True)
+        output[period] = {
+            "period": period,
+            "best": rows[0] if rows else None,
             "top": rows[:10],
         }
     return output

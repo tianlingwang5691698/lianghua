@@ -5,8 +5,10 @@ import random
 from strategy_optimizer.search_strategy_candidates import _symbol_from_cache_name
 from strategy_optimizer.search_strategy_candidates import _best_by_period
 from strategy_optimizer.search_strategy_candidates import _make_research_provider
+from strategy_optimizer.search_strategy_candidates import _return_leader_by_period
 from strategy_optimizer.search_strategy_candidates import _symbols_with_periods
 from strategy_optimizer.search_strategy_candidates import _with_random_symbols
+from strategy_optimizer.optimize_60m_return import _objective_score
 from strategy_optimizer.strategy_validator import StrategyCandidate
 from strategy_optimizer.strategy_validator import _apply_entry_filters
 from strategy_optimizer.strategy_validator import _strategy_params
@@ -44,6 +46,29 @@ def test_is_qualified_requires_positive_return_and_enough_trades() -> None:
     assert is_qualified(metrics, "30m", "intraday_quick") is True
     assert is_qualified({**metrics, "closed_trades": 2}, "30m", "intraday_quick") is False
     assert is_qualified({**metrics, "average_return": -0.01}, "30m", "intraday_quick") is False
+
+
+def test_60m_return_optimizer_prioritizes_positive_return() -> None:
+    positive = _objective_score(
+        average_return=0.012,
+        profit_factor=1.2,
+        win_rate=0.45,
+        max_drawdown=0.04,
+        average_holding_days=2.0,
+        closed_trades=6,
+        qualified_cases=4,
+    )
+    negative = _objective_score(
+        average_return=-0.002,
+        profit_factor=1.6,
+        win_rate=0.55,
+        max_drawdown=0.03,
+        average_holding_days=2.0,
+        closed_trades=6,
+        qualified_cases=4,
+    )
+
+    assert positive > negative
 
 
 def test_validate_candidate_returns_rankable_payload() -> None:
@@ -216,3 +241,39 @@ def test_best_by_period_ranks_each_period_independently() -> None:
     assert result["30m"]["best"]["candidate_id"] == "thirty"
     assert result["15m"]["qualified"] is True
     assert result["day"]["best"] is None
+
+
+def test_return_leader_by_period_prioritizes_average_return() -> None:
+    leaderboard = [
+        {
+            "candidate_id": "score_best",
+            "description": "score",
+            "strategy": "short_quick_v1",
+            "playbook": "intraday_quick",
+            "cases": [
+                {"period": "60m", "score": 5, "technical_score": 5, "research_score": 50, "closed_trades": 8, "win_rate": 0.6, "average_return": 0.002, "profit_factor": 1.4, "max_drawdown": 0.03, "average_holding_days": 1, "qualified": True},
+            ],
+        },
+        {
+            "candidate_id": "return_best",
+            "description": "return",
+            "strategy": "short_quick_v1",
+            "playbook": "intraday_quick",
+            "cases": [
+                {"period": "60m", "score": 1, "technical_score": 1, "research_score": 50, "closed_trades": 6, "win_rate": 0.4, "average_return": 0.006, "profit_factor": 1.2, "max_drawdown": 0.05, "average_holding_days": 1, "qualified": True},
+            ],
+        },
+        {
+            "candidate_id": "overfit_return",
+            "description": "overfit",
+            "strategy": "short_quick_v1",
+            "playbook": "intraday_quick",
+            "cases": [
+                {"period": "60m", "score": 1, "technical_score": 1, "research_score": 50, "closed_trades": 1, "win_rate": 1.0, "average_return": 0.02, "profit_factor": 9.0, "max_drawdown": 0.01, "average_holding_days": 1, "qualified": False},
+            ],
+        },
+    ]
+
+    result = _return_leader_by_period(leaderboard)
+
+    assert result["60m"]["best"]["candidate_id"] == "return_best"
