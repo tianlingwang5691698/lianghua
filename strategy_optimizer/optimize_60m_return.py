@@ -24,6 +24,10 @@ def main() -> None:
     parser.add_argument("--random-symbols", type=int, default=24)
     parser.add_argument("--seed", type=int, default=20260505)
     parser.add_argument("--limit", type=int, default=20000)
+    parser.add_argument("--profile", choices=["balanced", "high-return", "success-rate"], default="balanced")
+    parser.add_argument("--target-return", type=float, default=0.08)
+    parser.add_argument("--target-win-rate", type=float, default=0.55)
+    parser.add_argument("--min-closed-trades", type=float, default=5.0)
     parser.add_argument("--write-best", type=Path, default=None)
     args = parser.parse_args()
 
@@ -31,7 +35,7 @@ def main() -> None:
     symbols = _sample_symbols(args.market_cache_dir, args.random_symbols, rng)
     leaderboard = []
     for trial in range(args.trials):
-        candidate = _build_candidate(trial, symbols, rng)
+        candidate = _build_candidate(trial, symbols, rng, args.profile)
         result = validate_candidate(
             candidate,
             lambda symbol, period: market_bars(symbol=symbol, period=period, limit=args.limit),
@@ -41,28 +45,41 @@ def main() -> None:
         leaderboard.append(summary)
 
     leaderboard.sort(key=lambda row: float(row["objective_score"]), reverse=True)
+    target_leaders = [
+        row for row in leaderboard
+        if _target_met(row, args.target_return, args.min_closed_trades, args.target_win_rate)
+    ]
+    write_row = target_leaders[0] if target_leaders else (leaderboard[0] if leaderboard else None)
     payload = {
         "generated_at": dt.datetime.now(dt.timezone.utc).isoformat(),
         "mode": "research_only_60m_return_local_search",
         "seed": args.seed,
         "trials": args.trials,
+        "profile": args.profile,
         "symbols": symbols,
         "ranking_rule": "primary average_return, then profit_factor/win_rate, with drawdown/holding/sample penalties",
         "best": leaderboard[0] if leaderboard else None,
+        "target_return": args.target_return,
+        "min_closed_trades": args.min_closed_trades,
+        "target_win_rate": args.target_win_rate,
+        "target_met": bool(target_leaders),
+        "target_best": target_leaders[0] if target_leaders else None,
+        "target_leaders": target_leaders[:10],
         "leaderboard": leaderboard[:50],
     }
     output_path = args.artifacts_dir / "60m_return_optimizer.json"
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    if args.write_best and leaderboard:
+    if args.write_best and write_row:
         args.write_best.parent.mkdir(parents=True, exist_ok=True)
-        args.write_best.write_text(json.dumps(_candidate_file_payload(leaderboard[0]), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        args.write_best.write_text(json.dumps(_candidate_file_payload(write_row, args.write_best.stem), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({
         "status": "ok",
         "output": str(output_path),
         "best_candidate": payload["best"]["candidate_id"] if payload["best"] else None,
         "best_average_return": payload["best"]["average_return"] if payload["best"] else None,
         "best_closed_trades": payload["best"]["closed_trades"] if payload["best"] else None,
+        "target_met": payload["target_met"],
     }, ensure_ascii=False))
 
 
@@ -73,27 +90,68 @@ def _sample_symbols(market_cache_dir: Path, random_symbols: int, rng: random.Ran
     return sorted(rng.sample(pool, min(random_symbols, len(pool))))
 
 
-def _build_candidate(trial: int, symbols: list[str], rng: random.Random) -> StrategyCandidate:
+def _build_candidate(trial: int, symbols: list[str], rng: random.Random, profile: str) -> StrategyCandidate:
     setup = rng.choice(_setup_space())
+    spaces = _search_spaces(profile)
     params: dict[str, Any] = {
         "breakout_lookback": rng.choice([8, 10, 12, 14, 16, 20]),
         "min_volume_ratio": rng.choice([1.0, 1.08, 1.15, 1.25, 1.38, 1.55]),
-        "target_pct": rng.choice([0.024, 0.032, 0.04, 0.05, 0.065]),
-        "stop_loss_pct": rng.choice([0.012, 0.016, 0.02, 0.024, 0.03]),
-        "max_hold_bars": rng.choice([4, 5, 6, 7, 8]),
+        "target_pct": rng.choice(spaces["target_pct"]),
+        "stop_loss_pct": rng.choice(spaces["stop_loss_pct"]),
+        "trailing_activation_pct": rng.choice(spaces["trailing_activation_pct"]),
+        "trailing_giveback_pct": rng.choice(spaces["trailing_giveback_pct"]),
+        "momentum_exit_min_return_pct": rng.choice(spaces["momentum_exit_min_return_pct"]),
+        "max_hold_bars": rng.choice(spaces["max_hold_bars"]),
+        "pullback_lookback": rng.choice(spaces["pullback_lookback"]),
+        "pullback_ma_pct": rng.choice(spaces["pullback_ma_pct"]),
         "entry_filters": rng.choice(_entry_filter_space()),
         **setup,
     }
-    candidate_id = f"karpathy_60m_return_{trial:04d}"
+    candidate_id = f"karpathy_60m_{profile.replace('-', '_')}_{trial:04d}"
     return StrategyCandidate(
         id=candidate_id,
-        description=f"60m收益率局部搜索 short_quick_v1 trial={trial}",
+        description=f"60m收益率局部搜索 short_quick_v1 profile={profile} trial={trial}",
         strategy="short_quick_v1",
         playbook="intraday_quick",
         periods=["60m"],
         symbols=symbols,
         params=params,
     )
+
+
+def _search_spaces(profile: str) -> dict[str, list[float | int]]:
+    if profile == "high-return":
+        return {
+            "target_pct": [0.08, 0.095, 0.11, 0.14],
+            "stop_loss_pct": [0.024, 0.03, 0.04, 0.055],
+            "trailing_activation_pct": [0.055, 0.07, 0.085],
+            "trailing_giveback_pct": [0.025, 0.035, 0.05],
+            "momentum_exit_min_return_pct": [0.04, 0.055, 0.07],
+            "max_hold_bars": [10, 12, 16, 20],
+            "pullback_lookback": [0, 6, 8],
+            "pullback_ma_pct": [0.006, 0.012, 0.02],
+        }
+    if profile == "success-rate":
+        return {
+            "target_pct": [0.018, 0.024, 0.032, 0.04, 0.05],
+            "stop_loss_pct": [0.01, 0.012, 0.016, 0.02, 0.024],
+            "trailing_activation_pct": [0.018, 0.024, 0.032],
+            "trailing_giveback_pct": [0.008, 0.012, 0.018],
+            "momentum_exit_min_return_pct": [0.0, 0.012, 0.018],
+            "max_hold_bars": [4, 5, 6, 8, 10],
+            "pullback_lookback": [0, 4, 6, 8],
+            "pullback_ma_pct": [0.006, 0.012, 0.02],
+        }
+    return {
+        "target_pct": [0.024, 0.032, 0.04, 0.05, 0.065],
+        "stop_loss_pct": [0.012, 0.016, 0.02, 0.024, 0.03],
+        "trailing_activation_pct": [0.015],
+        "trailing_giveback_pct": [0.012],
+        "momentum_exit_min_return_pct": [-1.0],
+        "max_hold_bars": [4, 5, 6, 7, 8],
+        "pullback_lookback": [0],
+        "pullback_ma_pct": [0.0],
+    }
 
 
 def _setup_space() -> list[dict[str, float | int]]:
@@ -176,23 +234,33 @@ def _objective_score(
     qualified_penalty = max(6 - qualified_cases, 0) * 1.5
     holding_penalty = max(average_holding_days - 6.0, 0.0) * 2.0
     negative_penalty = 20.0 if average_return <= 0 else 0.0
+    eight_pct_gap_penalty = max(0.08 - average_return, 0.0) * 140.0
     return round(
         average_return * 1400.0
         + profit_factor * 1.8
-        + win_rate * 5.0
+        + win_rate * 10.0
         + qualified_cases * 0.25
         - max_drawdown * 70.0
         - sample_penalty
         - qualified_penalty
         - holding_penalty
-        - negative_penalty,
+        - negative_penalty
+        - eight_pct_gap_penalty,
         4,
     )
 
 
-def _candidate_file_payload(row: dict[str, object]) -> dict[str, object]:
+def _target_met(row: dict[str, object], target_return: float, min_closed_trades: float, target_win_rate: float = 0.0) -> bool:
+    return (
+        float(row.get("average_return") or 0) >= target_return
+        and float(row.get("closed_trades") or 0) >= min_closed_trades
+        and float(row.get("win_rate") or 0) >= target_win_rate
+    )
+
+
+def _candidate_file_payload(row: dict[str, object], candidate_id: str) -> dict[str, object]:
     return {
-        "id": "optimized_60m_return",
+        "id": candidate_id,
         "description": f"60m收益率局部搜索最优候选，来源 {row['candidate_id']}",
         "strategy": "short_quick_v1",
         "playbook": "intraday_quick",

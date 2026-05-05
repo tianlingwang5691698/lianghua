@@ -9,6 +9,7 @@ from strategy_optimizer.search_strategy_candidates import _return_leader_by_peri
 from strategy_optimizer.search_strategy_candidates import _symbols_with_periods
 from strategy_optimizer.search_strategy_candidates import _with_random_symbols
 from strategy_optimizer.optimize_60m_return import _objective_score
+from strategy_optimizer.optimize_60m_return import _target_met
 from strategy_optimizer.strategy_validator import StrategyCandidate
 from strategy_optimizer.strategy_validator import _apply_entry_filters
 from strategy_optimizer.strategy_validator import _strategy_params
@@ -69,6 +70,13 @@ def test_60m_return_optimizer_prioritizes_positive_return() -> None:
     )
 
     assert positive > negative
+
+
+def test_60m_high_return_target_requires_return_and_sample() -> None:
+    assert _target_met({"average_return": 0.081, "closed_trades": 6, "win_rate": 0.56}, 0.08, 5, 0.55) is True
+    assert _target_met({"average_return": 0.081, "closed_trades": 2, "win_rate": 0.8}, 0.08, 5, 0.55) is False
+    assert _target_met({"average_return": 0.02, "closed_trades": 8, "win_rate": 0.8}, 0.08, 5, 0.55) is False
+    assert _target_met({"average_return": 0.081, "closed_trades": 8, "win_rate": 0.4}, 0.08, 5, 0.55) is False
 
 
 def test_validate_candidate_returns_rankable_payload() -> None:

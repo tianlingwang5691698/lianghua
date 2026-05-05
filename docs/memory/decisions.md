@@ -519,3 +519,17 @@ Date: 2026-05-05
 
 Decision:
 Karpathy-style 60m strategy optimization may search many short_quick_v1 parameter candidates for higher average return, but return leaders must still require enough closed trades to avoid overfitting. The output remains research-only and must not change broker execution, live settings, or dashboard defaults automatically.
+
+## D074: 8pct 60m return target requires proof before promotion
+Status: accepted
+Date: 2026-05-05
+
+Decision:
+60m high-return optimization must explicitly report whether average return >= 8% with enough closed trades is met. If the target is not met on random cached symbols, the candidate must remain research-only and must not be presented as a generally applicable strategy.
+
+## D075: 60m success optimization shifts from 8pct target to validated positive expectancy
+Status: accepted
+Date: 2026-05-05
+
+Decision:
+For 60m ultra-short research, if the 8% average-return target is not generally supported by random cached-symbol validation, optimization should focus on positive expectancy with acceptable win rate, enough trades, controlled drawdown, and short holding time. Candidates below the strict target remain research-only and must not become execution defaults automatically.

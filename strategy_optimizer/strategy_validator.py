@@ -136,6 +136,8 @@ def _run_strategy(strategy: str, bars: list[dict[str, Any]], params: dict[str, A
             "min_volume_ratio",
             "min_reclaim_pct",
             "max_chase_pct",
+            "pullback_lookback",
+            "pullback_ma_pct",
             "consolidation_bars",
             "max_consolidation_range_pct",
             "min_close_position",
@@ -145,6 +147,9 @@ def _run_strategy(strategy: str, bars: list[dict[str, Any]], params: dict[str, A
             "min_ma34_slope",
             "target_pct",
             "stop_loss_pct",
+            "trailing_activation_pct",
+            "trailing_giveback_pct",
+            "momentum_exit_min_return_pct",
             "max_hold_bars",
         }
         allowed = {key: value for key, value in params.items() if key in allowed_keys}

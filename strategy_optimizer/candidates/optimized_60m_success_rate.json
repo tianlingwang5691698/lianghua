@@ -1,0 +1,32 @@
+{
+  "id": "optimized_60m_success_rate",
+  "description": "60m收益率局部搜索最优候选，来源 karpathy_60m_success_rate_0415",
+  "strategy": "short_quick_v1",
+  "playbook": "intraday_quick",
+  "periods": [
+    "60m"
+  ],
+  "symbols": [],
+  "params": {
+    "breakout_lookback": 8,
+    "min_volume_ratio": 1.0,
+    "target_pct": 0.032,
+    "stop_loss_pct": 0.016,
+    "trailing_activation_pct": 0.024,
+    "trailing_giveback_pct": 0.018,
+    "momentum_exit_min_return_pct": 0.018,
+    "max_hold_bars": 6,
+    "pullback_lookback": 8,
+    "pullback_ma_pct": 0.012,
+    "entry_filters": {},
+    "consolidation_bars": 5,
+    "max_consolidation_range_pct": 0.13,
+    "min_close_position": 0.52,
+    "max_upper_shadow_pct": 0.034,
+    "max_chase_pct": 0.065,
+    "min_reclaim_pct": -0.001,
+    "slope_bars": 2,
+    "min_ma13_slope": 0.0,
+    "min_ma34_slope": -0.002
+  }
+}

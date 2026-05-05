@@ -86,3 +86,44 @@ def test_short_quick_requires_ma_slope_quality() -> None:
     )
 
     assert signals == []
+
+
+def test_short_quick_can_delay_trailing_exit_for_high_return_search() -> None:
+    closes = [10 + index * 0.02 for index in range(45)] + [10.98, 11.08, 11.25, 11.18, 11.60, 12.05]
+    volumes = [1000.0 for _ in closes]
+    volumes[45] = 2500
+
+    signals = short_quick_v1_signals(
+        make_rows(closes, volumes),
+        min_volume_ratio=1.05,
+        min_reclaim_pct=0.0,
+        target_pct=0.08,
+        max_hold_bars=10,
+        max_chase_pct=0.08,
+        max_consolidation_range_pct=0.12,
+        trailing_activation_pct=0.08,
+        trailing_giveback_pct=0.035,
+        momentum_exit_min_return_pct=0.06,
+    )
+
+    assert signals[0].side.value == "buy"
+    assert signals[1].price / signals[0].price - 1 >= 0.07
+
+
+def test_short_quick_can_require_trend_pullback_before_entry() -> None:
+    base = [10 + index * 0.02 for index in range(45)]
+    closes = base + [10.98, 11.08, 11.25]
+    volumes = [1000.0 for _ in closes]
+    volumes[45] = 2500
+
+    signals = short_quick_v1_signals(
+        make_rows(closes, volumes),
+        min_volume_ratio=1.05,
+        min_reclaim_pct=0.0,
+        max_chase_pct=0.08,
+        max_consolidation_range_pct=0.12,
+        pullback_lookback=3,
+        pullback_ma_pct=-0.08,
+    )
+
+    assert signals == []
