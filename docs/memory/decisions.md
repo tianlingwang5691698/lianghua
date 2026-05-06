@@ -575,3 +575,10 @@ Date: 2026-05-06
 
 Decision:
 30m optimizer candidates may require entry-time relative strength versus same-period `000001.SH` context bars. The filter may only use bars available up to the candidate buy time, must report whether the target is met, and remains research-only. A >5% return candidate with insufficient closed trades must not be promoted to dashboard defaults, paper defaults, live trading, or broker execution.
+
+## D082: Research cache expansion must be explicit
+Status: accepted
+Date: 2026-05-07
+
+Decision:
+Strategy optimizer cache expansion may fetch network K-line data for a curated research universe only through explicit scripts requiring `--allow-network`. The fetched cache can enlarge validation samples, but it must not enable network market data by default, change dashboard defaults, execute orders, bypass risk checks, or promote candidates automatically.

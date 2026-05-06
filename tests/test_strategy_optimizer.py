@@ -378,3 +378,14 @@ def test_return_leader_by_period_prioritizes_average_return() -> None:
     result = _return_leader_by_period(leaderboard)
 
     assert result["60m"]["best"]["candidate_id"] == "return_best"
+
+
+def test_research_universe_includes_monitor_and_theme_symbols() -> None:
+    from strategy_optimizer.research_universe import research_symbols
+
+    symbols = research_symbols(["ai", "robotics"])
+
+    assert "688256.SH" in symbols
+    assert "300124.SZ" in symbols
+    assert "002594.SZ" in symbols
+    assert len(symbols) == len(set(symbols))

@@ -56,3 +56,26 @@ strategy_optimizer/candidates/*.json
 - `research_score`: 板块、核心股、新闻、公告、价值、风险的研究分。
 - `research_bonus`: 研究分换算成排序加分，权重较小，不能覆盖负收益策略。
 - `entry_filter`: 候选声明的入场结构过滤记录，例如趋势强度、放量质量、追高限制。
+
+扩展研究缓存必须显式允许联网：
+
+```bash
+PYTHONPATH=.:apps/api python3 scripts/warm_research_market_cache.py --provider tencent --allow-network --periods day,30m --limit 20000
+```
+
+30m 高收益研究复现命令：
+
+```bash
+PYTHONPATH=.:apps/api python3 strategy_optimizer/optimize_60m_return.py \
+  --period 30m \
+  --symbol-filter strong \
+  --entry-filter-mode relative \
+  --profile breakout-chase \
+  --target-return 0.05 \
+  --target-win-rate 0.35 \
+  --min-closed-trades 2 \
+  --trials 16000 \
+  --random-symbols 32 \
+  --seed 20260512 \
+  --write-best strategy_optimizer/candidates/optimized_30m_5pct_relative_strength_expanded.json
+```
