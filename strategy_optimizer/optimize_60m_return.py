@@ -26,6 +26,7 @@ def main() -> None:
     parser.add_argument("--random-symbols", type=int, default=24)
     parser.add_argument("--seed", type=int, default=20260505)
     parser.add_argument("--limit", type=int, default=20000)
+    parser.add_argument("--symbol-filter", choices=["all", "strong"], default="all")
     parser.add_argument("--profile", choices=["balanced", "high-return", "success-rate", "trend-hold", "breakout-chase"], default="balanced")
     parser.add_argument("--target-return", type=float, default=0.08)
     parser.add_argument("--target-win-rate", type=float, default=0.55)
@@ -34,7 +35,7 @@ def main() -> None:
     args = parser.parse_args()
 
     rng = random.Random(args.seed)
-    symbols = _sample_symbols(args.market_cache_dir, args.period, args.random_symbols, rng)
+    symbols = _sample_symbols(args.market_cache_dir, args.period, args.random_symbols, rng, args.symbol_filter)
     leaderboard = []
     for trial in range(args.trials):
         candidate = _build_candidate(trial, args.period, args.strategy, symbols, rng, args.profile)
@@ -65,6 +66,7 @@ def main() -> None:
         "seed": args.seed,
         "trials": args.trials,
         "profile": args.profile,
+        "symbol_filter": args.symbol_filter,
         "symbols": symbols,
         "ranking_rule": "primary average_return, then profit_factor/win_rate, with drawdown/holding/sample penalties",
         "best": leaderboard[0] if leaderboard else None,
@@ -92,11 +94,67 @@ def main() -> None:
     }, ensure_ascii=False))
 
 
-def _sample_symbols(market_cache_dir: Path, period: str, random_symbols: int, rng: random.Random) -> list[str]:
+def _sample_symbols(market_cache_dir: Path, period: str, random_symbols: int, rng: random.Random, symbol_filter: str = "all") -> list[str]:
     pool = _symbols_with_periods(market_cache_dir, [period])
+    if symbol_filter == "strong":
+        pool = _strong_symbol_pool(market_cache_dir, pool)
     if not pool:
         return []
     return sorted(rng.sample(pool, min(random_symbols, len(pool))))
+
+
+def _strong_symbol_pool(market_cache_dir: Path, symbols: list[str], *, min_pool_size: int = 8) -> list[str]:
+    scored = [
+        row for symbol in symbols
+        if (row := _symbol_strength_score(market_cache_dir, symbol)) is not None
+    ]
+    if len(scored) < min_pool_size:
+        return symbols
+    scored.sort(key=lambda row: float(row["score"]), reverse=True)
+    keep_count = max(min_pool_size, round(len(scored) * 0.45))
+    return sorted(str(row["symbol"]) for row in scored[:keep_count])
+
+
+def _symbol_strength_score(market_cache_dir: Path, symbol: str) -> dict[str, object] | None:
+    rows = _load_daily_rows(market_cache_dir, symbol)
+    if len(rows) < 60:
+        return None
+    closes = [_float(row.get("close")) for row in rows]
+    volumes = [_float(row.get("volume")) for row in rows]
+    close = closes[-1]
+    ma20 = _mean(closes[-20:])
+    ma60 = _mean(closes[-60:])
+    volume_ma20 = _mean(volumes[-20:])
+    if close <= 0 or ma20 <= 0 or ma60 <= 0:
+        return None
+    momentum_20d = close / closes[-21] - 1 if closes[-21] > 0 else 0.0
+    momentum_5d = close / closes[-6] - 1 if closes[-6] > 0 else 0.0
+    volume_ratio = volumes[-1] / volume_ma20 if volume_ma20 > 0 else 0.0
+    above_ma20 = close > ma20
+    above_ma60 = close > ma60
+    if not (above_ma20 and above_ma60 and momentum_20d > 0):
+        return None
+    score = momentum_20d * 100 + momentum_5d * 45 + min(volume_ratio, 3.0) * 4 + (4 if ma20 > ma60 else 0)
+    return {
+        "symbol": symbol,
+        "score": round(score, 4),
+        "momentum_20d": round(momentum_20d, 4),
+        "momentum_5d": round(momentum_5d, 4),
+        "volume_ratio": round(volume_ratio, 4),
+    }
+
+
+def _load_daily_rows(market_cache_dir: Path, symbol: str) -> list[dict[str, object]]:
+    path = market_cache_dir / f"{symbol.replace('.', '_')}_day.json"
+    if not path.exists():
+        return []
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError:
+        return []
+    if not isinstance(data, list):
+        return []
+    return [row for row in data if isinstance(row, dict)]
 
 
 def _build_candidate(trial: int, period: str, strategy: str, symbols: list[str], rng: random.Random, profile: str) -> StrategyCandidate:
@@ -115,6 +173,7 @@ def _build_candidate(trial: int, period: str, strategy: str, symbols: list[str],
         "breakeven_activation_pct": rng.choice(spaces["breakeven_activation_pct"]),
         "breakeven_floor_pct": rng.choice(spaces["breakeven_floor_pct"]),
         "momentum_exit_min_return_pct": rng.choice(spaces["momentum_exit_min_return_pct"]),
+        "exit_mode": rng.choice(spaces["exit_mode"]),
         "max_hold_bars": rng.choice(spaces["max_hold_bars"]),
         "pullback_lookback": rng.choice(spaces["pullback_lookback"]),
         "pullback_ma_pct": rng.choice(spaces["pullback_ma_pct"]),
@@ -193,6 +252,7 @@ def _search_spaces(profile: str) -> dict[str, list[float | int]]:
             "breakeven_activation_pct": [0.0, 0.024, 0.04],
             "breakeven_floor_pct": [0.0, 0.006, 0.012],
             "momentum_exit_min_return_pct": [0.018, 0.032, 0.05],
+            "exit_mode": ["managed", "target_stop_time"],
             "max_hold_bars": [8, 12, 16, 24],
             "pullback_lookback": [0, 3, 5, 8],
             "pullback_ma_pct": [0.006, 0.014, 0.024, 0.04],
@@ -212,6 +272,7 @@ def _search_spaces(profile: str) -> dict[str, list[float | int]]:
             "breakeven_activation_pct": [0.0, 0.035, 0.05],
             "breakeven_floor_pct": [0.0, 0.006, 0.012],
             "momentum_exit_min_return_pct": [0.04, 0.055, 0.07],
+            "exit_mode": ["managed", "target_stop_time"],
             "max_hold_bars": [10, 12, 16, 20],
             "pullback_lookback": [0, 6, 8],
             "pullback_ma_pct": [0.006, 0.012, 0.02],
@@ -230,6 +291,7 @@ def _search_spaces(profile: str) -> dict[str, list[float | int]]:
             "breakeven_activation_pct": [0.0, 0.03, 0.045],
             "breakeven_floor_pct": [0.0, 0.008, 0.015],
             "momentum_exit_min_return_pct": [0.018, 0.03, 0.045],
+            "exit_mode": ["managed", "target_stop_time"],
             "max_hold_bars": [16, 24, 32, 48],
             "pullback_lookback": [0, 6, 10, 14],
             "pullback_ma_pct": [0.006, 0.012, 0.024],
@@ -249,6 +311,7 @@ def _search_spaces(profile: str) -> dict[str, list[float | int]]:
             "breakeven_activation_pct": [0.0, 0.018, 0.024, 0.032],
             "breakeven_floor_pct": [0.0, 0.004, 0.008, 0.012],
             "momentum_exit_min_return_pct": [0.0, 0.012, 0.018],
+            "exit_mode": ["managed"],
             "max_hold_bars": [4, 5, 6, 8, 10],
             "pullback_lookback": [0, 4, 6, 8],
             "pullback_ma_pct": [0.006, 0.012, 0.02],
@@ -267,6 +330,7 @@ def _search_spaces(profile: str) -> dict[str, list[float | int]]:
         "breakeven_activation_pct": [0.0],
         "breakeven_floor_pct": [0.0],
         "momentum_exit_min_return_pct": [-1.0],
+        "exit_mode": ["managed"],
         "max_hold_bars": [4, 5, 6, 7, 8],
         "pullback_lookback": [0],
         "pullback_ma_pct": [0.0],
@@ -427,6 +491,17 @@ def _candidate_file_payload(row: dict[str, object], candidate_id: str) -> dict[s
 
 def _average(rows: list[dict[str, object]], key: str) -> float:
     return round(sum(float(row.get(key) or 0) for row in rows) / max(len(rows), 1), 4)
+
+
+def _mean(values: list[float]) -> float:
+    return sum(values) / len(values) if values else 0.0
+
+
+def _float(value: object) -> float:
+    try:
+        return float(value or 0)
+    except (TypeError, ValueError):
+        return 0.0
 
 
 if __name__ == "__main__":

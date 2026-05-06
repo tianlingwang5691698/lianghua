@@ -60,6 +60,7 @@ def short_quick_v1_signals(
     breakeven_activation_pct: float = 0.0,
     breakeven_floor_pct: float = 0.0,
     momentum_exit_min_return_pct: float = -1.0,
+    exit_mode: str = "managed",
     max_hold_bars: int = 12,
 ) -> list[ShortQuickSignal]:
     bars = [row for row in (_to_row(item) for item in rows) if row is not None]
@@ -146,6 +147,7 @@ def short_quick_v1_signals(
             breakeven_activation_pct=breakeven_activation_pct,
             breakeven_floor_pct=breakeven_floor_pct,
             momentum_exit_min_return_pct=momentum_exit_min_return_pct,
+            exit_mode=exit_mode,
             max_hold_bars=max_hold_bars,
         )
         if should_exit:
@@ -326,6 +328,7 @@ def _exit_reason(
     breakeven_activation_pct: float,
     breakeven_floor_pct: float,
     momentum_exit_min_return_pct: float,
+    exit_mode: str,
     max_hold_bars: int,
 ) -> tuple[bool, str, float | None]:
     if entry_price <= 0:
@@ -338,6 +341,10 @@ def _exit_reason(
         return True, "short quick v1 take profit", None
     if return_rate <= -stop_loss_pct:
         return True, "short quick v1 protective stop", None
+    if exit_mode == "target_stop_time":
+        if bars_held >= max_hold_bars:
+            return True, "short quick v1 time exit", None
+        return False, "", None
     if breakeven_activation_pct > 0 and peak_price > entry_price * (1 + breakeven_activation_pct) and return_rate <= breakeven_floor_pct:
         return True, "short quick v1 breakeven floor exit", None
     if peak_price > entry_price * (1 + trailing_activation_pct) and bar.close < peak_price * (1 - trailing_giveback_pct):

@@ -9,6 +9,8 @@ from strategy_optimizer.search_strategy_candidates import _return_leader_by_peri
 from strategy_optimizer.search_strategy_candidates import _symbols_with_periods
 from strategy_optimizer.search_strategy_candidates import _with_random_symbols
 from strategy_optimizer.optimize_60m_return import _objective_score
+from strategy_optimizer.optimize_60m_return import _sample_symbols
+from strategy_optimizer.optimize_60m_return import _strong_symbol_pool
 from strategy_optimizer.optimize_60m_return import _target_met
 from strategy_optimizer.strategy_validator import StrategyCandidate
 from strategy_optimizer.strategy_validator import _apply_entry_filters
@@ -153,6 +155,51 @@ def test_candidate_params_can_override_period_defaults_for_research() -> None:
     params = {**_period_params("30m"), **_strategy_params({"max_holding_days": 5.0})}
 
     assert params["max_holding_days"] == 5.0
+
+
+def test_strong_symbol_pool_keeps_recent_strong_daily_symbols(tmp_path) -> None:
+    _write_day_cache(tmp_path, "300750.SZ", start=10.0, step=0.08, last_volume=3000)
+    _write_day_cache(tmp_path, "000001.SZ", start=12.0, step=-0.01, last_volume=900)
+    _write_day_cache(tmp_path, "600519.SH", start=20.0, step=0.01, last_volume=1100)
+
+    result = _strong_symbol_pool(tmp_path, ["300750.SZ", "000001.SZ", "600519.SH"], min_pool_size=1)
+
+    assert "300750.SZ" in result
+    assert "000001.SZ" not in result
+
+
+def test_sample_symbols_can_use_strong_filter(tmp_path) -> None:
+    symbols = [("300750.SZ", 0.08), ("000001.SZ", -0.01)]
+    symbols.extend((f"6005{index:02d}.SH", 0.02 + index * 0.001) for index in range(8))
+    for symbol, step in symbols:
+        _write_day_cache(tmp_path, symbol, start=10.0, step=step, last_volume=2500)
+        (tmp_path / f"{symbol.replace('.', '_')}_30m.json").write_text("[]", encoding="utf-8")
+
+    result = _sample_symbols(tmp_path, "30m", 10, random.Random(1), "strong")
+
+    assert "000001.SZ" not in result
+
+
+def _write_day_cache(tmp_path, symbol: str, *, start: float, step: float, last_volume: float) -> None:
+    rows = []
+    for index in range(80):
+        close = start + index * step
+        rows.append({
+            "symbol": symbol,
+            "trade_date": f"2026-01-{index + 1:02d}",
+            "open": close * 0.99,
+            "high": close * 1.01,
+            "low": close * 0.98,
+            "close": close,
+            "volume": last_volume if index == 79 else 1000,
+        })
+    (tmp_path / f"{symbol.replace('.', '_')}_day.json").write_text(json_dumps(rows), encoding="utf-8")
+
+
+def json_dumps(rows: list[dict[str, object]]) -> str:
+    import json
+
+    return json.dumps(rows)
 
 
 def test_symbol_from_cache_name_formats_a_share_symbol() -> None:

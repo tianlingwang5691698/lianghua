@@ -554,3 +554,17 @@ Date: 2026-05-06
 
 Decision:
 For 30m OHLC backtests, optimizer candidates may enable intrabar target-profit validation to model a limit sell when the bar high reaches the target price. This parameter is off by default and must not imply guaranteed real execution, change dashboard defaults, bypass risk checks, or enable live trading.
+
+## D079: 30m high-return validation needs strength-filtered symbol pools
+Status: accepted
+Date: 2026-05-06
+
+Decision:
+30m high-return optimization may pre-filter the random validation pool to locally cached strong symbols using daily momentum, MA20/MA60 position, and volume ratio. This is research-only sampling and must still report the sampled symbols, target status, trade count, win rate, coverage, and return. It must not change dashboard defaults, execute orders, bypass risk checks, or enable live trading.
+
+## D080: 30m target-stop-time exit is research-only
+Status: accepted
+Date: 2026-05-06
+
+Decision:
+`short_quick_v1` may expose a `target_stop_time` exit mode for optimizer research so high-return candidates can avoid early momentum/trailing exits and hold until target, stop, or time exit. The default remains managed exits, and this mode must not be promoted to paper/live defaults until validated separately.

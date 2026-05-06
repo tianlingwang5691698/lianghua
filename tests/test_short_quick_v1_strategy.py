@@ -132,6 +132,39 @@ def test_short_quick_can_take_profit_when_bar_high_touches_target() -> None:
     assert "intrabar" in signals[1].reason
 
 
+def test_short_quick_target_stop_time_mode_ignores_early_momentum_exit() -> None:
+    closes = [10 + index * 0.02 for index in range(45)] + [10.98, 11.08, 11.00, 11.20]
+    volumes = [1000.0 for _ in closes]
+    volumes[45] = 2500
+
+    managed = short_quick_v1_signals(
+        make_rows(closes, volumes),
+        min_volume_ratio=1.05,
+        min_reclaim_pct=0.0,
+        target_pct=0.08,
+        stop_loss_pct=0.08,
+        max_hold_bars=10,
+        max_chase_pct=0.08,
+        max_consolidation_range_pct=0.12,
+        momentum_exit_min_return_pct=-1.0,
+    )
+    target_only = short_quick_v1_signals(
+        make_rows(closes, volumes),
+        min_volume_ratio=1.05,
+        min_reclaim_pct=0.0,
+        target_pct=0.08,
+        stop_loss_pct=0.08,
+        max_hold_bars=3,
+        max_chase_pct=0.08,
+        max_consolidation_range_pct=0.12,
+        momentum_exit_min_return_pct=-1.0,
+        exit_mode="target_stop_time",
+    )
+
+    assert len(managed) == 1
+    assert "time exit" in target_only[1].reason
+
+
 def test_short_quick_can_require_trend_pullback_before_entry() -> None:
     base = [10 + index * 0.02 for index in range(45)]
     closes = base + [10.98, 11.08, 11.25]
