@@ -1,0 +1,48 @@
+{
+  "id": "optimized_30m_5pct_relative_strength",
+  "description": "30m收益率局部搜索最优候选，来源 karpathy_30m_breakout_chase_5814",
+  "strategy": "short_quick_v1",
+  "playbook": "intraday_quick",
+  "periods": [
+    "30m"
+  ],
+  "symbols": [],
+  "params": {
+    "breakout_lookback": 14,
+    "min_volume_ratio": 1.15,
+    "target_pct": 0.12,
+    "intrabar_target_enabled": true,
+    "stop_loss_pct": 0.03,
+    "trailing_activation_pct": 0.1,
+    "trailing_giveback_pct": 0.045,
+    "breakeven_activation_pct": 0.0,
+    "breakeven_floor_pct": 0.012,
+    "momentum_exit_min_return_pct": 0.05,
+    "exit_mode": "target_stop_time",
+    "max_hold_bars": 24,
+    "pullback_lookback": 0,
+    "pullback_ma_pct": 0.006,
+    "momentum_lookback": 5,
+    "min_momentum_pct": 0.04,
+    "max_momentum_pct": 0.18,
+    "min_macd_hist_pct": 0.001,
+    "allow_soft_trend": true,
+    "entry_filters": {
+      "min_trend_strength": 0.018,
+      "min_volume_ratio": 1.08,
+      "max_chase_pct": 0.05,
+      "relative_strength_lookback": 10,
+      "min_relative_strength_pct": 0.018,
+      "min_context_momentum_pct": 0.0
+    },
+    "consolidation_bars": 5,
+    "max_consolidation_range_pct": 0.08,
+    "min_close_position": 0.6,
+    "max_upper_shadow_pct": 0.024,
+    "max_chase_pct": 0.045,
+    "min_reclaim_pct": -0.001,
+    "slope_bars": 3,
+    "min_ma13_slope": 0.001,
+    "min_ma34_slope": 0.0
+  }
+}

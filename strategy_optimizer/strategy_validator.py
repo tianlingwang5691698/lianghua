@@ -27,9 +27,18 @@ def validate_candidate(
     research_provider: Callable[[StrategyCandidate, str, str, dict[str, object]], dict[str, object]] | None = None,
 ) -> dict[str, object]:
     rows: list[dict[str, object]] = []
+    context_cache: dict[str, list[dict[str, Any]]] = {}
     for period in candidate.periods:
+        context_cache[period] = load_bars("000001.SH", period)
         for symbol in candidate.symbols:
-            metrics = evaluate_candidate_case(candidate, symbol, period, load_bars(symbol, period), research_provider)
+            metrics = evaluate_candidate_case(
+                candidate,
+                symbol,
+                period,
+                load_bars(symbol, period),
+                research_provider,
+                context_bars=context_cache[period],
+            )
             rows.append(metrics)
     average_score = round(sum(float(row["score"]) for row in rows) / max(len(rows), 1), 4)
     return {
@@ -50,10 +59,11 @@ def evaluate_candidate_case(
     period: str,
     bars: list[dict[str, Any]],
     research_provider: Callable[[StrategyCandidate, str, str, dict[str, object]], dict[str, object]] | None = None,
+    context_bars: list[dict[str, Any]] | None = None,
 ) -> dict[str, object]:
     signals = _run_strategy(candidate.strategy, bars, {**_period_params(period), **_strategy_params(candidate.params)})
     formatted_signals = [_format_signal(signal, candidate.strategy) for signal in signals]
-    filter_result = _apply_entry_filters(formatted_signals, bars, candidate.params.get("entry_filters", {}))
+    filter_result = _apply_entry_filters(formatted_signals, bars, candidate.params.get("entry_filters", {}), context_bars)
     metrics = evaluate_signal_performance(filter_result["signals"])
     technical_score = strategy_score(metrics, period=period, playbook=candidate.playbook)
     research = research_provider(candidate, symbol, period, metrics) if research_provider else _neutral_research_score()
@@ -174,6 +184,7 @@ def _apply_entry_filters(
     signals: list[dict[str, object]],
     bars: list[dict[str, Any]],
     raw_filters: object,
+    context_bars: list[dict[str, Any]] | None = None,
 ) -> dict[str, object]:
     filters = raw_filters if isinstance(raw_filters, dict) else {}
     if not filters:
@@ -186,7 +197,7 @@ def _apply_entry_filters(
         side = str(signal.get("side", "")).lower()
         if side == "buy":
             match = bars_by_time.get(str(signal.get("time", "")))
-            if match is not None and _entry_filter_passes(match[0], match[1], bars, filters):
+            if match is not None and _entry_filter_passes(match[0], match[1], bars, filters, context_bars):
                 output.append(signal)
                 accepted_position = True
             else:
@@ -208,11 +219,20 @@ def _apply_entry_filters(
             "min_volume_ratio": filters.get("min_volume_ratio"),
             "max_chase_pct": filters.get("max_chase_pct"),
             "min_quality_score": filters.get("min_quality_score"),
+            "relative_strength_lookback": filters.get("relative_strength_lookback"),
+            "min_relative_strength_pct": filters.get("min_relative_strength_pct"),
+            "min_context_momentum_pct": filters.get("min_context_momentum_pct"),
         },
     }
 
 
-def _entry_filter_passes(index: int, bar: dict[str, Any], bars: list[dict[str, Any]], filters: dict[str, object]) -> bool:
+def _entry_filter_passes(
+    index: int,
+    bar: dict[str, Any],
+    bars: list[dict[str, Any]],
+    filters: dict[str, object],
+    context_bars: list[dict[str, Any]] | None = None,
+) -> bool:
     closes = [_float(row.get("close")) for row in bars[: index + 1]]
     volumes = [_float(row.get("volume")) for row in bars[: index + 1]]
     ma13 = _sma_value(closes, 13)
@@ -238,7 +258,38 @@ def _entry_filter_passes(index: int, bar: dict[str, Any], bars: list[dict[str, A
         quality = ((close - recent_low) / recent_low * 100 if recent_low else 0) + (volume / volume_ma20 * 10 if volume_ma20 else 0)
         if quality < min_quality_score:
             return False
+    if not _relative_strength_passes(index, bar, bars, filters, context_bars):
+        return False
     return True
+
+
+def _relative_strength_passes(
+    index: int,
+    bar: dict[str, Any],
+    bars: list[dict[str, Any]],
+    filters: dict[str, object],
+    context_bars: list[dict[str, Any]] | None,
+) -> bool:
+    lookback = int(filters.get("relative_strength_lookback") or 0)
+    if lookback <= 0:
+        return True
+    if context_bars is None or index < lookback:
+        return False
+    context_by_time = {str(row.get("trade_date") or row.get("time") or ""): pos for pos, row in enumerate(context_bars)}
+    context_index = context_by_time.get(str(bar.get("trade_date") or bar.get("time") or ""))
+    if context_index is None or context_index < lookback:
+        return False
+    symbol_previous = _float(bars[index - lookback].get("close"))
+    context_close = _float(context_bars[context_index].get("close"))
+    context_previous = _float(context_bars[context_index - lookback].get("close"))
+    close = _float(bar.get("close"))
+    if min(symbol_previous, context_close, context_previous, close) <= 0:
+        return False
+    symbol_return = close / symbol_previous - 1
+    context_return = context_close / context_previous - 1
+    min_relative_strength = float(filters.get("min_relative_strength_pct") or 0)
+    min_context_momentum = float(filters.get("min_context_momentum_pct") or -1)
+    return symbol_return - context_return >= min_relative_strength and context_return >= min_context_momentum
 
 
 def _sma_value(values: list[float], window: int) -> float:

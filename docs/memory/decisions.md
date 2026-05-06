@@ -568,3 +568,10 @@ Date: 2026-05-06
 
 Decision:
 `short_quick_v1` may expose a `target_stop_time` exit mode for optimizer research so high-return candidates can avoid early momentum/trailing exits and hold until target, stop, or time exit. The default remains managed exits, and this mode must not be promoted to paper/live defaults until validated separately.
+
+## D081: 30m relative-strength entry filters are research-only
+Status: accepted
+Date: 2026-05-06
+
+Decision:
+30m optimizer candidates may require entry-time relative strength versus same-period `000001.SH` context bars. The filter may only use bars available up to the candidate buy time, must report whether the target is met, and remains research-only. A >5% return candidate with insufficient closed trades must not be promoted to dashboard defaults, paper defaults, live trading, or broker execution.

@@ -27,6 +27,7 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=20260505)
     parser.add_argument("--limit", type=int, default=20000)
     parser.add_argument("--symbol-filter", choices=["all", "strong"], default="all")
+    parser.add_argument("--entry-filter-mode", choices=["any", "relative"], default="any")
     parser.add_argument("--profile", choices=["balanced", "high-return", "success-rate", "trend-hold", "breakout-chase"], default="balanced")
     parser.add_argument("--target-return", type=float, default=0.08)
     parser.add_argument("--target-win-rate", type=float, default=0.55)
@@ -38,7 +39,7 @@ def main() -> None:
     symbols = _sample_symbols(args.market_cache_dir, args.period, args.random_symbols, rng, args.symbol_filter)
     leaderboard = []
     for trial in range(args.trials):
-        candidate = _build_candidate(trial, args.period, args.strategy, symbols, rng, args.profile)
+        candidate = _build_candidate(trial, args.period, args.strategy, symbols, rng, args.profile, args.entry_filter_mode)
         result = validate_candidate(
             candidate,
             lambda symbol, period: market_bars(symbol=symbol, period=period, limit=args.limit),
@@ -67,6 +68,7 @@ def main() -> None:
         "trials": args.trials,
         "profile": args.profile,
         "symbol_filter": args.symbol_filter,
+        "entry_filter_mode": args.entry_filter_mode,
         "symbols": symbols,
         "ranking_rule": "primary average_return, then profit_factor/win_rate, with drawdown/holding/sample penalties",
         "best": leaderboard[0] if leaderboard else None,
@@ -157,9 +159,9 @@ def _load_daily_rows(market_cache_dir: Path, symbol: str) -> list[dict[str, obje
     return [row for row in data if isinstance(row, dict)]
 
 
-def _build_candidate(trial: int, period: str, strategy: str, symbols: list[str], rng: random.Random, profile: str) -> StrategyCandidate:
+def _build_candidate(trial: int, period: str, strategy: str, symbols: list[str], rng: random.Random, profile: str, entry_filter_mode: str = "any") -> StrategyCandidate:
     if strategy == "main_wave_trend_v3":
-        return _build_main_wave_candidate(trial, period, symbols, rng, profile)
+        return _build_main_wave_candidate(trial, period, symbols, rng, profile, entry_filter_mode)
     setup = rng.choice(_setup_space(profile))
     spaces = _search_spaces(profile)
     params: dict[str, Any] = {
@@ -182,7 +184,7 @@ def _build_candidate(trial: int, period: str, strategy: str, symbols: list[str],
         "max_momentum_pct": rng.choice(spaces["max_momentum_pct"]),
         "min_macd_hist_pct": rng.choice(spaces["min_macd_hist_pct"]),
         "allow_soft_trend": rng.choice(spaces["allow_soft_trend"]),
-        "entry_filters": rng.choice(_entry_filter_space()),
+        "entry_filters": rng.choice(_entry_filter_space(entry_filter_mode)),
         **setup,
     }
     candidate_id = f"karpathy_{period}_{profile.replace('-', '_')}_{trial:04d}"
@@ -197,7 +199,7 @@ def _build_candidate(trial: int, period: str, strategy: str, symbols: list[str],
     )
 
 
-def _build_main_wave_candidate(trial: int, period: str, symbols: list[str], rng: random.Random, profile: str) -> StrategyCandidate:
+def _build_main_wave_candidate(trial: int, period: str, symbols: list[str], rng: random.Random, profile: str, entry_filter_mode: str = "any") -> StrategyCandidate:
     high_return = profile in {"high-return", "trend-hold", "breakout-chase"}
     if profile == "breakout-chase":
         quality_space = [62, 66, 70, 74]
@@ -225,7 +227,7 @@ def _build_main_wave_candidate(trial: int, period: str, symbols: list[str], rng:
         "min_setup_bars": rng.choice([45, 60, 75] if profile == "breakout-chase" else [70, 90, 110]),
         "max_holding_days": rng.choice(max_holding_space),
         "intraday_mode": True,
-        "entry_filters": rng.choice(_entry_filter_space()),
+        "entry_filters": rng.choice(_entry_filter_space(entry_filter_mode)),
     }
     if int(params["long_ma_slow_window"]) <= int(params["long_ma_fast_window"]):
         params["long_ma_slow_window"] = int(params["long_ma_fast_window"]) + 22
@@ -363,14 +365,20 @@ def _setup_space(profile: str = "balanced") -> list[dict[str, float | int]]:
     return rows
 
 
-def _entry_filter_space() -> list[dict[str, float]]:
-    return [
+def _entry_filter_space(mode: str = "any") -> list[dict[str, float | int]]:
+    base = [
         {},
         {"min_trend_strength": 0.006, "min_volume_ratio": 0.9, "max_chase_pct": 0.05},
         {"min_trend_strength": 0.012, "min_volume_ratio": 1.0, "max_chase_pct": 0.045},
         {"min_trend_strength": 0.018, "min_volume_ratio": 1.08, "max_chase_pct": 0.038},
         {"min_trend_strength": 0.025, "min_volume_ratio": 1.15, "max_chase_pct": 0.07, "min_quality_score": 25},
     ]
+    relative = [
+        {"min_trend_strength": 0.006, "min_volume_ratio": 0.9, "max_chase_pct": 0.06, "relative_strength_lookback": 6, "min_relative_strength_pct": 0.006, "min_context_momentum_pct": -0.012},
+        {"min_trend_strength": 0.012, "min_volume_ratio": 1.0, "max_chase_pct": 0.055, "relative_strength_lookback": 8, "min_relative_strength_pct": 0.012, "min_context_momentum_pct": -0.008},
+        {"min_trend_strength": 0.018, "min_volume_ratio": 1.08, "max_chase_pct": 0.05, "relative_strength_lookback": 10, "min_relative_strength_pct": 0.018, "min_context_momentum_pct": 0.0},
+    ]
+    return relative if mode == "relative" else [*base, *relative]
 
 
 def _summary(

@@ -9,6 +9,7 @@ from strategy_optimizer.search_strategy_candidates import _return_leader_by_peri
 from strategy_optimizer.search_strategy_candidates import _symbols_with_periods
 from strategy_optimizer.search_strategy_candidates import _with_random_symbols
 from strategy_optimizer.optimize_60m_return import _objective_score
+from strategy_optimizer.optimize_60m_return import _entry_filter_space
 from strategy_optimizer.optimize_60m_return import _sample_symbols
 from strategy_optimizer.optimize_60m_return import _strong_symbol_pool
 from strategy_optimizer.optimize_60m_return import _target_met
@@ -147,6 +148,37 @@ def test_entry_filters_keep_only_structurally_valid_trade_pairs() -> None:
     assert [row["time"] for row in result["signals"]] == ["2026-01-81", "2026-01-82"]
 
 
+def test_entry_filters_require_symbol_relative_strength_over_context() -> None:
+    bars = [
+        {"trade_date": f"2026-01-{day:02d}", "close": 10 + day * 0.02, "volume": 1000}
+        for day in range(1, 30)
+    ]
+    context = [
+        {"trade_date": f"2026-01-{day:02d}", "close": 10 + day * 0.01, "volume": 1000}
+        for day in range(1, 30)
+    ]
+    signals = [
+        {"time": "2026-01-20", "side": "buy", "price": 10.4},
+        {"time": "2026-01-21", "side": "sell", "price": 10.8},
+    ]
+
+    passed = _apply_entry_filters(
+        signals,
+        bars,
+        {"relative_strength_lookback": 6, "min_relative_strength_pct": 0.003, "min_context_momentum_pct": -0.01},
+        context,
+    )
+    failed = _apply_entry_filters(
+        signals,
+        bars,
+        {"relative_strength_lookback": 6, "min_relative_strength_pct": 0.08, "min_context_momentum_pct": -0.01},
+        context,
+    )
+
+    assert len(passed["signals"]) == 2
+    assert failed["signals"] == []
+
+
 def test_strategy_params_strip_optimizer_only_entry_filters() -> None:
     assert _strategy_params({"entry_filters": {"min_volume_ratio": 1.1}, "quantity": 100}) == {"quantity": 100}
 
@@ -178,6 +210,13 @@ def test_sample_symbols_can_use_strong_filter(tmp_path) -> None:
     result = _sample_symbols(tmp_path, "30m", 10, random.Random(1), "strong")
 
     assert "000001.SZ" not in result
+
+
+def test_entry_filter_space_can_force_relative_strength_filters() -> None:
+    result = _entry_filter_space("relative")
+
+    assert result
+    assert all("relative_strength_lookback" in row for row in result)
 
 
 def _write_day_cache(tmp_path, symbol: str, *, start: float, step: float, last_volume: float) -> None:
