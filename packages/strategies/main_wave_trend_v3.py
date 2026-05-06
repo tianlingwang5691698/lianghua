@@ -45,6 +45,9 @@ def main_wave_trend_v3_signals(
     long_ma_slow_window: int = 99,
     min_setup_bars: int = 110,
     intraday_mode: bool = False,
+    intraday_trailing_activation_pct: float = 0.025,
+    intraday_trailing_giveback_pct: float = 0.015,
+    intraday_momentum_exit_min_bars: int = 1,
 ) -> list[MainWaveTrendV3Signal]:
     bars = [_to_row(row) for row in rows]
     bars = [bar for bar in bars if bar is not None]
@@ -120,7 +123,22 @@ def main_wave_trend_v3_signals(
                 ))
                 in_position = False
                 continue
-            if _exit_trigger(bars, hist, index, ma7, ma13, ma77, entry_price, peak_price, index - entry_index, stop_loss_pct, intraday_mode):
+            if _exit_trigger(
+                bars,
+                hist,
+                index,
+                ma7,
+                ma13,
+                ma77,
+                entry_price,
+                peak_price,
+                index - entry_index,
+                stop_loss_pct,
+                intraday_mode,
+                intraday_trailing_activation_pct,
+                intraday_trailing_giveback_pct,
+                intraday_momentum_exit_min_bars,
+            ):
                 output.append(MainWaveTrendV3Signal(
                     symbol=bars[index].symbol,
                     time=bars[index].time,
@@ -229,14 +247,17 @@ def _exit_trigger(
     bars_held: int,
     stop_loss_pct: float,
     intraday_mode: bool = False,
+    intraday_trailing_activation_pct: float = 0.025,
+    intraday_trailing_giveback_pct: float = 0.015,
+    intraday_momentum_exit_min_bars: int = 1,
 ) -> bool:
     if not _has_values((index, index - 1), ma7, ma13, ma77):
         return False
     if entry_price > 0 and bars[index].close <= entry_price * (1 - stop_loss_pct):
         return True
-    if intraday_mode and bars_held >= 1:
+    if intraday_mode and bars_held >= intraday_momentum_exit_min_bars:
         quick_failed = bars[index].close < ma7[index] and hist[index] < hist[index - 1]  # type: ignore[operator]
-        quick_take_profit = peak_price > entry_price * 1.025 and bars[index].close < peak_price * 0.985
+        quick_take_profit = peak_price > entry_price * (1 + intraday_trailing_activation_pct) and bars[index].close < peak_price * (1 - intraday_trailing_giveback_pct)
         if quick_failed or quick_take_profit:
             return True
     early_failed = (

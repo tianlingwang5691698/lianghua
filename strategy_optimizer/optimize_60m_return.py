@@ -19,13 +19,14 @@ from strategy_optimizer.strategy_validator import validate_candidate
 def main() -> None:
     parser = argparse.ArgumentParser(description="Karpathy-style local search for intraday short_quick_v1 return.")
     parser.add_argument("--period", choices=["30m", "60m"], default="60m")
+    parser.add_argument("--strategy", choices=["short_quick_v1", "main_wave_trend_v3"], default="short_quick_v1")
     parser.add_argument("--market-cache-dir", type=Path, default=DEFAULT_MARKET_CACHE_DIR)
     parser.add_argument("--artifacts-dir", type=Path, default=DEFAULT_ARTIFACTS_DIR)
     parser.add_argument("--trials", type=int, default=160)
     parser.add_argument("--random-symbols", type=int, default=24)
     parser.add_argument("--seed", type=int, default=20260505)
     parser.add_argument("--limit", type=int, default=20000)
-    parser.add_argument("--profile", choices=["balanced", "high-return", "success-rate"], default="balanced")
+    parser.add_argument("--profile", choices=["balanced", "high-return", "success-rate", "trend-hold", "breakout-chase"], default="balanced")
     parser.add_argument("--target-return", type=float, default=0.08)
     parser.add_argument("--target-win-rate", type=float, default=0.55)
     parser.add_argument("--min-closed-trades", type=float, default=5.0)
@@ -36,7 +37,7 @@ def main() -> None:
     symbols = _sample_symbols(args.market_cache_dir, args.period, args.random_symbols, rng)
     leaderboard = []
     for trial in range(args.trials):
-        candidate = _build_candidate(trial, args.period, symbols, rng, args.profile)
+        candidate = _build_candidate(trial, args.period, args.strategy, symbols, rng, args.profile)
         result = validate_candidate(
             candidate,
             lambda symbol, period: market_bars(symbol=symbol, period=period, limit=args.limit),
@@ -98,13 +99,16 @@ def _sample_symbols(market_cache_dir: Path, period: str, random_symbols: int, rn
     return sorted(rng.sample(pool, min(random_symbols, len(pool))))
 
 
-def _build_candidate(trial: int, period: str, symbols: list[str], rng: random.Random, profile: str) -> StrategyCandidate:
-    setup = rng.choice(_setup_space())
+def _build_candidate(trial: int, period: str, strategy: str, symbols: list[str], rng: random.Random, profile: str) -> StrategyCandidate:
+    if strategy == "main_wave_trend_v3":
+        return _build_main_wave_candidate(trial, period, symbols, rng, profile)
+    setup = rng.choice(_setup_space(profile))
     spaces = _search_spaces(profile)
     params: dict[str, Any] = {
         "breakout_lookback": rng.choice([8, 10, 12, 14, 16, 20]),
         "min_volume_ratio": rng.choice([1.0, 1.08, 1.15, 1.25, 1.38, 1.55]),
         "target_pct": rng.choice(spaces["target_pct"]),
+        "intrabar_target_enabled": rng.choice(spaces["intrabar_target_enabled"]),
         "stop_loss_pct": rng.choice(spaces["stop_loss_pct"]),
         "trailing_activation_pct": rng.choice(spaces["trailing_activation_pct"]),
         "trailing_giveback_pct": rng.choice(spaces["trailing_giveback_pct"]),
@@ -118,6 +122,7 @@ def _build_candidate(trial: int, period: str, symbols: list[str], rng: random.Ra
         "min_momentum_pct": rng.choice(spaces["min_momentum_pct"]),
         "max_momentum_pct": rng.choice(spaces["max_momentum_pct"]),
         "min_macd_hist_pct": rng.choice(spaces["min_macd_hist_pct"]),
+        "allow_soft_trend": rng.choice(spaces["allow_soft_trend"]),
         "entry_filters": rng.choice(_entry_filter_space()),
         **setup,
     }
@@ -133,10 +138,74 @@ def _build_candidate(trial: int, period: str, symbols: list[str], rng: random.Ra
     )
 
 
+def _build_main_wave_candidate(trial: int, period: str, symbols: list[str], rng: random.Random, profile: str) -> StrategyCandidate:
+    high_return = profile in {"high-return", "trend-hold", "breakout-chase"}
+    if profile == "breakout-chase":
+        quality_space = [62, 66, 70, 74]
+        pullback_space = [4, 6, 8, 12]
+        breakout_space = [12, 18, 24, 36]
+        max_holding_space = [1.5, 2.5, 3.5]
+    else:
+        quality_space = [66, 70, 74, 78] if high_return else [72, 76, 80]
+        pullback_space = [8, 12, 16, 20]
+        breakout_space = [24, 36, 48, 72]
+        max_holding_space = [3.0, 5.0, 8.0] if high_return else [2.0, 3.0, 5.0]
+    params: dict[str, Any] = {
+        "pullback_window": rng.choice(pullback_space),
+        "volume_window": rng.choice([10, 15, 20, 30]),
+        "breakout_lookback": rng.choice(breakout_space),
+        "support_tolerance": rng.choice([0.006, 0.01, 0.016, 0.026] if profile == "breakout-chase" else [0.008, 0.014, 0.022, 0.032]),
+        "reclaim_volume_multiplier": rng.choice([0.8, 0.9, 1.0, 1.12] if profile == "breakout-chase" else [0.9, 1.0, 1.12, 1.25]),
+        "stop_loss_pct": rng.choice([0.018, 0.024, 0.032, 0.045] if profile == "breakout-chase" else [0.024, 0.032, 0.045, 0.06]),
+        "intraday_trailing_activation_pct": rng.choice([0.045, 0.06, 0.08, 0.11] if profile == "breakout-chase" else [0.035, 0.05, 0.07, 0.09]),
+        "intraday_trailing_giveback_pct": rng.choice([0.018, 0.026, 0.04, 0.06] if profile == "breakout-chase" else [0.018, 0.026, 0.035, 0.05]),
+        "intraday_momentum_exit_min_bars": rng.choice([1, 2, 4, 6] if profile == "breakout-chase" else [2, 4, 6, 10]),
+        "min_quality_score": rng.choice(quality_space),
+        "long_ma_fast_window": rng.choice([21, 34, 55] if profile == "breakout-chase" else [34, 55, 77]),
+        "long_ma_slow_window": rng.choice([34, 55, 77] if profile == "breakout-chase" else [55, 77, 99]),
+        "min_setup_bars": rng.choice([45, 60, 75] if profile == "breakout-chase" else [70, 90, 110]),
+        "max_holding_days": rng.choice(max_holding_space),
+        "intraday_mode": True,
+        "entry_filters": rng.choice(_entry_filter_space()),
+    }
+    if int(params["long_ma_slow_window"]) <= int(params["long_ma_fast_window"]):
+        params["long_ma_slow_window"] = int(params["long_ma_fast_window"]) + 22
+    candidate_id = f"karpathy_{period}_main_wave_v3_{trial:04d}"
+    return StrategyCandidate(
+        id=candidate_id,
+        description=f"{period}收益率局部搜索 main_wave_trend_v3 profile={profile} trial={trial}",
+        strategy="main_wave_trend_v3",
+        playbook="intraday_quick",
+        periods=[period],
+        symbols=symbols,
+        params=params,
+    )
+
+
 def _search_spaces(profile: str) -> dict[str, list[float | int]]:
+    if profile == "breakout-chase":
+        return {
+            "target_pct": [0.05, 0.065, 0.08, 0.10, 0.12],
+            "intrabar_target_enabled": [True],
+            "stop_loss_pct": [0.012, 0.016, 0.022, 0.03],
+            "trailing_activation_pct": [0.04, 0.055, 0.075, 0.10],
+            "trailing_giveback_pct": [0.014, 0.022, 0.032, 0.045],
+            "breakeven_activation_pct": [0.0, 0.024, 0.04],
+            "breakeven_floor_pct": [0.0, 0.006, 0.012],
+            "momentum_exit_min_return_pct": [0.018, 0.032, 0.05],
+            "max_hold_bars": [8, 12, 16, 24],
+            "pullback_lookback": [0, 3, 5, 8],
+            "pullback_ma_pct": [0.006, 0.014, 0.024, 0.04],
+            "momentum_lookback": [3, 5, 8, 12],
+            "min_momentum_pct": [0.012, 0.025, 0.04],
+            "max_momentum_pct": [0.12, 0.18, 0.28],
+            "min_macd_hist_pct": [-0.002, 0.0, 0.001],
+            "allow_soft_trend": [True],
+        }
     if profile == "high-return":
         return {
             "target_pct": [0.08, 0.095, 0.11, 0.14],
+            "intrabar_target_enabled": [False, True],
             "stop_loss_pct": [0.024, 0.03, 0.04, 0.055],
             "trailing_activation_pct": [0.055, 0.07, 0.085],
             "trailing_giveback_pct": [0.025, 0.035, 0.05],
@@ -151,9 +220,29 @@ def _search_spaces(profile: str) -> dict[str, list[float | int]]:
             "max_momentum_pct": [0.08, 0.12, 0.18],
             "min_macd_hist_pct": [-0.004, -0.001, 0.0],
         }
+    if profile == "trend-hold":
+        return {
+            "target_pct": [0.05, 0.065, 0.08, 0.10],
+            "intrabar_target_enabled": [False, True],
+            "stop_loss_pct": [0.018, 0.024, 0.032, 0.04],
+            "trailing_activation_pct": [0.035, 0.05, 0.065],
+            "trailing_giveback_pct": [0.018, 0.026, 0.035],
+            "breakeven_activation_pct": [0.0, 0.03, 0.045],
+            "breakeven_floor_pct": [0.0, 0.008, 0.015],
+            "momentum_exit_min_return_pct": [0.018, 0.03, 0.045],
+            "max_hold_bars": [16, 24, 32, 48],
+            "pullback_lookback": [0, 6, 10, 14],
+            "pullback_ma_pct": [0.006, 0.012, 0.024],
+            "momentum_lookback": [0, 6, 10, 14],
+            "min_momentum_pct": [0.0, 0.008, 0.016],
+            "max_momentum_pct": [0.12, 0.18, 0.26],
+            "min_macd_hist_pct": [-0.003, -0.001, 0.0],
+            "allow_soft_trend": [False, True],
+        }
     if profile == "success-rate":
         return {
             "target_pct": [0.018, 0.024, 0.032, 0.04, 0.05],
+            "intrabar_target_enabled": [False],
             "stop_loss_pct": [0.01, 0.012, 0.016, 0.02, 0.024],
             "trailing_activation_pct": [0.018, 0.024, 0.032],
             "trailing_giveback_pct": [0.008, 0.012, 0.018],
@@ -167,9 +256,11 @@ def _search_spaces(profile: str) -> dict[str, list[float | int]]:
             "min_momentum_pct": [-0.004, 0.0, 0.006],
             "max_momentum_pct": [0.04, 0.07, 0.1, 0.14],
             "min_macd_hist_pct": [-0.004, -0.001, 0.0],
+            "allow_soft_trend": [False, True],
         }
     return {
         "target_pct": [0.024, 0.032, 0.04, 0.05, 0.065],
+        "intrabar_target_enabled": [False],
         "stop_loss_pct": [0.012, 0.016, 0.02, 0.024, 0.03],
         "trailing_activation_pct": [0.015],
         "trailing_giveback_pct": [0.012],
@@ -183,13 +274,16 @@ def _search_spaces(profile: str) -> dict[str, list[float | int]]:
         "min_momentum_pct": [-1.0],
         "max_momentum_pct": [1.0],
         "min_macd_hist_pct": [-1.0],
+        "allow_soft_trend": [False],
     }
 
 
-def _setup_space() -> list[dict[str, float | int]]:
+def _setup_space(profile: str = "balanced") -> list[dict[str, float | int]]:
     rows = []
-    for consolidation_bars in (4, 5, 6, 8):
-        for max_range in (0.09, 0.11, 0.13, 0.16):
+    consolidation_space = (3, 4, 5, 6) if profile == "breakout-chase" else ((6, 8, 10, 12) if profile == "trend-hold" else (4, 5, 6, 8))
+    range_space = (0.08, 0.12, 0.18, 0.26) if profile == "breakout-chase" else ((0.11, 0.16, 0.22, 0.28) if profile == "trend-hold" else (0.09, 0.11, 0.13, 0.16))
+    for consolidation_bars in consolidation_space:
+        for max_range in range_space:
             for min_close in (0.52, 0.56, 0.60, 0.64):
                 rows.append({
                     "consolidation_bars": consolidation_bars,
@@ -211,6 +305,7 @@ def _entry_filter_space() -> list[dict[str, float]]:
         {"min_trend_strength": 0.006, "min_volume_ratio": 0.9, "max_chase_pct": 0.05},
         {"min_trend_strength": 0.012, "min_volume_ratio": 1.0, "max_chase_pct": 0.045},
         {"min_trend_strength": 0.018, "min_volume_ratio": 1.08, "max_chase_pct": 0.038},
+        {"min_trend_strength": 0.025, "min_volume_ratio": 1.15, "max_chase_pct": 0.07, "min_quality_score": 25},
     ]
 
 
@@ -223,13 +318,17 @@ def _summary(
     min_closed_trades: float = 5.0,
 ) -> dict[str, object]:
     cases = [case for case in result.get("cases", []) if isinstance(case, dict)]
+    active_cases = [case for case in cases if float(case.get("closed_trades") or 0) > 0]
     closed_trades = _average(cases, "closed_trades")
-    average_return = _average(cases, "average_return")
-    profit_factor = _average(cases, "profit_factor")
-    win_rate = _average(cases, "win_rate")
-    max_drawdown = _average(cases, "max_drawdown")
-    average_holding_days = _average(cases, "average_holding_days")
+    active_closed_trades = _average(active_cases, "closed_trades")
+    all_case_average_return = _average(cases, "average_return")
+    average_return = _average(active_cases, "average_return")
+    profit_factor = _average(active_cases, "profit_factor")
+    win_rate = _average(active_cases, "win_rate")
+    max_drawdown = _average(active_cases, "max_drawdown")
+    average_holding_days = _average(active_cases, "average_holding_days")
     qualified_cases = sum(1 for case in cases if bool(case.get("qualified")))
+    coverage = len(active_cases) / len(cases) if cases else 0.0
     objective_score = _objective_score(
         average_return=average_return,
         profit_factor=profit_factor,
@@ -237,6 +336,7 @@ def _summary(
         max_drawdown=max_drawdown,
         average_holding_days=average_holding_days,
         closed_trades=closed_trades,
+        coverage=coverage,
         qualified_cases=qualified_cases,
         target_return=target_return,
         target_win_rate=target_win_rate,
@@ -251,8 +351,12 @@ def _summary(
         "objective_score": objective_score,
         "average_score": result["average_score"],
         "closed_trades": closed_trades,
+        "active_closed_trades": active_closed_trades,
+        "active_case_count": len(active_cases),
+        "case_coverage": round(coverage, 4),
         "win_rate": win_rate,
         "average_return": average_return,
+        "all_case_average_return": all_case_average_return,
         "profit_factor": profit_factor,
         "max_drawdown": max_drawdown,
         "average_holding_days": average_holding_days,
@@ -270,12 +374,14 @@ def _objective_score(
     max_drawdown: float,
     average_holding_days: float,
     closed_trades: float,
+    coverage: float = 1.0,
     qualified_cases: int,
     target_return: float = 0.08,
     target_win_rate: float = 0.55,
     min_closed_trades: float = 5.0,
 ) -> float:
     sample_penalty = max(min_closed_trades - closed_trades, 0.0) * 12.0
+    coverage_penalty = max(0.25 - coverage, 0.0) * 35.0
     qualified_penalty = max(min_closed_trades - qualified_cases, 0.0) * 1.0
     holding_penalty = max(average_holding_days - 6.0, 0.0) * 2.0
     negative_penalty = 20.0 if average_return <= 0 else 0.0
@@ -288,6 +394,7 @@ def _objective_score(
         + qualified_cases * 0.25
         - max_drawdown * 70.0
         - sample_penalty
+        - coverage_penalty
         - qualified_penalty
         - holding_penalty
         - negative_penalty
@@ -302,6 +409,7 @@ def _target_met(row: dict[str, object], target_return: float, min_closed_trades:
         float(row.get("average_return") or 0) >= target_return
         and float(row.get("closed_trades") or 0) >= min_closed_trades
         and float(row.get("win_rate") or 0) >= target_win_rate
+        and float(row.get("case_coverage", 1.0) or 0) >= 0.25
     )
 
 
@@ -309,7 +417,7 @@ def _candidate_file_payload(row: dict[str, object], candidate_id: str) -> dict[s
     return {
         "id": candidate_id,
         "description": f"{row['period']}收益率局部搜索最优候选，来源 {row['candidate_id']}",
-        "strategy": "short_quick_v1",
+        "strategy": str(row["strategy"]),
         "playbook": "intraday_quick",
         "periods": [str(row["period"])],
         "symbols": [],

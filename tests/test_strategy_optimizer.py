@@ -12,6 +12,7 @@ from strategy_optimizer.optimize_60m_return import _objective_score
 from strategy_optimizer.optimize_60m_return import _target_met
 from strategy_optimizer.strategy_validator import StrategyCandidate
 from strategy_optimizer.strategy_validator import _apply_entry_filters
+from strategy_optimizer.strategy_validator import _period_params
 from strategy_optimizer.strategy_validator import _strategy_params
 from strategy_optimizer.strategy_validator import is_qualified
 from strategy_optimizer.strategy_validator import strategy_score
@@ -146,6 +147,12 @@ def test_entry_filters_keep_only_structurally_valid_trade_pairs() -> None:
 
 def test_strategy_params_strip_optimizer_only_entry_filters() -> None:
     assert _strategy_params({"entry_filters": {"min_volume_ratio": 1.1}, "quantity": 100}) == {"quantity": 100}
+
+
+def test_candidate_params_can_override_period_defaults_for_research() -> None:
+    params = {**_period_params("30m"), **_strategy_params({"max_holding_days": 5.0})}
+
+    assert params["max_holding_days"] == 5.0
 
 
 def test_symbol_from_cache_name_formats_a_share_symbol() -> None:

@@ -51,7 +51,7 @@ def evaluate_candidate_case(
     bars: list[dict[str, Any]],
     research_provider: Callable[[StrategyCandidate, str, str, dict[str, object]], dict[str, object]] | None = None,
 ) -> dict[str, object]:
-    signals = _run_strategy(candidate.strategy, bars, {**_strategy_params(candidate.params), **_period_params(period)})
+    signals = _run_strategy(candidate.strategy, bars, {**_period_params(period), **_strategy_params(candidate.params)})
     formatted_signals = [_format_signal(signal, candidate.strategy) for signal in signals]
     filter_result = _apply_entry_filters(formatted_signals, bars, candidate.params.get("entry_filters", {}))
     metrics = evaluate_signal_performance(filter_result["signals"])
@@ -142,6 +142,7 @@ def _run_strategy(strategy: str, bars: list[dict[str, Any]], params: dict[str, A
             "min_momentum_pct",
             "max_momentum_pct",
             "min_macd_hist_pct",
+            "allow_soft_trend",
             "consolidation_bars",
             "max_consolidation_range_pct",
             "min_close_position",
@@ -150,6 +151,7 @@ def _run_strategy(strategy: str, bars: list[dict[str, Any]], params: dict[str, A
             "min_ma13_slope",
             "min_ma34_slope",
             "target_pct",
+            "intrabar_target_enabled",
             "stop_loss_pct",
             "trailing_activation_pct",
             "trailing_giveback_pct",

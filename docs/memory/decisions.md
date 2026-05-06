@@ -540,3 +540,17 @@ Date: 2026-05-06
 
 Decision:
 30m optimization must not blindly reuse the 60m short_quick_v1 structure when random cached-symbol validation shows weak win rate and insufficient positive return. Continue treating 30m candidates as research-only until a separate 30m structure meets explicit return, win-rate, trade-count, drawdown, and holding-time targets.
+
+## D077: 30m optimizer uses active-trade return plus coverage
+Status: accepted
+Date: 2026-05-06
+
+Decision:
+30m return optimization should score average return on cases with closed trades while also reporting all-case average return and case coverage. No-trade symbols must not dilute per-trade return, but low coverage must remain visible and penalized to avoid overfitting. This remains research-only and must not execute orders, change live defaults, bypass risk checks, or enable live trading.
+
+## D078: Intrabar target-profit validation is research-only
+Status: accepted
+Date: 2026-05-06
+
+Decision:
+For 30m OHLC backtests, optimizer candidates may enable intrabar target-profit validation to model a limit sell when the bar high reaches the target price. This parameter is off by default and must not imply guaranteed real execution, change dashboard defaults, bypass risk checks, or enable live trading.

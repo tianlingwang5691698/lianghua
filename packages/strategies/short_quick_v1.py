@@ -44,6 +44,7 @@ def short_quick_v1_signals(
     min_momentum_pct: float = -1.0,
     max_momentum_pct: float = 1.0,
     min_macd_hist_pct: float = -1.0,
+    allow_soft_trend: bool = False,
     consolidation_bars: int = 8,
     max_consolidation_range_pct: float = 0.08,
     min_close_position: float = 0.62,
@@ -52,6 +53,7 @@ def short_quick_v1_signals(
     min_ma13_slope: float = 0.0,
     min_ma34_slope: float = -0.002,
     target_pct: float = 0.025,
+    intrabar_target_enabled: bool = False,
     stop_loss_pct: float = 0.018,
     trailing_activation_pct: float = 0.015,
     trailing_giveback_pct: float = 0.012,
@@ -99,6 +101,7 @@ def short_quick_v1_signals(
                 min_momentum_pct,
                 max_momentum_pct,
                 min_macd_hist_pct,
+                allow_soft_trend,
                 consolidation_bars,
                 max_consolidation_range_pct,
                 min_close_position,
@@ -127,7 +130,7 @@ def short_quick_v1_signals(
 
         peak_price = max(peak_price, bars[index].close)
         bars_held = index - entry_index
-        should_exit, reason = _exit_reason(
+        should_exit, reason, exit_price = _exit_reason(
             bars[index],
             hist[index],
             hist[index - 1],
@@ -136,6 +139,7 @@ def short_quick_v1_signals(
             bars_held=bars_held,
             ma7=ma7[index],
             target_pct=target_pct,
+            intrabar_target_enabled=intrabar_target_enabled,
             stop_loss_pct=stop_loss_pct,
             trailing_activation_pct=trailing_activation_pct,
             trailing_giveback_pct=trailing_giveback_pct,
@@ -149,7 +153,7 @@ def short_quick_v1_signals(
                 symbol=bars[index].symbol,
                 time=bars[index].time,
                 side=Side.SELL,
-                price=bars[index].close,
+                price=exit_price or bars[index].close,
                 quantity=quantity,
                 reason=reason,
             ))
@@ -176,6 +180,7 @@ def _entry_quality(
     min_momentum_pct: float,
     max_momentum_pct: float,
     min_macd_hist_pct: float,
+    allow_soft_trend: bool,
     consolidation_bars: int,
     max_consolidation_range_pct: float,
     min_close_position: float,
@@ -185,7 +190,9 @@ def _entry_quality(
     min_ma34_slope: float,
 ) -> tuple[bool, float, str]:
     bar = bars[index]
-    trend_ok = bar.close > ma7[index] > ma13[index] > ma34[index]  # type: ignore[operator]
+    strict_trend = bar.close > ma7[index] > ma13[index] > ma34[index]  # type: ignore[operator]
+    soft_trend = allow_soft_trend and bar.close > ma7[index] and bar.close > ma13[index] and ma13[index] >= ma34[index] * 0.992  # type: ignore[operator]
+    trend_ok = strict_trend or soft_trend
     slope_ok = _slope_ok(ma13, index, slope_bars, min_ma13_slope) and _slope_ok(ma34, index, slope_bars, min_ma34_slope)
     compact = bar.close <= ma13[index] * (1 + max_chase_pct)  # type: ignore[operator]
     pullback_ok = _pullback_ok(bars, ma13, ma34, index, pullback_lookback, pullback_ma_pct)
@@ -312,6 +319,7 @@ def _exit_reason(
     bars_held: int,
     ma7: float | None,
     target_pct: float,
+    intrabar_target_enabled: bool,
     stop_loss_pct: float,
     trailing_activation_pct: float,
     trailing_giveback_pct: float,
@@ -319,23 +327,26 @@ def _exit_reason(
     breakeven_floor_pct: float,
     momentum_exit_min_return_pct: float,
     max_hold_bars: int,
-) -> tuple[bool, str]:
+) -> tuple[bool, str, float | None]:
     if entry_price <= 0:
-        return False, ""
+        return False, "", None
+    target_price = entry_price * (1 + target_pct)
+    if intrabar_target_enabled and bar.high >= target_price:
+        return True, "short quick v1 intrabar take profit", target_price
     return_rate = bar.close / entry_price - 1
     if return_rate >= target_pct:
-        return True, "short quick v1 take profit"
+        return True, "short quick v1 take profit", None
     if return_rate <= -stop_loss_pct:
-        return True, "short quick v1 protective stop"
+        return True, "short quick v1 protective stop", None
     if breakeven_activation_pct > 0 and peak_price > entry_price * (1 + breakeven_activation_pct) and return_rate <= breakeven_floor_pct:
-        return True, "short quick v1 breakeven floor exit"
+        return True, "short quick v1 breakeven floor exit", None
     if peak_price > entry_price * (1 + trailing_activation_pct) and bar.close < peak_price * (1 - trailing_giveback_pct):
-        return True, "short quick v1 trailing giveback exit"
+        return True, "short quick v1 trailing giveback exit", None
     if ma7 is not None and return_rate >= momentum_exit_min_return_pct and bar.close < ma7 and hist < previous_hist:
-        return True, "short quick v1 momentum exit"
+        return True, "short quick v1 momentum exit", None
     if bars_held >= max_hold_bars:
-        return True, "short quick v1 time exit"
-    return False, ""
+        return True, "short quick v1 time exit", None
+    return False, "", None
 
 
 def _quality_label(score: float) -> str:

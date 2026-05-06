@@ -1,0 +1,32 @@
+{
+  "id": "optimized_30m_5pct_main_wave",
+  "description": "30m收益率局部搜索最优候选，来源 karpathy_30m_main_wave_v3_2297",
+  "strategy": "main_wave_trend_v3",
+  "playbook": "intraday_quick",
+  "periods": [
+    "30m"
+  ],
+  "symbols": [],
+  "params": {
+    "pullback_window": 12,
+    "volume_window": 20,
+    "breakout_lookback": 36,
+    "support_tolerance": 0.008,
+    "reclaim_volume_multiplier": 1.12,
+    "stop_loss_pct": 0.024,
+    "intraday_trailing_activation_pct": 0.035,
+    "intraday_trailing_giveback_pct": 0.026,
+    "intraday_momentum_exit_min_bars": 4,
+    "min_quality_score": 70,
+    "long_ma_fast_window": 55,
+    "long_ma_slow_window": 77,
+    "min_setup_bars": 90,
+    "max_holding_days": 5.0,
+    "intraday_mode": true,
+    "entry_filters": {
+      "min_trend_strength": 0.018,
+      "min_volume_ratio": 1.08,
+      "max_chase_pct": 0.038
+    }
+  }
+}
