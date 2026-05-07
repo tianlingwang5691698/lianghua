@@ -17,6 +17,9 @@ from strategy_optimizer.optimize_60m_return import _setup_space
 from strategy_optimizer.optimize_60m_return import _elite_symbol_pool
 from strategy_optimizer.optimize_60m_return import _strong_symbol_pool
 from strategy_optimizer.optimize_60m_return import _target_met
+from strategy_optimizer.rank_elite_pool import _strength_reasons
+from strategy_optimizer.rank_elite_pool import _symbol_group
+from strategy_optimizer.rank_elite_pool import rank_elite_pool
 from strategy_optimizer.strategy_validator import StrategyCandidate
 from strategy_optimizer.validate_return_candidate import _aggregate_runs
 from strategy_optimizer.strategy_validator import _apply_entry_filters
@@ -272,6 +275,32 @@ def test_return_candidate_generalization_aggregate_tracks_worst_case() -> None:
 
     assert result["average_return"] == 0.01
     assert result["worst_average_return"] == -0.01
+
+
+def test_rank_elite_pool_outputs_rank_and_reasons(tmp_path) -> None:
+    for index in range(8):
+        symbol = f"300{index:03d}.SZ"
+        _write_day_cache(tmp_path, symbol, start=10.0, step=0.02 + index * 0.01, last_volume=1800 + index * 100)
+        (tmp_path / f"{symbol.replace('.', '_')}_30m.json").write_text("[]", encoding="utf-8")
+
+    rows = rank_elite_pool(tmp_path, "30m", 3)
+
+    assert [row["rank"] for row in rows] == [1, 2, 3]
+    assert rows[0]["score"] >= rows[1]["score"]
+    assert rows[0]["reasons"]
+
+
+def test_strength_reasons_explain_score_components() -> None:
+    result = _strength_reasons({"momentum_20d": 0.35, "momentum_5d": 0.1, "volume_ratio": 2.0})
+
+    assert result == ["20日动量强", "5日加速", "明显放量"]
+
+
+def test_symbol_group_marks_elite_sector_leaders() -> None:
+    result = _symbol_group("688256.SH")
+
+    assert result["code"] == "AI"
+    assert result["is_leader"] is True
 
 
 def _write_day_cache(tmp_path, symbol: str, *, start: float, step: float, last_volume: float) -> None:

@@ -610,3 +610,10 @@ Date: 2026-05-07
 
 Decision:
 30m short-quick research should treat the stock-selection layer as part of the strategy. The current 2%+ candidate is valid only when preceded by an elite daily-strength filter that keeps the narrow top-ranked pool; widening the pool past the tested Top 15 degrades target performance. This remains research-only and must not change dashboard defaults, paper defaults, broker execution, risk checks, or live trading.
+
+## D087: Elite pool reports must explain inclusion reasons
+Status: accepted
+Date: 2026-05-07
+
+Decision:
+The elite preselection layer must output an explainable daily ranking report before any 30m short-quick candidate is considered. The report should show local-cache strength components, sector context, leader status, and inclusion reasons. This remains research-only and must not trigger orders, change dashboard defaults, paper defaults, broker execution, risk checks, or live trading.
