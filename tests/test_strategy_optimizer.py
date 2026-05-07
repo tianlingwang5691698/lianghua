@@ -10,6 +10,7 @@ from strategy_optimizer.search_strategy_candidates import _symbols_with_periods
 from strategy_optimizer.search_strategy_candidates import _with_random_symbols
 from strategy_optimizer.optimize_60m_return import _objective_score
 from strategy_optimizer.optimize_60m_return import _entry_filter_space
+from strategy_optimizer.optimize_60m_return import _make_cached_bar_loader
 from strategy_optimizer.optimize_60m_return import _sample_symbols
 from strategy_optimizer.optimize_60m_return import _search_spaces
 from strategy_optimizer.optimize_60m_return import _setup_space
@@ -230,6 +231,21 @@ def test_stable_2pct_profile_keeps_30m_search_research_pragmatic() -> None:
     assert spaces["intrabar_target_enabled"] == [True]
     assert "target_stop_time" in spaces["exit_mode"]
     assert max(row["max_consolidation_range_pct"] for row in setups) == 0.26
+
+
+def test_cached_bar_loader_preloads_sample_and_context_once() -> None:
+    calls: list[tuple[str, str, int]] = []
+
+    def source(*, symbol: str, period: str, limit: int) -> list[dict[str, object]]:
+        calls.append((symbol, period, limit))
+        return [{"symbol": symbol, "trade_date": "2026-01-01", "close": 1}]
+
+    loader = _make_cached_bar_loader(["300750.SZ", "000001.SH"], "30m", 99, source)
+
+    assert loader("300750.SZ", "30m")[0]["symbol"] == "300750.SZ"
+    assert loader("300750.SZ", "30m")[0]["symbol"] == "300750.SZ"
+    assert loader("000001.SH", "30m")[0]["symbol"] == "000001.SH"
+    assert calls == [("000001.SH", "30m", 99), ("300750.SZ", "30m", 99)]
 
 
 def _write_day_cache(tmp_path, symbol: str, *, start: float, step: float, last_volume: float) -> None:

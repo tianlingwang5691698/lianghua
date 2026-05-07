@@ -589,3 +589,10 @@ Date: 2026-05-07
 
 Decision:
 30m ultra-short optimization should use a stable target profile before chasing 5%+ returns: target active average return >= 2%, average closed trades >= 4, win rate >= 58%, and visible coverage. A candidate meeting this target remains research-only and must not change dashboard defaults, paper defaults, broker execution, risk checks, or live trading until separately promoted with broader validation.
+
+## D084: Optimizer long runs may early-stop after enough target hits
+Status: accepted
+Date: 2026-05-07
+
+Decision:
+Research optimizer long runs may preload the sampled local K-line bars and stop early after a configured number of target-qualified candidates. This improves iteration speed but remains research-only: it must report actual trials, requested trials, target-hit count, sampled symbols, and target metrics, and must not change strategy defaults, dashboard defaults, broker execution, risk checks, or live trading.

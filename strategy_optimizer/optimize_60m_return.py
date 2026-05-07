@@ -5,7 +5,7 @@ import datetime as dt
 import json
 import random
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from app.api.data import bars as market_bars
 
@@ -32,17 +32,20 @@ def main() -> None:
     parser.add_argument("--target-return", type=float, default=0.08)
     parser.add_argument("--target-win-rate", type=float, default=0.55)
     parser.add_argument("--min-closed-trades", type=float, default=5.0)
+    parser.add_argument("--stop-after-targets", type=int, default=0)
     parser.add_argument("--write-best", type=Path, default=None)
     args = parser.parse_args()
 
     rng = random.Random(args.seed)
     symbols = _sample_symbols(args.market_cache_dir, args.period, args.random_symbols, rng, args.symbol_filter)
+    load_cached_bars = _make_cached_bar_loader(symbols, args.period, args.limit)
     leaderboard = []
+    target_hit_count = 0
     for trial in range(args.trials):
         candidate = _build_candidate(trial, args.period, args.strategy, symbols, rng, args.profile, args.entry_filter_mode)
         result = validate_candidate(
             candidate,
-            lambda symbol, period: market_bars(symbol=symbol, period=period, limit=args.limit),
+            load_cached_bars,
             None,
         )
         summary = _summary(
@@ -53,6 +56,10 @@ def main() -> None:
             min_closed_trades=args.min_closed_trades,
         )
         leaderboard.append(summary)
+        if _target_met(summary, args.target_return, args.min_closed_trades, args.target_win_rate):
+            target_hit_count += 1
+            if args.stop_after_targets > 0 and target_hit_count >= args.stop_after_targets:
+                break
 
     leaderboard.sort(key=lambda row: float(row["objective_score"]), reverse=True)
     target_leaders = [
@@ -65,7 +72,9 @@ def main() -> None:
         "mode": f"research_only_{args.period}_return_local_search",
         "period": args.period,
         "seed": args.seed,
-        "trials": args.trials,
+        "trials": len(leaderboard),
+        "trials_requested": args.trials,
+        "stop_after_targets": args.stop_after_targets,
         "profile": args.profile,
         "symbol_filter": args.symbol_filter,
         "entry_filter_mode": args.entry_filter_mode,
@@ -75,6 +84,7 @@ def main() -> None:
         "target_return": args.target_return,
         "min_closed_trades": args.min_closed_trades,
         "target_win_rate": args.target_win_rate,
+        "target_hit_count": target_hit_count,
         "target_met": bool(target_leaders),
         "target_best": target_leaders[0] if target_leaders else None,
         "target_leaders": target_leaders[:10],
@@ -92,12 +102,34 @@ def main() -> None:
         "best_candidate": payload["best"]["candidate_id"] if payload["best"] else None,
         "best_average_return": payload["best"]["average_return"] if payload["best"] else None,
         "best_closed_trades": payload["best"]["closed_trades"] if payload["best"] else None,
+        "trials": payload["trials"],
+        "trials_requested": payload["trials_requested"],
         "target_met": payload["target_met"],
         "target_candidate": payload["target_best"]["candidate_id"] if payload["target_best"] else None,
         "target_average_return": payload["target_best"]["average_return"] if payload["target_best"] else None,
         "target_closed_trades": payload["target_best"]["closed_trades"] if payload["target_best"] else None,
         "target_win_rate": payload["target_best"]["win_rate"] if payload["target_best"] else None,
     }, ensure_ascii=False))
+
+
+def _make_cached_bar_loader(
+    symbols: list[str],
+    period: str,
+    limit: int,
+    source: Callable[..., list[dict[str, Any]]] = market_bars,
+) -> Callable[[str, str], list[dict[str, Any]]]:
+    cache_symbols = sorted(set([*symbols, "000001.SH"]))
+    cache = {
+        (symbol, period): source(symbol=symbol, period=period, limit=limit)
+        for symbol in cache_symbols
+    }
+
+    def load(symbol: str, requested_period: str) -> list[dict[str, Any]]:
+        if requested_period != period:
+            return source(symbol=symbol, period=requested_period, limit=limit)
+        return cache.get((symbol, requested_period), [])
+
+    return load
 
 
 def _sample_symbols(market_cache_dir: Path, period: str, random_symbols: int, rng: random.Random, symbol_filter: str = "all") -> list[str]:
