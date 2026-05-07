@@ -596,3 +596,10 @@ Date: 2026-05-07
 
 Decision:
 Research optimizer long runs may preload the sampled local K-line bars and stop early after a configured number of target-qualified candidates. This improves iteration speed but remains research-only: it must report actual trials, requested trials, target-hit count, sampled symbols, and target metrics, and must not change strategy defaults, dashboard defaults, broker execution, risk checks, or live trading.
+
+## D085: 30m 2pct candidate is strong-pool only until broader validation passes
+Status: accepted
+Date: 2026-05-07
+
+Decision:
+The current 30m stable 2% return candidate must be described as a strong-pool research candidate, not a whole-market stable strategy. Multi-seed validation must report both strong-pool and all-market results before promotion. If all-market validation fails, improve the stock-selection layer and keep the candidate research-only; do not change strategy defaults, dashboard defaults, paper defaults, broker execution, risk checks, or live trading.

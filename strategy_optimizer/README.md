@@ -79,3 +79,23 @@ PYTHONPATH=.:apps/api python3 strategy_optimizer/optimize_60m_return.py \
   --seed 20260512 \
   --write-best strategy_optimizer/candidates/optimized_30m_5pct_relative_strength_expanded.json
 ```
+
+30m 稳定候选泛化验证：
+
+```bash
+PYTHONPATH=.:apps/api python3 strategy_optimizer/validate_return_candidate.py \
+  strategy_optimizer/candidates/optimized_30m_stable_2pct_relative_strength.json \
+  --period 30m \
+  --symbol-filter strong \
+  --random-symbols 16 \
+  --seeds 20260521,20260522,20260523,20260524,20260525 \
+  --target-return 0.02 \
+  --target-win-rate 0.58 \
+  --min-closed-trades 4
+```
+
+解释：
+
+- `symbol-filter strong` 用于验证强势池打法。
+- `symbol-filter all` 用于压力测试全市场泛化。
+- 强势池通过不代表全市场稳定，候选仍然是研究信号，不能直接变成交易默认。

@@ -17,6 +17,7 @@ from strategy_optimizer.optimize_60m_return import _setup_space
 from strategy_optimizer.optimize_60m_return import _strong_symbol_pool
 from strategy_optimizer.optimize_60m_return import _target_met
 from strategy_optimizer.strategy_validator import StrategyCandidate
+from strategy_optimizer.validate_return_candidate import _aggregate_runs
 from strategy_optimizer.strategy_validator import _apply_entry_filters
 from strategy_optimizer.strategy_validator import _period_params
 from strategy_optimizer.strategy_validator import _strategy_params
@@ -246,6 +247,16 @@ def test_cached_bar_loader_preloads_sample_and_context_once() -> None:
     assert loader("300750.SZ", "30m")[0]["symbol"] == "300750.SZ"
     assert loader("000001.SH", "30m")[0]["symbol"] == "000001.SH"
     assert calls == [("000001.SH", "30m", 99), ("300750.SZ", "30m", 99)]
+
+
+def test_return_candidate_generalization_aggregate_tracks_worst_case() -> None:
+    result = _aggregate_runs([
+        {"average_return": 0.03, "win_rate": 0.6, "closed_trades": 5, "case_coverage": 1, "max_drawdown": 0.03, "average_holding_days": 2},
+        {"average_return": -0.01, "win_rate": 0.4, "closed_trades": 3, "case_coverage": 0.8, "max_drawdown": 0.06, "average_holding_days": 3},
+    ])
+
+    assert result["average_return"] == 0.01
+    assert result["worst_average_return"] == -0.01
 
 
 def _write_day_cache(tmp_path, symbol: str, *, start: float, step: float, last_volume: float) -> None:
