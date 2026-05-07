@@ -11,6 +11,8 @@ from strategy_optimizer.search_strategy_candidates import _with_random_symbols
 from strategy_optimizer.optimize_60m_return import _objective_score
 from strategy_optimizer.optimize_60m_return import _entry_filter_space
 from strategy_optimizer.optimize_60m_return import _sample_symbols
+from strategy_optimizer.optimize_60m_return import _search_spaces
+from strategy_optimizer.optimize_60m_return import _setup_space
 from strategy_optimizer.optimize_60m_return import _strong_symbol_pool
 from strategy_optimizer.optimize_60m_return import _target_met
 from strategy_optimizer.strategy_validator import StrategyCandidate
@@ -217,6 +219,17 @@ def test_entry_filter_space_can_force_relative_strength_filters() -> None:
 
     assert result
     assert all("relative_strength_lookback" in row for row in result)
+
+
+def test_stable_2pct_profile_keeps_30m_search_research_pragmatic() -> None:
+    spaces = _search_spaces("stable-2pct")
+    setups = _setup_space("stable-2pct")
+
+    assert min(spaces["target_pct"]) <= 0.035
+    assert max(spaces["target_pct"]) >= 0.08
+    assert spaces["intrabar_target_enabled"] == [True]
+    assert "target_stop_time" in spaces["exit_mode"]
+    assert max(row["max_consolidation_range_pct"] for row in setups) == 0.26
 
 
 def _write_day_cache(tmp_path, symbol: str, *, start: float, step: float, last_volume: float) -> None:

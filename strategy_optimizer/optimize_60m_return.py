@@ -28,7 +28,7 @@ def main() -> None:
     parser.add_argument("--limit", type=int, default=20000)
     parser.add_argument("--symbol-filter", choices=["all", "strong"], default="all")
     parser.add_argument("--entry-filter-mode", choices=["any", "relative"], default="any")
-    parser.add_argument("--profile", choices=["balanced", "high-return", "success-rate", "trend-hold", "breakout-chase"], default="balanced")
+    parser.add_argument("--profile", choices=["balanced", "high-return", "success-rate", "trend-hold", "breakout-chase", "stable-2pct"], default="balanced")
     parser.add_argument("--target-return", type=float, default=0.08)
     parser.add_argument("--target-win-rate", type=float, default=0.55)
     parser.add_argument("--min-closed-trades", type=float, default=5.0)
@@ -93,6 +93,10 @@ def main() -> None:
         "best_average_return": payload["best"]["average_return"] if payload["best"] else None,
         "best_closed_trades": payload["best"]["closed_trades"] if payload["best"] else None,
         "target_met": payload["target_met"],
+        "target_candidate": payload["target_best"]["candidate_id"] if payload["target_best"] else None,
+        "target_average_return": payload["target_best"]["average_return"] if payload["target_best"] else None,
+        "target_closed_trades": payload["target_best"]["closed_trades"] if payload["target_best"] else None,
+        "target_win_rate": payload["target_best"]["win_rate"] if payload["target_best"] else None,
     }, ensure_ascii=False))
 
 
@@ -244,6 +248,26 @@ def _build_main_wave_candidate(trial: int, period: str, symbols: list[str], rng:
 
 
 def _search_spaces(profile: str) -> dict[str, list[float | int]]:
+    if profile == "stable-2pct":
+        return {
+            "target_pct": [0.035, 0.05, 0.065, 0.08],
+            "intrabar_target_enabled": [True],
+            "stop_loss_pct": [0.012, 0.016, 0.022, 0.03],
+            "trailing_activation_pct": [0.024, 0.035, 0.05, 0.065],
+            "trailing_giveback_pct": [0.012, 0.018, 0.026, 0.035],
+            "breakeven_activation_pct": [0.0, 0.024, 0.035],
+            "breakeven_floor_pct": [0.0, 0.006, 0.012],
+            "momentum_exit_min_return_pct": [0.012, 0.018, 0.032],
+            "exit_mode": ["managed", "target_stop_time"],
+            "max_hold_bars": [8, 12, 16, 24],
+            "pullback_lookback": [0, 3, 5, 8],
+            "pullback_ma_pct": [0.006, 0.014, 0.024, 0.04],
+            "momentum_lookback": [3, 5, 8, 12],
+            "min_momentum_pct": [0.006, 0.012, 0.025],
+            "max_momentum_pct": [0.08, 0.12, 0.18, 0.28],
+            "min_macd_hist_pct": [-0.002, 0.0, 0.001],
+            "allow_soft_trend": [True],
+        }
     if profile == "breakout-chase":
         return {
             "target_pct": [0.05, 0.065, 0.08, 0.10, 0.12],
@@ -346,8 +370,15 @@ def _search_spaces(profile: str) -> dict[str, list[float | int]]:
 
 def _setup_space(profile: str = "balanced") -> list[dict[str, float | int]]:
     rows = []
-    consolidation_space = (3, 4, 5, 6) if profile == "breakout-chase" else ((6, 8, 10, 12) if profile == "trend-hold" else (4, 5, 6, 8))
-    range_space = (0.08, 0.12, 0.18, 0.26) if profile == "breakout-chase" else ((0.11, 0.16, 0.22, 0.28) if profile == "trend-hold" else (0.09, 0.11, 0.13, 0.16))
+    if profile in {"breakout-chase", "stable-2pct"}:
+        consolidation_space = (3, 4, 5, 6, 8)
+        range_space = (0.08, 0.12, 0.18, 0.26)
+    elif profile == "trend-hold":
+        consolidation_space = (6, 8, 10, 12)
+        range_space = (0.11, 0.16, 0.22, 0.28)
+    else:
+        consolidation_space = (4, 5, 6, 8)
+        range_space = (0.09, 0.11, 0.13, 0.16)
     for consolidation_bars in consolidation_space:
         for max_range in range_space:
             for min_close in (0.52, 0.56, 0.60, 0.64):
@@ -488,7 +519,7 @@ def _target_met(row: dict[str, object], target_return: float, min_closed_trades:
 def _candidate_file_payload(row: dict[str, object], candidate_id: str) -> dict[str, object]:
     return {
         "id": candidate_id,
-        "description": f"{row['period']}收益率局部搜索最优候选，来源 {row['candidate_id']}",
+        "description": f"{row['period']}收益率局部搜索达标候选，来源 {row['candidate_id']}",
         "strategy": str(row["strategy"]),
         "playbook": "intraday_quick",
         "periods": [str(row["period"])],

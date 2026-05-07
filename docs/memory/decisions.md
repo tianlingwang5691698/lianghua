@@ -582,3 +582,10 @@ Date: 2026-05-07
 
 Decision:
 Strategy optimizer cache expansion may fetch network K-line data for a curated research universe only through explicit scripts requiring `--allow-network`. The fetched cache can enlarge validation samples, but it must not enable network market data by default, change dashboard defaults, execute orders, bypass risk checks, or promote candidates automatically.
+
+## D083: 30m stable target replaces hard 5pct chasing
+Status: accepted
+Date: 2026-05-07
+
+Decision:
+30m ultra-short optimization should use a stable target profile before chasing 5%+ returns: target active average return >= 2%, average closed trades >= 4, win rate >= 58%, and visible coverage. A candidate meeting this target remains research-only and must not change dashboard defaults, paper defaults, broker execution, risk checks, or live trading until separately promoted with broader validation.
