@@ -617,3 +617,10 @@ Date: 2026-05-07
 
 Decision:
 The elite preselection layer must output an explainable daily ranking report before any 30m short-quick candidate is considered. The report should show local-cache strength components, sector context, leader status, and inclusion reasons. This remains research-only and must not trigger orders, change dashboard defaults, paper defaults, broker execution, risk checks, or live trading.
+
+## D088: Daily plan shows elite pool as research context only
+Status: accepted
+Date: 2026-05-07
+
+Decision:
+The daily plan dashboard may display the 30m elite preselection pool before operation planning, but it must remain research context only. Showing an elite candidate must not automatically create a daily plan item, execute paper orders, change strategy defaults, bypass risk checks, or enable live trading.

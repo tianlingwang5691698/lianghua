@@ -3730,6 +3730,7 @@ th {
 
 .planActionRow,
 .planTableRow,
+.elitePoolRow,
 .eventRow {
   align-items: center;
   background: rgba(5, 11, 8, 0.46);
@@ -3751,18 +3752,24 @@ th {
   grid-template-columns: 92px 1fr 72px 70px;
 }
 
+.elitePoolRow {
+  grid-template-columns: 128px 1fr 1.4fr 58px;
+}
+
 .eventRow {
   grid-template-columns: 92px 140px 1fr;
 }
 
 .planActionRow:hover,
 .planTableRow:hover,
+.elitePoolRow:hover,
 .eventRow:hover {
   border-color: rgba(217, 164, 65, 0.8);
 }
 
 .planActionRow strong,
 .planTableRow strong,
+.elitePoolRow strong,
 .eventRow strong {
   color: #d9a441;
   font-size: 14px;
@@ -3770,9 +3777,11 @@ th {
 
 .planActionRow span,
 .planTableRow span,
+.elitePoolRow span,
 .eventRow span,
 .planActionRow em,
 .planTableRow em,
+.elitePoolRow em,
 .eventRow em {
   font-size: 13px;
   font-style: normal;
@@ -3787,6 +3796,12 @@ th {
   text-align: right;
 }
 
+.elitePoolRow b {
+  color: #8df0b2;
+  font-size: 13px;
+  text-align: right;
+}
+
 .planEmpty {
   color: rgba(238, 244, 219, 0.5);
   font-size: 13px;
@@ -3795,7 +3810,7 @@ th {
 @media (max-width: 980px) {
   .dailyPlanHero { align-items: flex-start; flex-direction: column; }
   .dailyPlanStatus, .dailyPlanCards, .dailyPlanGrid { grid-template-columns: 1fr; }
-  .planActionRow, .planTableRow, .eventRow { grid-template-columns: 1fr; }
+  .planActionRow, .planTableRow, .elitePoolRow, .eventRow { grid-template-columns: 1fr; }
 }
 
 .planActionBlock {

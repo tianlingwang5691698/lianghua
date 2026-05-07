@@ -8,6 +8,7 @@ from app.api.data import bars as market_bars
 from app.core.database import get_db
 from app.models import DailyPlanItemRecord
 from app.services.audit_logger import record_audit_event
+from strategy_optimizer.rank_elite_pool import rank_elite_pool
 
 router = APIRouter(prefix="/daily-plan", tags=["daily-plan"])
 VALID_STATUSES = {"pending", "confirmed", "rejected"}
@@ -90,6 +91,20 @@ def daily_plan_history(limit: int = 30, db: Session = Depends(get_db)) -> dict[s
         "reviewed_days": len(reviewed_days),
         "avg_hit_rate": sum(float(row["hit_rate"]) for row in reviewed_days) / len(reviewed_days) if reviewed_days else 0.0,
         "avg_return": sum(float(row["avg_return"]) for row in reviewed_days) / len(reviewed_days) if reviewed_days else 0.0,
+    }
+
+
+@router.get("/elite-pool")
+def daily_plan_elite_pool(period: str = "30m", top: int = 12) -> dict[str, object]:
+    safe_period = period if period in {"30m", "60m"} else "30m"
+    safe_top = min(max(top, 1), 30)
+    rows = rank_elite_pool(period=safe_period, top=safe_top)
+    return {
+        "period": safe_period,
+        "top": safe_top,
+        "count": len(rows),
+        "mode": "research_only_elite_strength_pool",
+        "rows": rows,
     }
 
 

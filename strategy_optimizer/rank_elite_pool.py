@@ -45,7 +45,7 @@ def main() -> None:
     }, ensure_ascii=False))
 
 
-def rank_elite_pool(market_cache_dir: Path, period: str, top: int) -> list[dict[str, object]]:
+def rank_elite_pool(market_cache_dir: Path = DEFAULT_MARKET_CACHE_DIR, period: str = "30m", top: int = 12) -> list[dict[str, object]]:
     scored: list[dict[str, object]] = []
     for symbol in _symbols_with_periods(market_cache_dir, [period]):
         score = _symbol_strength_score(market_cache_dir, symbol)

@@ -193,6 +193,29 @@ def test_daily_plan_history_groups_by_date() -> None:
     session.close()
 
 
+def test_daily_plan_elite_pool_returns_research_rows(monkeypatch) -> None:
+    monkeypatch.setattr("app.api.daily_plan.rank_elite_pool", lambda **_kwargs: [
+        {
+            "rank": 1,
+            "symbol": "688256.SH",
+            "name": "寒武纪",
+            "sector": "AI 算力/应用",
+            "sector_code": "AI",
+            "is_leader": True,
+            "score": 110.45,
+            "reasons": ["20日动量强"],
+        }
+    ])
+
+    response = TestClient(app).get("/daily-plan/elite-pool?period=30m&top=12")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["mode"] == "research_only_elite_strength_pool"
+    assert payload["rows"][0]["symbol"] == "688256.SH"
+    assert payload["rows"][0]["reasons"] == ["20日动量强"]
+
+
 def test_daily_plan_item_rejects_invalid_status() -> None:
     session = make_session()
 

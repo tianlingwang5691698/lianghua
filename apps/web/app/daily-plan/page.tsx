@@ -96,6 +96,28 @@ type DailyPlanSummary = {
   hit_rate: number;
 };
 
+type ElitePoolRow = {
+  rank: number;
+  symbol: string;
+  name: string;
+  sector: string;
+  sector_code: string;
+  is_leader: boolean;
+  score: number;
+  latest_close: number;
+  momentum_20d: number;
+  momentum_5d: number;
+  volume_ratio: number;
+  reasons: string[];
+};
+
+type ElitePoolResponse = {
+  period: string;
+  top: number;
+  count: number;
+  rows: ElitePoolRow[];
+};
+
 const apiBase = process.env.API_BASE_URL ?? "http://localhost:8000";
 
 async function fetchJson<T>(path: string, fallback: T, timeoutMs = 8000): Promise<T> {
@@ -127,7 +149,7 @@ function tone(value: number): string {
 }
 
 export default async function DailyPlanPage() {
-  const [risk, account, positions, mainWave, shortSwing, savedPlans, planSummary] = await Promise.all([
+  const [risk, account, positions, mainWave, shortSwing, elitePool, savedPlans, planSummary] = await Promise.all([
     fetchJson<RiskStatus>("/risk/status", {
       trading_mode: "paper",
       live_trading_enabled: false,
@@ -141,11 +163,13 @@ export default async function DailyPlanPage() {
     fetchJson<Position[]>("/paper/positions", []),
     fetchJson<ScanResponse<MainWaveCandidate>>("/research/main-wave/scan?period=day&limit=5000&min_closed_trades=1&max_symbols=12", { scanned: 0, candidates: [] }),
     fetchJson<ScanResponse<ShortSwingCandidate>>("/research/short-swing/scan?limit=5000&max_symbols=12", { scanned: 0, candidates: [] }),
+    fetchJson<ElitePoolResponse>("/daily-plan/elite-pool?period=30m&top=12", { period: "30m", top: 12, count: 0, rows: [] }),
     fetchJson<SavedPlanItem[]>("/daily-plan/items", []),
     fetchJson<DailyPlanSummary>("/daily-plan/summary", { total: 0, confirmed: 0, rejected: 0, executed: 0, hit: 0, miss: 0, hit_rate: 0 }),
   ]);
   const symbols = [...new Set([
     ...positions.map((row) => row.symbol),
+    ...elitePool.rows.slice(0, 3).map((row) => row.symbol),
     ...mainWave.candidates.slice(0, 3).map((row) => row.symbol),
     ...shortSwing.candidates.slice(0, 3).map((row) => row.symbol),
   ])].slice(0, 8);
@@ -211,6 +235,18 @@ export default async function DailyPlanPage() {
             </a>
           ))}
           {positions.length === 0 && <p className="planEmpty">暂无 Paper 持仓。</p>}
+        </PlanPanel>
+
+        <PlanPanel title="30m elite 候选池" badge={`${elitePool.count}/${elitePool.top}`}>
+          {elitePool.rows.slice(0, 8).map((row) => (
+            <a key={row.symbol} className="elitePoolRow" href={`/trading?symbol=${row.symbol}&period=30m&strategy=short_quick_v1&scan=1`}>
+              <strong>#{row.rank} {row.symbol}</strong>
+              <span>{row.name} {row.is_leader ? "龙头" : row.sector}</span>
+              <em>{row.reasons.join(" / ")}</em>
+              <b>{row.score.toFixed(1)}</b>
+            </a>
+          ))}
+          {elitePool.rows.length === 0 && <p className="planEmpty">暂无 elite 候选池。</p>}
         </PlanPanel>
 
         <PlanPanel title="主升浪研究选股" badge={`${mainWave.candidates.length}/${mainWave.scanned}`}>
