@@ -603,3 +603,10 @@ Date: 2026-05-07
 
 Decision:
 The current 30m stable 2% return candidate must be described as a strong-pool research candidate, not a whole-market stable strategy. Multi-seed validation must report both strong-pool and all-market results before promotion. If all-market validation fails, improve the stock-selection layer and keep the candidate research-only; do not change strategy defaults, dashboard defaults, paper defaults, broker execution, risk checks, or live trading.
+
+## D086: 30m short-quick requires an elite preselection layer
+Status: accepted
+Date: 2026-05-07
+
+Decision:
+30m short-quick research should treat the stock-selection layer as part of the strategy. The current 2%+ candidate is valid only when preceded by an elite daily-strength filter that keeps the narrow top-ranked pool; widening the pool past the tested Top 15 degrades target performance. This remains research-only and must not change dashboard defaults, paper defaults, broker execution, risk checks, or live trading.

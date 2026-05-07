@@ -96,6 +96,7 @@ PYTHONPATH=.:apps/api python3 strategy_optimizer/validate_return_candidate.py \
 
 解释：
 
+- `symbol-filter elite` 用于验证最强前置选股池。
 - `symbol-filter strong` 用于验证强势池打法。
 - `symbol-filter all` 用于压力测试全市场泛化。
 - 强势池通过不代表全市场稳定，候选仍然是研究信号，不能直接变成交易默认。

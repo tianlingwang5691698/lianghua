@@ -26,7 +26,7 @@ def main() -> None:
     parser.add_argument("--artifacts-dir", type=Path, default=DEFAULT_ARTIFACTS_DIR)
     parser.add_argument("--seeds", type=str, default="20260521,20260522,20260523")
     parser.add_argument("--random-symbols", type=int, default=16)
-    parser.add_argument("--symbol-filter", choices=["all", "strong"], default="strong")
+    parser.add_argument("--symbol-filter", choices=["all", "strong", "elite"], default="strong")
     parser.add_argument("--target-return", type=float, default=0.02)
     parser.add_argument("--target-win-rate", type=float, default=0.58)
     parser.add_argument("--min-closed-trades", type=float, default=4.0)

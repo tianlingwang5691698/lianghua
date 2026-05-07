@@ -14,6 +14,7 @@ from strategy_optimizer.optimize_60m_return import _make_cached_bar_loader
 from strategy_optimizer.optimize_60m_return import _sample_symbols
 from strategy_optimizer.optimize_60m_return import _search_spaces
 from strategy_optimizer.optimize_60m_return import _setup_space
+from strategy_optimizer.optimize_60m_return import _elite_symbol_pool
 from strategy_optimizer.optimize_60m_return import _strong_symbol_pool
 from strategy_optimizer.optimize_60m_return import _target_met
 from strategy_optimizer.strategy_validator import StrategyCandidate
@@ -214,6 +215,20 @@ def test_sample_symbols_can_use_strong_filter(tmp_path) -> None:
     result = _sample_symbols(tmp_path, "30m", 10, random.Random(1), "strong")
 
     assert "000001.SZ" not in result
+
+
+def test_elite_symbol_pool_keeps_only_top_strength_slice(tmp_path) -> None:
+    symbols = []
+    for index in range(20):
+        symbol = f"300{index:03d}.SZ"
+        symbols.append(symbol)
+        _write_day_cache(tmp_path, symbol, start=10.0, step=0.01 + index * 0.004, last_volume=1200 + index * 100)
+
+    result = _elite_symbol_pool(tmp_path, symbols, min_pool_size=6)
+
+    assert len(result) == 6
+    assert "300019.SZ" in result
+    assert "300000.SZ" not in result
 
 
 def test_entry_filter_space_can_force_relative_strength_filters() -> None:

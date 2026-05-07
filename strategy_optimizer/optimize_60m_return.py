@@ -26,7 +26,7 @@ def main() -> None:
     parser.add_argument("--random-symbols", type=int, default=24)
     parser.add_argument("--seed", type=int, default=20260505)
     parser.add_argument("--limit", type=int, default=20000)
-    parser.add_argument("--symbol-filter", choices=["all", "strong"], default="all")
+    parser.add_argument("--symbol-filter", choices=["all", "strong", "elite"], default="all")
     parser.add_argument("--entry-filter-mode", choices=["any", "relative"], default="any")
     parser.add_argument("--profile", choices=["balanced", "high-return", "success-rate", "trend-hold", "breakout-chase", "stable-2pct"], default="balanced")
     parser.add_argument("--target-return", type=float, default=0.08)
@@ -136,6 +136,8 @@ def _sample_symbols(market_cache_dir: Path, period: str, random_symbols: int, rn
     pool = _symbols_with_periods(market_cache_dir, [period])
     if symbol_filter == "strong":
         pool = _strong_symbol_pool(market_cache_dir, pool)
+    if symbol_filter == "elite":
+        pool = _elite_symbol_pool(market_cache_dir, pool)
     if not pool:
         return []
     return sorted(rng.sample(pool, min(random_symbols, len(pool))))
@@ -150,6 +152,18 @@ def _strong_symbol_pool(market_cache_dir: Path, symbols: list[str], *, min_pool_
         return symbols
     scored.sort(key=lambda row: float(row["score"]), reverse=True)
     keep_count = max(min_pool_size, round(len(scored) * 0.45))
+    return sorted(str(row["symbol"]) for row in scored[:keep_count])
+
+
+def _elite_symbol_pool(market_cache_dir: Path, symbols: list[str], *, min_pool_size: int = 6) -> list[str]:
+    scored = [
+        row for symbol in symbols
+        if (row := _symbol_strength_score(market_cache_dir, symbol)) is not None
+    ]
+    if len(scored) < min_pool_size:
+        return symbols
+    scored.sort(key=lambda row: float(row["score"]), reverse=True)
+    keep_count = max(min_pool_size, min(12, round(len(scored) * 0.25)))
     return sorted(str(row["symbol"]) for row in scored[:keep_count])
 
 
