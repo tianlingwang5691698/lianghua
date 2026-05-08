@@ -624,3 +624,10 @@ Date: 2026-05-07
 
 Decision:
 The daily plan dashboard may display the 30m elite preselection pool before operation planning, but it must remain research context only. Showing an elite candidate must not automatically create a daily plan item, execute paper orders, change strategy defaults, bypass risk checks, or enable live trading.
+
+## D089: 60m short-quick uses the same elite-pool boundary as 30m
+Status: accepted
+Date: 2026-05-07
+
+Decision:
+60m short-quick optimization should follow the 30m pattern: first validate on elite and strong preselection pools, then stress-test all-market. The current 60m return candidate improves average return above 2% but must remain strength-pool-preferred because all-market validation has only partial target pass rate. It must not change strategy defaults, dashboard defaults, paper defaults, broker execution, risk checks, or live trading.

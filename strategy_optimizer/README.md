@@ -112,3 +112,21 @@ PYTHONPATH=.:apps/api python3 strategy_optimizer/rank_elite_pool.py --period 30m
 ```text
 strategy_optimizer/artifacts/30m_elite_strength_pool.json
 ```
+
+60m elite 收益候选复现命令：
+
+```bash
+PYTHONPATH=.:apps/api python3 strategy_optimizer/optimize_60m_return.py \
+  --period 60m \
+  --symbol-filter elite \
+  --entry-filter-mode any \
+  --profile stable-2pct \
+  --target-return 0.015 \
+  --target-win-rate 0.55 \
+  --min-closed-trades 2 \
+  --trials 8000 \
+  --seed 20260605 \
+  --write-best strategy_optimizer/candidates/optimized_60m_elite_15pct_return.json
+```
+
+当前 60m 候选仍是研究候选：elite/strong 池表现优于全市场，不能直接作为全市场默认策略。
