@@ -659,3 +659,10 @@ Date: 2026-05-08
 
 Decision:
 Daily-plan may include Top 8 elite-pool stocks in the tomorrow action list as `30m精英池观察`, linking to the 30m `short_quick_v1` chart. These actions are only pending research suggestions until manually confirmed and must not be auto-saved, auto-executed, bypass risk checks, or enable live trading.
+
+## D094: Elite pool actionability requires latest buy signal
+Status: accepted
+Date: 2026-05-08
+
+Decision:
+Daily-plan should label an elite-pool row as actionable only when the latest 30m `short_quick_v1` signal is a buy. Otherwise it remains `30m精英池观察`. This label is research-only, requires manual confirmation before saving a plan item, and must not auto-execute orders, bypass risk checks, or enable live trading.

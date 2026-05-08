@@ -128,6 +128,14 @@ type ElitePoolResponse = {
   rows: ElitePoolRow[];
 };
 
+type StrategySignal = {
+  time: string;
+  side: "buy" | "sell";
+  price: number;
+  quality_score?: number;
+  quality_label?: string;
+};
+
 type DailyPlanAction = {
   symbol: string;
   name: string;
@@ -196,8 +204,13 @@ export default async function DailyPlanPage() {
     symbol,
     ...(await fetchJson<ResearchEventsResponse>(`/research/events?symbol=${symbol}`, { events: [] })),
   })));
+  const eliteSignalGroups = await Promise.all(elitePool.rows.map(async (row) => ({
+    symbol: row.symbol,
+    signals: await fetchJson<StrategySignal[]>(`/signals/status?symbol=${row.symbol}&period=30m&limit=20000&strategy=short_quick_v1`, [], 1200),
+  })));
+  const eliteSignals = Object.fromEntries(eliteSignalGroups.map((row) => [row.symbol, row.signals.at(-1)]));
   const latestEvents = eventGroups.flatMap((group) => group.events.map((event) => ({ ...event, symbol: group.symbol }))).slice(0, 10);
-  const tomorrowActions = buildActions({ positions, mainWave: mainWave.candidates, shortSwing: shortSwing.candidates, elitePool: elitePool.rows, risk });
+  const tomorrowActions = buildActions({ positions, mainWave: mainWave.candidates, shortSwing: shortSwing.candidates, elitePool: elitePool.rows, eliteSignals, risk });
 
   return (
     <main className="dailyPlanShell">
@@ -311,7 +324,7 @@ function PlanPanel({ title, badge, wide, children }: { title: string; badge: str
   );
 }
 
-function buildActions({ positions, mainWave, shortSwing, elitePool, risk }: { positions: Position[]; mainWave: MainWaveCandidate[]; shortSwing: ShortSwingCandidate[]; elitePool: ElitePoolRow[]; risk: RiskStatus }): DailyPlanAction[] {
+function buildActions({ positions, mainWave, shortSwing, elitePool, eliteSignals, risk }: { positions: Position[]; mainWave: MainWaveCandidate[]; shortSwing: ShortSwingCandidate[]; elitePool: ElitePoolRow[]; eliteSignals: Record<string, StrategySignal | undefined>; risk: RiskStatus }): DailyPlanAction[] {
   if (risk.manual_stop) {
     return [{ symbol: "RISK", name: "风控", action: "禁止开仓", strategy: "main_wave_trend_v2", reason: "手动停止已开启" }];
   }
@@ -319,7 +332,20 @@ function buildActions({ positions, mainWave, shortSwing, elitePool, risk }: { po
   for (const row of positions) {
     rows.push({ symbol: row.symbol, name: row.name, action: row.pnl_rate < -risk.daily_loss_limit ? "检查止损" : "持仓复盘", strategy: "main_wave_trend_v2", reason: row.pnl_rate < -risk.daily_loss_limit ? `浮亏 ${pct(row.pnl_rate)}` : `浮盈亏 ${pct(row.pnl_rate)}` });
   }
-  for (const row of elitePool.slice(0, 8)) rows.push({ symbol: row.symbol, name: row.name, action: "30m精英池观察", strategy: "short_quick_v1", period: "30m", reason: `Top${row.rank} ${row.reasons.join(" / ") || "强度池"}` });
+  for (const row of elitePool.slice(0, 8)) {
+    const latestSignal = eliteSignals[row.symbol];
+    const hasBuyTrigger = latestSignal?.side === "buy";
+    rows.push({
+      symbol: row.symbol,
+      name: row.name,
+      action: hasBuyTrigger ? "30m买点待确认" : "30m精英池观察",
+      strategy: "short_quick_v1",
+      period: "30m",
+      reason: hasBuyTrigger
+        ? `最新买点 ${latestSignal.time} ${latestSignal.price.toFixed(2)}`
+        : `Top${row.rank} ${row.reasons.join(" / ") || "强度池"}`,
+    });
+  }
   for (const row of mainWave.slice(0, 3)) rows.push({ symbol: row.symbol, name: row.name, action: "主升浪观察", strategy: "main_wave_trend_v2", reason: `${row.rating} ${row.research_score.toFixed(1)}` });
   for (const row of shortSwing.slice(0, 3)) rows.push({ symbol: row.symbol, name: row.name, action: "短线观察", strategy: "short_swing_1_2d", reason: `${row.quality_label} ${row.quality_score.toFixed(1)}` });
   return rows.slice(0, 12);
