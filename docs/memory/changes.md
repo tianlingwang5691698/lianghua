@@ -416,3 +416,4 @@
 - Phase 3 / dashboard pages: sorted daily-plan action rows so 30m elite-pool buy-trigger rows appear first, existing position/main-wave/short-swing actions stay in the middle, and non-trigger elite observation rows appear after them.
 - Phase 3 / dashboard pages: tightened elite-pool buy action filtering so `30m买点待确认` only appears when the latest 30m `short_quick_v1` buy signal time matches the latest available 30m K-line time; stale historical buys now remain `30m精英池观察`.
 - Phase 3 / dashboard pages: added trigger price, latest 30m close, and deviation percentage to `30m买点待确认` rows so manual review can judge whether the current price has already chased too far from the signal price.
+- Phase 3 / dashboard pages: added a 1.5% chase-risk threshold for fresh elite-pool buy prompts; rows above the threshold are labeled `30m追高风险` and include a `追高风险` marker in the reason text.

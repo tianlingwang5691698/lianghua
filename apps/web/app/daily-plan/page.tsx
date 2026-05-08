@@ -152,6 +152,7 @@ type DailyPlanAction = {
 };
 
 const apiBase = process.env.API_BASE_URL ?? "http://localhost:8000";
+const ELITE_CHASE_RISK_PCT = 0.015;
 
 async function fetchJson<T>(path: string, fallback: T, timeoutMs = 8000): Promise<T> {
   const controller = new AbortController();
@@ -350,14 +351,16 @@ function buildActions({ positions, mainWave, shortSwing, elitePool, eliteSignals
     const latestSignal = latest?.signal;
     const hasFreshBuyTrigger = latestSignal?.side === "buy" && sameBarTime(latestSignal.time, latest?.latestBarTime);
     const latestPrice = latest?.latestPrice;
+    const deviation = hasFreshBuyTrigger ? priceDeviationValue(latestSignal.price, latestPrice) : null;
+    const hasChaseRisk = deviation !== null && deviation > ELITE_CHASE_RISK_PCT;
     const action = {
       symbol: row.symbol,
       name: row.name,
-      action: hasFreshBuyTrigger ? "30m买点待确认" : "30m精英池观察",
+      action: hasFreshBuyTrigger ? (hasChaseRisk ? "30m追高风险" : "30m买点待确认") : "30m精英池观察",
       strategy: "short_quick_v1",
       period: "30m",
       reason: hasFreshBuyTrigger
-        ? `触发 ${latestSignal.time} ${latestSignal.price.toFixed(2)} / 最新 ${formatPrice(latestPrice)} / 偏离 ${priceDeviation(latestSignal.price, latestPrice)}`
+        ? `触发 ${latestSignal.time} ${latestSignal.price.toFixed(2)} / 最新 ${formatPrice(latestPrice)} / 偏离 ${formatDeviation(deviation)}${hasChaseRisk ? " / 追高风险" : ""}`
         : `Top${row.rank} ${row.reasons.join(" / ") || "强度池"}`,
     };
     if (hasFreshBuyTrigger) eliteTriggered.push(action);
@@ -376,9 +379,13 @@ function formatPrice(value?: number): string {
   return typeof value === "number" && Number.isFinite(value) ? value.toFixed(2) : "--";
 }
 
-function priceDeviation(signalPrice: number, latestPrice?: number): string {
-  if (!latestPrice || !Number.isFinite(latestPrice) || !signalPrice) return "--";
-  return pct(latestPrice / signalPrice - 1);
+function priceDeviationValue(signalPrice: number, latestPrice?: number): number | null {
+  if (!latestPrice || !Number.isFinite(latestPrice) || !signalPrice) return null;
+  return latestPrice / signalPrice - 1;
+}
+
+function formatDeviation(value: number | null): string {
+  return value === null ? "--" : pct(value);
 }
 
 function planState(savedPlans: SavedPlanItem[], row: { symbol: string; action: string; strategy: string }): SavedPlanItem | undefined {

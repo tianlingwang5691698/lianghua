@@ -687,3 +687,10 @@ Date: 2026-05-08
 
 Decision:
 Daily-plan `30m买点待确认` prompts should show trigger price, latest 30m close, and latest-price deviation from trigger price so manual review can detect chasing risk. This is display-only research context and must not auto-save plan items, auto-execute orders, bypass risk checks, or enable live trading.
+
+## D098: Elite buy prompt flags chase risk above 1.5pct
+Status: accepted
+Date: 2026-05-08
+
+Decision:
+Daily-plan should label a fresh elite-pool buy prompt as `30m追高风险` when latest 30m close is more than 1.5% above the trigger price. This is a manual review warning only and must not auto-save plan items, auto-execute orders, bypass risk checks, or enable live trading.
