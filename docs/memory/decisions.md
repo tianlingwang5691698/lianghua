@@ -645,3 +645,10 @@ Date: 2026-05-08
 
 Decision:
 The current 30m 5% return candidate must be paired with an explicit elite pool width cap. Local pool-width sweep shows Top 6 and Top 8 pass the 5%/55%/4-trade guardrail, while Top 10 and wider pools fail. Treat Top 8 as the current maximum research pool for this candidate; widening requires a new validation pass and must not change strategy defaults, paper defaults, broker execution, risk checks, or live trading.
+
+## D092: Daily plan defaults to the 30m Top 8 5pct pool
+Status: accepted
+Date: 2026-05-08
+
+Decision:
+The `/daily-plan/elite-pool` API and daily-plan dashboard should default the 30m elite pool to Top 8 and label it as the 30m 5% candidate applicable pool. The panel remains research-only context and must not create daily plan items automatically, execute paper orders, change strategy defaults, bypass risk checks, or enable live trading.

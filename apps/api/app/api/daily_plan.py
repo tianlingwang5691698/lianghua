@@ -14,6 +14,15 @@ router = APIRouter(prefix="/daily-plan", tags=["daily-plan"])
 VALID_STATUSES = {"pending", "confirmed", "rejected"}
 VALID_EXECUTION_STATUSES = {"unreviewed", "executed", "not_executed"}
 VALID_OUTCOME_STATUSES = {"unreviewed", "hit", "miss", "skipped"}
+ELITE_30M_5PCT_TOP = 8
+ELITE_30M_5PCT_CANDIDATE_ID = "optimized_30m_elite_5pct_return"
+ELITE_30M_5PCT_METRICS = {
+    "average_return": 0.0531,
+    "win_rate": 0.8039,
+    "closed_trades": 4.375,
+    "max_drawdown": 0.023,
+    "average_holding_days": 4.1565,
+}
 
 
 class DailyPlanItemIn(BaseModel):
@@ -95,15 +104,20 @@ def daily_plan_history(limit: int = 30, db: Session = Depends(get_db)) -> dict[s
 
 
 @router.get("/elite-pool")
-def daily_plan_elite_pool(period: str = "30m", top: int = 12) -> dict[str, object]:
+def daily_plan_elite_pool(period: str = "30m", top: int = ELITE_30M_5PCT_TOP) -> dict[str, object]:
     safe_period = period if period in {"30m", "60m"} else "30m"
     safe_top = min(max(top, 1), 30)
     rows = rank_elite_pool(period=safe_period, top=safe_top)
+    applicable_top = ELITE_30M_5PCT_TOP if safe_period == "30m" else None
     return {
         "period": safe_period,
         "top": safe_top,
         "count": len(rows),
         "mode": "research_only_elite_strength_pool",
+        "candidate_id": ELITE_30M_5PCT_CANDIDATE_ID if safe_period == "30m" else "",
+        "applicable_pool_top": applicable_top,
+        "label": f"{safe_period} 5%候选适用池 Top {applicable_top}" if applicable_top else f"{safe_period} elite 候选池",
+        "metrics": ELITE_30M_5PCT_METRICS if safe_period == "30m" else {},
         "rows": rows,
     }
 

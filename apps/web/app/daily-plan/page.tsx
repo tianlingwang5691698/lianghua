@@ -115,6 +115,16 @@ type ElitePoolResponse = {
   period: string;
   top: number;
   count: number;
+  candidate_id?: string;
+  applicable_pool_top?: number | null;
+  label?: string;
+  metrics?: {
+    average_return?: number;
+    win_rate?: number;
+    closed_trades?: number;
+    max_drawdown?: number;
+    average_holding_days?: number;
+  };
   rows: ElitePoolRow[];
 };
 
@@ -163,7 +173,7 @@ export default async function DailyPlanPage() {
     fetchJson<Position[]>("/paper/positions", []),
     fetchJson<ScanResponse<MainWaveCandidate>>("/research/main-wave/scan?period=day&limit=5000&min_closed_trades=1&max_symbols=12", { scanned: 0, candidates: [] }),
     fetchJson<ScanResponse<ShortSwingCandidate>>("/research/short-swing/scan?limit=5000&max_symbols=12", { scanned: 0, candidates: [] }),
-    fetchJson<ElitePoolResponse>("/daily-plan/elite-pool?period=30m&top=12", { period: "30m", top: 12, count: 0, rows: [] }),
+    fetchJson<ElitePoolResponse>("/daily-plan/elite-pool?period=30m", { period: "30m", top: 8, count: 0, rows: [] }),
     fetchJson<SavedPlanItem[]>("/daily-plan/items", []),
     fetchJson<DailyPlanSummary>("/daily-plan/summary", { total: 0, confirmed: 0, rejected: 0, executed: 0, hit: 0, miss: 0, hit_rate: 0 }),
   ]);
@@ -237,8 +247,11 @@ export default async function DailyPlanPage() {
           {positions.length === 0 && <p className="planEmpty">暂无 Paper 持仓。</p>}
         </PlanPanel>
 
-        <PlanPanel title="30m elite 候选池" badge={`${elitePool.count}/${elitePool.top}`}>
-          {elitePool.rows.slice(0, 8).map((row) => (
+        <PlanPanel title={elitePool.label || "30m 5%候选适用池"} badge={`${elitePool.count}/${elitePool.top}`}>
+          <p className="planEmpty">
+            候选 {elitePool.candidate_id || "research"} / 收益 {pct(elitePool.metrics?.average_return || 0)} / 胜率 {pct(elitePool.metrics?.win_rate || 0)}
+          </p>
+          {elitePool.rows.map((row) => (
             <a key={row.symbol} className="elitePoolRow" href={`/trading?symbol=${row.symbol}&period=30m&strategy=short_quick_v1&scan=1`}>
               <strong>#{row.rank} {row.symbol}</strong>
               <span>{row.name} {row.is_leader ? "龙头" : row.sector}</span>
