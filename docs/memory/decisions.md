@@ -631,3 +631,10 @@ Date: 2026-05-07
 
 Decision:
 60m short-quick optimization should follow the 30m pattern: first validate on elite and strong preselection pools, then stress-test all-market. The current 60m return candidate improves average return above 2% but must remain strength-pool-preferred because all-market validation has only partial target pass rate. It must not change strategy defaults, dashboard defaults, paper defaults, broker execution, risk checks, or live trading.
+
+## D090: 5pct intraday return candidates require pool-specific labels
+Status: accepted
+Date: 2026-05-08
+
+Decision:
+Intraday 5% return candidates must be labeled by the exact validation pool that passed. The current 30m high-coverage candidate passes only the elite pool and fails the 5% target on strong/all-market validation; the current 60m search did not pass the strict 5% guardrail. These candidates remain research-only and must not change strategy defaults, dashboard defaults, paper defaults, broker execution, risk checks, or live trading.

@@ -130,3 +130,23 @@ PYTHONPATH=.:apps/api python3 strategy_optimizer/optimize_60m_return.py \
 ```
 
 当前 60m 候选仍是研究候选：elite/strong 池表现优于全市场，不能直接作为全市场默认策略。
+
+30m elite 5% 收益候选复现命令：
+
+```bash
+PYTHONPATH=.:apps/api python3 strategy_optimizer/optimize_60m_return.py \
+  --period 30m \
+  --symbol-filter elite \
+  --entry-filter-mode any \
+  --profile high-coverage-return \
+  --target-return 0.05 \
+  --target-win-rate 0.55 \
+  --min-closed-trades 4 \
+  --trials 20000 \
+  --random-symbols 16 \
+  --seed 20260511 \
+  --stop-after-targets 5 \
+  --write-best strategy_optimizer/candidates/optimized_30m_elite_5pct_return.json
+```
+
+当前 30m 5% 候选只通过 elite 池：elite 平均收益 5.31%，strong 验证降至 3.89%，all-market 验证降至 0.70%。因此它是精英池研究候选，不是通用默认策略。

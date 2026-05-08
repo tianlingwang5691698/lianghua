@@ -252,6 +252,16 @@ def test_stable_2pct_profile_keeps_30m_search_research_pragmatic() -> None:
     assert max(row["max_consolidation_range_pct"] for row in setups) == 0.26
 
 
+def test_high_coverage_return_profile_keeps_high_targets_with_wider_entries() -> None:
+    spaces = _search_spaces("high-coverage-return")
+    setups = _setup_space("high-coverage-return")
+
+    assert min(spaces["target_pct"]) == 0.05
+    assert 32 in spaces["max_hold_bars"]
+    assert min(row["consolidation_bars"] for row in setups) == 2
+    assert max(row["max_consolidation_range_pct"] for row in setups) == 0.34
+
+
 def test_cached_bar_loader_preloads_sample_and_context_once() -> None:
     calls: list[tuple[str, str, int]] = []
 
