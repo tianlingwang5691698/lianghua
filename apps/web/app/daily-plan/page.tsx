@@ -128,6 +128,15 @@ type ElitePoolResponse = {
   rows: ElitePoolRow[];
 };
 
+type DailyPlanAction = {
+  symbol: string;
+  name: string;
+  action: string;
+  strategy: string;
+  reason: string;
+  period?: string;
+};
+
 const apiBase = process.env.API_BASE_URL ?? "http://localhost:8000";
 
 async function fetchJson<T>(path: string, fallback: T, timeoutMs = 8000): Promise<T> {
@@ -188,7 +197,7 @@ export default async function DailyPlanPage() {
     ...(await fetchJson<ResearchEventsResponse>(`/research/events?symbol=${symbol}`, { events: [] })),
   })));
   const latestEvents = eventGroups.flatMap((group) => group.events.map((event) => ({ ...event, symbol: group.symbol }))).slice(0, 10);
-  const tomorrowActions = buildActions({ positions, mainWave: mainWave.candidates, shortSwing: shortSwing.candidates, risk });
+  const tomorrowActions = buildActions({ positions, mainWave: mainWave.candidates, shortSwing: shortSwing.candidates, elitePool: elitePool.rows, risk });
 
   return (
     <main className="dailyPlanShell">
@@ -217,7 +226,7 @@ export default async function DailyPlanPage() {
         <PlanPanel title="明日操作清单" badge={`${tomorrowActions.length} TODO`}>
           {tomorrowActions.map((row) => (
             <div key={`${row.symbol}-${row.action}`} className="planActionBlock">
-              <a className="planActionRow" href={`/trading?symbol=${row.symbol}&period=day&strategy=${row.strategy}&scan=1`}>
+              <a className="planActionRow" href={`/trading?symbol=${row.symbol}&period=${row.period || "day"}&strategy=${row.strategy}&scan=1`}>
                 <strong>{row.action}</strong><span>{row.symbol} {row.name}</span><em>{row.reason}</em>
               </a>
               <DailyPlanDecisionButtons item={row} initialState={planState(savedPlans, row)} />
@@ -302,17 +311,18 @@ function PlanPanel({ title, badge, wide, children }: { title: string; badge: str
   );
 }
 
-function buildActions({ positions, mainWave, shortSwing, risk }: { positions: Position[]; mainWave: MainWaveCandidate[]; shortSwing: ShortSwingCandidate[]; risk: RiskStatus }) {
+function buildActions({ positions, mainWave, shortSwing, elitePool, risk }: { positions: Position[]; mainWave: MainWaveCandidate[]; shortSwing: ShortSwingCandidate[]; elitePool: ElitePoolRow[]; risk: RiskStatus }): DailyPlanAction[] {
   if (risk.manual_stop) {
     return [{ symbol: "RISK", name: "风控", action: "禁止开仓", strategy: "main_wave_trend_v2", reason: "手动停止已开启" }];
   }
-  const rows = [];
+  const rows: DailyPlanAction[] = [];
   for (const row of positions) {
     rows.push({ symbol: row.symbol, name: row.name, action: row.pnl_rate < -risk.daily_loss_limit ? "检查止损" : "持仓复盘", strategy: "main_wave_trend_v2", reason: row.pnl_rate < -risk.daily_loss_limit ? `浮亏 ${pct(row.pnl_rate)}` : `浮盈亏 ${pct(row.pnl_rate)}` });
   }
+  for (const row of elitePool.slice(0, 8)) rows.push({ symbol: row.symbol, name: row.name, action: "30m精英池观察", strategy: "short_quick_v1", period: "30m", reason: `Top${row.rank} ${row.reasons.join(" / ") || "强度池"}` });
   for (const row of mainWave.slice(0, 3)) rows.push({ symbol: row.symbol, name: row.name, action: "主升浪观察", strategy: "main_wave_trend_v2", reason: `${row.rating} ${row.research_score.toFixed(1)}` });
   for (const row of shortSwing.slice(0, 3)) rows.push({ symbol: row.symbol, name: row.name, action: "短线观察", strategy: "short_swing_1_2d", reason: `${row.quality_label} ${row.quality_score.toFixed(1)}` });
-  return rows.slice(0, 10);
+  return rows.slice(0, 12);
 }
 
 function planState(savedPlans: SavedPlanItem[], row: { symbol: string; action: string; strategy: string }): SavedPlanItem | undefined {

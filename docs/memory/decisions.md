@@ -652,3 +652,10 @@ Date: 2026-05-08
 
 Decision:
 The `/daily-plan/elite-pool` API and daily-plan dashboard should default the 30m elite pool to Top 8 and label it as the 30m 5% candidate applicable pool. The panel remains research-only context and must not create daily plan items automatically, execute paper orders, change strategy defaults, bypass risk checks, or enable live trading.
+
+## D093: Elite pool actions require manual confirmation
+Status: accepted
+Date: 2026-05-08
+
+Decision:
+Daily-plan may include Top 8 elite-pool stocks in the tomorrow action list as `30m精英池观察`, linking to the 30m `short_quick_v1` chart. These actions are only pending research suggestions until manually confirmed and must not be auto-saved, auto-executed, bypass risk checks, or enable live trading.
