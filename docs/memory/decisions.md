@@ -701,3 +701,10 @@ Date: 2026-05-08
 
 Decision:
 Daily-plan should rank `30m买点待确认` rows before `30m追高风险` rows, and both before ordinary observation rows. This ranking is display-only and must not auto-save plan items, auto-execute orders, bypass risk checks, or enable live trading.
+
+## D100: Chase-risk actions cannot be directly confirmed
+Status: accepted
+Date: 2026-05-08
+
+Decision:
+Daily-plan `30m追高风险` rows should not show direct confirm, executed, hit, or miss buttons. They should remain observation-only unless manually rejected, preventing chase-risk prompts from being accidentally promoted to actionable plan items. This must not auto-save plan items, auto-execute orders, bypass risk checks, or enable live trading.

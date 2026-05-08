@@ -418,3 +418,4 @@
 - Phase 3 / dashboard pages: added trigger price, latest 30m close, and deviation percentage to `30m买点待确认` rows so manual review can judge whether the current price has already chased too far from the signal price.
 - Phase 3 / dashboard pages: added a 1.5% chase-risk threshold for fresh elite-pool buy prompts; rows above the threshold are labeled `30m追高风险` and include a `追高风险` marker in the reason text.
 - Phase 3 / dashboard pages: sorted daily-plan elite actions so clean `30m买点待确认` rows rank first, `30m追高风险` rows rank second, existing non-elite plan actions rank next, and ordinary elite observations rank last.
+- Phase 3 / dashboard pages: changed `30m追高风险` action controls so they hide direct confirm/execution/outcome buttons, show `观察中`, and only allow manual rejection by default.

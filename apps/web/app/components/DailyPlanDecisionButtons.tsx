@@ -21,6 +21,7 @@ export function DailyPlanDecisionButtons({ item, initialState }: { item: DailyPl
   const [executionStatus, setExecutionStatus] = useState(initialState?.execution_status ?? "unreviewed");
   const [outcomeStatus, setOutcomeStatus] = useState(initialState?.outcome_status ?? "unreviewed");
   const [pending, setPending] = useState(false);
+  const chaseRiskOnly = item.action === "30m追高风险";
 
   async function save(payload: Partial<SavedPlanState>) {
     setPending(true);
@@ -44,12 +45,13 @@ export function DailyPlanDecisionButtons({ item, initialState }: { item: DailyPl
 
   return (
     <span className="planDecisionButtons">
-      <button type="button" disabled={pending} onClick={() => save({ status: "confirmed" })}>确认</button>
+      {!chaseRiskOnly && <button type="button" disabled={pending} onClick={() => save({ status: "confirmed" })}>确认</button>}
       <button type="button" disabled={pending} onClick={() => save({ status: "rejected" })}>驳回</button>
-      <button type="button" disabled={pending} onClick={() => save({ execution_status: "executed" })}>已执行</button>
-      <button type="button" disabled={pending} onClick={() => save({ execution_status: "not_executed", outcome_status: "skipped" })}>未执行</button>
-      <button type="button" disabled={pending} onClick={() => save({ outcome_status: "hit" })}>命中</button>
-      <button type="button" disabled={pending} onClick={() => save({ outcome_status: "miss" })}>未中</button>
+      {!chaseRiskOnly && <button type="button" disabled={pending} onClick={() => save({ execution_status: "executed" })}>已执行</button>}
+      {!chaseRiskOnly && <button type="button" disabled={pending} onClick={() => save({ execution_status: "not_executed", outcome_status: "skipped" })}>未执行</button>}
+      {!chaseRiskOnly && <button type="button" disabled={pending} onClick={() => save({ outcome_status: "hit" })}>命中</button>}
+      {!chaseRiskOnly && <button type="button" disabled={pending} onClick={() => save({ outcome_status: "miss" })}>未中</button>}
+      {chaseRiskOnly && <em className="planDecisionStatus pending">观察中</em>}
       <em className={`planDecisionStatus ${status}`}>{statusLabel(status)}</em>
       <em className={`planDecisionStatus ${outcomeStatus}`}>{outcomeLabel(executionStatus, outcomeStatus)}</em>
     </span>
