@@ -20,6 +20,7 @@ from strategy_optimizer.optimize_60m_return import _target_met
 from strategy_optimizer.rank_elite_pool import _strength_reasons
 from strategy_optimizer.rank_elite_pool import _symbol_group
 from strategy_optimizer.rank_elite_pool import rank_elite_pool
+from strategy_optimizer.sweep_elite_pool import best_passing_pool
 from strategy_optimizer.strategy_validator import StrategyCandidate
 from strategy_optimizer.validate_return_candidate import _aggregate_runs
 from strategy_optimizer.strategy_validator import _apply_entry_filters
@@ -311,6 +312,17 @@ def test_symbol_group_marks_elite_sector_leaders() -> None:
 
     assert result["code"] == "AI"
     assert result["is_leader"] is True
+
+
+def test_best_passing_pool_prefers_widest_valid_pool() -> None:
+    result = best_passing_pool([
+        {"width": 6, "target_met": True, "average_return": 0.07, "closed_trades": 4},
+        {"width": 12, "target_met": False, "average_return": 0.04, "closed_trades": 5},
+        {"width": 10, "target_met": True, "average_return": 0.052, "closed_trades": 5},
+    ])
+
+    assert result is not None
+    assert result["width"] == 10
 
 
 def _write_day_cache(tmp_path, symbol: str, *, start: float, step: float, last_volume: float) -> None:

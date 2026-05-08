@@ -638,3 +638,10 @@ Date: 2026-05-08
 
 Decision:
 Intraday 5% return candidates must be labeled by the exact validation pool that passed. The current 30m high-coverage candidate passes only the elite pool and fails the 5% target on strong/all-market validation; the current 60m search did not pass the strict 5% guardrail. These candidates remain research-only and must not change strategy defaults, dashboard defaults, paper defaults, broker execution, risk checks, or live trading.
+
+## D091: 30m 5pct candidate is capped at Top 8 elite pool
+Status: accepted
+Date: 2026-05-08
+
+Decision:
+The current 30m 5% return candidate must be paired with an explicit elite pool width cap. Local pool-width sweep shows Top 6 and Top 8 pass the 5%/55%/4-trade guardrail, while Top 10 and wider pools fail. Treat Top 8 as the current maximum research pool for this candidate; widening requires a new validation pass and must not change strategy defaults, paper defaults, broker execution, risk checks, or live trading.

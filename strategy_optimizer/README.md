@@ -150,3 +150,17 @@ PYTHONPATH=.:apps/api python3 strategy_optimizer/optimize_60m_return.py \
 ```
 
 当前 30m 5% 候选只通过 elite 池：elite 平均收益 5.31%，strong 验证降至 3.89%，all-market 验证降至 0.70%。因此它是精英池研究候选，不是通用默认策略。
+
+30m elite 池宽度扫描：
+
+```bash
+PYTHONPATH=.:apps/api python3 strategy_optimizer/sweep_elite_pool.py \
+  strategy_optimizer/candidates/optimized_30m_elite_5pct_return.json \
+  --period 30m \
+  --widths 4,6,8,10,12,15,20,30,45 \
+  --target-return 0.05 \
+  --target-win-rate 0.55 \
+  --min-closed-trades 4
+```
+
+当前最佳池宽是 Top 8：平均收益 5.31%，胜率 80.39%，平均交易 4.38。Top 10 降至 4.71%，Top 15 降至 3.89%，说明 5% 候选必须绑定极窄精英池。
