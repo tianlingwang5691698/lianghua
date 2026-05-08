@@ -680,3 +680,10 @@ Date: 2026-05-08
 
 Decision:
 Daily-plan should only label an elite-pool row as `30m买点待确认` when the latest 30m `short_quick_v1` buy signal time exactly matches the latest available 30m K-line time. Older buy signals must remain observation-only to avoid stale action prompts. This remains research-only and must not auto-save plan items, auto-execute orders, bypass risk checks, or enable live trading.
+
+## D097: Elite buy prompts show chase distance
+Status: accepted
+Date: 2026-05-08
+
+Decision:
+Daily-plan `30m买点待确认` prompts should show trigger price, latest 30m close, and latest-price deviation from trigger price so manual review can detect chasing risk. This is display-only research context and must not auto-save plan items, auto-execute orders, bypass risk checks, or enable live trading.

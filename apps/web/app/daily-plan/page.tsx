@@ -139,6 +139,7 @@ type StrategySignal = {
 type MarketBar = {
   trade_date?: string;
   time?: string;
+  close?: number;
 };
 
 type DailyPlanAction = {
@@ -217,6 +218,7 @@ export default async function DailyPlanPage() {
   const eliteSignals = Object.fromEntries(eliteSignalGroups.map((row) => [row.symbol, {
     signal: row.signals.at(-1),
     latestBarTime: row.bars.at(-1)?.trade_date || row.bars.at(-1)?.time,
+    latestPrice: row.bars.at(-1)?.close,
   }]));
   const latestEvents = eventGroups.flatMap((group) => group.events.map((event) => ({ ...event, symbol: group.symbol }))).slice(0, 10);
   const tomorrowActions = buildActions({ positions, mainWave: mainWave.candidates, shortSwing: shortSwing.candidates, elitePool: elitePool.rows, eliteSignals, risk });
@@ -333,7 +335,7 @@ function PlanPanel({ title, badge, wide, children }: { title: string; badge: str
   );
 }
 
-function buildActions({ positions, mainWave, shortSwing, elitePool, eliteSignals, risk }: { positions: Position[]; mainWave: MainWaveCandidate[]; shortSwing: ShortSwingCandidate[]; elitePool: ElitePoolRow[]; eliteSignals: Record<string, { signal?: StrategySignal; latestBarTime?: string } | undefined>; risk: RiskStatus }): DailyPlanAction[] {
+function buildActions({ positions, mainWave, shortSwing, elitePool, eliteSignals, risk }: { positions: Position[]; mainWave: MainWaveCandidate[]; shortSwing: ShortSwingCandidate[]; elitePool: ElitePoolRow[]; eliteSignals: Record<string, { signal?: StrategySignal; latestBarTime?: string; latestPrice?: number } | undefined>; risk: RiskStatus }): DailyPlanAction[] {
   if (risk.manual_stop) {
     return [{ symbol: "RISK", name: "风控", action: "禁止开仓", strategy: "main_wave_trend_v2", reason: "手动停止已开启" }];
   }
@@ -347,6 +349,7 @@ function buildActions({ positions, mainWave, shortSwing, elitePool, eliteSignals
     const latest = eliteSignals[row.symbol];
     const latestSignal = latest?.signal;
     const hasFreshBuyTrigger = latestSignal?.side === "buy" && sameBarTime(latestSignal.time, latest?.latestBarTime);
+    const latestPrice = latest?.latestPrice;
     const action = {
       symbol: row.symbol,
       name: row.name,
@@ -354,7 +357,7 @@ function buildActions({ positions, mainWave, shortSwing, elitePool, eliteSignals
       strategy: "short_quick_v1",
       period: "30m",
       reason: hasFreshBuyTrigger
-        ? `最新买点 ${latestSignal.time} ${latestSignal.price.toFixed(2)}`
+        ? `触发 ${latestSignal.time} ${latestSignal.price.toFixed(2)} / 最新 ${formatPrice(latestPrice)} / 偏离 ${priceDeviation(latestSignal.price, latestPrice)}`
         : `Top${row.rank} ${row.reasons.join(" / ") || "强度池"}`,
     };
     if (hasFreshBuyTrigger) eliteTriggered.push(action);
@@ -367,6 +370,15 @@ function buildActions({ positions, mainWave, shortSwing, elitePool, eliteSignals
 
 function sameBarTime(signalTime?: string, barTime?: string): boolean {
   return Boolean(signalTime && barTime && signalTime === barTime);
+}
+
+function formatPrice(value?: number): string {
+  return typeof value === "number" && Number.isFinite(value) ? value.toFixed(2) : "--";
+}
+
+function priceDeviation(signalPrice: number, latestPrice?: number): string {
+  if (!latestPrice || !Number.isFinite(latestPrice) || !signalPrice) return "--";
+  return pct(latestPrice / signalPrice - 1);
 }
 
 function planState(savedPlans: SavedPlanItem[], row: { symbol: string; action: string; strategy: string }): SavedPlanItem | undefined {
