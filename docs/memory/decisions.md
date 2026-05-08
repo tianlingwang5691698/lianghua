@@ -673,3 +673,10 @@ Date: 2026-05-08
 
 Decision:
 Daily-plan should sort elite-pool actions so `30m买点待确认` rows appear before non-trigger observation rows. Sorting is presentation-only and must not auto-save plan items, auto-execute orders, bypass risk checks, or enable live trading.
+
+## D096: Elite buy trigger must be on the latest 30m bar
+Status: accepted
+Date: 2026-05-08
+
+Decision:
+Daily-plan should only label an elite-pool row as `30m买点待确认` when the latest 30m `short_quick_v1` buy signal time exactly matches the latest available 30m K-line time. Older buy signals must remain observation-only to avoid stale action prompts. This remains research-only and must not auto-save plan items, auto-execute orders, bypass risk checks, or enable live trading.
