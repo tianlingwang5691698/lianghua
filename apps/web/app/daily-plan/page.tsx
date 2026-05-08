@@ -329,13 +329,15 @@ function buildActions({ positions, mainWave, shortSwing, elitePool, eliteSignals
     return [{ symbol: "RISK", name: "风控", action: "禁止开仓", strategy: "main_wave_trend_v2", reason: "手动停止已开启" }];
   }
   const rows: DailyPlanAction[] = [];
+  const eliteTriggered: DailyPlanAction[] = [];
+  const eliteWatch: DailyPlanAction[] = [];
   for (const row of positions) {
     rows.push({ symbol: row.symbol, name: row.name, action: row.pnl_rate < -risk.daily_loss_limit ? "检查止损" : "持仓复盘", strategy: "main_wave_trend_v2", reason: row.pnl_rate < -risk.daily_loss_limit ? `浮亏 ${pct(row.pnl_rate)}` : `浮盈亏 ${pct(row.pnl_rate)}` });
   }
   for (const row of elitePool.slice(0, 8)) {
     const latestSignal = eliteSignals[row.symbol];
     const hasBuyTrigger = latestSignal?.side === "buy";
-    rows.push({
+    const action = {
       symbol: row.symbol,
       name: row.name,
       action: hasBuyTrigger ? "30m买点待确认" : "30m精英池观察",
@@ -344,11 +346,13 @@ function buildActions({ positions, mainWave, shortSwing, elitePool, eliteSignals
       reason: hasBuyTrigger
         ? `最新买点 ${latestSignal.time} ${latestSignal.price.toFixed(2)}`
         : `Top${row.rank} ${row.reasons.join(" / ") || "强度池"}`,
-    });
+    };
+    if (hasBuyTrigger) eliteTriggered.push(action);
+    else eliteWatch.push(action);
   }
   for (const row of mainWave.slice(0, 3)) rows.push({ symbol: row.symbol, name: row.name, action: "主升浪观察", strategy: "main_wave_trend_v2", reason: `${row.rating} ${row.research_score.toFixed(1)}` });
   for (const row of shortSwing.slice(0, 3)) rows.push({ symbol: row.symbol, name: row.name, action: "短线观察", strategy: "short_swing_1_2d", reason: `${row.quality_label} ${row.quality_score.toFixed(1)}` });
-  return rows.slice(0, 12);
+  return [...eliteTriggered, ...rows, ...eliteWatch].slice(0, 12);
 }
 
 function planState(savedPlans: SavedPlanItem[], row: { symbol: string; action: string; strategy: string }): SavedPlanItem | undefined {

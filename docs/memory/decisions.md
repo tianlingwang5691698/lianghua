@@ -666,3 +666,10 @@ Date: 2026-05-08
 
 Decision:
 Daily-plan should label an elite-pool row as actionable only when the latest 30m `short_quick_v1` signal is a buy. Otherwise it remains `30m精英池观察`. This label is research-only, requires manual confirmation before saving a plan item, and must not auto-execute orders, bypass risk checks, or enable live trading.
+
+## D095: Buy-trigger actions rank before observation actions
+Status: accepted
+Date: 2026-05-08
+
+Decision:
+Daily-plan should sort elite-pool actions so `30m买点待确认` rows appear before non-trigger observation rows. Sorting is presentation-only and must not auto-save plan items, auto-execute orders, bypass risk checks, or enable live trading.
