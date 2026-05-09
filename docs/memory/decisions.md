@@ -806,3 +806,10 @@ Date: 2026-05-09
 
 Decision:
 The pinned trading buy checklist should use compact operator-style density so it remains visible without consuming too much execution-rail space. This is presentation-only and must not change checklist content, chase-risk gating, suggested sizing, risk checks, broker execution, or live trading.
+
+## D115: Default trading view prioritizes market chart
+Status: accepted
+Date: 2026-05-09
+
+Decision:
+The default `/trading` page should keep the operator's market monitor, K-line chart, order book, and buy/sell markers as the primary view. Buy-point checklist details may appear in the 下单 rail tab, but should not be pinned above the default 盘口 view. This supersedes D113's always-pinned checklist placement while keeping checklist content display-only and preserving chase-risk UI safety gates.

@@ -285,7 +285,6 @@ export function ExecutionRailTabs(props: ExecutionRailTabsProps) {
   return (
     <aside className="terminalPanel executionRail">
       <div className="panelTitle"><h2>交易执行</h2><span>SIM ONLY</span></div>
-      <BuyChecklistPanel checklist={props.buyChecklist} pinned />
       <div className="railTabs">
         {tabs.map((tab) => (
           <button key={tab} type="button" className={tab === activeTab ? "active" : ""} onClick={() => selectTab(tab)}>{tab}</button>
@@ -402,6 +401,7 @@ function OrderTicket(props: ExecutionRailTabsProps) {
 
   return (
     <>
+      <BuyChecklistPanel checklist={props.buyChecklist} pinned />
       <div className="ticketTabs">
         <span className={`${latestSignal?.side !== "sell" ? "active " : ""}buyTab`}>买入</span>
         <span className={`${latestSignal?.side === "sell" ? "active " : ""}sellTab`}>卖出</span>

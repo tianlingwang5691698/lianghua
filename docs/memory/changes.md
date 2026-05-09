@@ -433,3 +433,4 @@
 - 2026-05-09: Phase 3 / dashboard pages: moved suggested buy sizing into the shared frontend trading policy module, reused it in daily-plan and trading buy-checklist views, and added safety tests for risk caps, existing holding, max order quantity, and missing price.
 - 2026-05-09: Phase 3 / dashboard pages: moved the trading buy-point checklist from the order ticket tab to a pinned panel near the top of the execution rail while keeping it display-only.
 - 2026-05-09: Phase 3 / dashboard pages: compacted the pinned trading buy-point checklist with denser status labels, tighter spacing, and flexible chip layout to reduce execution-rail space usage.
+- 2026-05-09: Phase 3 / dashboard pages: restored the default trading dashboard to行情/K线/买卖点优先 by moving the buy-point checklist back inside the 下单 tab instead of pinning it above the default 盘口 view.
