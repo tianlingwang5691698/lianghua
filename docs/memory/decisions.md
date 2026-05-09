@@ -799,3 +799,10 @@ Date: 2026-05-09
 
 Decision:
 The trading execution rail should show the buy-point checklist near the top of the rail independent of the active tab. This improves operator visibility only and must not change signal generation, suggested sizing, UI execution gates, risk checks, broker execution, or live trading.
+
+## D114: Pinned buy checklist uses compact operator density
+Status: accepted
+Date: 2026-05-09
+
+Decision:
+The pinned trading buy checklist should use compact operator-style density so it remains visible without consuming too much execution-rail space. This is presentation-only and must not change checklist content, chase-risk gating, suggested sizing, risk checks, broker execution, or live trading.

@@ -466,7 +466,7 @@ function OrderTicket(props: ExecutionRailTabsProps) {
 function BuyChecklistPanel({ checklist, pinned = false }: { checklist: BuyChecklist; pinned?: boolean }) {
   return (
     <div className={pinned ? "buyChecklistPanel pinned" : "buyChecklistPanel"}>
-      <div className="panelTitle subTitle"><h3>买点检查</h3><span>{checklist ? "PINNED" : "NO BUY"}</span></div>
+      <div className="panelTitle subTitle"><h3>买点检查</h3><span>{checklist ? (checklist.chaseRisk ? "CHASE" : "READY") : "NO BUY"}</span></div>
       {checklist ? (
         <div className="buyChecklistGrid">
           <span><em>买点</em><strong>{checklist.signalTime}</strong></span>

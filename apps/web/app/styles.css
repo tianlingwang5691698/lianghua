@@ -2315,22 +2315,32 @@ th {
 
 .buyChecklistPanel {
   display: grid;
-  gap: 6px;
+  gap: 4px;
   margin-top: 8px;
 }
 
 .buyChecklistPanel.pinned {
-  background: rgba(141, 240, 178, 0.06);
+  background: linear-gradient(90deg, rgba(141, 240, 178, 0.08), rgba(5, 11, 8, 0.42));
   border: 1px solid rgba(141, 240, 178, 0.22);
   margin-bottom: 8px;
   margin-top: 0;
-  padding: 6px;
+  padding: 5px;
+}
+
+.buyChecklistPanel.pinned .subTitle {
+  margin-bottom: 0;
+  padding-bottom: 3px;
 }
 
 .buyChecklistGrid {
   display: grid;
-  gap: 4px;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.buyChecklistPanel.pinned .buyChecklistGrid {
+  display: flex;
+  flex-wrap: wrap;
 }
 
 .buyChecklistGrid span {
@@ -2339,18 +2349,24 @@ th {
   display: grid;
   gap: 3px;
   min-width: 0;
-  padding: 5px 6px;
+  padding: 4px 5px;
+}
+
+.buyChecklistPanel.pinned .buyChecklistGrid span {
+  flex: 1 1 72px;
+  gap: 1px;
+  padding: 3px 5px;
 }
 
 .buyChecklistGrid em {
   color: rgba(238, 244, 219, 0.48);
-  font-size: 11px;
+  font-size: 10px;
   font-style: normal;
 }
 
 .buyChecklistGrid strong {
   color: #eef4db;
-  font-size: 12px;
+  font-size: 11px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
