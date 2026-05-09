@@ -223,6 +223,18 @@ type QmtChecklistItem = {
   detail: string;
 };
 
+type BuyChecklist = {
+  signalTime: string;
+  signalPrice: number;
+  latestPrice: number;
+  deviation: number;
+  chaseRisk: boolean;
+  suggestedAmount: number;
+  suggestedQuantity: number;
+  holdingQuantity: number;
+  holdingValue: number;
+} | null;
+
 type ExecutionRailTabsProps = {
   activeSymbol: string;
   activePeriod: string;
@@ -244,6 +256,7 @@ type ExecutionRailTabsProps = {
   risk: RiskStatus;
   qmt: QmtStatus;
   qmtChecklist: QmtChecklistItem[];
+  buyChecklist: BuyChecklist;
 };
 
 const tabs = ["盘口", "下单", "风控", "QMT"] as const;
@@ -415,6 +428,7 @@ function OrderTicket(props: ExecutionRailTabsProps) {
       <p>手工下单未开放；当前按钮只执行“最新策略信号”，并经过风控后进入 Paper Broker。</p>
       <ExecuteSignalButton symbol={props.activeSymbol} period={props.activePeriod} strategy={props.activeStrategy} strategyParams={props.strategyParams} />
       <SignalPerformancePanel performance={props.signalPerformance} />
+      <BuyChecklistPanel checklist={props.buyChecklist} />
       <ResearchScorePanel score={props.researchScore} trace={props.researchEventScoreTrace} />
       {isMainWaveStrategy(props.activeStrategy) && props.mainWaveOptimization.length > 0 && (
         <MainWaveOptimizationPanel rows={props.mainWaveOptimization} activeSymbol={props.activeSymbol} activePeriod={props.activePeriod} />
@@ -437,6 +451,28 @@ function OrderTicket(props: ExecutionRailTabsProps) {
         {props.strategySignals.length === 0 && <span className="signalEmpty">暂无标准信号</span>}
       </div>
     </>
+  );
+}
+
+function BuyChecklistPanel({ checklist }: { checklist: BuyChecklist }) {
+  return (
+    <div className="buyChecklistPanel">
+      <div className="panelTitle subTitle"><h3>买点检查</h3><span>{checklist ? "CHECK" : "NO BUY"}</span></div>
+      {checklist ? (
+        <div className="buyChecklistGrid">
+          <span><em>买点</em><strong>{checklist.signalTime}</strong></span>
+          <span><em>触发价</em><strong>{money(checklist.signalPrice)}</strong></span>
+          <span><em>最新价</em><strong>{money(checklist.latestPrice)}</strong></span>
+          <span><em>偏离</em><strong className={checklist.chaseRisk ? "downText" : "upText"}>{signedPercent(checklist.deviation)}</strong></span>
+          <span><em>追高</em><strong className={checklist.chaseRisk ? "downText" : "upText"}>{checklist.chaseRisk ? "风险" : "否"}</strong></span>
+          <span><em>建议金额</em><strong>{money(checklist.suggestedAmount)}</strong></span>
+          <span><em>建议股数</em><strong>{checklist.suggestedQuantity}</strong></span>
+          <span><em>持仓</em><strong>{checklist.holdingQuantity} / {money(checklist.holdingValue)}</strong></span>
+        </div>
+      ) : (
+        <span className="signalEmpty">当前策略暂无买点检查项</span>
+      )}
+    </div>
   );
 }
 

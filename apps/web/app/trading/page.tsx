@@ -364,9 +364,22 @@ type QmtChecklistItem = {
   detail: string;
 };
 
+type BuyChecklist = {
+  signalTime: string;
+  signalPrice: number;
+  latestPrice: number;
+  deviation: number;
+  chaseRisk: boolean;
+  suggestedAmount: number;
+  suggestedQuantity: number;
+  holdingQuantity: number;
+  holdingValue: number;
+} | null;
+
 const apiBase = process.env.API_BASE_URL ?? process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:18082";
 const signalPeriods = ["15m", "30m", "60m", "day"] as const;
 const signalPeriodSet = new Set<string>(signalPeriods);
+const BUY_CHASE_RISK_PCT = 0.015;
 const emptySignalPerformance: SignalPerformance = {
   closed_trades: 0,
   open_trades: 0,
@@ -585,17 +598,19 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
   const quoteAmount = latestBar?.amount ?? referencePrice * dayVolume;
   const quoteAmountLabel = latestBar?.amount === null || latestBar?.amount === undefined ? "成交额估" : "成交额";
   const sectorContext = findSectorContext(marketMonitor, activeSymbol, params?.sector);
+  const activePosition = positions.find((row) => row.symbol === activeSymbol);
   const buySignalCount = mainWaveSignals.filter((signal) => signal.side === "buy").length;
   const sellSignalCount = mainWaveSignals.filter((signal) => signal.side === "sell").length;
   const reboundBuyCount = reboundSignals.filter((signal) => signal.side === "buy").length;
   const reboundSellCount = reboundSignals.filter((signal) => signal.side === "sell").length;
-  const focusedBuySignal = focusBuy ? [...strategySignals].reverse().find((signal) => signal.side === "buy") : undefined;
+  const focusedBuySignal = [...strategySignals].reverse().find((signal) => signal.side === "buy");
+  const buyChecklist = buildBuyChecklist(focusedBuySignal, referencePrice, account, risk, activePosition);
   const signalMarkers = [
     ...(!activeMainWave && activeStrategy !== "ma_reversion_w_macd" ? strategySignals.map((signal) => ({
       time: signal.time,
       side: signal.side,
       kind: "active" as const,
-      text: `${focusedBuySignal && signal.time === focusedBuySignal.time && signal.side === "buy" ? "聚焦" : strategyMarkerPrefix(activeStrategy)}${signal.side === "buy" ? (signal.quality_label ?? "买") : "卖"} ${money(signal.price)}`,
+      text: `${focusBuy && focusedBuySignal && signal.time === focusedBuySignal.time && signal.side === "buy" ? "聚焦" : strategyMarkerPrefix(activeStrategy)}${signal.side === "buy" ? (signal.quality_label ?? "买") : "卖"} ${money(signal.price)}`,
     })) : []),
     ...mainWaveSignals.map((signal) => ({
       time: signal.time,
@@ -762,6 +777,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
           risk={risk}
           qmt={qmt}
           qmtChecklist={qmtChecklist}
+          buyChecklist={buyChecklist}
         />
       </section>
 
@@ -777,6 +793,28 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
       />
     </main>
   );
+}
+
+function buildBuyChecklist(signal: StrategySignal | undefined, latestPrice: number, account: Account, risk: RiskStatus, position?: Position): BuyChecklist {
+  if (!signal || signal.side !== "buy") return null;
+  const deviation = signal.price ? latestPrice / signal.price - 1 : 0;
+  const singleLimit = account.total_assets * risk.max_single_position_ratio;
+  const totalLimitLeft = Math.max(0, account.total_assets * risk.max_total_position_ratio - account.market_value);
+  const singleLimitLeft = Math.max(0, singleLimit - (position?.market_value || 0));
+  const maxOrderAmount = risk.max_order_quantity > 0 ? risk.max_order_quantity * latestPrice : Number.POSITIVE_INFINITY;
+  const suggestedAmount = Math.max(0, Math.min(account.cash, singleLimitLeft, totalLimitLeft, maxOrderAmount));
+  const suggestedQuantity = latestPrice > 0 ? Math.floor(suggestedAmount / latestPrice / 100) * 100 : 0;
+  return {
+    signalTime: signal.time,
+    signalPrice: signal.price,
+    latestPrice,
+    deviation,
+    chaseRisk: deviation > BUY_CHASE_RISK_PCT,
+    suggestedAmount: suggestedQuantity * latestPrice,
+    suggestedQuantity,
+    holdingQuantity: position?.quantity || 0,
+    holdingValue: position?.market_value || 0,
+  };
 }
 
 function QuoteCell({ label, value, className }: { label: string; value: string; className?: string }) {

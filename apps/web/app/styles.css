@@ -2313,6 +2313,41 @@ th {
   font-size: 12px;
 }
 
+.buyChecklistPanel {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.buyChecklistGrid {
+  display: grid;
+  gap: 4px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.buyChecklistGrid span {
+  background: rgba(238, 244, 219, 0.045);
+  border: 1px solid rgba(238, 244, 219, 0.08);
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  padding: 5px 6px;
+}
+
+.buyChecklistGrid em {
+  color: rgba(238, 244, 219, 0.48);
+  font-size: 11px;
+  font-style: normal;
+}
+
+.buyChecklistGrid strong {
+  color: #eef4db;
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .periodTabs {
   display: flex;
   flex-wrap: wrap;
