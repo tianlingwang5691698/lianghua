@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { ExecuteSignalButton } from "./ExecuteSignalButton";
 import { ManualStopButton } from "./ManualStopButton";
+import { shouldBlockPaperExecutionForChaseRisk } from "./executionSafety";
 
 type RiskStatus = {
   live_trading_enabled: boolean;
@@ -388,7 +389,7 @@ function OrderBook({ rows }: { rows: readonly (readonly [string, number, number]
 function OrderTicket(props: ExecutionRailTabsProps) {
   const quantity = typeof props.orderQuantity === "number" ? props.orderQuantity : 100;
   const latestSignal = props.strategySignals.at(-1);
-  const blockExecutionForChaseRisk = Boolean(props.buyChecklist?.chaseRisk && latestSignal?.side === "buy");
+  const blockExecutionForChaseRisk = shouldBlockPaperExecutionForChaseRisk(props.buyChecklist, latestSignal);
   const priceRows = [
     ["涨停", props.referencePrice * 1.1],
     ["卖一", props.referencePrice + 0.01],

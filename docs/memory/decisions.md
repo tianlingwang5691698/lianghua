@@ -764,3 +764,10 @@ Date: 2026-05-09
 
 Decision:
 When the trading buy checklist marks the latest current-strategy buy signal as chase-risk, the execution rail should hide the Paper execute-latest-signal button and show an observation warning instead. This is a UI safety gate only and must not change strategy signals, risk module rules, broker adapters, saved plan state, or live trading.
+
+## D109: Execution UI safety gates need lightweight tests
+Status: accepted
+Date: 2026-05-09
+
+Decision:
+Execution-rail UI safety gates that hide Paper execution controls should be backed by lightweight frontend tests around pure decision helpers. These tests protect UI behavior only and must not replace server-side risk checks, broker safeguards, audit logs, or live-trading approval gates.
