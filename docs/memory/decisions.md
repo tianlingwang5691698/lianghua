@@ -792,3 +792,10 @@ Date: 2026-05-09
 
 Decision:
 Frontend suggested buy amount and quantity should be computed by one shared pure function using Paper cash, single-symbol cap, total-position cap, max order quantity, existing holding value, latest price, and 100-share lot rounding. This remains display-only and must not fill orders, bypass backend risk checks, alter broker execution, or enable live trading.
+
+## D113: Buy checklist stays pinned in execution rail
+Status: accepted
+Date: 2026-05-09
+
+Decision:
+The trading execution rail should show the buy-point checklist near the top of the rail independent of the active tab. This improves operator visibility only and must not change signal generation, suggested sizing, UI execution gates, risk checks, broker execution, or live trading.

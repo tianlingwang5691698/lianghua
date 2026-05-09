@@ -431,3 +431,4 @@
 - 2026-05-09: Phase 3 / dashboard pages: wired `npm run test:safety` into `scripts/check_all.sh` before the frontend build and clarified `make check` help text.
 - 2026-05-09: Phase 3 / dashboard pages: moved the frontend buy chase-risk threshold into a shared trading policy module, imported it in daily-plan and trading pages, and added a safety test locking the current 1.5% value.
 - 2026-05-09: Phase 3 / dashboard pages: moved suggested buy sizing into the shared frontend trading policy module, reused it in daily-plan and trading buy-checklist views, and added safety tests for risk caps, existing holding, max order quantity, and missing price.
+- 2026-05-09: Phase 3 / dashboard pages: moved the trading buy-point checklist from the order ticket tab to a pinned panel near the top of the execution rail while keeping it display-only.

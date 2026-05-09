@@ -285,6 +285,7 @@ export function ExecutionRailTabs(props: ExecutionRailTabsProps) {
   return (
     <aside className="terminalPanel executionRail">
       <div className="panelTitle"><h2>交易执行</h2><span>SIM ONLY</span></div>
+      <BuyChecklistPanel checklist={props.buyChecklist} pinned />
       <div className="railTabs">
         {tabs.map((tab) => (
           <button key={tab} type="button" className={tab === activeTab ? "active" : ""} onClick={() => selectTab(tab)}>{tab}</button>
@@ -437,7 +438,6 @@ function OrderTicket(props: ExecutionRailTabsProps) {
         <ExecuteSignalButton symbol={props.activeSymbol} period={props.activePeriod} strategy={props.activeStrategy} strategyParams={props.strategyParams} />
       )}
       <SignalPerformancePanel performance={props.signalPerformance} />
-      <BuyChecklistPanel checklist={props.buyChecklist} />
       <ResearchScorePanel score={props.researchScore} trace={props.researchEventScoreTrace} />
       {isMainWaveStrategy(props.activeStrategy) && props.mainWaveOptimization.length > 0 && (
         <MainWaveOptimizationPanel rows={props.mainWaveOptimization} activeSymbol={props.activeSymbol} activePeriod={props.activePeriod} />
@@ -463,10 +463,10 @@ function OrderTicket(props: ExecutionRailTabsProps) {
   );
 }
 
-function BuyChecklistPanel({ checklist }: { checklist: BuyChecklist }) {
+function BuyChecklistPanel({ checklist, pinned = false }: { checklist: BuyChecklist; pinned?: boolean }) {
   return (
-    <div className="buyChecklistPanel">
-      <div className="panelTitle subTitle"><h3>买点检查</h3><span>{checklist ? "CHECK" : "NO BUY"}</span></div>
+    <div className={pinned ? "buyChecklistPanel pinned" : "buyChecklistPanel"}>
+      <div className="panelTitle subTitle"><h3>买点检查</h3><span>{checklist ? "PINNED" : "NO BUY"}</span></div>
       {checklist ? (
         <div className="buyChecklistGrid">
           <span><em>买点</em><strong>{checklist.signalTime}</strong></span>
