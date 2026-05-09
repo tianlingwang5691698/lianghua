@@ -2867,6 +2867,24 @@ th {
   padding: 5px 6px;
 }
 
+.executionBlockedNotice {
+  background: rgba(224, 86, 74, 0.12);
+  border: 1px solid rgba(224, 86, 74, 0.35);
+  display: grid;
+  gap: 4px;
+  padding: 8px;
+}
+
+.executionBlockedNotice strong {
+  color: #ff9a8d;
+  font-size: 13px;
+}
+
+.executionBlockedNotice span {
+  color: rgba(238, 244, 219, 0.68);
+  font-size: 12px;
+}
+
 .railTabs {
   background: rgba(238, 244, 219, 0.035);
   border: 1px solid rgba(238, 244, 219, 0.08);

@@ -426,3 +426,4 @@
 - 2026-05-09: Phase 3 / dashboard pages: added a navigation-only focus link from daily-plan to the first clean 30m buy prompt's trading panel and centralized daily-plan trading href generation.
 - 2026-05-09: Phase 3 / dashboard pages: added `focus=buy` visual highlighting on the trading page, including current-strategy markers for non-main-wave strategies and a latest-buy focus notice.
 - 2026-05-09: Phase 3 / dashboard pages: added a display-only buy-point checklist to the trading execution rail with signal price, latest deviation, chase-risk state, suggested Paper sizing, and current holding context.
+- 2026-05-09: Phase 3 / dashboard pages: hid the Paper execute-latest-signal button when the latest current-strategy buy is marked chase-risk and replaced it with an observation warning.

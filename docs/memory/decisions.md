@@ -757,3 +757,10 @@ Date: 2026-05-09
 
 Decision:
 The trading execution rail may show a buy-point checklist with latest current-strategy buy signal, latest price deviation, chase-risk state, suggested Paper position amount, suggested 100-share-lot quantity, and current holding state. This checklist is display-only and must not fill orders, confirm plans, change strategy signals, bypass risk checks, alter broker execution, or enable live trading.
+
+## D108: Chase-risk buy prompts hide paper execution button
+Status: accepted
+Date: 2026-05-09
+
+Decision:
+When the trading buy checklist marks the latest current-strategy buy signal as chase-risk, the execution rail should hide the Paper execute-latest-signal button and show an observation warning instead. This is a UI safety gate only and must not change strategy signals, risk module rules, broker adapters, saved plan state, or live trading.

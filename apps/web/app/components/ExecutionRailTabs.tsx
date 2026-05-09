@@ -388,6 +388,7 @@ function OrderBook({ rows }: { rows: readonly (readonly [string, number, number]
 function OrderTicket(props: ExecutionRailTabsProps) {
   const quantity = typeof props.orderQuantity === "number" ? props.orderQuantity : 100;
   const latestSignal = props.strategySignals.at(-1);
+  const blockExecutionForChaseRisk = Boolean(props.buyChecklist?.chaseRisk && latestSignal?.side === "buy");
   const priceRows = [
     ["涨停", props.referencePrice * 1.1],
     ["卖一", props.referencePrice + 0.01],
@@ -426,7 +427,14 @@ function OrderTicket(props: ExecutionRailTabsProps) {
         <span>{props.risk.manual_stop ? "手动停止 ON" : "风控待检"}</span>
       </div>
       <p>手工下单未开放；当前按钮只执行“最新策略信号”，并经过风控后进入 Paper Broker。</p>
-      <ExecuteSignalButton symbol={props.activeSymbol} period={props.activePeriod} strategy={props.activeStrategy} strategyParams={props.strategyParams} />
+      {blockExecutionForChaseRisk ? (
+        <div className="executionBlockedNotice">
+          <strong>追高风险，暂停执行</strong>
+          <span>最新价较买点偏离 {signedPercent(props.buyChecklist!.deviation)}，回到观察或等待新买点。</span>
+        </div>
+      ) : (
+        <ExecuteSignalButton symbol={props.activeSymbol} period={props.activePeriod} strategy={props.activeStrategy} strategyParams={props.strategyParams} />
+      )}
       <SignalPerformancePanel performance={props.signalPerformance} />
       <BuyChecklistPanel checklist={props.buyChecklist} />
       <ResearchScorePanel score={props.researchScore} trace={props.researchEventScoreTrace} />
