@@ -729,3 +729,10 @@ Date: 2026-05-09
 
 Decision:
 Daily-plan fresh 30m elite buy prompts may show a suggested position amount and 100-share-lot quantity estimated from Paper cash, single-symbol cap, total-position cap, max order quantity, current holding value, and latest 30m price. This sizing hint is display-only and must not create orders, change saved plan status, bypass risk checks, alter broker execution, or enable live trading.
+
+## D104: Daily-plan action filters are presentation-only
+Status: accepted
+Date: 2026-05-09
+
+Decision:
+The daily-plan operation list may be filtered by all, clean 30m buy prompts, chase-risk prompts, or observation rows through URL query state. Filtering is presentation-only and must not change action generation, ranking, saved plan state, strategy signals, risk checks, broker execution, or live trading.

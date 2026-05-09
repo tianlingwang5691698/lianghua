@@ -3823,6 +3823,34 @@ th {
   margin-top: 0;
 }
 
+.planFilterTabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.planFilterTabs a {
+  background: rgba(5, 11, 8, 0.46);
+  border: 1px solid rgba(238, 244, 219, 0.12);
+  color: rgba(238, 244, 219, 0.62);
+  font-size: 12px;
+  font-weight: 900;
+  padding: 5px 9px;
+  text-decoration: none;
+}
+
+.planFilterTabs a.active {
+  background: rgba(217, 164, 65, 0.2);
+  border-color: rgba(217, 164, 65, 0.72);
+  color: #d9a441;
+}
+
+.planFilterTabs span {
+  color: inherit;
+  margin-left: 4px;
+}
+
 .planActionMeta {
   display: flex;
   flex-wrap: wrap;

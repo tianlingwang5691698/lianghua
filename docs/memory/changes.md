@@ -422,3 +422,4 @@
 - 2026-05-09: Phase 3 / dashboard pages: added a risk summary to fresh 30m elite buy prompts showing available cash, single-symbol cap amount from risk settings, and current holding state before manual confirmation.
 - 2026-05-09: Phase 3 / dashboard pages: split fresh 30m elite buy risk context into separate display-only chips and kept the trigger reason focused on signal price, latest price, deviation, and chase-risk marker.
 - 2026-05-09: Phase 3 / dashboard pages: added display-only suggested amount and 100-share-lot quantity chips to fresh 30m elite buy prompts using Paper cash, risk caps, existing holding value, max order quantity, and latest 30m price.
+- 2026-05-09: Phase 3 / dashboard pages: added URL-backed display filters to the daily-plan operation list for all actions, clean 30m buy prompts, chase-risk prompts, and observation rows.

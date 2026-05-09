@@ -152,6 +152,8 @@ type DailyPlanAction = {
   meta?: string[];
 };
 
+type ActionFilter = "all" | "buy" | "chase" | "watch";
+
 const apiBase = process.env.API_BASE_URL ?? "http://localhost:8000";
 const ELITE_CHASE_RISK_PCT = 0.015;
 
@@ -183,7 +185,9 @@ function tone(value: number): string {
   return "mutedText";
 }
 
-export default async function DailyPlanPage() {
+export default async function DailyPlanPage({ searchParams }: { searchParams?: Promise<Record<string, string | string[] | undefined>> }) {
+  const params = await searchParams;
+  const actionFilter = parseActionFilter(params?.filter);
   const [risk, account, positions, mainWave, shortSwing, elitePool, savedPlans, planSummary] = await Promise.all([
     fetchJson<RiskStatus>("/risk/status", {
       trading_mode: "paper",
@@ -224,6 +228,13 @@ export default async function DailyPlanPage() {
   }]));
   const latestEvents = eventGroups.flatMap((group) => group.events.map((event) => ({ ...event, symbol: group.symbol }))).slice(0, 10);
   const tomorrowActions = buildActions({ positions, mainWave: mainWave.candidates, shortSwing: shortSwing.candidates, elitePool: elitePool.rows, eliteSignals, risk, account });
+  const filteredActions = filterActions(tomorrowActions, actionFilter);
+  const filterTabs = [
+    { key: "all" as const, label: "全部", count: tomorrowActions.length },
+    { key: "buy" as const, label: "可买入", count: tomorrowActions.filter((row) => row.action === "30m买点待确认").length },
+    { key: "chase" as const, label: "追高风险", count: tomorrowActions.filter((row) => row.action === "30m追高风险").length },
+    { key: "watch" as const, label: "观察", count: tomorrowActions.filter((row) => row.action.includes("观察")).length },
+  ];
 
   return (
     <main className="dailyPlanShell">
@@ -249,8 +260,15 @@ export default async function DailyPlanPage() {
       </section>
 
       <section className="dailyPlanGrid">
-        <PlanPanel title="明日操作清单" badge={`${tomorrowActions.length} TODO`}>
-          {tomorrowActions.map((row) => (
+        <PlanPanel title="明日操作清单" badge={`${filteredActions.length}/${tomorrowActions.length} TODO`}>
+          <div className="planFilterTabs">
+            {filterTabs.map((tab) => (
+              <a key={tab.key} className={actionFilter === tab.key ? "active" : ""} href={actionFilterHref(tab.key)}>
+                {tab.label} <span>{tab.count}</span>
+              </a>
+            ))}
+          </div>
+          {filteredActions.map((row) => (
             <div key={`${row.symbol}-${row.action}-${row.strategy}-${row.period || "day"}`} className="planActionBlock">
               <a className="planActionRow" href={`/trading?symbol=${row.symbol}&period=${row.period || "day"}&strategy=${row.strategy}&scan=1`}>
                 <strong>{row.action}</strong><span>{row.symbol} {row.name}</span><em>{row.reason}</em>
@@ -263,7 +281,7 @@ export default async function DailyPlanPage() {
               <DailyPlanDecisionButtons item={row} initialState={planState(savedPlans, row)} />
             </div>
           ))}
-          {tomorrowActions.length === 0 && <p className="planEmpty">暂无明确动作，保持观察。</p>}
+          {filteredActions.length === 0 && <p className="planEmpty">当前过滤下暂无动作。</p>}
         </PlanPanel>
 
         <PlanPanel title="计划复盘统计" badge={`${planSummary.total} ITEMS`}>
@@ -331,6 +349,22 @@ export default async function DailyPlanPage() {
       </section>
     </main>
   );
+}
+
+function parseActionFilter(value?: string | string[]): ActionFilter {
+  const raw = Array.isArray(value) ? value[0] : value;
+  return raw === "buy" || raw === "chase" || raw === "watch" ? raw : "all";
+}
+
+function actionFilterHref(filter: ActionFilter): string {
+  return filter === "all" ? "/daily-plan" : `/daily-plan?filter=${filter}`;
+}
+
+function filterActions(rows: DailyPlanAction[], filter: ActionFilter): DailyPlanAction[] {
+  if (filter === "buy") return rows.filter((row) => row.action === "30m买点待确认");
+  if (filter === "chase") return rows.filter((row) => row.action === "30m追高风险");
+  if (filter === "watch") return rows.filter((row) => row.action.includes("观察"));
+  return rows;
 }
 
 function PlanPanel({ title, badge, wide, children }: { title: string; badge: string; wide?: boolean; children: React.ReactNode }) {
