@@ -6,7 +6,7 @@ help:
 	@echo "make panel-stop Stop fixed trading panel services"
 	@echo "make panel-status Show fixed trading panel service status"
 	@echo "make test      Run backend tests"
-	@echo "make check     Run all checks"
+	@echo "make check     Run all checks, including frontend safety tests"
 	@echo "make migrate   Run database migrations"
 	@echo "make api       Start API service"
 	@echo "make real-market-api Start API with AkShare market data"

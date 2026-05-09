@@ -428,3 +428,4 @@
 - 2026-05-09: Phase 3 / dashboard pages: added a display-only buy-point checklist to the trading execution rail with signal price, latest deviation, chase-risk state, suggested Paper sizing, and current holding context.
 - 2026-05-09: Phase 3 / dashboard pages: hid the Paper execute-latest-signal button when the latest current-strategy buy is marked chase-risk and replaced it with an observation warning.
 - 2026-05-09: Phase 3 / dashboard pages: extracted the chase-risk execution-button gate into a pure frontend helper and added a Node-based safety test covering chase-risk buy, sell, clean buy, and missing-checklist cases.
+- 2026-05-09: Phase 3 / dashboard pages: wired `npm run test:safety` into `scripts/check_all.sh` before the frontend build and clarified `make check` help text.

@@ -7,6 +7,7 @@ set -euo pipefail
 (
   cd apps/web
   npm ci
+  npm run test:safety
   npm audit --audit-level=moderate
   npm run build
 )

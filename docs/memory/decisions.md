@@ -771,3 +771,10 @@ Date: 2026-05-09
 
 Decision:
 Execution-rail UI safety gates that hide Paper execution controls should be backed by lightweight frontend tests around pure decision helpers. These tests protect UI behavior only and must not replace server-side risk checks, broker safeguards, audit logs, or live-trading approval gates.
+
+## D110: Unified checks include frontend safety tests
+Status: accepted
+Date: 2026-05-09
+
+Decision:
+The root all-checks command should run frontend safety tests before the frontend build so UI execution-gate regressions are caught by the same local and CI entrypoint. This does not replace backend risk tests, broker safety, audit logging, or live-trading approval gates.
