@@ -743,3 +743,10 @@ Date: 2026-05-09
 
 Decision:
 Daily-plan may show a focused navigation link to the first clean 30m buy prompt's trading panel. This entry is navigation-only and must not confirm plan items, execute orders, change strategy signals, bypass risk checks, alter broker behavior, or enable live trading.
+
+## D106: Trading buy focus is visual-only
+Status: accepted
+Date: 2026-05-09
+
+Decision:
+The trading page may use `focus=buy` to visually highlight the chart deck and latest current-strategy buy marker. This focus state is visual-only and must not change strategy output, signal ranking, order defaults, plan confirmation, risk checks, broker execution, or live trading.

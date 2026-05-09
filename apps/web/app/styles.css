@@ -718,6 +718,11 @@ th {
   min-height: 680px;
 }
 
+.chartDeckFocusedBuy {
+  border-color: rgba(141, 240, 178, 0.55);
+  box-shadow: 0 0 0 1px rgba(141, 240, 178, 0.22), 0 0 28px rgba(141, 240, 178, 0.08);
+}
+
 .marketStats {
   display: grid;
   gap: 8px;
@@ -2286,6 +2291,26 @@ th {
 
 .miniKline {
   margin-top: 5px;
+}
+
+.buyFocusNotice {
+  align-items: center;
+  background: linear-gradient(90deg, rgba(141, 240, 178, 0.16), rgba(5, 11, 8, 0.44));
+  border: 1px solid rgba(141, 240, 178, 0.36);
+  color: rgba(238, 244, 219, 0.82);
+  display: flex;
+  gap: 10px;
+  margin-bottom: 6px;
+  padding: 6px 8px;
+}
+
+.buyFocusNotice strong {
+  color: #8df0b2;
+  font-size: 13px;
+}
+
+.buyFocusNotice span {
+  font-size: 12px;
 }
 
 .periodTabs {

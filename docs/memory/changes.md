@@ -424,3 +424,4 @@
 - 2026-05-09: Phase 3 / dashboard pages: added display-only suggested amount and 100-share-lot quantity chips to fresh 30m elite buy prompts using Paper cash, risk caps, existing holding value, max order quantity, and latest 30m price.
 - 2026-05-09: Phase 3 / dashboard pages: added URL-backed display filters to the daily-plan operation list for all actions, clean 30m buy prompts, chase-risk prompts, and observation rows.
 - 2026-05-09: Phase 3 / dashboard pages: added a navigation-only focus link from daily-plan to the first clean 30m buy prompt's trading panel and centralized daily-plan trading href generation.
+- 2026-05-09: Phase 3 / dashboard pages: added `focus=buy` visual highlighting on the trading page, including current-strategy markers for non-main-wave strategies and a latest-buy focus notice.

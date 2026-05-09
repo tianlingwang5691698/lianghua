@@ -405,7 +405,7 @@ const emptyResearchEventScoreTrace: ResearchEventScoreTrace = {
 };
 
 type TradingPageProps = {
-  searchParams?: Promise<{ symbol?: string; period?: string; ma?: string; indicators?: string; strategy?: string; breakout_lookback?: string; volume_multiplier?: string; exit_mode?: string; stop_loss_pct?: string; detail?: string; sector?: string; market_sort?: string; core?: string; scan?: string }>;
+  searchParams?: Promise<{ symbol?: string; period?: string; ma?: string; indicators?: string; strategy?: string; breakout_lookback?: string; volume_multiplier?: string; exit_mode?: string; stop_loss_pct?: string; detail?: string; sector?: string; market_sort?: string; core?: string; scan?: string; focus?: string }>;
 };
 
 async function fetchJson<T>(path: string, fallback: T, timeoutMs = 800): Promise<T> {
@@ -439,6 +439,12 @@ function normalizeSymbol(value: string | undefined): string | undefined {
   if (text.includes(".")) return text;
   if (/^[69]/.test(text)) return `${text}.SH`;
   return `${text}.SZ`;
+}
+
+function strategyMarkerPrefix(strategy: string): string {
+  if (strategy === "short_quick_v1") return "短快";
+  if (strategy === "short_swing_1_2d") return "短";
+  return "策";
 }
 
 export default async function TradingPage({ searchParams }: TradingPageProps) {
@@ -495,6 +501,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
   const activeName = symbolName(activeSymbol, symbols, positions);
   const activePeriod = normalizePeriod(params?.period);
   const activeStrategy = normalizeStrategy(params?.strategy);
+  const focusBuy = params?.focus === "buy";
   const activeMainWave = isMainWaveStrategy(activeStrategy);
   const strategyParams = normalizeMainWaveParams(params);
   const strategyQuery = strategyParamQuery(activeStrategy, strategyParams);
@@ -582,12 +589,13 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
   const sellSignalCount = mainWaveSignals.filter((signal) => signal.side === "sell").length;
   const reboundBuyCount = reboundSignals.filter((signal) => signal.side === "buy").length;
   const reboundSellCount = reboundSignals.filter((signal) => signal.side === "sell").length;
+  const focusedBuySignal = focusBuy ? [...strategySignals].reverse().find((signal) => signal.side === "buy") : undefined;
   const signalMarkers = [
-    ...(activeStrategy === "short_swing_1_2d" ? strategySignals.map((signal) => ({
+    ...(!activeMainWave && activeStrategy !== "ma_reversion_w_macd" ? strategySignals.map((signal) => ({
       time: signal.time,
       side: signal.side,
       kind: "active" as const,
-      text: `短${signal.side === "buy" ? (signal.quality_label ?? "买") : "卖"} ${money(signal.price)}`,
+      text: `${focusedBuySignal && signal.time === focusedBuySignal.time && signal.side === "buy" ? "聚焦" : strategyMarkerPrefix(activeStrategy)}${signal.side === "buy" ? (signal.quality_label ?? "买") : "卖"} ${money(signal.price)}`,
     })) : []),
     ...mainWaveSignals.map((signal) => ({
       time: signal.time,
@@ -658,7 +666,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
           <MarketMonitor activeSymbol={activeSymbol} focusSymbols={symbols} groups={marketMonitor} provider={dataStatus.provider} />
         </aside>
 
-        <section className="terminalPanel chartDeck">
+        <section className={focusBuy ? "terminalPanel chartDeck chartDeckFocusedBuy" : "terminalPanel chartDeck"}>
           <div className="panelTitle">
             <h2>K线 / 策略监控</h2>
             <span>{activeSymbol} {activeName}</span>
@@ -701,6 +709,16 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
               {signalsEnabledForPeriod ? <span>反买{reboundBuyCount} 反卖{reboundSellCount}</span> : <span>仅15/30/60/日</span>}
               <CacheWarmAction activeSymbol={activeSymbol} provider={dataStatus.provider} label="刷新全量缓存" className="inlineCacheWarm" />
             </div>
+            {focusBuy && (
+              <div className="buyFocusNotice">
+                <strong>买点聚焦</strong>
+                {focusedBuySignal ? (
+                  <span>{focusedBuySignal.time} / {money(focusedBuySignal.price)} / {focusedBuySignal.quality_label ?? activeStrategy}</span>
+                ) : (
+                  <span>当前策略暂无买点信号，仅保留图表查看。</span>
+                )}
+              </div>
+            )}
             {bars.length > 0 ? (
               <TradingChart
                 bars={bars}
