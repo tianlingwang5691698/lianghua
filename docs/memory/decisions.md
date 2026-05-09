@@ -722,3 +722,10 @@ Date: 2026-05-09
 
 Decision:
 Daily-plan fresh 30m elite buy risk context should be rendered as separate display-only chips instead of being embedded in the reason sentence. These chips must not change strategy signals, plan persistence, execution permissions, risk checks, broker behavior, or live trading.
+
+## D103: Elite buy sizing hint is display-only
+Status: accepted
+Date: 2026-05-09
+
+Decision:
+Daily-plan fresh 30m elite buy prompts may show a suggested position amount and 100-share-lot quantity estimated from Paper cash, single-symbol cap, total-position cap, max order quantity, current holding value, and latest 30m price. This sizing hint is display-only and must not create orders, change saved plan status, bypass risk checks, alter broker execution, or enable live trading.

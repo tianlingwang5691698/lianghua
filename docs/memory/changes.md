@@ -421,3 +421,4 @@
 - Phase 3 / dashboard pages: changed `30m追高风险` action controls so they hide direct confirm/execution/outcome buttons, show `观察中`, and only allow manual rejection by default.
 - 2026-05-09: Phase 3 / dashboard pages: added a risk summary to fresh 30m elite buy prompts showing available cash, single-symbol cap amount from risk settings, and current holding state before manual confirmation.
 - 2026-05-09: Phase 3 / dashboard pages: split fresh 30m elite buy risk context into separate display-only chips and kept the trigger reason focused on signal price, latest price, deviation, and chase-risk marker.
+- 2026-05-09: Phase 3 / dashboard pages: added display-only suggested amount and 100-share-lot quantity chips to fresh 30m elite buy prompts using Paper cash, risk caps, existing holding value, max order quantity, and latest 30m price.

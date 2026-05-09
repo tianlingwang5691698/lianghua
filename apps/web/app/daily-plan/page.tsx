@@ -369,7 +369,7 @@ function buildActions({ positions, mainWave, shortSwing, elitePool, eliteSignals
       reason: hasFreshBuyTrigger
         ? `触发 ${latestSignal.time} ${latestSignal.price.toFixed(2)} / 最新 ${formatPrice(latestPrice)} / 偏离 ${formatDeviation(deviation)}${hasChaseRisk ? " / 追高风险" : ""}`
         : `Top${row.rank} ${row.reasons.join(" / ") || "强度池"}`,
-      meta: hasFreshBuyTrigger ? riskSummaryParts(row.symbol, positions, account, risk) : undefined,
+      meta: hasFreshBuyTrigger ? riskSummaryParts(row.symbol, positions, account, risk, latestPrice) : undefined,
     };
     if (hasChaseRisk) eliteChaseRisk.push(action);
     else if (hasFreshBuyTrigger) eliteTriggered.push(action);
@@ -397,14 +397,30 @@ function formatDeviation(value: number | null): string {
   return value === null ? "--" : pct(value);
 }
 
-function riskSummaryParts(symbol: string, positions: Position[], account: Account, risk: RiskStatus): string[] {
+function riskSummaryParts(symbol: string, positions: Position[], account: Account, risk: RiskStatus, latestPrice?: number): string[] {
   const held = positions.find((row) => row.symbol === symbol);
   const singleLimit = account.total_assets * risk.max_single_position_ratio;
+  const totalLimitLeft = Math.max(0, account.total_assets * risk.max_total_position_ratio - account.market_value);
+  const singleLimitLeft = Math.max(0, singleLimit - (held?.market_value || 0));
+  const suggestedAmount = Math.max(0, Math.min(account.cash, singleLimitLeft, totalLimitLeft, maxOrderValue(risk, latestPrice)));
+  const suggestedQuantity = lotQuantity(suggestedAmount, latestPrice);
   return [
     `可用 ${money(account.cash)}`,
     `单票上限 ${money(singleLimit)}`,
+    `建议 ${money(suggestedQuantity * (latestPrice || 0))}`,
+    `股数 ${suggestedQuantity}`,
     held ? `已持仓 ${held.quantity}` : "无持仓",
   ];
+}
+
+function maxOrderValue(risk: RiskStatus, latestPrice?: number): number {
+  if (!latestPrice || !Number.isFinite(latestPrice) || risk.max_order_quantity <= 0) return Number.POSITIVE_INFINITY;
+  return risk.max_order_quantity * latestPrice;
+}
+
+function lotQuantity(amount: number, latestPrice?: number): number {
+  if (!latestPrice || !Number.isFinite(latestPrice) || latestPrice <= 0) return 0;
+  return Math.floor(amount / latestPrice / 100) * 100;
 }
 
 function planState(savedPlans: SavedPlanItem[], row: { symbol: string; action: string; strategy: string }): SavedPlanItem | undefined {
