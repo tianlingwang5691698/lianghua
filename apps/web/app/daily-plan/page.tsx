@@ -229,6 +229,7 @@ export default async function DailyPlanPage({ searchParams }: { searchParams?: P
   const latestEvents = eventGroups.flatMap((group) => group.events.map((event) => ({ ...event, symbol: group.symbol }))).slice(0, 10);
   const tomorrowActions = buildActions({ positions, mainWave: mainWave.candidates, shortSwing: shortSwing.candidates, elitePool: elitePool.rows, eliteSignals, risk, account });
   const filteredActions = filterActions(tomorrowActions, actionFilter);
+  const firstBuyAction = tomorrowActions.find((row) => row.action === "30m买点待确认");
   const filterTabs = [
     { key: "all" as const, label: "全部", count: tomorrowActions.length },
     { key: "buy" as const, label: "可买入", count: tomorrowActions.filter((row) => row.action === "30m买点待确认").length },
@@ -268,9 +269,14 @@ export default async function DailyPlanPage({ searchParams }: { searchParams?: P
               </a>
             ))}
           </div>
+          {firstBuyAction ? (
+            <a className="planFocusLink" href={tradingHref(firstBuyAction, true)}>
+              聚焦首个买点：{firstBuyAction.symbol} {firstBuyAction.name}
+            </a>
+          ) : null}
           {filteredActions.map((row) => (
             <div key={`${row.symbol}-${row.action}-${row.strategy}-${row.period || "day"}`} className="planActionBlock">
-              <a className="planActionRow" href={`/trading?symbol=${row.symbol}&period=${row.period || "day"}&strategy=${row.strategy}&scan=1`}>
+              <a className="planActionRow" href={tradingHref(row)}>
                 <strong>{row.action}</strong><span>{row.symbol} {row.name}</span><em>{row.reason}</em>
               </a>
               {row.meta?.length ? (
@@ -365,6 +371,17 @@ function filterActions(rows: DailyPlanAction[], filter: ActionFilter): DailyPlan
   if (filter === "chase") return rows.filter((row) => row.action === "30m追高风险");
   if (filter === "watch") return rows.filter((row) => row.action.includes("观察"));
   return rows;
+}
+
+function tradingHref(row: DailyPlanAction, focus = false): string {
+  const params = new URLSearchParams({
+    symbol: row.symbol,
+    period: row.period || "day",
+    strategy: row.strategy,
+    scan: "1",
+  });
+  if (focus) params.set("focus", "buy");
+  return `/trading?${params.toString()}`;
 }
 
 function PlanPanel({ title, badge, wide, children }: { title: string; badge: string; wide?: boolean; children: React.ReactNode }) {

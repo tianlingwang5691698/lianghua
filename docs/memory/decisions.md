@@ -736,3 +736,10 @@ Date: 2026-05-09
 
 Decision:
 The daily-plan operation list may be filtered by all, clean 30m buy prompts, chase-risk prompts, or observation rows through URL query state. Filtering is presentation-only and must not change action generation, ranking, saved plan state, strategy signals, risk checks, broker execution, or live trading.
+
+## D105: Daily-plan buy focus entry is navigation-only
+Status: accepted
+Date: 2026-05-09
+
+Decision:
+Daily-plan may show a focused navigation link to the first clean 30m buy prompt's trading panel. This entry is navigation-only and must not confirm plan items, execute orders, change strategy signals, bypass risk checks, alter broker behavior, or enable live trading.

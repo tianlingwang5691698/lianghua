@@ -3851,6 +3851,22 @@ th {
   margin-left: 4px;
 }
 
+.planFocusLink {
+  background: rgba(141, 240, 178, 0.1);
+  border: 1px solid rgba(141, 240, 178, 0.35);
+  color: #8df0b2;
+  display: block;
+  font-size: 13px;
+  font-weight: 900;
+  margin-bottom: 8px;
+  padding: 7px 10px;
+  text-decoration: none;
+}
+
+.planFocusLink:hover {
+  border-color: rgba(141, 240, 178, 0.75);
+}
+
 .planActionMeta {
   display: flex;
   flex-wrap: wrap;
