@@ -222,7 +222,7 @@ export default async function DailyPlanPage() {
     latestPrice: row.bars.at(-1)?.close,
   }]));
   const latestEvents = eventGroups.flatMap((group) => group.events.map((event) => ({ ...event, symbol: group.symbol }))).slice(0, 10);
-  const tomorrowActions = buildActions({ positions, mainWave: mainWave.candidates, shortSwing: shortSwing.candidates, elitePool: elitePool.rows, eliteSignals, risk });
+  const tomorrowActions = buildActions({ positions, mainWave: mainWave.candidates, shortSwing: shortSwing.candidates, elitePool: elitePool.rows, eliteSignals, risk, account });
 
   return (
     <main className="dailyPlanShell">
@@ -336,7 +336,7 @@ function PlanPanel({ title, badge, wide, children }: { title: string; badge: str
   );
 }
 
-function buildActions({ positions, mainWave, shortSwing, elitePool, eliteSignals, risk }: { positions: Position[]; mainWave: MainWaveCandidate[]; shortSwing: ShortSwingCandidate[]; elitePool: ElitePoolRow[]; eliteSignals: Record<string, { signal?: StrategySignal; latestBarTime?: string; latestPrice?: number } | undefined>; risk: RiskStatus }): DailyPlanAction[] {
+function buildActions({ positions, mainWave, shortSwing, elitePool, eliteSignals, risk, account }: { positions: Position[]; mainWave: MainWaveCandidate[]; shortSwing: ShortSwingCandidate[]; elitePool: ElitePoolRow[]; eliteSignals: Record<string, { signal?: StrategySignal; latestBarTime?: string; latestPrice?: number } | undefined>; risk: RiskStatus; account: Account }): DailyPlanAction[] {
   if (risk.manual_stop) {
     return [{ symbol: "RISK", name: "风控", action: "禁止开仓", strategy: "main_wave_trend_v2", reason: "手动停止已开启" }];
   }
@@ -361,7 +361,7 @@ function buildActions({ positions, mainWave, shortSwing, elitePool, eliteSignals
       strategy: "short_quick_v1",
       period: "30m",
       reason: hasFreshBuyTrigger
-        ? `触发 ${latestSignal.time} ${latestSignal.price.toFixed(2)} / 最新 ${formatPrice(latestPrice)} / 偏离 ${formatDeviation(deviation)}${hasChaseRisk ? " / 追高风险" : ""}`
+        ? `触发 ${latestSignal.time} ${latestSignal.price.toFixed(2)} / 最新 ${formatPrice(latestPrice)} / 偏离 ${formatDeviation(deviation)}${hasChaseRisk ? " / 追高风险" : ""} / ${riskSummary(row.symbol, positions, account, risk)}`
         : `Top${row.rank} ${row.reasons.join(" / ") || "强度池"}`,
     };
     if (hasChaseRisk) eliteChaseRisk.push(action);
@@ -388,6 +388,12 @@ function priceDeviationValue(signalPrice: number, latestPrice?: number): number 
 
 function formatDeviation(value: number | null): string {
   return value === null ? "--" : pct(value);
+}
+
+function riskSummary(symbol: string, positions: Position[], account: Account, risk: RiskStatus): string {
+  const held = positions.find((row) => row.symbol === symbol);
+  const singleLimit = account.total_assets * risk.max_single_position_ratio;
+  return `可用 ${money(account.cash)} / 单票上限 ${money(singleLimit)} / ${held ? `已持仓 ${held.quantity}` : "无持仓"}`;
 }
 
 function planState(savedPlans: SavedPlanItem[], row: { symbol: string; action: string; strategy: string }): SavedPlanItem | undefined {

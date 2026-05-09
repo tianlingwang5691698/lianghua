@@ -708,3 +708,10 @@ Date: 2026-05-08
 
 Decision:
 Daily-plan `30m追高风险` rows should not show direct confirm, executed, hit, or miss buttons. They should remain observation-only unless manually rejected, preventing chase-risk prompts from being accidentally promoted to actionable plan items. This must not auto-save plan items, auto-execute orders, bypass risk checks, or enable live trading.
+
+## D101: Clean buy prompts show risk summary before confirmation
+Status: accepted
+Date: 2026-05-09
+
+Decision:
+Daily-plan fresh 30m elite buy prompts should show available cash, single-symbol position cap amount, and whether the symbol is already held before manual confirmation. This summary is display-only and must not auto-save plan items, auto-execute orders, bypass risk checks, or enable live trading.
