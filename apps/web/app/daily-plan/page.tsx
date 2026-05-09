@@ -1,5 +1,6 @@
 import { DailyPlanDecisionButtons } from "../components/DailyPlanDecisionButtons";
 import { DailyPlanAutoReviewButton } from "../components/DailyPlanAutoReviewButton";
+import { BUY_CHASE_RISK_PCT } from "../tradingPolicy";
 
 type RiskStatus = {
   trading_mode: string;
@@ -155,7 +156,6 @@ type DailyPlanAction = {
 type ActionFilter = "all" | "buy" | "chase" | "watch";
 
 const apiBase = process.env.API_BASE_URL ?? "http://localhost:8000";
-const ELITE_CHASE_RISK_PCT = 0.015;
 
 async function fetchJson<T>(path: string, fallback: T, timeoutMs = 8000): Promise<T> {
   const controller = new AbortController();
@@ -410,7 +410,7 @@ function buildActions({ positions, mainWave, shortSwing, elitePool, eliteSignals
     const hasFreshBuyTrigger = latestSignal?.side === "buy" && sameBarTime(latestSignal.time, latest?.latestBarTime);
     const latestPrice = latest?.latestPrice;
     const deviation = hasFreshBuyTrigger ? priceDeviationValue(latestSignal.price, latestPrice) : null;
-    const hasChaseRisk = deviation !== null && deviation > ELITE_CHASE_RISK_PCT;
+    const hasChaseRisk = deviation !== null && deviation > BUY_CHASE_RISK_PCT;
     const action = {
       symbol: row.symbol,
       name: row.name,

@@ -429,3 +429,4 @@
 - 2026-05-09: Phase 3 / dashboard pages: hid the Paper execute-latest-signal button when the latest current-strategy buy is marked chase-risk and replaced it with an observation warning.
 - 2026-05-09: Phase 3 / dashboard pages: extracted the chase-risk execution-button gate into a pure frontend helper and added a Node-based safety test covering chase-risk buy, sell, clean buy, and missing-checklist cases.
 - 2026-05-09: Phase 3 / dashboard pages: wired `npm run test:safety` into `scripts/check_all.sh` before the frontend build and clarified `make check` help text.
+- 2026-05-09: Phase 3 / dashboard pages: moved the frontend buy chase-risk threshold into a shared trading policy module, imported it in daily-plan and trading pages, and added a safety test locking the current 1.5% value.

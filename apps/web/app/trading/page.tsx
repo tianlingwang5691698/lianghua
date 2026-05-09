@@ -6,6 +6,7 @@ import { MarketMonitor } from "../components/MarketMonitor";
 import { RunSampleButton } from "../components/RunSampleButton";
 import { SymbolSearchForm } from "../components/SymbolSearchForm";
 import { TradingChart } from "../components/TradingChart";
+import { BUY_CHASE_RISK_PCT } from "../tradingPolicy";
 
 type RiskStatus = {
   trading_mode: string;
@@ -379,7 +380,6 @@ type BuyChecklist = {
 const apiBase = process.env.API_BASE_URL ?? process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:18082";
 const signalPeriods = ["15m", "30m", "60m", "day"] as const;
 const signalPeriodSet = new Set<string>(signalPeriods);
-const BUY_CHASE_RISK_PCT = 0.015;
 const emptySignalPerformance: SignalPerformance = {
   closed_trades: 0,
   open_trades: 0,

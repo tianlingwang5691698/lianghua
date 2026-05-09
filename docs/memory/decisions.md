@@ -778,3 +778,10 @@ Date: 2026-05-09
 
 Decision:
 The root all-checks command should run frontend safety tests before the frontend build so UI execution-gate regressions are caught by the same local and CI entrypoint. This does not replace backend risk tests, broker safety, audit logging, or live-trading approval gates.
+
+## D111: Frontend chase-risk threshold has one source
+Status: accepted
+Date: 2026-05-09
+
+Decision:
+The frontend buy chase-risk threshold should be defined once in a shared trading policy module and imported by daily-plan and trading pages. The current threshold remains 1.5%; changing it must remain a display/UI-safety behavior change only unless separately wired into backend risk rules.
