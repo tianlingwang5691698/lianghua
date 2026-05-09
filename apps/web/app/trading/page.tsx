@@ -6,7 +6,7 @@ import { MarketMonitor } from "../components/MarketMonitor";
 import { RunSampleButton } from "../components/RunSampleButton";
 import { SymbolSearchForm } from "../components/SymbolSearchForm";
 import { TradingChart } from "../components/TradingChart";
-import { BUY_CHASE_RISK_PCT } from "../tradingPolicy";
+import { BUY_CHASE_RISK_PCT, computeSuggestedBuySizing } from "../tradingPolicy";
 
 type RiskStatus = {
   trading_mode: string;
@@ -798,20 +798,15 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
 function buildBuyChecklist(signal: StrategySignal | undefined, latestPrice: number, account: Account, risk: RiskStatus, position?: Position): BuyChecklist {
   if (!signal || signal.side !== "buy") return null;
   const deviation = signal.price ? latestPrice / signal.price - 1 : 0;
-  const singleLimit = account.total_assets * risk.max_single_position_ratio;
-  const totalLimitLeft = Math.max(0, account.total_assets * risk.max_total_position_ratio - account.market_value);
-  const singleLimitLeft = Math.max(0, singleLimit - (position?.market_value || 0));
-  const maxOrderAmount = risk.max_order_quantity > 0 ? risk.max_order_quantity * latestPrice : Number.POSITIVE_INFINITY;
-  const suggestedAmount = Math.max(0, Math.min(account.cash, singleLimitLeft, totalLimitLeft, maxOrderAmount));
-  const suggestedQuantity = latestPrice > 0 ? Math.floor(suggestedAmount / latestPrice / 100) * 100 : 0;
+  const sizing = computeSuggestedBuySizing(account, risk, latestPrice, position);
   return {
     signalTime: signal.time,
     signalPrice: signal.price,
     latestPrice,
     deviation,
     chaseRisk: deviation > BUY_CHASE_RISK_PCT,
-    suggestedAmount: suggestedQuantity * latestPrice,
-    suggestedQuantity,
+    suggestedAmount: sizing.suggestedAmount,
+    suggestedQuantity: sizing.suggestedQuantity,
     holdingQuantity: position?.quantity || 0,
     holdingValue: position?.market_value || 0,
   };

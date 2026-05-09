@@ -785,3 +785,10 @@ Date: 2026-05-09
 
 Decision:
 The frontend buy chase-risk threshold should be defined once in a shared trading policy module and imported by daily-plan and trading pages. The current threshold remains 1.5%; changing it must remain a display/UI-safety behavior change only unless separately wired into backend risk rules.
+
+## D112: Frontend suggested buy sizing has one source
+Status: accepted
+Date: 2026-05-09
+
+Decision:
+Frontend suggested buy amount and quantity should be computed by one shared pure function using Paper cash, single-symbol cap, total-position cap, max order quantity, existing holding value, latest price, and 100-share lot rounding. This remains display-only and must not fill orders, bypass backend risk checks, alter broker execution, or enable live trading.

@@ -1,6 +1,6 @@
 import { DailyPlanDecisionButtons } from "../components/DailyPlanDecisionButtons";
 import { DailyPlanAutoReviewButton } from "../components/DailyPlanAutoReviewButton";
-import { BUY_CHASE_RISK_PCT } from "../tradingPolicy";
+import { BUY_CHASE_RISK_PCT, computeSuggestedBuySizing } from "../tradingPolicy";
 
 type RiskStatus = {
   trading_mode: string;
@@ -450,28 +450,14 @@ function formatDeviation(value: number | null): string {
 
 function riskSummaryParts(symbol: string, positions: Position[], account: Account, risk: RiskStatus, latestPrice?: number): string[] {
   const held = positions.find((row) => row.symbol === symbol);
-  const singleLimit = account.total_assets * risk.max_single_position_ratio;
-  const totalLimitLeft = Math.max(0, account.total_assets * risk.max_total_position_ratio - account.market_value);
-  const singleLimitLeft = Math.max(0, singleLimit - (held?.market_value || 0));
-  const suggestedAmount = Math.max(0, Math.min(account.cash, singleLimitLeft, totalLimitLeft, maxOrderValue(risk, latestPrice)));
-  const suggestedQuantity = lotQuantity(suggestedAmount, latestPrice);
+  const sizing = computeSuggestedBuySizing(account, risk, latestPrice, held);
   return [
     `可用 ${money(account.cash)}`,
-    `单票上限 ${money(singleLimit)}`,
-    `建议 ${money(suggestedQuantity * (latestPrice || 0))}`,
-    `股数 ${suggestedQuantity}`,
+    `单票上限 ${money(sizing.singleLimit)}`,
+    `建议 ${money(sizing.suggestedAmount)}`,
+    `股数 ${sizing.suggestedQuantity}`,
     held ? `已持仓 ${held.quantity}` : "无持仓",
   ];
-}
-
-function maxOrderValue(risk: RiskStatus, latestPrice?: number): number {
-  if (!latestPrice || !Number.isFinite(latestPrice) || risk.max_order_quantity <= 0) return Number.POSITIVE_INFINITY;
-  return risk.max_order_quantity * latestPrice;
-}
-
-function lotQuantity(amount: number, latestPrice?: number): number {
-  if (!latestPrice || !Number.isFinite(latestPrice) || latestPrice <= 0) return 0;
-  return Math.floor(amount / latestPrice / 100) * 100;
 }
 
 function planState(savedPlans: SavedPlanItem[], row: { symbol: string; action: string; strategy: string }): SavedPlanItem | undefined {
