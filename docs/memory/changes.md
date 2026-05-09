@@ -420,3 +420,4 @@
 - Phase 3 / dashboard pages: sorted daily-plan elite actions so clean `30m买点待确认` rows rank first, `30m追高风险` rows rank second, existing non-elite plan actions rank next, and ordinary elite observations rank last.
 - Phase 3 / dashboard pages: changed `30m追高风险` action controls so they hide direct confirm/execution/outcome buttons, show `观察中`, and only allow manual rejection by default.
 - 2026-05-09: Phase 3 / dashboard pages: added a risk summary to fresh 30m elite buy prompts showing available cash, single-symbol cap amount from risk settings, and current holding state before manual confirmation.
+- 2026-05-09: Phase 3 / dashboard pages: split fresh 30m elite buy risk context into separate display-only chips and kept the trigger reason focused on signal price, latest price, deviation, and chase-risk marker.

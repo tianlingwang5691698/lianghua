@@ -149,6 +149,7 @@ type DailyPlanAction = {
   strategy: string;
   reason: string;
   period?: string;
+  meta?: string[];
 };
 
 const apiBase = process.env.API_BASE_URL ?? "http://localhost:8000";
@@ -250,10 +251,15 @@ export default async function DailyPlanPage() {
       <section className="dailyPlanGrid">
         <PlanPanel title="明日操作清单" badge={`${tomorrowActions.length} TODO`}>
           {tomorrowActions.map((row) => (
-            <div key={`${row.symbol}-${row.action}`} className="planActionBlock">
+            <div key={`${row.symbol}-${row.action}-${row.strategy}-${row.period || "day"}`} className="planActionBlock">
               <a className="planActionRow" href={`/trading?symbol=${row.symbol}&period=${row.period || "day"}&strategy=${row.strategy}&scan=1`}>
                 <strong>{row.action}</strong><span>{row.symbol} {row.name}</span><em>{row.reason}</em>
               </a>
+              {row.meta?.length ? (
+                <div className="planActionMeta">
+                  {row.meta.map((item) => <span key={`${row.symbol}-${row.action}-${item}`}>{item}</span>)}
+                </div>
+              ) : null}
               <DailyPlanDecisionButtons item={row} initialState={planState(savedPlans, row)} />
             </div>
           ))}
@@ -361,8 +367,9 @@ function buildActions({ positions, mainWave, shortSwing, elitePool, eliteSignals
       strategy: "short_quick_v1",
       period: "30m",
       reason: hasFreshBuyTrigger
-        ? `触发 ${latestSignal.time} ${latestSignal.price.toFixed(2)} / 最新 ${formatPrice(latestPrice)} / 偏离 ${formatDeviation(deviation)}${hasChaseRisk ? " / 追高风险" : ""} / ${riskSummary(row.symbol, positions, account, risk)}`
+        ? `触发 ${latestSignal.time} ${latestSignal.price.toFixed(2)} / 最新 ${formatPrice(latestPrice)} / 偏离 ${formatDeviation(deviation)}${hasChaseRisk ? " / 追高风险" : ""}`
         : `Top${row.rank} ${row.reasons.join(" / ") || "强度池"}`,
+      meta: hasFreshBuyTrigger ? riskSummaryParts(row.symbol, positions, account, risk) : undefined,
     };
     if (hasChaseRisk) eliteChaseRisk.push(action);
     else if (hasFreshBuyTrigger) eliteTriggered.push(action);
@@ -390,10 +397,14 @@ function formatDeviation(value: number | null): string {
   return value === null ? "--" : pct(value);
 }
 
-function riskSummary(symbol: string, positions: Position[], account: Account, risk: RiskStatus): string {
+function riskSummaryParts(symbol: string, positions: Position[], account: Account, risk: RiskStatus): string[] {
   const held = positions.find((row) => row.symbol === symbol);
   const singleLimit = account.total_assets * risk.max_single_position_ratio;
-  return `可用 ${money(account.cash)} / 单票上限 ${money(singleLimit)} / ${held ? `已持仓 ${held.quantity}` : "无持仓"}`;
+  return [
+    `可用 ${money(account.cash)}`,
+    `单票上限 ${money(singleLimit)}`,
+    held ? `已持仓 ${held.quantity}` : "无持仓",
+  ];
 }
 
 function planState(savedPlans: SavedPlanItem[], row: { symbol: string; action: string; strategy: string }): SavedPlanItem | undefined {

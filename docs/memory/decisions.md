@@ -715,3 +715,10 @@ Date: 2026-05-09
 
 Decision:
 Daily-plan fresh 30m elite buy prompts should show available cash, single-symbol position cap amount, and whether the symbol is already held before manual confirmation. This summary is display-only and must not auto-save plan items, auto-execute orders, bypass risk checks, or enable live trading.
+
+## D102: Elite buy risk summary uses display-only chips
+Status: accepted
+Date: 2026-05-09
+
+Decision:
+Daily-plan fresh 30m elite buy risk context should be rendered as separate display-only chips instead of being embedded in the reason sentence. These chips must not change strategy signals, plan persistence, execution permissions, risk checks, broker behavior, or live trading.

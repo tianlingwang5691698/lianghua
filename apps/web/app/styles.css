@@ -3823,6 +3823,21 @@ th {
   margin-top: 0;
 }
 
+.planActionMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.planActionMeta span {
+  background: rgba(141, 240, 178, 0.08);
+  border: 1px solid rgba(141, 240, 178, 0.22);
+  color: rgba(238, 244, 219, 0.78);
+  font-size: 12px;
+  font-weight: 800;
+  padding: 3px 7px;
+}
+
 .planDecisionButtons {
   align-items: center;
   display: flex;
