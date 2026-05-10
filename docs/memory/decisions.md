@@ -820,3 +820,10 @@ Date: 2026-05-10
 
 Decision:
 Strategy optimization targets now require 30m average return >= 5%, 60m >= 6.5%, and day >= 8%, with win-rate, minimum-trade, and holding-time guardrails. A 60m or day candidate must not be promoted if it only shows high return through too few trades, weak coverage, or average holding beyond the period target. This remains research-only and must not change broker execution, risk checks, Paper order behavior, or live trading.
+
+## D117: 60m optimization must solve sample size before promotion
+Status: accepted
+Date: 2026-05-10
+
+Decision:
+A 60m strategy candidate may use a sample-priority high-return search profile to increase trade frequency, but it still must meet the 6.5% average return, 58% win rate, minimum trade count, and holding-time targets before promotion. Improving trade frequency alone is not sufficient to change dashboard defaults, Paper execution behavior, risk checks, broker adapters, or live trading.

@@ -280,6 +280,16 @@ def test_high_coverage_return_profile_keeps_high_targets_with_wider_entries() ->
     assert max(row["max_consolidation_range_pct"] for row in setups) == 0.34
 
 
+def test_sample_high_return_profile_raises_60m_trade_frequency_search() -> None:
+    spaces = _search_spaces("sample-high-return")
+    setups = _setup_space("sample-high-return")
+
+    assert 0.065 in spaces["target_pct"]
+    assert spaces["intrabar_target_enabled"] == [True]
+    assert min(row["consolidation_bars"] for row in setups) == 1
+    assert max(row["max_consolidation_range_pct"] for row in setups) == 0.45
+
+
 def test_cached_bar_loader_preloads_sample_and_context_once() -> None:
     calls: list[tuple[str, str, int]] = []
 

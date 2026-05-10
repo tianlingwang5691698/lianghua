@@ -29,7 +29,7 @@ def main() -> None:
     parser.add_argument("--limit", type=int, default=20000)
     parser.add_argument("--symbol-filter", choices=["all", "strong", "elite"], default="all")
     parser.add_argument("--entry-filter-mode", choices=["any", "relative"], default="any")
-    parser.add_argument("--profile", choices=["balanced", "high-return", "success-rate", "trend-hold", "breakout-chase", "stable-2pct", "high-coverage-return"], default="balanced")
+    parser.add_argument("--profile", choices=["balanced", "high-return", "success-rate", "trend-hold", "breakout-chase", "stable-2pct", "high-coverage-return", "sample-high-return"], default="balanced")
     parser.add_argument("--target-return", type=float, default=None)
     parser.add_argument("--target-win-rate", type=float, default=None)
     parser.add_argument("--min-closed-trades", type=float, default=None)
@@ -351,6 +351,26 @@ def _build_day_main_wave_candidate(
 
 
 def _search_spaces(profile: str) -> dict[str, list[float | int]]:
+    if profile == "sample-high-return":
+        return {
+            "target_pct": [0.05, 0.065, 0.08, 0.10],
+            "intrabar_target_enabled": [True],
+            "stop_loss_pct": [0.016, 0.022, 0.03, 0.04],
+            "trailing_activation_pct": [0.035, 0.05, 0.065, 0.08],
+            "trailing_giveback_pct": [0.012, 0.018, 0.026, 0.035],
+            "breakeven_activation_pct": [0.0, 0.018, 0.03],
+            "breakeven_floor_pct": [0.0, 0.006, 0.012],
+            "momentum_exit_min_return_pct": [0.0, 0.012, 0.024, 0.04],
+            "exit_mode": ["managed", "target_stop_time"],
+            "max_hold_bars": [8, 12, 16, 20, 24],
+            "pullback_lookback": [0, 2, 3, 5],
+            "pullback_ma_pct": [0.006, 0.014, 0.024, 0.04],
+            "momentum_lookback": [0, 2, 3, 5, 8],
+            "min_momentum_pct": [-0.004, 0.0, 0.006, 0.012],
+            "max_momentum_pct": [0.10, 0.18, 0.28, 0.4],
+            "min_macd_hist_pct": [-0.006, -0.004, -0.002, 0.0],
+            "allow_soft_trend": [True],
+        }
     if profile == "high-coverage-return":
         return {
             "target_pct": [0.05, 0.065, 0.08, 0.10],
@@ -493,7 +513,10 @@ def _search_spaces(profile: str) -> dict[str, list[float | int]]:
 
 def _setup_space(profile: str = "balanced") -> list[dict[str, float | int]]:
     rows = []
-    if profile in {"breakout-chase", "stable-2pct"}:
+    if profile == "sample-high-return":
+        consolidation_space = (1, 2, 3, 4, 5, 6)
+        range_space = (0.08, 0.12, 0.18, 0.26, 0.34, 0.45)
+    elif profile in {"breakout-chase", "stable-2pct"}:
         consolidation_space = (3, 4, 5, 6, 8)
         range_space = (0.08, 0.12, 0.18, 0.26)
     elif profile == "high-coverage-return":
