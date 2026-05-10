@@ -17,6 +17,7 @@ from strategy_optimizer.optimize_60m_return import _setup_space
 from strategy_optimizer.optimize_60m_return import _elite_symbol_pool
 from strategy_optimizer.optimize_60m_return import _strong_symbol_pool
 from strategy_optimizer.optimize_60m_return import _target_met
+from strategy_optimizer.period_targets import period_target
 from strategy_optimizer.rank_elite_pool import _strength_reasons
 from strategy_optimizer.rank_elite_pool import _symbol_group
 from strategy_optimizer.rank_elite_pool import rank_elite_pool
@@ -90,6 +91,22 @@ def test_60m_high_return_target_requires_return_and_sample() -> None:
     assert _target_met({"average_return": 0.081, "closed_trades": 2, "win_rate": 0.8}, 0.08, 5, 0.55) is False
     assert _target_met({"average_return": 0.02, "closed_trades": 8, "win_rate": 0.8}, 0.08, 5, 0.55) is False
     assert _target_met({"average_return": 0.081, "closed_trades": 8, "win_rate": 0.4}, 0.08, 5, 0.55) is False
+
+
+def test_period_targets_require_60m_and_day_above_30m() -> None:
+    assert period_target("60m").target_return > period_target("30m").target_return
+    assert period_target("day").target_return > period_target("60m").target_return
+    assert period_target("day").max_holding_days <= 10.0
+
+
+def test_high_return_target_rejects_overlong_holding() -> None:
+    assert _target_met(
+        {"average_return": 0.09, "closed_trades": 5, "win_rate": 0.7, "average_holding_days": 11.0},
+        0.08,
+        3,
+        0.6,
+        10.0,
+    ) is False
 
 
 def test_validate_candidate_returns_rankable_payload() -> None:

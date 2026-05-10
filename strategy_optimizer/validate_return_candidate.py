@@ -11,6 +11,7 @@ from strategy_optimizer.optimize_60m_return import _make_cached_bar_loader
 from strategy_optimizer.optimize_60m_return import _sample_symbols
 from strategy_optimizer.optimize_60m_return import _summary
 from strategy_optimizer.optimize_60m_return import _target_met
+from strategy_optimizer.period_targets import period_target
 from strategy_optimizer.search_strategy_candidates import DEFAULT_ARTIFACTS_DIR
 from strategy_optimizer.search_strategy_candidates import DEFAULT_MARKET_CACHE_DIR
 from strategy_optimizer.search_strategy_candidates import _load_candidate
@@ -21,18 +22,24 @@ from strategy_optimizer.strategy_validator import validate_candidate
 def main() -> None:
     parser = argparse.ArgumentParser(description="Validate one return candidate across multiple random samples.")
     parser.add_argument("candidate", type=Path)
-    parser.add_argument("--period", choices=["30m", "60m"], default="30m")
+    parser.add_argument("--period", choices=["30m", "60m", "day"], default="30m")
     parser.add_argument("--market-cache-dir", type=Path, default=DEFAULT_MARKET_CACHE_DIR)
     parser.add_argument("--artifacts-dir", type=Path, default=DEFAULT_ARTIFACTS_DIR)
     parser.add_argument("--seeds", type=str, default="20260521,20260522,20260523")
     parser.add_argument("--random-symbols", type=int, default=16)
     parser.add_argument("--symbol-filter", choices=["all", "strong", "elite"], default="strong")
-    parser.add_argument("--target-return", type=float, default=0.02)
-    parser.add_argument("--target-win-rate", type=float, default=0.58)
-    parser.add_argument("--min-closed-trades", type=float, default=4.0)
+    parser.add_argument("--target-return", type=float, default=None)
+    parser.add_argument("--target-win-rate", type=float, default=None)
+    parser.add_argument("--min-closed-trades", type=float, default=None)
+    parser.add_argument("--max-holding-days", type=float, default=None)
     parser.add_argument("--limit", type=int, default=20000)
     parser.add_argument("--output", type=Path, default=None)
     args = parser.parse_args()
+    target = period_target(args.period)
+    target_return = args.target_return if args.target_return is not None else target.target_return
+    target_win_rate = args.target_win_rate if args.target_win_rate is not None else target.target_win_rate
+    min_closed_trades = args.min_closed_trades if args.min_closed_trades is not None else target.min_closed_trades
+    max_holding_days = args.max_holding_days if args.max_holding_days is not None else target.max_holding_days
 
     candidate = _load_candidate(args.candidate)
     seeds = [int(item.strip()) for item in args.seeds.split(",") if item.strip()]
@@ -45,9 +52,10 @@ def main() -> None:
             symbol_filter=args.symbol_filter,
             market_cache_dir=args.market_cache_dir,
             limit=args.limit,
-            target_return=args.target_return,
-            target_win_rate=args.target_win_rate,
-            min_closed_trades=args.min_closed_trades,
+            target_return=target_return,
+            target_win_rate=target_win_rate,
+            min_closed_trades=min_closed_trades,
+            max_holding_days=max_holding_days,
         )
         for seed in seeds
     ]
@@ -58,9 +66,10 @@ def main() -> None:
         "period": args.period,
         "random_symbols": args.random_symbols,
         "symbol_filter": args.symbol_filter,
-        "target_return": args.target_return,
-        "target_win_rate": args.target_win_rate,
-        "min_closed_trades": args.min_closed_trades,
+        "target_return": target_return,
+        "target_win_rate": target_win_rate,
+        "min_closed_trades": min_closed_trades,
+        "max_holding_days": max_holding_days,
         "run_count": len(runs),
         "target_pass_count": sum(1 for row in runs if bool(row["target_met"])),
         "target_pass_rate": round(sum(1 for row in runs if bool(row["target_met"])) / max(len(runs), 1), 4),
@@ -93,6 +102,7 @@ def _validate_seed(
     target_return: float,
     target_win_rate: float,
     min_closed_trades: float,
+    max_holding_days: float,
 ) -> dict[str, object]:
     symbols = _sample_symbols(market_cache_dir, period, random_symbols, random.Random(seed), symbol_filter)
     sampled = StrategyCandidate(
@@ -111,11 +121,12 @@ def _validate_seed(
         target_return=target_return,
         target_win_rate=target_win_rate,
         min_closed_trades=min_closed_trades,
+        max_holding_days=max_holding_days,
     )
     return {
         "seed": seed,
         "symbols": symbols,
-        "target_met": _target_met(summary, target_return, min_closed_trades, target_win_rate),
+        "target_met": _target_met(summary, target_return, min_closed_trades, target_win_rate, max_holding_days),
         "candidate_id": summary["candidate_id"],
         "average_return": summary["average_return"],
         "closed_trades": summary["closed_trades"],

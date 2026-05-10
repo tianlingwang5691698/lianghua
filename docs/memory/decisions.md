@@ -813,3 +813,10 @@ Date: 2026-05-09
 
 Decision:
 The default `/trading` page should keep the operator's market monitor, K-line chart, order book, and buy/sell markers as the primary view. Buy-point checklist details may appear in the 下单 rail tab, but should not be pinned above the default 盘口 view. This supersedes D113's always-pinned checklist placement while keeping checklist content display-only and preserving chase-risk UI safety gates.
+
+## D116: 60m and day targets must exceed 30m
+Status: accepted
+Date: 2026-05-10
+
+Decision:
+Strategy optimization targets now require 30m average return >= 5%, 60m >= 6.5%, and day >= 8%, with win-rate, minimum-trade, and holding-time guardrails. A 60m or day candidate must not be promoted if it only shows high return through too few trades, weak coverage, or average holding beyond the period target. This remains research-only and must not change broker execution, risk checks, Paper order behavior, or live trading.

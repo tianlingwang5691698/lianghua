@@ -12,14 +12,15 @@ from app.api.data import bars as market_bars
 from strategy_optimizer.search_strategy_candidates import DEFAULT_ARTIFACTS_DIR
 from strategy_optimizer.search_strategy_candidates import DEFAULT_MARKET_CACHE_DIR
 from strategy_optimizer.search_strategy_candidates import _symbols_with_periods
+from strategy_optimizer.period_targets import period_target
 from strategy_optimizer.strategy_validator import StrategyCandidate
 from strategy_optimizer.strategy_validator import validate_candidate
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Karpathy-style local search for intraday short_quick_v1 return.")
-    parser.add_argument("--period", choices=["30m", "60m"], default="60m")
-    parser.add_argument("--strategy", choices=["short_quick_v1", "main_wave_trend_v3"], default="short_quick_v1")
+    parser.add_argument("--period", choices=["30m", "60m", "day"], default="60m")
+    parser.add_argument("--strategy", choices=["short_quick_v1", "main_wave_trend_v2", "main_wave_trend_v3"], default="short_quick_v1")
     parser.add_argument("--market-cache-dir", type=Path, default=DEFAULT_MARKET_CACHE_DIR)
     parser.add_argument("--artifacts-dir", type=Path, default=DEFAULT_ARTIFACTS_DIR)
     parser.add_argument("--trials", type=int, default=160)
@@ -29,12 +30,18 @@ def main() -> None:
     parser.add_argument("--symbol-filter", choices=["all", "strong", "elite"], default="all")
     parser.add_argument("--entry-filter-mode", choices=["any", "relative"], default="any")
     parser.add_argument("--profile", choices=["balanced", "high-return", "success-rate", "trend-hold", "breakout-chase", "stable-2pct", "high-coverage-return"], default="balanced")
-    parser.add_argument("--target-return", type=float, default=0.08)
-    parser.add_argument("--target-win-rate", type=float, default=0.55)
-    parser.add_argument("--min-closed-trades", type=float, default=5.0)
+    parser.add_argument("--target-return", type=float, default=None)
+    parser.add_argument("--target-win-rate", type=float, default=None)
+    parser.add_argument("--min-closed-trades", type=float, default=None)
+    parser.add_argument("--max-holding-days", type=float, default=None)
     parser.add_argument("--stop-after-targets", type=int, default=0)
     parser.add_argument("--write-best", type=Path, default=None)
     args = parser.parse_args()
+    target = period_target(args.period)
+    target_return = args.target_return if args.target_return is not None else target.target_return
+    target_win_rate = args.target_win_rate if args.target_win_rate is not None else target.target_win_rate
+    min_closed_trades = args.min_closed_trades if args.min_closed_trades is not None else target.min_closed_trades
+    max_holding_days = args.max_holding_days if args.max_holding_days is not None else target.max_holding_days
 
     rng = random.Random(args.seed)
     symbols = _sample_symbols(args.market_cache_dir, args.period, args.random_symbols, rng, args.symbol_filter)
@@ -51,12 +58,13 @@ def main() -> None:
         summary = _summary(
             result,
             candidate.params,
-            target_return=args.target_return,
-            target_win_rate=args.target_win_rate,
-            min_closed_trades=args.min_closed_trades,
+            target_return=target_return,
+            target_win_rate=target_win_rate,
+            min_closed_trades=min_closed_trades,
+            max_holding_days=max_holding_days,
         )
         leaderboard.append(summary)
-        if _target_met(summary, args.target_return, args.min_closed_trades, args.target_win_rate):
+        if _target_met(summary, target_return, min_closed_trades, target_win_rate, max_holding_days):
             target_hit_count += 1
             if args.stop_after_targets > 0 and target_hit_count >= args.stop_after_targets:
                 break
@@ -64,7 +72,7 @@ def main() -> None:
     leaderboard.sort(key=lambda row: float(row["objective_score"]), reverse=True)
     target_leaders = [
         row for row in leaderboard
-        if _target_met(row, args.target_return, args.min_closed_trades, args.target_win_rate)
+        if _target_met(row, target_return, min_closed_trades, target_win_rate, max_holding_days)
     ]
     write_row = target_leaders[0] if target_leaders else (leaderboard[0] if leaderboard else None)
     payload = {
@@ -81,9 +89,10 @@ def main() -> None:
         "symbols": symbols,
         "ranking_rule": "primary average_return, then profit_factor/win_rate, with drawdown/holding/sample penalties",
         "best": leaderboard[0] if leaderboard else None,
-        "target_return": args.target_return,
-        "min_closed_trades": args.min_closed_trades,
-        "target_win_rate": args.target_win_rate,
+        "target_return": target_return,
+        "min_closed_trades": min_closed_trades,
+        "target_win_rate": target_win_rate,
+        "max_holding_days": max_holding_days,
         "target_hit_count": target_hit_count,
         "target_met": bool(target_leaders),
         "target_best": target_leaders[0] if target_leaders else None,
@@ -210,8 +219,8 @@ def _load_daily_rows(market_cache_dir: Path, symbol: str) -> list[dict[str, obje
 
 
 def _build_candidate(trial: int, period: str, strategy: str, symbols: list[str], rng: random.Random, profile: str, entry_filter_mode: str = "any") -> StrategyCandidate:
-    if strategy == "main_wave_trend_v3":
-        return _build_main_wave_candidate(trial, period, symbols, rng, profile, entry_filter_mode)
+    if strategy in {"main_wave_trend_v2", "main_wave_trend_v3"}:
+        return _build_main_wave_candidate(trial, period, symbols, rng, profile, strategy, entry_filter_mode)
     setup = rng.choice(_setup_space(profile))
     spaces = _search_spaces(profile)
     params: dict[str, Any] = {
@@ -249,7 +258,17 @@ def _build_candidate(trial: int, period: str, strategy: str, symbols: list[str],
     )
 
 
-def _build_main_wave_candidate(trial: int, period: str, symbols: list[str], rng: random.Random, profile: str, entry_filter_mode: str = "any") -> StrategyCandidate:
+def _build_main_wave_candidate(
+    trial: int,
+    period: str,
+    symbols: list[str],
+    rng: random.Random,
+    profile: str,
+    strategy: str,
+    entry_filter_mode: str = "any",
+) -> StrategyCandidate:
+    if period == "day":
+        return _build_day_main_wave_candidate(trial, symbols, rng, profile, strategy, entry_filter_mode)
     high_return = profile in {"high-return", "trend-hold", "breakout-chase"}
     if profile == "breakout-chase":
         quality_space = [62, 66, 70, 74]
@@ -288,6 +307,44 @@ def _build_main_wave_candidate(trial: int, period: str, symbols: list[str], rng:
         strategy="main_wave_trend_v3",
         playbook="intraday_quick",
         periods=[period],
+        symbols=symbols,
+        params=params,
+    )
+
+
+def _build_day_main_wave_candidate(
+    trial: int,
+    symbols: list[str],
+    rng: random.Random,
+    profile: str,
+    strategy: str,
+    entry_filter_mode: str,
+) -> StrategyCandidate:
+    high_return = profile in {"high-return", "high-coverage-return", "trend-hold", "breakout-chase"}
+    params: dict[str, Any] = {
+        "pullback_window": rng.choice([6, 8, 12, 16] if high_return else [8, 12, 16, 20]),
+        "volume_window": rng.choice([10, 15, 20, 30]),
+        "breakout_lookback": rng.choice([24, 36, 48, 60, 72]),
+        "support_tolerance": rng.choice([0.008, 0.014, 0.022, 0.032]),
+        "reclaim_volume_multiplier": rng.choice([0.9, 1.0, 1.12, 1.25]),
+        "stop_loss_pct": rng.choice([0.024, 0.032, 0.045, 0.06]),
+        "max_holding_days": rng.choice([5.0, 7.0, 10.0]),
+        "long_ma_fast_window": rng.choice([34, 55, 77]),
+        "long_ma_slow_window": rng.choice([55, 77, 99]),
+        "min_setup_bars": rng.choice([70, 90, 110]),
+        "entry_filters": rng.choice(_entry_filter_space(entry_filter_mode)),
+    }
+    if strategy == "main_wave_trend_v3":
+        params["min_quality_score"] = rng.choice([66, 70, 74, 78, 82] if high_return else [74, 78, 82])
+    if int(params["long_ma_slow_window"]) <= int(params["long_ma_fast_window"]):
+        params["long_ma_slow_window"] = int(params["long_ma_fast_window"]) + 22
+    candidate_id = f"karpathy_day_main_wave_{trial:04d}"
+    return StrategyCandidate(
+        id=candidate_id,
+        description=f"day收益率局部搜索 {strategy} profile={profile} trial={trial}",
+        strategy=strategy,
+        playbook="main_wave_swing",
+        periods=["day"],
         symbols=symbols,
         params=params,
     )
@@ -488,6 +545,7 @@ def _summary(
     target_return: float = 0.08,
     target_win_rate: float = 0.55,
     min_closed_trades: float = 5.0,
+    max_holding_days: float | None = None,
 ) -> dict[str, object]:
     cases = [case for case in result.get("cases", []) if isinstance(case, dict)]
     active_cases = [case for case in cases if float(case.get("closed_trades") or 0) > 0]
@@ -513,6 +571,7 @@ def _summary(
         target_return=target_return,
         target_win_rate=target_win_rate,
         min_closed_trades=min_closed_trades,
+        max_holding_days=max_holding_days,
     )
     return {
         "candidate_id": result["candidate_id"],
@@ -551,11 +610,13 @@ def _objective_score(
     target_return: float = 0.08,
     target_win_rate: float = 0.55,
     min_closed_trades: float = 5.0,
+    max_holding_days: float | None = None,
 ) -> float:
     sample_penalty = max(min_closed_trades - closed_trades, 0.0) * 12.0
     coverage_penalty = max(0.25 - coverage, 0.0) * 35.0
     qualified_penalty = max(min_closed_trades - qualified_cases, 0.0) * 1.0
-    holding_penalty = max(average_holding_days - 6.0, 0.0) * 2.0
+    holding_limit = max_holding_days if max_holding_days is not None else 6.0
+    holding_penalty = max(average_holding_days - holding_limit, 0.0) * 2.0
     negative_penalty = 20.0 if average_return <= 0 else 0.0
     target_gap_penalty = max(target_return - average_return, 0.0) * 180.0
     win_rate_gap_penalty = max(target_win_rate - win_rate, 0.0) * 18.0
@@ -576,12 +637,20 @@ def _objective_score(
     )
 
 
-def _target_met(row: dict[str, object], target_return: float, min_closed_trades: float, target_win_rate: float = 0.0) -> bool:
+def _target_met(
+    row: dict[str, object],
+    target_return: float,
+    min_closed_trades: float,
+    target_win_rate: float = 0.0,
+    max_holding_days: float | None = None,
+) -> bool:
+    holding_ok = max_holding_days is None or float(row.get("average_holding_days") or 0) <= max_holding_days
     return (
         float(row.get("average_return") or 0) >= target_return
         and float(row.get("closed_trades") or 0) >= min_closed_trades
         and float(row.get("win_rate") or 0) >= target_win_rate
         and float(row.get("case_coverage", 1.0) or 0) >= 0.25
+        and holding_ok
     )
 
 
