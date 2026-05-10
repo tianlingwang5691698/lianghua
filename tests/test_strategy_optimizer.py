@@ -415,7 +415,7 @@ def test_rank_elite_pool_outputs_rank_and_reasons(tmp_path) -> None:
 
 
 def test_rank_ignition_pool_outputs_daily_start_candidates(tmp_path) -> None:
-    _write_ignition_cache(tmp_path, "300750.SZ", day_return=0.06, volume=2600)
+    _write_ignition_cache(tmp_path, "300750.SZ", day_return=0.06, volume=2600, ignition_offset=2)
     _write_ignition_cache(tmp_path, "000001.SZ", day_return=0.01, volume=2600)
     (tmp_path / "300750_SZ_60m.json").write_text("[]", encoding="utf-8")
     (tmp_path / "000001_SZ_60m.json").write_text("[]", encoding="utf-8")
@@ -425,6 +425,7 @@ def test_rank_ignition_pool_outputs_daily_start_candidates(tmp_path) -> None:
     assert [row["symbol"] for row in rows] == ["300750.SZ"]
     assert rows[0]["decision"] == "进入启动候选池"
     assert "收盘强势" in rows[0]["reasons"]
+    assert rows[0]["ignition_age_days"] == 2
 
 
 def test_ignition_score_rejects_weak_volume_or_return(tmp_path) -> None:
@@ -475,11 +476,12 @@ def _write_day_cache(tmp_path, symbol: str, *, start: float, step: float, last_v
     (tmp_path / f"{symbol.replace('.', '_')}_day.json").write_text(json_dumps(rows), encoding="utf-8")
 
 
-def _write_ignition_cache(tmp_path, symbol: str, *, day_return: float, volume: float) -> None:
+def _write_ignition_cache(tmp_path, symbol: str, *, day_return: float, volume: float, ignition_offset: int = 0) -> None:
     rows = []
+    ignition_index = 7 - ignition_offset
     for index in range(8):
         open_price = 10.0 + index * 0.05
-        close = open_price * (1 + day_return) if index == 7 else open_price * 1.005
+        close = open_price * (1 + day_return) if index == ignition_index else open_price * 1.005
         rows.append({
             "symbol": symbol,
             "trade_date": f"2026-02-{index + 1:02d}",
@@ -487,7 +489,7 @@ def _write_ignition_cache(tmp_path, symbol: str, *, day_return: float, volume: f
             "high": close * 1.01,
             "low": open_price * 0.99,
             "close": close,
-            "volume": volume if index == 7 else 1000,
+            "volume": volume if index == ignition_index else 1000,
         })
     (tmp_path / f"{symbol.replace('.', '_')}_day.json").write_text(json_dumps(rows), encoding="utf-8")
 

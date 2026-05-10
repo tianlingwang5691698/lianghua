@@ -222,8 +222,20 @@ def _symbol_ignition_score(market_cache_dir: Path, symbol: str) -> dict[str, obj
     rows = _load_daily_rows(market_cache_dir, symbol)
     if len(rows) < 8:
         return None
-    latest = rows[-1]
-    previous = rows[-6:-1]
+    candidates = [_symbol_ignition_score_at(rows, index) for index in range(max(5, len(rows) - 5), len(rows))]
+    ranked = [row for row in candidates if row is not None]
+    if not ranked:
+        return None
+    ranked.sort(key=lambda row: float(row["score"]), reverse=True)
+    best = ranked[0]
+    return {"symbol": symbol, **best, "ignition_age_days": len(rows) - 1 - int(best["row_index"])}
+
+
+def _symbol_ignition_score_at(rows: list[dict[str, object]], index: int) -> dict[str, object] | None:
+    if index < 5:
+        return None
+    latest = rows[index]
+    previous = rows[index - 5:index]
     open_price = _float(latest.get("open"))
     high = _float(latest.get("high"))
     low = _float(latest.get("low"))
@@ -239,8 +251,8 @@ def _symbol_ignition_score(market_cache_dir: Path, symbol: str) -> dict[str, obj
         return None
     score = day_return * 120 + min(volume_ratio, 4.0) * 8 + close_position * 10
     return {
-        "symbol": symbol,
         "score": round(score, 4),
+        "row_index": index,
         "day_return": round(day_return, 4),
         "volume_ratio": round(volume_ratio, 4),
         "close_position": round(close_position, 4),
