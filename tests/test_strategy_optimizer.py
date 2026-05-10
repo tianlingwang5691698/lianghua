@@ -376,6 +376,17 @@ def test_ignition_continuation_profile_searches_prior_daily_strength() -> None:
     assert max(row["max_consolidation_range_pct"] for row in setups) == 0.34
 
 
+def test_ignition_relaxed_profile_lets_pool_select_ignition() -> None:
+    spaces = _search_spaces("ignition-relaxed")
+    entry_shape = _entry_shape_space("ignition-relaxed")
+    setups = _setup_space("ignition-relaxed")
+
+    assert 0 in spaces["ignition_lookback_sessions"]
+    assert min(entry_shape["min_volume_ratio"]) < 1.0
+    assert min(spaces["target_pct"]) == 0.04
+    assert max(row["max_consolidation_range_pct"] for row in setups) == 0.45
+
+
 def test_cached_bar_loader_preloads_sample_and_context_once() -> None:
     calls: list[tuple[str, str, int]] = []
 
