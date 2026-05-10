@@ -827,3 +827,10 @@ Date: 2026-05-10
 
 Decision:
 A 60m strategy candidate may use a sample-priority high-return search profile to increase trade frequency, but it still must meet the 6.5% average return, 58% win rate, minimum trade count, and holding-time targets before promotion. Improving trade frequency alone is not sufficient to change dashboard defaults, Paper execution behavior, risk checks, broker adapters, or live trading.
+
+## D118: Market regime filters are optimizer-only until validated
+Status: accepted
+Date: 2026-05-10
+
+Decision:
+Market/index regime filters may be used inside strategy optimizer entry filters to research whether A-share index context improves candidate quality. They must remain research-only and must not change dashboard default signals, Paper execution behavior, risk checks, broker adapters, or live trading unless a candidate meets the period return, win-rate, sample-size, and holding-time guardrails.

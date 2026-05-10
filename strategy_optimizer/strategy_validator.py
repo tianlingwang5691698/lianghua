@@ -222,6 +222,8 @@ def _apply_entry_filters(
             "relative_strength_lookback": filters.get("relative_strength_lookback"),
             "min_relative_strength_pct": filters.get("min_relative_strength_pct"),
             "min_context_momentum_pct": filters.get("min_context_momentum_pct"),
+            "min_context_ma_bias_pct": filters.get("min_context_ma_bias_pct"),
+            "context_ma_window": filters.get("context_ma_window"),
         },
     }
 
@@ -260,6 +262,8 @@ def _entry_filter_passes(
             return False
     if not _relative_strength_passes(index, bar, bars, filters, context_bars):
         return False
+    if not _context_regime_passes(index, bar, filters, context_bars):
+        return False
     return True
 
 
@@ -290,6 +294,30 @@ def _relative_strength_passes(
     min_relative_strength = float(filters.get("min_relative_strength_pct") or 0)
     min_context_momentum = float(filters.get("min_context_momentum_pct") or -1)
     return symbol_return - context_return >= min_relative_strength and context_return >= min_context_momentum
+
+
+def _context_regime_passes(
+    index: int,
+    bar: dict[str, Any],
+    filters: dict[str, object],
+    context_bars: list[dict[str, Any]] | None,
+) -> bool:
+    ma_window = int(filters.get("context_ma_window") or 0)
+    if ma_window <= 0:
+        return True
+    if context_bars is None:
+        return False
+    context_by_time = {str(row.get("trade_date") or row.get("time") or ""): pos for pos, row in enumerate(context_bars)}
+    context_index = context_by_time.get(str(bar.get("trade_date") or bar.get("time") or ""))
+    if context_index is None or context_index + 1 < ma_window:
+        return False
+    context_closes = [_float(row.get("close")) for row in context_bars[: context_index + 1]]
+    context_close = context_closes[-1]
+    context_ma = _sma_value(context_closes, ma_window)
+    if min(context_close, context_ma) <= 0:
+        return False
+    min_bias = float(filters.get("min_context_ma_bias_pct") or 0)
+    return context_close / context_ma - 1 >= min_bias
 
 
 def _sma_value(values: list[float], window: int) -> float:

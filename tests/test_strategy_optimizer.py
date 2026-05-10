@@ -206,6 +206,29 @@ def test_entry_filters_require_symbol_relative_strength_over_context() -> None:
     assert failed["signals"] == []
 
 
+def test_entry_filters_require_market_context_regime_when_configured() -> None:
+    bars = [
+        {"trade_date": f"2026-02-{day:02d}", "close": 10 + day * 0.02, "volume": 1000}
+        for day in range(1, 30)
+    ]
+    weak_context = [
+        {"trade_date": f"2026-02-{day:02d}", "close": 12 - day * 0.03, "volume": 1000}
+        for day in range(1, 30)
+    ]
+    strong_context = [
+        {"trade_date": f"2026-02-{day:02d}", "close": 10 + day * 0.03, "volume": 1000}
+        for day in range(1, 30)
+    ]
+    signals = [
+        {"time": "2026-02-22", "side": "buy", "price": 10.44},
+        {"time": "2026-02-23", "side": "sell", "price": 10.8},
+    ]
+    filters = {"context_ma_window": 13, "min_context_ma_bias_pct": 0.0}
+
+    assert _apply_entry_filters(signals, bars, filters, weak_context)["signals"] == []
+    assert len(_apply_entry_filters(signals, bars, filters, strong_context)["signals"]) == 2
+
+
 def test_strategy_params_strip_optimizer_only_entry_filters() -> None:
     assert _strategy_params({"entry_filters": {"min_volume_ratio": 1.1}, "quantity": 100}) == {"quantity": 100}
 
@@ -258,6 +281,14 @@ def test_entry_filter_space_can_force_relative_strength_filters() -> None:
 
     assert result
     assert all("relative_strength_lookback" in row for row in result)
+
+
+def test_entry_filter_space_can_force_market_regime_filters() -> None:
+    result = _entry_filter_space("market")
+
+    assert result
+    assert all("context_ma_window" in row for row in result)
+    assert all("min_context_ma_bias_pct" in row for row in result)
 
 
 def test_stable_2pct_profile_keeps_30m_search_research_pragmatic() -> None:

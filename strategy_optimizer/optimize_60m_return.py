@@ -28,7 +28,7 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=20260505)
     parser.add_argument("--limit", type=int, default=20000)
     parser.add_argument("--symbol-filter", choices=["all", "strong", "elite"], default="all")
-    parser.add_argument("--entry-filter-mode", choices=["any", "relative"], default="any")
+    parser.add_argument("--entry-filter-mode", choices=["any", "relative", "market"], default="any")
     parser.add_argument("--profile", choices=["balanced", "high-return", "success-rate", "trend-hold", "breakout-chase", "stable-2pct", "high-coverage-return", "sample-high-return", "exit-tight", "momentum-burst"], default="balanced")
     parser.add_argument("--target-return", type=float, default=None)
     parser.add_argument("--target-win-rate", type=float, default=None)
@@ -617,6 +617,40 @@ def _entry_filter_space(mode: str = "any") -> list[dict[str, float | int]]:
         {"min_trend_strength": 0.012, "min_volume_ratio": 1.0, "max_chase_pct": 0.055, "relative_strength_lookback": 8, "min_relative_strength_pct": 0.012, "min_context_momentum_pct": -0.008},
         {"min_trend_strength": 0.018, "min_volume_ratio": 1.08, "max_chase_pct": 0.05, "relative_strength_lookback": 10, "min_relative_strength_pct": 0.018, "min_context_momentum_pct": 0.0},
     ]
+    market = [
+        {
+            "min_trend_strength": 0.006,
+            "min_volume_ratio": 0.9,
+            "max_chase_pct": 0.06,
+            "relative_strength_lookback": 6,
+            "min_relative_strength_pct": 0.004,
+            "min_context_momentum_pct": -0.004,
+            "context_ma_window": 13,
+            "min_context_ma_bias_pct": -0.003,
+        },
+        {
+            "min_trend_strength": 0.012,
+            "min_volume_ratio": 1.0,
+            "max_chase_pct": 0.055,
+            "relative_strength_lookback": 8,
+            "min_relative_strength_pct": 0.008,
+            "min_context_momentum_pct": 0.0,
+            "context_ma_window": 13,
+            "min_context_ma_bias_pct": 0.0,
+        },
+        {
+            "min_trend_strength": 0.018,
+            "min_volume_ratio": 1.08,
+            "max_chase_pct": 0.05,
+            "relative_strength_lookback": 10,
+            "min_relative_strength_pct": 0.012,
+            "min_context_momentum_pct": 0.004,
+            "context_ma_window": 20,
+            "min_context_ma_bias_pct": 0.002,
+        },
+    ]
+    if mode == "market":
+        return market
     return relative if mode == "relative" else [*base, *relative]
 
 

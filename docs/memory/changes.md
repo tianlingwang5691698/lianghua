@@ -439,3 +439,5 @@
 - 2026-05-10: Phase 2 / strategy optimization research: added a `sample-high-return` optimizer profile for 60m short_quick_v1 to raise trade frequency while keeping the 6.5% return target unchanged; validation improved average closed trades to 3.33 and win rate to 71.67%, but average return was only 4.17% and holding time 6.72 days, so it remains unqualified and unpromoted.
 
 - 2026-05-10: Phase 2 / strategy optimization research: added 60m `exit-tight` and `momentum-burst` optimizer profiles to test faster exits and stronger volume-breakout entries. Validation did not meet the 6.5%/sample/holding guardrails (`exit-tight` best 1.34%, `momentum-burst` best 0.79%), so both remain failed research configurations and are not promoted.
+
+- 2026-05-10: Phase 2 / strategy optimization research: added optimizer-only market regime entry filters using local `000001.SH` context MA bias plus relative/index momentum. A 60m sample-high-return market-filter search reached 4.02% average return but only 1.0 average closed trade and 7.69 average holding days, so it remains unqualified and unpromoted.
