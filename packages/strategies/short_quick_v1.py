@@ -47,6 +47,10 @@ def short_quick_v1_signals(
     allow_soft_trend: bool = False,
     retest_lookback: int = 0,
     retest_tolerance_pct: float = 0.0,
+    ignition_lookback_sessions: int = 0,
+    min_ignition_return_pct: float = 0.0,
+    min_ignition_volume_ratio: float = 0.0,
+    max_bars_after_ignition: int = 0,
     consolidation_bars: int = 8,
     max_consolidation_range_pct: float = 0.08,
     min_close_position: float = 0.62,
@@ -76,6 +80,13 @@ def short_quick_v1_signals(
     ma34 = _sma(closes, 34)
     volume_ma = _sma(volumes, volume_window)
     hist = _macd_hist(closes)
+    ignition_flags = _daily_ignition_flags(
+        bars,
+        lookback_sessions=ignition_lookback_sessions,
+        min_return_pct=min_ignition_return_pct,
+        min_volume_ratio=min_ignition_volume_ratio,
+        max_bars_after=max_bars_after_ignition,
+    )
     output: list[ShortQuickSignal] = []
     in_position = False
     entry_price = 0.0
@@ -107,6 +118,7 @@ def short_quick_v1_signals(
                 allow_soft_trend,
                 retest_lookback,
                 retest_tolerance_pct,
+                ignition_flags[index],
                 consolidation_bars,
                 max_consolidation_range_pct,
                 min_close_position,
@@ -189,6 +201,7 @@ def _entry_quality(
     allow_soft_trend: bool,
     retest_lookback: int,
     retest_tolerance_pct: float,
+    ignition_ok: bool,
     consolidation_bars: int,
     max_consolidation_range_pct: float,
     min_close_position: float,
@@ -233,6 +246,7 @@ def _entry_quality(
         35
         + min(max((reclaim_pct - min_reclaim_pct) / 0.025, 0), 1) * 20
         + (12 if retest_ok else 0)
+        + (10 if ignition_ok else 0)
         + min(max((volume_ratio - min_volume_ratio) / 1.2, 0), 1) * 22
         + (10 if trend_ok else 0)
         + (8 if macd_ok else 0)
@@ -249,6 +263,7 @@ def _entry_quality(
         and compact
         and pullback_ok
         and breakout_or_retest
+        and ignition_ok
         and volume_ratio >= min_volume_ratio
         and macd_ok
         and momentum_ok
@@ -257,6 +272,88 @@ def _entry_quality(
         and consolidation_ok
     )
     return passed, round(score, 1), _quality_label(score)
+
+
+def _daily_ignition_ok(
+    bars: list[_Row],
+    index: int,
+    *,
+    lookback_sessions: int,
+    min_return_pct: float,
+    min_volume_ratio: float,
+    max_bars_after: int,
+) -> bool:
+    if lookback_sessions <= 0:
+        return True
+    sessions = _session_summaries(bars[: index + 1])
+    current_session = _session_key(bars[index].time)
+    completed = [row for row in sessions if row["date"] != current_session]
+    if len(completed) < lookback_sessions + 1:
+        return False
+    recent = completed[-lookback_sessions:]
+    previous_sessions = completed[: -lookback_sessions]
+    previous_volume_avg = sum(float(row["volume"]) for row in previous_sessions[-5:]) / max(min(len(previous_sessions), 5), 1)
+    for session in recent:
+        session_return = float(session["close"]) / float(session["open"]) - 1 if float(session["open"]) > 0 else 0.0
+        volume_ratio = float(session["volume"]) / previous_volume_avg if previous_volume_avg > 0 else 0.0
+        bars_after = sum(1 for row in bars[: index + 1] if _session_key(row.time) > str(session["date"]))
+        if session_return >= min_return_pct and volume_ratio >= min_volume_ratio and (max_bars_after <= 0 or bars_after <= max_bars_after):
+            return True
+    return False
+
+
+def _daily_ignition_flags(
+    bars: list[_Row],
+    *,
+    lookback_sessions: int,
+    min_return_pct: float,
+    min_volume_ratio: float,
+    max_bars_after: int,
+) -> list[bool]:
+    if lookback_sessions <= 0:
+        return [True for _ in bars]
+    sessions = _session_summaries(bars)
+    session_index_by_date = {str(row["date"]): pos for pos, row in enumerate(sessions)}
+    output: list[bool] = []
+    for index, bar in enumerate(bars):
+        current_session_index = session_index_by_date.get(_session_key(bar.time), -1)
+        if current_session_index < lookback_sessions + 1:
+            output.append(False)
+            continue
+        recent_start = current_session_index - lookback_sessions
+        previous_sessions = sessions[:recent_start]
+        previous_volume_avg = sum(float(row["volume"]) for row in previous_sessions[-5:]) / max(min(len(previous_sessions), 5), 1)
+        passed = False
+        for session in sessions[recent_start:current_session_index]:
+            session_return = float(session["close"]) / float(session["open"]) - 1 if float(session["open"]) > 0 else 0.0
+            volume_ratio = float(session["volume"]) / previous_volume_avg if previous_volume_avg > 0 else 0.0
+            bars_after = index - int(session["end_index"])
+            if session_return >= min_return_pct and volume_ratio >= min_volume_ratio and (max_bars_after <= 0 or bars_after <= max_bars_after):
+                passed = True
+                break
+        output.append(passed)
+    return output
+
+
+def _session_summaries(bars: list[_Row]) -> list[dict[str, float | str]]:
+    sessions: list[dict[str, float | str]] = []
+    current_date = ""
+    for index, bar in enumerate(bars):
+        date = _session_key(bar.time)
+        if date != current_date:
+            sessions.append({"date": date, "open": bar.open, "high": bar.high, "low": bar.low, "close": bar.close, "volume": bar.volume, "end_index": float(index)})
+            current_date = date
+            continue
+        sessions[-1]["high"] = max(float(sessions[-1]["high"]), bar.high)
+        sessions[-1]["low"] = min(float(sessions[-1]["low"]), bar.low)
+        sessions[-1]["close"] = bar.close
+        sessions[-1]["volume"] = float(sessions[-1]["volume"]) + bar.volume
+        sessions[-1]["end_index"] = float(index)
+    return sessions
+
+
+def _session_key(value: str) -> str:
+    return value[:10]
 
 
 def _breakout_retest_ok(

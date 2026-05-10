@@ -1,3 +1,5 @@
+from packages.strategies.short_quick_v1 import _daily_ignition_ok
+from packages.strategies.short_quick_v1 import _to_row
 from packages.strategies.short_quick_v1 import short_quick_v1_signals
 
 
@@ -15,6 +17,24 @@ def make_rows(closes: list[float], volumes: list[float] | None = None) -> list[d
             "volume": volumes[index],
             "amount": close * volumes[index],
         })
+    return rows
+
+
+def make_session_rows(session_closes: list[list[float]], session_volumes: list[list[float]] | None = None) -> list[dict[str, object]]:
+    rows = []
+    for day_index, closes in enumerate(session_closes, start=1):
+        volumes = session_volumes[day_index - 1] if session_volumes else [1000.0 for _ in closes]
+        for bar_index, close in enumerate(closes):
+            rows.append({
+                "symbol": "000001.SZ",
+                "trade_date": f"2026-02-{day_index:02d} 10:{bar_index:02d}:00",
+                "open": close * 0.995,
+                "high": close * 1.006,
+                "low": close * 0.994,
+                "close": close,
+                "volume": volumes[bar_index],
+                "amount": close * volumes[bar_index],
+            })
     return rows
 
 
@@ -273,3 +293,34 @@ def test_short_quick_can_buy_breakout_retest_instead_of_fresh_breakout() -> None
 
     assert without_retest == []
     assert with_retest[0].side.value == "buy"
+
+
+def test_short_quick_daily_ignition_filter_uses_prior_completed_session() -> None:
+    sessions = [
+        [10.0 + day * 0.10 + step * 0.01 for step in range(8)]
+        for day in range(4)
+    ]
+    sessions.append([10.6, 10.72, 10.86, 11.02, 11.18, 11.36, 11.54, 11.72])
+    sessions.append([11.76, 11.82, 11.9, 12.0, 12.1, 12.18, 12.26, 12.34])
+    volumes = [[1000.0 for _ in day] for day in sessions]
+    volumes[4] = [2200.0 for _ in sessions[4]]
+
+    rows = make_session_rows(sessions, volumes)
+    parsed = [row for row in (_to_row(row) for row in rows) if row is not None]
+
+    assert _daily_ignition_ok(
+        parsed,
+        40,
+        lookback_sessions=2,
+        min_return_pct=0.04,
+        min_volume_ratio=1.5,
+        max_bars_after=12,
+    ) is True
+    assert _daily_ignition_ok(
+        parsed,
+        40,
+        lookback_sessions=2,
+        min_return_pct=0.12,
+        min_volume_ratio=2.5,
+        max_bars_after=12,
+    ) is False

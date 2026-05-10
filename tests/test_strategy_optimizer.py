@@ -352,6 +352,18 @@ def test_return_optimizer_profiles_can_search_breakout_retests() -> None:
     assert min(value for value in spaces["retest_tolerance_pct"] if value > 0) <= 0.008
 
 
+def test_ignition_continuation_profile_searches_prior_daily_strength() -> None:
+    spaces = _search_spaces("ignition-continuation")
+    entry_shape = _entry_shape_space("ignition-continuation")
+    setups = _setup_space("ignition-continuation")
+
+    assert min(spaces["ignition_lookback_sessions"]) == 1
+    assert max(spaces["min_ignition_return_pct"]) >= 0.07
+    assert max(spaces["min_ignition_volume_ratio"]) >= 2.0
+    assert min(entry_shape["breakout_lookback"]) == 6
+    assert max(row["max_consolidation_range_pct"] for row in setups) == 0.34
+
+
 def test_cached_bar_loader_preloads_sample_and_context_once() -> None:
     calls: list[tuple[str, str, int]] = []
 
