@@ -848,3 +848,10 @@ Date: 2026-05-10
 
 Decision:
 A prior-session volume/price ignition setup may be searched for 60m continuation candidates, but it must remain research-only until it meets the period return, win-rate, minimum-trade, coverage, and holding-time guardrails. High return with very few trades is not enough to change dashboard defaults, Paper execution, risk checks, broker adapters, or live trading.
+
+## D121: Daily ignition pool is research-only
+Status: accepted
+Date: 2026-05-10
+
+Decision:
+Daily ignition candidate pools may rank local-cache symbols by latest daily candle return, volume expansion, and close strength for intraday continuation research. The pool must remain research-only and must not change dashboard defaults, Paper execution, risk checks, broker adapters, or live trading unless downstream period validation meets return, win-rate, sample-size, coverage, and holding-time guardrails.

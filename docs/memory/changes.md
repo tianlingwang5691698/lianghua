@@ -445,3 +445,5 @@
 - 2026-05-10: Phase 2 / strategy optimization research: added optional `short_quick_v1` breakout-retest entry parameters and wired them into the return optimizer. A 60m sample-high-return search with retest enabled produced only 0.20% average return, 38.89% win rate, 3.17 average closed trades, and 3.06 average holding days, so the structure remains unqualified and unpromoted.
 
 - 2026-05-10: Phase 2 / strategy optimization research: added optional `short_quick_v1` ignition-continuation filters that aggregate completed intraday bars into prior-session volume/price ignition checks, plus a dedicated optimizer profile. The best 60m run reached 4.87% average return, 75.00% win rate, and 2.52 average holding days, but only 0.5 average closed trades, so it remains unqualified and unpromoted.
+
+- 2026-05-10: Phase 2 / strategy optimization research: added a research-only daily ignition candidate pool scanner and `--symbol-filter ignition` for return optimization. Current local 60m ignition pool found 4 symbols; validation reached 10.00% average return and 100.00% win rate but only 0.25 average closed trades, so it remains unqualified and sample-limited.

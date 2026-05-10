@@ -27,7 +27,7 @@ def main() -> None:
     parser.add_argument("--random-symbols", type=int, default=24)
     parser.add_argument("--seed", type=int, default=20260505)
     parser.add_argument("--limit", type=int, default=20000)
-    parser.add_argument("--symbol-filter", choices=["all", "strong", "elite"], default="all")
+    parser.add_argument("--symbol-filter", choices=["all", "strong", "elite", "ignition"], default="all")
     parser.add_argument("--entry-filter-mode", choices=["any", "relative", "market"], default="any")
     parser.add_argument("--profile", choices=["balanced", "high-return", "success-rate", "trend-hold", "breakout-chase", "stable-2pct", "high-coverage-return", "sample-high-return", "exit-tight", "momentum-burst", "ignition-continuation"], default="balanced")
     parser.add_argument("--target-return", type=float, default=None)
@@ -147,6 +147,8 @@ def _sample_symbols(market_cache_dir: Path, period: str, random_symbols: int, rn
         pool = _strong_symbol_pool(market_cache_dir, pool)
     if symbol_filter == "elite":
         pool = _elite_symbol_pool(market_cache_dir, pool)
+    if symbol_filter == "ignition":
+        pool = _ignition_symbol_pool(market_cache_dir, pool)
     if not pool:
         return []
     return sorted(rng.sample(pool, min(random_symbols, len(pool))))
@@ -176,6 +178,17 @@ def _elite_symbol_pool(market_cache_dir: Path, symbols: list[str], *, min_pool_s
     return sorted(str(row["symbol"]) for row in scored[:keep_count])
 
 
+def _ignition_symbol_pool(market_cache_dir: Path, symbols: list[str], *, min_pool_size: int = 4) -> list[str]:
+    scored = [
+        row for symbol in symbols
+        if (row := _symbol_ignition_score(market_cache_dir, symbol)) is not None
+    ]
+    if len(scored) < min_pool_size:
+        return [str(row["symbol"]) for row in scored]
+    scored.sort(key=lambda row: float(row["score"]), reverse=True)
+    return sorted(str(row["symbol"]) for row in scored)
+
+
 def _symbol_strength_score(market_cache_dir: Path, symbol: str) -> dict[str, object] | None:
     rows = _load_daily_rows(market_cache_dir, symbol)
     if len(rows) < 60:
@@ -202,6 +215,35 @@ def _symbol_strength_score(market_cache_dir: Path, symbol: str) -> dict[str, obj
         "momentum_20d": round(momentum_20d, 4),
         "momentum_5d": round(momentum_5d, 4),
         "volume_ratio": round(volume_ratio, 4),
+    }
+
+
+def _symbol_ignition_score(market_cache_dir: Path, symbol: str) -> dict[str, object] | None:
+    rows = _load_daily_rows(market_cache_dir, symbol)
+    if len(rows) < 8:
+        return None
+    latest = rows[-1]
+    previous = rows[-6:-1]
+    open_price = _float(latest.get("open"))
+    high = _float(latest.get("high"))
+    low = _float(latest.get("low"))
+    close = _float(latest.get("close"))
+    volume = _float(latest.get("volume"))
+    previous_volume_avg = _mean([_float(row.get("volume")) for row in previous])
+    if min(open_price, high, low, close, volume, previous_volume_avg) <= 0:
+        return None
+    day_return = close / open_price - 1
+    volume_ratio = volume / previous_volume_avg
+    close_position = (close - low) / (high - low) if high > low else 0.0
+    if day_return < 0.025 or volume_ratio < 1.1 or close_position < 0.58:
+        return None
+    score = day_return * 120 + min(volume_ratio, 4.0) * 8 + close_position * 10
+    return {
+        "symbol": symbol,
+        "score": round(score, 4),
+        "day_return": round(day_return, 4),
+        "volume_ratio": round(volume_ratio, 4),
+        "close_position": round(close_position, 4),
     }
 
 

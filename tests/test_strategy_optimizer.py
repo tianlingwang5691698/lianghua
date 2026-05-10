@@ -16,12 +16,15 @@ from strategy_optimizer.optimize_60m_return import _sample_symbols
 from strategy_optimizer.optimize_60m_return import _search_spaces
 from strategy_optimizer.optimize_60m_return import _setup_space
 from strategy_optimizer.optimize_60m_return import _elite_symbol_pool
+from strategy_optimizer.optimize_60m_return import _ignition_symbol_pool
 from strategy_optimizer.optimize_60m_return import _strong_symbol_pool
 from strategy_optimizer.optimize_60m_return import _target_met
 from strategy_optimizer.period_targets import period_target
 from strategy_optimizer.rank_elite_pool import _strength_reasons
 from strategy_optimizer.rank_elite_pool import _symbol_group
 from strategy_optimizer.rank_elite_pool import rank_elite_pool
+from strategy_optimizer.rank_ignition_pool import ignition_score
+from strategy_optimizer.rank_ignition_pool import rank_ignition_pool
 from strategy_optimizer.sweep_elite_pool import best_passing_pool
 from strategy_optimizer.strategy_validator import StrategyCandidate
 from strategy_optimizer.validate_return_candidate import _aggregate_runs
@@ -276,6 +279,15 @@ def test_elite_symbol_pool_keeps_only_top_strength_slice(tmp_path) -> None:
     assert "300000.SZ" not in result
 
 
+def test_ignition_symbol_pool_keeps_daily_start_candidates(tmp_path) -> None:
+    _write_ignition_cache(tmp_path, "300750.SZ", day_return=0.06, volume=2600)
+    _write_ignition_cache(tmp_path, "000001.SZ", day_return=0.01, volume=2600)
+
+    result = _ignition_symbol_pool(tmp_path, ["300750.SZ", "000001.SZ"], min_pool_size=1)
+
+    assert result == ["300750.SZ"]
+
+
 def test_entry_filter_space_can_force_relative_strength_filters() -> None:
     result = _entry_filter_space("relative")
 
@@ -402,6 +414,27 @@ def test_rank_elite_pool_outputs_rank_and_reasons(tmp_path) -> None:
     assert rows[0]["reasons"]
 
 
+def test_rank_ignition_pool_outputs_daily_start_candidates(tmp_path) -> None:
+    _write_ignition_cache(tmp_path, "300750.SZ", day_return=0.06, volume=2600)
+    _write_ignition_cache(tmp_path, "000001.SZ", day_return=0.01, volume=2600)
+    (tmp_path / "300750_SZ_60m.json").write_text("[]", encoding="utf-8")
+    (tmp_path / "000001_SZ_60m.json").write_text("[]", encoding="utf-8")
+
+    rows = rank_ignition_pool(tmp_path, "60m", top=5, min_return=0.025, min_volume_ratio=1.1)
+
+    assert [row["symbol"] for row in rows] == ["300750.SZ"]
+    assert rows[0]["decision"] == "进入启动候选池"
+    assert "收盘强势" in rows[0]["reasons"]
+
+
+def test_ignition_score_rejects_weak_volume_or_return(tmp_path) -> None:
+    _write_ignition_cache(tmp_path, "300750.SZ", day_return=0.06, volume=900)
+    _write_ignition_cache(tmp_path, "600519.SH", day_return=0.01, volume=2600)
+
+    assert ignition_score(tmp_path, "300750.SZ", min_return=0.025, min_volume_ratio=1.1) is None
+    assert ignition_score(tmp_path, "600519.SH", min_return=0.025, min_volume_ratio=1.1) is None
+
+
 def test_strength_reasons_explain_score_components() -> None:
     result = _strength_reasons({"momentum_20d": 0.35, "momentum_5d": 0.1, "volume_ratio": 2.0})
 
@@ -438,6 +471,23 @@ def _write_day_cache(tmp_path, symbol: str, *, start: float, step: float, last_v
             "low": close * 0.98,
             "close": close,
             "volume": last_volume if index == 79 else 1000,
+        })
+    (tmp_path / f"{symbol.replace('.', '_')}_day.json").write_text(json_dumps(rows), encoding="utf-8")
+
+
+def _write_ignition_cache(tmp_path, symbol: str, *, day_return: float, volume: float) -> None:
+    rows = []
+    for index in range(8):
+        open_price = 10.0 + index * 0.05
+        close = open_price * (1 + day_return) if index == 7 else open_price * 1.005
+        rows.append({
+            "symbol": symbol,
+            "trade_date": f"2026-02-{index + 1:02d}",
+            "open": open_price,
+            "high": close * 1.01,
+            "low": open_price * 0.99,
+            "close": close,
+            "volume": volume if index == 7 else 1000,
         })
     (tmp_path / f"{symbol.replace('.', '_')}_day.json").write_text(json_dumps(rows), encoding="utf-8")
 
