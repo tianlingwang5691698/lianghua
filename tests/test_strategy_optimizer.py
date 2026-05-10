@@ -9,6 +9,7 @@ from strategy_optimizer.search_strategy_candidates import _return_leader_by_peri
 from strategy_optimizer.search_strategy_candidates import _symbols_with_periods
 from strategy_optimizer.search_strategy_candidates import _with_random_symbols
 from strategy_optimizer.optimize_60m_return import _objective_score
+from strategy_optimizer.optimize_60m_return import _entry_shape_space
 from strategy_optimizer.optimize_60m_return import _entry_filter_space
 from strategy_optimizer.optimize_60m_return import _make_cached_bar_loader
 from strategy_optimizer.optimize_60m_return import _sample_symbols
@@ -288,6 +289,28 @@ def test_sample_high_return_profile_raises_60m_trade_frequency_search() -> None:
     assert spaces["intrabar_target_enabled"] == [True]
     assert min(row["consolidation_bars"] for row in setups) == 1
     assert max(row["max_consolidation_range_pct"] for row in setups) == 0.45
+
+
+def test_exit_tight_profile_prioritizes_faster_60m_exits() -> None:
+    spaces = _search_spaces("exit-tight")
+    setups = _setup_space("exit-tight")
+
+    assert 0.065 in spaces["target_pct"]
+    assert spaces["exit_mode"] == ["managed"]
+    assert max(spaces["max_hold_bars"]) == 16
+    assert min(spaces["trailing_giveback_pct"]) == 0.008
+    assert max(row["max_consolidation_range_pct"] for row in setups) == 0.34
+
+
+def test_momentum_burst_profile_searches_stronger_60m_entries() -> None:
+    spaces = _search_spaces("momentum-burst")
+    entry_shape = _entry_shape_space("momentum-burst")
+    setups = _setup_space("momentum-burst")
+
+    assert min(spaces["target_pct"]) == 0.065
+    assert min(entry_shape["breakout_lookback"]) == 5
+    assert min(entry_shape["min_volume_ratio"]) == 1.15
+    assert max(row["max_consolidation_range_pct"] for row in setups) == 0.26
 
 
 def test_cached_bar_loader_preloads_sample_and_context_once() -> None:

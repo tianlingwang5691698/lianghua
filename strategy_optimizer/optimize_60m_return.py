@@ -29,7 +29,7 @@ def main() -> None:
     parser.add_argument("--limit", type=int, default=20000)
     parser.add_argument("--symbol-filter", choices=["all", "strong", "elite"], default="all")
     parser.add_argument("--entry-filter-mode", choices=["any", "relative"], default="any")
-    parser.add_argument("--profile", choices=["balanced", "high-return", "success-rate", "trend-hold", "breakout-chase", "stable-2pct", "high-coverage-return", "sample-high-return"], default="balanced")
+    parser.add_argument("--profile", choices=["balanced", "high-return", "success-rate", "trend-hold", "breakout-chase", "stable-2pct", "high-coverage-return", "sample-high-return", "exit-tight", "momentum-burst"], default="balanced")
     parser.add_argument("--target-return", type=float, default=None)
     parser.add_argument("--target-win-rate", type=float, default=None)
     parser.add_argument("--min-closed-trades", type=float, default=None)
@@ -223,9 +223,10 @@ def _build_candidate(trial: int, period: str, strategy: str, symbols: list[str],
         return _build_main_wave_candidate(trial, period, symbols, rng, profile, strategy, entry_filter_mode)
     setup = rng.choice(_setup_space(profile))
     spaces = _search_spaces(profile)
+    entry_shape = _entry_shape_space(profile)
     params: dict[str, Any] = {
-        "breakout_lookback": rng.choice([8, 10, 12, 14, 16, 20]),
-        "min_volume_ratio": rng.choice([1.0, 1.08, 1.15, 1.25, 1.38, 1.55]),
+        "breakout_lookback": rng.choice(entry_shape["breakout_lookback"]),
+        "min_volume_ratio": rng.choice(entry_shape["min_volume_ratio"]),
         "target_pct": rng.choice(spaces["target_pct"]),
         "intrabar_target_enabled": rng.choice(spaces["intrabar_target_enabled"]),
         "stop_loss_pct": rng.choice(spaces["stop_loss_pct"]),
@@ -351,6 +352,46 @@ def _build_day_main_wave_candidate(
 
 
 def _search_spaces(profile: str) -> dict[str, list[float | int]]:
+    if profile == "momentum-burst":
+        return {
+            "target_pct": [0.065, 0.08, 0.10, 0.12],
+            "intrabar_target_enabled": [True],
+            "stop_loss_pct": [0.018, 0.024, 0.032, 0.04],
+            "trailing_activation_pct": [0.04, 0.055, 0.075, 0.10],
+            "trailing_giveback_pct": [0.014, 0.022, 0.032, 0.045],
+            "breakeven_activation_pct": [0.018, 0.03, 0.045],
+            "breakeven_floor_pct": [0.0, 0.006, 0.012],
+            "momentum_exit_min_return_pct": [0.018, 0.032, 0.05],
+            "exit_mode": ["managed", "target_stop_time"],
+            "max_hold_bars": [8, 12, 16, 20],
+            "pullback_lookback": [0, 2, 3, 5],
+            "pullback_ma_pct": [0.006, 0.014, 0.024],
+            "momentum_lookback": [2, 3, 5, 8],
+            "min_momentum_pct": [0.006, 0.012, 0.025, 0.04],
+            "max_momentum_pct": [0.18, 0.28, 0.4, 0.6],
+            "min_macd_hist_pct": [-0.002, 0.0, 0.001],
+            "allow_soft_trend": [True],
+        }
+    if profile == "exit-tight":
+        return {
+            "target_pct": [0.05, 0.065, 0.08, 0.10],
+            "intrabar_target_enabled": [True],
+            "stop_loss_pct": [0.014, 0.018, 0.024, 0.032],
+            "trailing_activation_pct": [0.024, 0.035, 0.05, 0.065],
+            "trailing_giveback_pct": [0.008, 0.012, 0.018, 0.026],
+            "breakeven_activation_pct": [0.012, 0.018, 0.024, 0.035],
+            "breakeven_floor_pct": [0.0, 0.006, 0.012, 0.018],
+            "momentum_exit_min_return_pct": [0.0, 0.006, 0.012, 0.024],
+            "exit_mode": ["managed"],
+            "max_hold_bars": [6, 8, 10, 12, 16],
+            "pullback_lookback": [0, 2, 3, 5],
+            "pullback_ma_pct": [0.006, 0.014, 0.024, 0.04],
+            "momentum_lookback": [0, 2, 3, 5, 8],
+            "min_momentum_pct": [-0.004, 0.0, 0.006, 0.012],
+            "max_momentum_pct": [0.10, 0.18, 0.28, 0.4],
+            "min_macd_hist_pct": [-0.006, -0.004, -0.002, 0.0],
+            "allow_soft_trend": [True],
+        }
     if profile == "sample-high-return":
         return {
             "target_pct": [0.05, 0.065, 0.08, 0.10],
@@ -513,7 +554,13 @@ def _search_spaces(profile: str) -> dict[str, list[float | int]]:
 
 def _setup_space(profile: str = "balanced") -> list[dict[str, float | int]]:
     rows = []
-    if profile == "sample-high-return":
+    if profile == "momentum-burst":
+        consolidation_space = (1, 2, 3, 4)
+        range_space = (0.08, 0.12, 0.18, 0.26)
+    elif profile == "exit-tight":
+        consolidation_space = (1, 2, 3, 4, 5)
+        range_space = (0.08, 0.12, 0.18, 0.26, 0.34)
+    elif profile == "sample-high-return":
         consolidation_space = (1, 2, 3, 4, 5, 6)
         range_space = (0.08, 0.12, 0.18, 0.26, 0.34, 0.45)
     elif profile in {"breakout-chase", "stable-2pct"}:
@@ -543,6 +590,18 @@ def _setup_space(profile: str = "balanced") -> list[dict[str, float | int]]:
                     "min_ma34_slope": 0.0 if max_range <= 0.11 else -0.002,
                 })
     return rows
+
+
+def _entry_shape_space(profile: str) -> dict[str, list[float | int]]:
+    if profile == "momentum-burst":
+        return {
+            "breakout_lookback": [5, 6, 8, 10, 12],
+            "min_volume_ratio": [1.15, 1.25, 1.38, 1.55, 1.8],
+        }
+    return {
+        "breakout_lookback": [8, 10, 12, 14, 16, 20],
+        "min_volume_ratio": [1.0, 1.08, 1.15, 1.25, 1.38, 1.55],
+    }
 
 
 def _entry_filter_space(mode: str = "any") -> list[dict[str, float | int]]:
