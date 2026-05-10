@@ -441,3 +441,5 @@
 - 2026-05-10: Phase 2 / strategy optimization research: added 60m `exit-tight` and `momentum-burst` optimizer profiles to test faster exits and stronger volume-breakout entries. Validation did not meet the 6.5%/sample/holding guardrails (`exit-tight` best 1.34%, `momentum-burst` best 0.79%), so both remain failed research configurations and are not promoted.
 
 - 2026-05-10: Phase 2 / strategy optimization research: added optimizer-only market regime entry filters using local `000001.SH` context MA bias plus relative/index momentum. A 60m sample-high-return market-filter search reached 4.02% average return but only 1.0 average closed trade and 7.69 average holding days, so it remains unqualified and unpromoted.
+
+- 2026-05-10: Phase 2 / strategy optimization research: added optional `short_quick_v1` breakout-retest entry parameters and wired them into the return optimizer. A 60m sample-high-return search with retest enabled produced only 0.20% average return, 38.89% win rate, 3.17 average closed trades, and 3.06 average holding days, so the structure remains unqualified and unpromoted.

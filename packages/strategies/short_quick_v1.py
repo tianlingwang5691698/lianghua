@@ -45,6 +45,8 @@ def short_quick_v1_signals(
     max_momentum_pct: float = 1.0,
     min_macd_hist_pct: float = -1.0,
     allow_soft_trend: bool = False,
+    retest_lookback: int = 0,
+    retest_tolerance_pct: float = 0.0,
     consolidation_bars: int = 8,
     max_consolidation_range_pct: float = 0.08,
     min_close_position: float = 0.62,
@@ -103,6 +105,8 @@ def short_quick_v1_signals(
                 max_momentum_pct,
                 min_macd_hist_pct,
                 allow_soft_trend,
+                retest_lookback,
+                retest_tolerance_pct,
                 consolidation_bars,
                 max_consolidation_range_pct,
                 min_close_position,
@@ -183,6 +187,8 @@ def _entry_quality(
     max_momentum_pct: float,
     min_macd_hist_pct: float,
     allow_soft_trend: bool,
+    retest_lookback: int,
+    retest_tolerance_pct: float,
     consolidation_bars: int,
     max_consolidation_range_pct: float,
     min_close_position: float,
@@ -200,6 +206,15 @@ def _entry_quality(
     pullback_ok = _pullback_ok(bars, ma13, ma34, index, pullback_lookback, pullback_ma_pct)
     previous_high = max(item.high for item in bars[max(0, index - breakout_lookback):index])
     reclaim_pct = bar.close / previous_high - 1 if previous_high else 0.0
+    retest_ok = _breakout_retest_ok(
+        bars,
+        index,
+        breakout_lookback=breakout_lookback,
+        retest_lookback=retest_lookback,
+        retest_tolerance_pct=retest_tolerance_pct,
+        min_reclaim_pct=min_reclaim_pct,
+    )
+    breakout_or_retest = reclaim_pct >= min_reclaim_pct or retest_ok
     volume_ratio = bar.volume / volume_ma[index] if volume_ma[index] else 0.0  # type: ignore[operator]
     hist_pct = hist[index] / bar.close if bar.close else -1.0
     macd_ok = hist_pct >= min_macd_hist_pct and hist[index] > hist[index - 1] and hist[index] > min(hist[index - 3:index]) if index >= 3 else False
@@ -217,6 +232,7 @@ def _entry_quality(
     score = _bounded(
         35
         + min(max((reclaim_pct - min_reclaim_pct) / 0.025, 0), 1) * 20
+        + (12 if retest_ok else 0)
         + min(max((volume_ratio - min_volume_ratio) / 1.2, 0), 1) * 22
         + (10 if trend_ok else 0)
         + (8 if macd_ok else 0)
@@ -232,7 +248,7 @@ def _entry_quality(
         and slope_ok
         and compact
         and pullback_ok
-        and reclaim_pct >= min_reclaim_pct
+        and breakout_or_retest
         and volume_ratio >= min_volume_ratio
         and macd_ok
         and momentum_ok
@@ -241,6 +257,34 @@ def _entry_quality(
         and consolidation_ok
     )
     return passed, round(score, 1), _quality_label(score)
+
+
+def _breakout_retest_ok(
+    bars: list[_Row],
+    index: int,
+    *,
+    breakout_lookback: int,
+    retest_lookback: int,
+    retest_tolerance_pct: float,
+    min_reclaim_pct: float,
+) -> bool:
+    if retest_lookback <= 0 or breakout_lookback <= 1:
+        return False
+    start = max(breakout_lookback, index - retest_lookback)
+    current = bars[index]
+    for breakout_index in range(start, index):
+        prior_window = bars[max(0, breakout_index - breakout_lookback):breakout_index]
+        if not prior_window:
+            continue
+        breakout_level = max(row.high for row in prior_window)
+        if breakout_level <= 0:
+            continue
+        broke_out = bars[breakout_index].close >= breakout_level * (1 + min_reclaim_pct)
+        retested = current.low <= breakout_level * (1 + retest_tolerance_pct)
+        reclaimed = current.close >= breakout_level * (1 - retest_tolerance_pct * 0.5)
+        if broke_out and retested and reclaimed:
+            return True
+    return False
 
 
 def _momentum_ok(

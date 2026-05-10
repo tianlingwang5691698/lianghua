@@ -834,3 +834,10 @@ Date: 2026-05-10
 
 Decision:
 Market/index regime filters may be used inside strategy optimizer entry filters to research whether A-share index context improves candidate quality. They must remain research-only and must not change dashboard default signals, Paper execution behavior, risk checks, broker adapters, or live trading unless a candidate meets the period return, win-rate, sample-size, and holding-time guardrails.
+
+## D119: Breakout-retest entry remains research-only until validated
+Status: accepted
+Date: 2026-05-10
+
+Decision:
+`short_quick_v1` may expose optional breakout-retest entry parameters for optimizer research, but they default off and must not change dashboard default signals, Paper execution behavior, risk checks, broker adapters, or live trading until the candidate meets period return, win-rate, sample-size, and holding-time guardrails.

@@ -344,6 +344,14 @@ def test_momentum_burst_profile_searches_stronger_60m_entries() -> None:
     assert max(row["max_consolidation_range_pct"] for row in setups) == 0.26
 
 
+def test_return_optimizer_profiles_can_search_breakout_retests() -> None:
+    spaces = _search_spaces("sample-high-return")
+
+    assert 0 in spaces["retest_lookback"]
+    assert max(spaces["retest_lookback"]) >= 5
+    assert min(value for value in spaces["retest_tolerance_pct"] if value > 0) <= 0.008
+
+
 def test_cached_bar_loader_preloads_sample_and_context_once() -> None:
     calls: list[tuple[str, str, int]] = []
 

@@ -244,6 +244,8 @@ def _build_candidate(trial: int, period: str, strategy: str, symbols: list[str],
         "max_momentum_pct": rng.choice(spaces["max_momentum_pct"]),
         "min_macd_hist_pct": rng.choice(spaces["min_macd_hist_pct"]),
         "allow_soft_trend": rng.choice(spaces["allow_soft_trend"]),
+        "retest_lookback": rng.choice(spaces["retest_lookback"]),
+        "retest_tolerance_pct": rng.choice(spaces["retest_tolerance_pct"]),
         "entry_filters": rng.choice(_entry_filter_space(entry_filter_mode)),
         **setup,
     }
@@ -371,6 +373,8 @@ def _search_spaces(profile: str) -> dict[str, list[float | int]]:
             "max_momentum_pct": [0.18, 0.28, 0.4, 0.6],
             "min_macd_hist_pct": [-0.002, 0.0, 0.001],
             "allow_soft_trend": [True],
+            "retest_lookback": [0, 2, 3, 5],
+            "retest_tolerance_pct": [0.004, 0.008, 0.012],
         }
     if profile == "exit-tight":
         return {
@@ -391,6 +395,8 @@ def _search_spaces(profile: str) -> dict[str, list[float | int]]:
             "max_momentum_pct": [0.10, 0.18, 0.28, 0.4],
             "min_macd_hist_pct": [-0.006, -0.004, -0.002, 0.0],
             "allow_soft_trend": [True],
+            "retest_lookback": [0, 2, 3, 5],
+            "retest_tolerance_pct": [0.004, 0.008, 0.012],
         }
     if profile == "sample-high-return":
         return {
@@ -411,6 +417,8 @@ def _search_spaces(profile: str) -> dict[str, list[float | int]]:
             "max_momentum_pct": [0.10, 0.18, 0.28, 0.4],
             "min_macd_hist_pct": [-0.006, -0.004, -0.002, 0.0],
             "allow_soft_trend": [True],
+            "retest_lookback": [0, 2, 3, 5, 8],
+            "retest_tolerance_pct": [0.004, 0.008, 0.012, 0.018],
         }
     if profile == "high-coverage-return":
         return {
@@ -431,6 +439,8 @@ def _search_spaces(profile: str) -> dict[str, list[float | int]]:
             "max_momentum_pct": [0.10, 0.18, 0.28, 0.4],
             "min_macd_hist_pct": [-0.004, -0.002, 0.0],
             "allow_soft_trend": [True],
+            "retest_lookback": [0, 3, 5, 8],
+            "retest_tolerance_pct": [0.004, 0.008, 0.012, 0.018],
         }
     if profile == "stable-2pct":
         return {
@@ -451,6 +461,8 @@ def _search_spaces(profile: str) -> dict[str, list[float | int]]:
             "max_momentum_pct": [0.08, 0.12, 0.18, 0.28],
             "min_macd_hist_pct": [-0.002, 0.0, 0.001],
             "allow_soft_trend": [True],
+            "retest_lookback": [0, 3, 5, 8],
+            "retest_tolerance_pct": [0.004, 0.008, 0.012, 0.018],
         }
     if profile == "breakout-chase":
         return {
@@ -471,6 +483,8 @@ def _search_spaces(profile: str) -> dict[str, list[float | int]]:
             "max_momentum_pct": [0.12, 0.18, 0.28],
             "min_macd_hist_pct": [-0.002, 0.0, 0.001],
             "allow_soft_trend": [True],
+            "retest_lookback": [0, 3, 5],
+            "retest_tolerance_pct": [0.004, 0.008, 0.012],
         }
     if profile == "high-return":
         return {
@@ -490,6 +504,9 @@ def _search_spaces(profile: str) -> dict[str, list[float | int]]:
             "min_momentum_pct": [0.0, 0.006, 0.012],
             "max_momentum_pct": [0.08, 0.12, 0.18],
             "min_macd_hist_pct": [-0.004, -0.001, 0.0],
+            "allow_soft_trend": [False],
+            "retest_lookback": [0, 3, 5],
+            "retest_tolerance_pct": [0.004, 0.008, 0.012],
         }
     if profile == "trend-hold":
         return {
@@ -510,6 +527,8 @@ def _search_spaces(profile: str) -> dict[str, list[float | int]]:
             "max_momentum_pct": [0.12, 0.18, 0.26],
             "min_macd_hist_pct": [-0.003, -0.001, 0.0],
             "allow_soft_trend": [False, True],
+            "retest_lookback": [0, 3, 5, 8],
+            "retest_tolerance_pct": [0.004, 0.008, 0.012, 0.018],
         }
     if profile == "success-rate":
         return {
@@ -530,6 +549,8 @@ def _search_spaces(profile: str) -> dict[str, list[float | int]]:
             "max_momentum_pct": [0.04, 0.07, 0.1, 0.14],
             "min_macd_hist_pct": [-0.004, -0.001, 0.0],
             "allow_soft_trend": [False, True],
+            "retest_lookback": [0, 3, 5],
+            "retest_tolerance_pct": [0.004, 0.008, 0.012],
         }
     return {
         "target_pct": [0.024, 0.032, 0.04, 0.05, 0.065],
@@ -549,6 +570,8 @@ def _search_spaces(profile: str) -> dict[str, list[float | int]]:
         "max_momentum_pct": [1.0],
         "min_macd_hist_pct": [-1.0],
         "allow_soft_trend": [False],
+        "retest_lookback": [0],
+        "retest_tolerance_pct": [0.0],
     }
 
 

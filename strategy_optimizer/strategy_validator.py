@@ -153,6 +153,8 @@ def _run_strategy(strategy: str, bars: list[dict[str, Any]], params: dict[str, A
             "max_momentum_pct",
             "min_macd_hist_pct",
             "allow_soft_trend",
+            "retest_lookback",
+            "retest_tolerance_pct",
             "consolidation_bars",
             "max_consolidation_range_pct",
             "min_close_position",

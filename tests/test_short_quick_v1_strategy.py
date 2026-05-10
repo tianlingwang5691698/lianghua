@@ -241,3 +241,35 @@ def test_short_quick_accepts_soft_trend_when_enabled() -> None:
     )
 
     assert signals
+
+
+def test_short_quick_can_buy_breakout_retest_instead_of_fresh_breakout() -> None:
+    closes = [10 + index * 0.02 for index in range(45)] + [11.25, 11.02, 11.18, 11.45]
+    volumes = [1000.0 for _ in closes]
+    volumes[47] = 2600
+    rows = make_rows(closes, volumes)
+    rows[45]["high"] = 11.30
+    rows[47]["high"] = 11.18
+    rows[47]["low"] = 10.88
+
+    without_retest = short_quick_v1_signals(
+        rows,
+        min_volume_ratio=1.05,
+        min_reclaim_pct=0.01,
+        max_chase_pct=0.1,
+        max_consolidation_range_pct=0.12,
+        allow_soft_trend=True,
+    )
+    with_retest = short_quick_v1_signals(
+        rows,
+        min_volume_ratio=1.05,
+        min_reclaim_pct=0.01,
+        max_chase_pct=0.1,
+        max_consolidation_range_pct=0.12,
+        allow_soft_trend=True,
+        retest_lookback=3,
+        retest_tolerance_pct=0.012,
+    )
+
+    assert without_retest == []
+    assert with_retest[0].side.value == "buy"
