@@ -1,0 +1,43 @@
+{
+  "id": "optimized_30m_elite_top10_candidate",
+  "description": "30m收益率局部搜索达标候选，来源 optimized_30m_elite_5pct_return_tuned_top_10_0082",
+  "strategy": "short_quick_v1",
+  "playbook": "intraday_quick",
+  "periods": [
+    "30m"
+  ],
+  "symbols": [],
+  "params": {
+    "breakout_lookback": 14,
+    "min_volume_ratio": 1.08,
+    "target_pct": 0.075,
+    "intrabar_target_enabled": true,
+    "stop_loss_pct": 0.024,
+    "trailing_activation_pct": 0.06,
+    "trailing_giveback_pct": 0.026,
+    "breakeven_activation_pct": 0.024,
+    "breakeven_floor_pct": 0.012,
+    "momentum_exit_min_return_pct": 0.0,
+    "exit_mode": "target_stop_time",
+    "max_hold_bars": 40,
+    "pullback_lookback": 3,
+    "pullback_ma_pct": 0.04,
+    "momentum_lookback": 8,
+    "min_momentum_pct": 0.012,
+    "max_momentum_pct": 0.28,
+    "min_macd_hist_pct": 0.001,
+    "allow_soft_trend": true,
+    "entry_filters": {},
+    "consolidation_bars": 8,
+    "max_consolidation_range_pct": 0.26,
+    "min_close_position": 0.56,
+    "max_upper_shadow_pct": 0.034,
+    "max_chase_pct": 0.045,
+    "min_reclaim_pct": -0.001,
+    "slope_bars": 2,
+    "min_ma13_slope": 0.0,
+    "min_ma34_slope": 0.0,
+    "retest_lookback": 5,
+    "retest_tolerance_pct": 0.004
+  }
+}

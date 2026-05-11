@@ -855,3 +855,10 @@ Date: 2026-05-10
 
 Decision:
 Daily ignition candidate pools may rank local-cache symbols by latest daily candle return, volume expansion, and close strength for intraday continuation research. The pool must remain research-only and must not change dashboard defaults, Paper execution, risk checks, broker adapters, or live trading unless downstream period validation meets return, win-rate, sample-size, coverage, and holding-time guardrails.
+
+## D122: 30m elite Top 12 candidate remains research-only
+Status: accepted
+Date: 2026-05-11
+
+Decision:
+The 30m `optimized_30m_elite_top12_candidate` may be kept as the current strongest short-quick research candidate for a ranked elite pool, but it must remain research-only because validation still fails once the pool expands to Top 15. It must not change dashboard defaults, Paper execution behavior, risk checks, broker adapters, QMT, or live trading until wider-pool or out-of-sample validation passes.
