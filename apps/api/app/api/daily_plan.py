@@ -14,14 +14,14 @@ router = APIRouter(prefix="/daily-plan", tags=["daily-plan"])
 VALID_STATUSES = {"pending", "confirmed", "rejected"}
 VALID_EXECUTION_STATUSES = {"unreviewed", "executed", "not_executed"}
 VALID_OUTCOME_STATUSES = {"unreviewed", "hit", "miss", "skipped"}
-ELITE_30M_5PCT_TOP = 8
-ELITE_30M_5PCT_CANDIDATE_ID = "optimized_30m_elite_5pct_return"
+ELITE_30M_5PCT_TOP = 12
+ELITE_30M_5PCT_CANDIDATE_ID = "optimized_30m_elite_top12_candidate"
 ELITE_30M_5PCT_METRICS = {
-    "average_return": 0.0531,
-    "win_rate": 0.8039,
-    "closed_trades": 4.375,
-    "max_drawdown": 0.023,
-    "average_holding_days": 4.1565,
+    "average_return": 0.0524,
+    "win_rate": 0.8298,
+    "closed_trades": 4.0833,
+    "max_drawdown": 0.0302,
+    "average_holding_days": 4.6634,
 }
 
 
@@ -116,7 +116,8 @@ def daily_plan_elite_pool(period: str = "30m", top: int = ELITE_30M_5PCT_TOP) ->
         "mode": "research_only_elite_strength_pool",
         "candidate_id": ELITE_30M_5PCT_CANDIDATE_ID if safe_period == "30m" else "",
         "applicable_pool_top": applicable_top,
-        "label": f"{safe_period} 5%候选适用池 Top {applicable_top}" if applicable_top else f"{safe_period} elite 候选池",
+        "label": f"{safe_period} 动态精英池 Top {applicable_top}" if applicable_top else f"{safe_period} elite 候选池",
+        "selection_rule": "按最新本地日线缓存的 MA20/MA60 趋势、20日动量、5日动量、量比排名；更新缓存后排名会变化。",
         "metrics": ELITE_30M_5PCT_METRICS if safe_period == "30m" else {},
         "rows": rows,
     }

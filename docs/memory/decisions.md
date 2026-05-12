@@ -862,3 +862,10 @@ Date: 2026-05-11
 
 Decision:
 The 30m `optimized_30m_elite_top12_candidate` may be kept as the current strongest short-quick research candidate for a ranked elite pool, but it must remain research-only because validation still fails once the pool expands to Top 15. It must not change dashboard defaults, Paper execution behavior, risk checks, broker adapters, QMT, or live trading until wider-pool or out-of-sample validation passes.
+
+## D123: Daily plan elite pool uses dynamic Top 12 research list
+Status: accepted
+Date: 2026-05-12
+
+Decision:
+The daily plan may display the 30m `optimized_30m_elite_top12_candidate` as a dynamic Top 12 research pool ranked from the latest local daily-bar cache. This means the selected symbols can change after cache updates, but it is not a scheduler, not an execution trigger, and must not change Paper broker behavior, risk checks, QMT, or live trading.

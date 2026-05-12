@@ -119,6 +119,7 @@ type ElitePoolResponse = {
   candidate_id?: string;
   applicable_pool_top?: number | null;
   label?: string;
+  selection_rule?: string;
   metrics?: {
     average_return?: number;
     win_rate?: number;
@@ -202,7 +203,7 @@ export default async function DailyPlanPage({ searchParams }: { searchParams?: P
     fetchJson<Position[]>("/paper/positions", []),
     fetchJson<ScanResponse<MainWaveCandidate>>("/research/main-wave/scan?period=day&limit=5000&min_closed_trades=1&max_symbols=12", { scanned: 0, candidates: [] }),
     fetchJson<ScanResponse<ShortSwingCandidate>>("/research/short-swing/scan?limit=5000&max_symbols=12", { scanned: 0, candidates: [] }),
-    fetchJson<ElitePoolResponse>("/daily-plan/elite-pool?period=30m", { period: "30m", top: 8, count: 0, rows: [] }),
+    fetchJson<ElitePoolResponse>("/daily-plan/elite-pool?period=30m&top=12", { period: "30m", top: 12, count: 0, rows: [] }),
     fetchJson<SavedPlanItem[]>("/daily-plan/items", []),
     fetchJson<DailyPlanSummary>("/daily-plan/summary", { total: 0, confirmed: 0, rejected: 0, executed: 0, hit: 0, miss: 0, hit_rate: 0 }),
   ]);
@@ -314,6 +315,8 @@ export default async function DailyPlanPage({ searchParams }: { searchParams?: P
         <PlanPanel title={elitePool.label || "30m 5%候选适用池"} badge={`${elitePool.count}/${elitePool.top}`}>
           <p className="planEmpty">
             候选 {elitePool.candidate_id || "research"} / 收益 {pct(elitePool.metrics?.average_return || 0)} / 胜率 {pct(elitePool.metrics?.win_rate || 0)}
+            <br />
+            {elitePool.selection_rule || "按最新本地行情缓存动态排名，研究用，不自动下单。"}
           </p>
           {elitePool.rows.map((row) => (
             <a key={row.symbol} className="elitePoolRow" href={`/trading?symbol=${row.symbol}&period=30m&strategy=short_quick_v1&scan=1`}>
@@ -404,7 +407,7 @@ function buildActions({ positions, mainWave, shortSwing, elitePool, eliteSignals
   for (const row of positions) {
     rows.push({ symbol: row.symbol, name: row.name, action: row.pnl_rate < -risk.daily_loss_limit ? "检查止损" : "持仓复盘", strategy: "main_wave_trend_v2", reason: row.pnl_rate < -risk.daily_loss_limit ? `浮亏 ${pct(row.pnl_rate)}` : `浮盈亏 ${pct(row.pnl_rate)}` });
   }
-  for (const row of elitePool.slice(0, 8)) {
+  for (const row of elitePool.slice(0, 12)) {
     const latest = eliteSignals[row.symbol];
     const latestSignal = latest?.signal;
     const hasFreshBuyTrigger = latestSignal?.side === "buy" && sameBarTime(latestSignal.time, latest?.latestBarTime);
