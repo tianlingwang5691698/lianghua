@@ -932,3 +932,10 @@ Date: 2026-05-12
 
 Decision:
 IPO subscription reports may be sent to a configured phone bot webhook as complete Markdown, but this is notification-only and research-only. Bot delivery must not place orders, trigger subscriptions, enable QMT/live trading, or bypass broker/risk controls. Missing webhook configuration must fail safe with `not_configured` and no network call.
+
+## D133: 60m relative-continuation profile is not enough
+Status: accepted
+Date: 2026-05-12
+
+Decision:
+The `60m-relative-continuation` profile may remain as a research search space, but current strong/elite validation does not meet 60m return or trade-count guardrails. It must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading. Future 60m work should test a stronger stock-selection layer or a different signal family before promotion.
