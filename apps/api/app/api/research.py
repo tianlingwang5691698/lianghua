@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.api.data import MARKET_MONITOR_GROUPS, bars as market_bars, symbol_name
@@ -13,10 +14,13 @@ from app.services.research_event_store import (
 from packages.backtest.main_wave_optimizer import optimize_main_wave_trend
 from packages.backtest.signal_performance import evaluate_signal_performance
 from packages.research import (
+    IpoReportInput,
     ResearchInput,
+    build_ipo_report,
     fetch_research_sources,
     research_fetch_status,
     score_stock_research,
+    send_markdown_to_bot,
     summarize_research_events,
 )
 from packages.strategies.ma_reversion_w_macd import ma_reversion_w_macd_signals
@@ -24,6 +28,62 @@ from packages.strategies.main_wave_trend import main_wave_trend_signals, normali
 from packages.strategies.short_swing_1_2d import short_swing_1_2d_signals
 
 router = APIRouter(prefix="/research", tags=["research"])
+
+
+class IpoReportRequest(BaseModel):
+    name: str
+    code: str
+    sector: str
+    market: str
+    subscription_date: str
+    payment_date: str
+    issue_price: float
+    issue_pe: float
+    industry_pe: float
+    lot_shares: int
+    available_quota: int
+    cash_available: float | None = None
+    theme_matched: bool = False
+    revenue_growth: float | None = None
+    profit_growth: float | None = None
+    gross_margin: float | None = None
+    operating_cashflow_positive: bool | None = None
+    has_import_substitution: bool | None = None
+    has_high_growth_applications: bool | None = None
+    customer_concentration_risk: bool | None = None
+    tech_barrier: str | None = None
+    market_sentiment_score: float | None = None
+
+
+@router.post("/ipo/report")
+def ipo_report(payload: IpoReportRequest) -> dict[str, object]:
+    report = build_ipo_report(_ipo_report_input(payload))
+    report["bot_ready"] = bool(settings.report_bot_webhook_url)
+    report["bot_provider"] = settings.report_bot_provider
+    return report
+
+
+@router.post("/ipo/send")
+def ipo_report_send(payload: IpoReportRequest) -> dict[str, object]:
+    report = build_ipo_report(_ipo_report_input(payload))
+    send_result = send_markdown_to_bot(
+        title=f"新股申购报告 {payload.name} {payload.code}",
+        markdown=str(report["markdown"]),
+        webhook_url=settings.report_bot_webhook_url,
+        provider=settings.report_bot_provider,
+        timeout=settings.report_bot_timeout,
+    )
+    return {
+        "research_only": True,
+        "report": report,
+        "bot": {
+            "configured": send_result.configured,
+            "ok": send_result.ok,
+            "provider": send_result.provider,
+            "status": send_result.status,
+            "message": send_result.message,
+        },
+    }
 
 
 @router.get("/score")
@@ -373,6 +433,33 @@ def _refresh_message(*, fetched: int, provider_results: list[dict[str, object]],
     if any(row["error"] for row in provider_results):
         return f"研究刷新失败，已降级读取数据库缓存；当前缓存 {cached} 条。"
     return f"暂无新新闻/公告，当前数据库缓存 {cached} 条。"
+
+
+def _ipo_report_input(payload: IpoReportRequest) -> IpoReportInput:
+    return IpoReportInput(
+        name=payload.name,
+        code=payload.code,
+        sector=payload.sector,
+        market=payload.market,
+        subscription_date=payload.subscription_date,
+        payment_date=payload.payment_date,
+        issue_price=payload.issue_price,
+        issue_pe=payload.issue_pe,
+        industry_pe=payload.industry_pe,
+        lot_shares=payload.lot_shares,
+        available_quota=payload.available_quota,
+        cash_available=payload.cash_available,
+        theme_matched=payload.theme_matched,
+        revenue_growth=payload.revenue_growth,
+        profit_growth=payload.profit_growth,
+        gross_margin=payload.gross_margin,
+        operating_cashflow_positive=payload.operating_cashflow_positive,
+        has_import_substitution=payload.has_import_substitution,
+        has_high_growth_applications=payload.has_high_growth_applications,
+        customer_concentration_risk=payload.customer_concentration_risk,
+        tech_barrier=payload.tech_barrier,
+        market_sentiment_score=payload.market_sentiment_score,
+    )
 
 
 def _disabled_score(symbol: str, period: str, strategy: str) -> dict[str, object]:

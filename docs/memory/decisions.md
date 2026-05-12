@@ -925,3 +925,10 @@ Date: 2026-05-12
 
 Decision:
 The current `swing_pullback_60m` family cannot meet the 60m guardrails by parameter tuning alone: stricter entries improve return but lose sample size, while looser sample-oriented entries reduce return and win rate. Future 60m optimization should test a different entry family, such as breakout-retest or relative-strength continuation, instead of further tuning swing-pullback parameters.
+
+## D132: IPO report bot delivery is notification-only
+Status: accepted
+Date: 2026-05-12
+
+Decision:
+IPO subscription reports may be sent to a configured phone bot webhook as complete Markdown, but this is notification-only and research-only. Bot delivery must not place orders, trigger subscriptions, enable QMT/live trading, or bypass broker/risk controls. Missing webhook configuration must fail safe with `not_configured` and no network call.

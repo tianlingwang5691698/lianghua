@@ -31,6 +31,9 @@ class Settings(BaseSettings):
     research_fetch_enabled: bool = True
     research_fetch_timeout: float = 3.0
     research_events_path: str = "data/research/events.json"
+    report_bot_webhook_url: str = ""
+    report_bot_provider: str = "generic"
+    report_bot_timeout: float = 3.0
     paper_min_return_rate: float = 0.0
     paper_max_rejected_orders: int = 0
 
