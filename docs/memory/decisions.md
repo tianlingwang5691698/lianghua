@@ -890,3 +890,10 @@ Date: 2026-05-12
 
 Decision:
 The `60m-confirmed-swing` optimizer profile may be used to research stronger 60m confirmation setups, but current results are high-return and too low-sample. It must remain research-only and must not change daily-plan, dashboard defaults, Paper execution, risk checks, QMT, or live trading until it meets the 60m return/sample/win-rate/holding guardrails.
+
+## D127: 60m parameter-space widening is insufficient
+Status: accepted
+Date: 2026-05-12
+
+Decision:
+The `60m-sample-swing` search shows that simply loosening 60m parameter ranges does not solve sample count or return quality. Future 60m optimization should change the signal structure itself before promotion; do not keep widening parameter ranges as if that alone can meet the 60m guardrails.
