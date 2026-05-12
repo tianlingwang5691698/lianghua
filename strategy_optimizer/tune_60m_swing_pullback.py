@@ -130,7 +130,10 @@ def _mutate(base: dict[str, Any], rng: random.Random) -> dict[str, Any]:
         "stop_loss_pct": [0.024, 0.032, 0.04, 0.05],
         "trailing_activation_pct": [0.04, 0.055, 0.07, 0.09],
         "trailing_giveback_pct": [0.018, 0.026, 0.035, 0.045],
-        "max_hold_bars": [10, 14, 18, 22, 26],
+        "time_stop_bars": [5, 7, 9, 11, 13],
+        "min_profit_after_time_pct": [-0.01, 0.0, 0.012, 0.024],
+        "macd_exit_floor_pct": [-0.012, -0.008, -0.004, 0.0],
+        "max_hold_bars": [8, 10, 12, 14, 18],
     }
     for key, values in spaces.items():
         params[key] = rng.choice(values)

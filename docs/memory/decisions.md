@@ -911,3 +911,10 @@ Date: 2026-05-12
 
 Decision:
 Loosening daily trend and 60m trend gates inside `swing_pullback_60m` did not improve usable sample size and worsened holding-time quality. Future 60m work should focus on exit/holding mechanics or a different setup family rather than further loosening the same trend gates.
+
+## D130: 60m exits solved sample and holding, not return
+Status: accepted
+Date: 2026-05-12
+
+Decision:
+The `swing_pullback_60m` time-stop and MACD weakness exits can bring average trades and holding time into the 60m guardrail range, but current return remains below target. Future 60m work should combine the stricter high-return entry filters with the new faster exits instead of further tightening exits alone.

@@ -49,6 +49,9 @@ def swing_pullback_60m_signals(
     stop_loss_pct: float = 0.035,
     trailing_activation_pct: float = 0.055,
     trailing_giveback_pct: float = 0.028,
+    time_stop_bars: int = 10,
+    min_profit_after_time_pct: float = 0.0,
+    macd_exit_floor_pct: float = -0.008,
     max_hold_bars: int = 18,
 ) -> list[SwingPullback60mSignal]:
     bars = [row for row in (_to_row(item) for item in rows) if row is not None]
@@ -126,8 +129,12 @@ def swing_pullback_60m_signals(
             stop_loss_pct=stop_loss_pct,
             trailing_activation_pct=trailing_activation_pct,
             trailing_giveback_pct=trailing_giveback_pct,
+            time_stop_bars=time_stop_bars,
+            min_profit_after_time_pct=min_profit_after_time_pct,
+            macd_exit_floor_pct=macd_exit_floor_pct,
             max_hold_bars=max_hold_bars,
             ma13=ma13[index],
+            hist=hist[index],
         )
         if should_exit:
             output.append(SwingPullback60mSignal(
@@ -200,8 +207,12 @@ def _exit_reason(
     stop_loss_pct: float,
     trailing_activation_pct: float,
     trailing_giveback_pct: float,
+    time_stop_bars: int,
+    min_profit_after_time_pct: float,
+    macd_exit_floor_pct: float,
     max_hold_bars: int,
     ma13: float | None,
+    hist: float,
 ) -> tuple[bool, str, float]:
     target_price = entry_price * (1 + target_pct)
     stop_price = entry_price * (1 - stop_loss_pct)
@@ -213,6 +224,11 @@ def _exit_reason(
     giveback = bar.close / peak_price - 1 if peak_price else 0.0
     if runup >= trailing_activation_pct and giveback <= -trailing_giveback_pct:
         return True, "60m trailing giveback", bar.close
+    current_return = bar.close / entry_price - 1 if entry_price else 0.0
+    if bars_held >= time_stop_bars and current_return < min_profit_after_time_pct:
+        return True, "60m time stop without enough profit", bar.close
+    if bars_held >= 4 and hist < bar.close * macd_exit_floor_pct and current_return < target_pct * 0.5:
+        return True, "60m MACD weakened before target", bar.close
     if ma13 and bars_held >= 3 and bar.close < ma13 * 0.985:
         return True, "60m lost MA13 after rebound", bar.close
     if bars_held >= max_hold_bars:

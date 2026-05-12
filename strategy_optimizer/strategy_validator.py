@@ -199,6 +199,9 @@ def _run_strategy(strategy: str, bars: list[dict[str, Any]], params: dict[str, A
             "stop_loss_pct",
             "trailing_activation_pct",
             "trailing_giveback_pct",
+            "time_stop_bars",
+            "min_profit_after_time_pct",
+            "macd_exit_floor_pct",
             "max_hold_bars",
         }
         allowed = {key: value for key, value in params.items() if key in allowed_keys}
