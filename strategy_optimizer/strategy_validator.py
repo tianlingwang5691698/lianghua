@@ -177,6 +177,8 @@ def _run_strategy(strategy: str, bars: list[dict[str, Any]], params: dict[str, A
             "momentum_exit_min_return_pct",
             "exit_mode",
             "max_hold_bars",
+            "runner_min_bars",
+            "runner_max_hold_bars",
         }
         allowed = {key: value for key, value in params.items() if key in allowed_keys}
         return list(short_quick_v1_signals(bars, **allowed))

@@ -960,3 +960,10 @@ Date: 2026-05-12
 
 Decision:
 The 60m `quality` entry-filter mode may be used for research because it can reduce weak high-frequency trades and surface lower-drawdown candidates, but current returns remain far below the 6.5% 60m target. Future 60m work should adjust profit-taking and exit structure, not promote quality-filtered frequency candidates. This must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.
+
+## D137: 60m runner exits improve payoff but lose sample count
+Status: accepted
+Date: 2026-05-12
+
+Decision:
+The `short_quick_v1` runner exit mode and `60m-runner-exit` search profile may remain research tools, but current validation improves payoff per winning trade at the cost of too few closed trades. It must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading. Future 60m work should combine higher sample entries with controlled runner exits instead of promoting runner-only candidates.

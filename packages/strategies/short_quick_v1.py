@@ -68,6 +68,8 @@ def short_quick_v1_signals(
     momentum_exit_min_return_pct: float = -1.0,
     exit_mode: str = "managed",
     max_hold_bars: int = 12,
+    runner_min_bars: int = 0,
+    runner_max_hold_bars: int = 0,
 ) -> list[ShortQuickSignal]:
     bars = [row for row in (_to_row(item) for item in rows) if row is not None]
     if len(bars) < max(45, volume_window + breakout_lookback + 5):
@@ -165,6 +167,8 @@ def short_quick_v1_signals(
             momentum_exit_min_return_pct=momentum_exit_min_return_pct,
             exit_mode=exit_mode,
             max_hold_bars=max_hold_bars,
+            runner_min_bars=runner_min_bars,
+            runner_max_hold_bars=runner_max_hold_bars,
         )
         if should_exit:
             output.append(ShortQuickSignal(
@@ -471,6 +475,8 @@ def _exit_reason(
     momentum_exit_min_return_pct: float,
     exit_mode: str,
     max_hold_bars: int,
+    runner_min_bars: int,
+    runner_max_hold_bars: int,
 ) -> tuple[bool, str, float | None]:
     if entry_price <= 0:
         return False, "", None
@@ -485,6 +491,17 @@ def _exit_reason(
     if exit_mode == "target_stop_time":
         if bars_held >= max_hold_bars:
             return True, "short quick v1 time exit", None
+        return False, "", None
+    if exit_mode == "runner":
+        runner_limit = runner_max_hold_bars if runner_max_hold_bars > 0 else max_hold_bars
+        if breakeven_activation_pct > 0 and peak_price > entry_price * (1 + breakeven_activation_pct) and return_rate <= breakeven_floor_pct:
+            return True, "short quick v1 runner breakeven floor exit", None
+        if peak_price > entry_price * (1 + trailing_activation_pct) and bar.close < peak_price * (1 - trailing_giveback_pct):
+            return True, "short quick v1 runner trailing giveback exit", None
+        if bars_held >= runner_min_bars and ma7 is not None and return_rate >= momentum_exit_min_return_pct and bar.close < ma7 and hist < previous_hist:
+            return True, "short quick v1 runner momentum exit", None
+        if bars_held >= runner_limit:
+            return True, "short quick v1 runner time exit", None
         return False, "", None
     if breakeven_activation_pct > 0 and peak_price > entry_price * (1 + breakeven_activation_pct) and return_rate <= breakeven_floor_pct:
         return True, "short quick v1 breakeven floor exit", None
