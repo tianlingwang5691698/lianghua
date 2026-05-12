@@ -883,3 +883,10 @@ Date: 2026-05-12
 
 Decision:
 60m strategies should keep the same validation discipline as 30m but must not be promoted by directly migrating the 30m Top12 parameters. Current 60m tests fail the 6.5% return/sample/holding guardrails, so 60m needs a separate entry/exit structure before daily-plan or dashboard defaults change.
+
+## D126: 60m confirmed-swing profile is research-only
+Status: accepted
+Date: 2026-05-12
+
+Decision:
+The `60m-confirmed-swing` optimizer profile may be used to research stronger 60m confirmation setups, but current results are high-return and too low-sample. It must remain research-only and must not change daily-plan, dashboard defaults, Paper execution, risk checks, QMT, or live trading until it meets the 60m return/sample/win-rate/holding guardrails.
