@@ -115,11 +115,16 @@ def main() -> None:
 def _mutate(base: dict[str, Any], rng: random.Random) -> dict[str, Any]:
     params = dict(base)
     spaces: dict[str, list[Any]] = {
+        "daily_trend_mode": ["strict", "loose", "price_above_ma60"],
         "min_daily_momentum_pct": [0.0, 0.015, 0.03, 0.04, 0.055],
         "min_volume_ratio": [0.75, 0.9, 1.0, 1.08, 1.18],
+        "min_ma77_ratio": [0.965, 0.975, 0.985, 0.995],
+        "min_ma77_slope": [-0.006, -0.003, -0.001, 0.0],
+        "pullback_lookback": [4, 6, 8, 10],
         "pullback_ma_pct": [0.02, 0.035, 0.05, 0.07, 0.09],
         "max_chase_pct": [0.035, 0.05, 0.065, 0.08],
         "min_macd_recover_bars": [1, 2, 3, 4],
+        "macd_floor_pct": [-0.01, -0.006, -0.003, 0.0],
         "min_close_position": [0.42, 0.48, 0.55, 0.62],
         "target_pct": [0.055, 0.065, 0.08, 0.095, 0.11],
         "stop_loss_pct": [0.024, 0.032, 0.04, 0.05],

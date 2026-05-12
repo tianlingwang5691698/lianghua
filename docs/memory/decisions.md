@@ -904,3 +904,10 @@ Date: 2026-05-12
 
 Decision:
 The dedicated `swing_pullback_60m` structure is allowed as a research strategy because it improves 60m win rate and drawdown versus prior parameter-only searches, but it still fails the 6.5% return and 2-trade sample guardrails. It must remain research-only and must not change daily-plan, dashboard defaults, Paper execution, risk checks, QMT, or live trading until it meets the 60m targets.
+
+## D129: 60m loosening trend gates did not solve sample quality
+Status: accepted
+Date: 2026-05-12
+
+Decision:
+Loosening daily trend and 60m trend gates inside `swing_pullback_60m` did not improve usable sample size and worsened holding-time quality. Future 60m work should focus on exit/holding mechanics or a different setup family rather than further loosening the same trend gates.

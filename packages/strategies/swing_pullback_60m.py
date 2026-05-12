@@ -34,11 +34,16 @@ def swing_pullback_60m_signals(
     *,
     quantity: int = 100,
     volume_window: int = 20,
+    daily_trend_mode: str = "strict",
     min_daily_momentum_pct: float = 0.04,
     min_volume_ratio: float = 1.0,
+    min_ma77_ratio: float = 0.985,
+    min_ma77_slope: float = -0.001,
+    pullback_lookback: int = 6,
     pullback_ma_pct: float = 0.035,
     max_chase_pct: float = 0.055,
     min_macd_recover_bars: int = 2,
+    macd_floor_pct: float = -0.006,
     min_close_position: float = 0.48,
     target_pct: float = 0.08,
     stop_loss_pct: float = 0.035,
@@ -59,7 +64,7 @@ def swing_pullback_60m_signals(
     ma99 = _sma(closes, 99)
     volume_ma = _sma(volumes, volume_window)
     hist = _macd_hist(closes)
-    daily_ok = _daily_trend_flags(bars, min_daily_momentum_pct)
+    daily_ok = _daily_trend_flags(bars, min_daily_momentum_pct, daily_trend_mode)
 
     output: list[SwingPullback60mSignal] = []
     in_position = False
@@ -83,9 +88,13 @@ def swing_pullback_60m_signals(
                 hist,
                 daily_ok,
                 min_volume_ratio,
+                min_ma77_ratio,
+                min_ma77_slope,
+                pullback_lookback,
                 pullback_ma_pct,
                 max_chase_pct,
                 min_macd_recover_bars,
+                macd_floor_pct,
                 min_close_position,
             )
             if not passed:
@@ -146,22 +155,27 @@ def _entry_quality(
     hist: list[float],
     daily_ok: list[bool],
     min_volume_ratio: float,
+    min_ma77_ratio: float,
+    min_ma77_slope: float,
+    pullback_lookback: int,
     pullback_ma_pct: float,
     max_chase_pct: float,
     min_macd_recover_bars: int,
+    macd_floor_pct: float,
     min_close_position: float,
 ) -> tuple[bool, float, str]:
     bar = bars[index]
-    trend_ok = bar.close > ma34[index] and ma77[index] >= ma99[index] * 0.985 and _slope_ok(ma77, index, 5, -0.001)  # type: ignore[operator]
+    trend_ok = bar.close > ma34[index] and ma77[index] >= ma99[index] * min_ma77_ratio and _slope_ok(ma77, index, 5, min_ma77_slope)  # type: ignore[operator]
+    lookback = max(pullback_lookback, 1)
     pullback_ok = (
-        min(b.low for b in bars[index - 4:index + 1]) <= ma34[index] * (1 + pullback_ma_pct)  # type: ignore[operator]
-        or min(b.low for b in bars[index - 6:index + 1]) <= ma77[index] * (1 + pullback_ma_pct)  # type: ignore[operator]
+        min(b.low for b in bars[index - min(lookback, 4):index + 1]) <= ma34[index] * (1 + pullback_ma_pct)  # type: ignore[operator]
+        or min(b.low for b in bars[index - lookback:index + 1]) <= ma77[index] * (1 + pullback_ma_pct)  # type: ignore[operator]
     )
     not_chasing = bar.close <= ma13[index] * (1 + max_chase_pct)  # type: ignore[operator]
     volume_ratio = bar.volume / volume_ma[index] if volume_ma[index] else 0.0  # type: ignore[operator]
     volume_ok = volume_ratio >= min_volume_ratio
     recover_from = min(hist[index - min_macd_recover_bars:index])
-    macd_ok = hist[index] > hist[index - 1] and hist[index] > recover_from and hist[index] > -bar.close * 0.006
+    macd_ok = hist[index] > hist[index - 1] and hist[index] > recover_from and hist[index] > bar.close * macd_floor_pct
     close_position = (bar.close - bar.low) / (bar.high - bar.low) if bar.high > bar.low else 0.0
     close_ok = close_position >= min_close_position
     score = _bounded(
@@ -206,7 +220,7 @@ def _exit_reason(
     return False, "", bar.close
 
 
-def _daily_trend_flags(bars: list[_Row], min_daily_momentum_pct: float) -> list[bool]:
+def _daily_trend_flags(bars: list[_Row], min_daily_momentum_pct: float, mode: str) -> list[bool]:
     sessions: list[tuple[str, float, float, float]] = []
     current = ""
     day_open = day_close = day_volume = 0.0
@@ -237,7 +251,16 @@ def _daily_trend_flags(bars: list[_Row], min_daily_momentum_pct: float) -> list[
         momentum = closes[idx] / closes[idx - 20] - 1 if closes[idx - 20] else 0.0
         day_return = closes[idx] / sessions[idx][1] - 1 if sessions[idx][1] else 0.0
         volume_ratio = volumes[idx] / volume_ma20[idx] if volume_ma20[idx] else 0.0
-        flags.append(closes[idx] > ma20[idx] > ma60[idx] and momentum >= min_daily_momentum_pct and (day_return > -0.035 or volume_ratio >= 1.2))
+        if mode == "loose":
+            trend_ok = closes[idx] > ma60[idx] and ma20[idx] >= ma60[idx] * 0.975
+            momentum_ok = momentum >= min_daily_momentum_pct or (momentum > -0.015 and volume_ratio >= 1.15)
+        elif mode == "price_above_ma60":
+            trend_ok = closes[idx] > ma60[idx]
+            momentum_ok = momentum >= min_daily_momentum_pct
+        else:
+            trend_ok = closes[idx] > ma20[idx] > ma60[idx]
+            momentum_ok = momentum >= min_daily_momentum_pct
+        flags.append(trend_ok and momentum_ok and (day_return > -0.04 or volume_ratio >= 1.15))
     return flags
 
 
