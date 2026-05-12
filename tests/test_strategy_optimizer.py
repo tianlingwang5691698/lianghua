@@ -19,12 +19,14 @@ from strategy_optimizer.optimize_60m_return import _elite_symbol_pool
 from strategy_optimizer.optimize_60m_return import _ignition_symbol_pool
 from strategy_optimizer.optimize_60m_return import _strong_symbol_pool
 from strategy_optimizer.optimize_60m_return import _target_met
+from strategy_optimizer.optimize_60m_return import _ultra60_symbol_pool
 from strategy_optimizer.period_targets import period_target
 from strategy_optimizer.rank_elite_pool import _strength_reasons
 from strategy_optimizer.rank_elite_pool import _symbol_group
 from strategy_optimizer.rank_elite_pool import rank_elite_pool
 from strategy_optimizer.rank_ignition_pool import ignition_score
 from strategy_optimizer.rank_ignition_pool import rank_ignition_pool
+from strategy_optimizer.rank_60m_pool import rank_60m_pool, score_60m_symbol
 from strategy_optimizer.sweep_elite_pool import best_passing_pool
 from strategy_optimizer.strategy_validator import StrategyCandidate
 from strategy_optimizer.validate_return_candidate import _aggregate_runs
@@ -461,6 +463,42 @@ def test_rank_ignition_pool_outputs_daily_start_candidates(tmp_path) -> None:
     assert rows[0]["ignition_age_days"] == 2
 
 
+def test_rank_60m_pool_prioritizes_intraday_relative_strength(tmp_path) -> None:
+    _write_day_cache(tmp_path, "300750.SZ", start=10.0, step=0.06, last_volume=2200)
+    _write_day_cache(tmp_path, "000001.SZ", start=10.0, step=0.05, last_volume=2000)
+    _write_day_cache(tmp_path, "600519.SH", start=20.0, step=0.01, last_volume=1200)
+    _write_60m_cache(tmp_path, "300750.SZ", start=10.0, step=0.08, last_volume=2600)
+    _write_60m_cache(tmp_path, "000001.SZ", start=10.0, step=0.01, last_volume=1000)
+    _write_60m_cache(tmp_path, "600519.SH", start=20.0, step=-0.01, last_volume=900)
+
+    rows = rank_60m_pool(tmp_path, top=2)
+
+    assert rows[0]["symbol"] == "300750.SZ"
+    assert rows[0]["decision"] == "进入60分钟超短研究池"
+    assert "强于沪指" in rows[0]["reasons"]
+
+
+def test_score_60m_symbol_requires_daily_and_60m_cache(tmp_path) -> None:
+    _write_60m_cache(tmp_path, "300750.SZ", start=10.0, step=0.08, last_volume=2600)
+
+    assert score_60m_symbol(tmp_path, "300750.SZ") is None
+
+
+def test_ultra60_symbol_pool_uses_ranked_60m_pool(tmp_path) -> None:
+    symbols = ["300750.SZ", "000001.SZ", "600519.SH"]
+    _write_day_cache(tmp_path, "300750.SZ", start=10.0, step=0.06, last_volume=2200)
+    _write_day_cache(tmp_path, "000001.SZ", start=10.0, step=0.05, last_volume=2000)
+    _write_day_cache(tmp_path, "600519.SH", start=20.0, step=0.01, last_volume=1200)
+    _write_60m_cache(tmp_path, "300750.SZ", start=10.0, step=0.08, last_volume=2600)
+    _write_60m_cache(tmp_path, "000001.SZ", start=10.0, step=0.01, last_volume=1000)
+    _write_60m_cache(tmp_path, "600519.SH", start=20.0, step=-0.01, last_volume=900)
+
+    result = _ultra60_symbol_pool(tmp_path, symbols, min_pool_size=2)
+
+    assert result[0] == "300750.SZ"
+    assert "600519.SH" not in result
+
+
 def test_ignition_score_rejects_weak_volume_or_return(tmp_path) -> None:
     _write_ignition_cache(tmp_path, "300750.SZ", day_return=0.06, volume=900)
     _write_ignition_cache(tmp_path, "600519.SH", day_return=0.01, volume=2600)
@@ -525,6 +563,22 @@ def _write_ignition_cache(tmp_path, symbol: str, *, day_return: float, volume: f
             "volume": volume if index == ignition_index else 1000,
         })
     (tmp_path / f"{symbol.replace('.', '_')}_day.json").write_text(json_dumps(rows), encoding="utf-8")
+
+
+def _write_60m_cache(tmp_path, symbol: str, *, start: float, step: float, last_volume: float) -> None:
+    rows = []
+    for index in range(48):
+        close = start + index * step
+        rows.append({
+            "symbol": symbol,
+            "trade_date": f"2026-02-{index + 1:02d} 10:30:00",
+            "open": close * 0.99,
+            "high": close * 1.015,
+            "low": close * 0.985,
+            "close": close,
+            "volume": last_volume if index == 47 else 1000,
+        })
+    (tmp_path / f"{symbol.replace('.', '_')}_60m.json").write_text(json_dumps(rows), encoding="utf-8")
 
 
 def json_dumps(rows: list[dict[str, object]]) -> str:

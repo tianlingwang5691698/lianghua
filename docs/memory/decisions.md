@@ -939,3 +939,10 @@ Date: 2026-05-12
 
 Decision:
 The `60m-relative-continuation` profile may remain as a research search space, but current strong/elite validation does not meet 60m return or trade-count guardrails. It must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading. Future 60m work should test a stronger stock-selection layer or a different signal family before promotion.
+
+## D134: 60m ultra-short pool is research-only
+Status: accepted
+Date: 2026-05-12
+
+Decision:
+The 60m ultra-short pool may rank symbols using local cached daily and 60m data plus relative strength against 000001.SH, but it is a research-only stock-selection layer. It must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading until paired strategy validation meets 60m return, win-rate, sample-size, and holding-time guardrails.

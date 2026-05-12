@@ -27,7 +27,7 @@ def main() -> None:
     parser.add_argument("--random-symbols", type=int, default=24)
     parser.add_argument("--seed", type=int, default=20260505)
     parser.add_argument("--limit", type=int, default=20000)
-    parser.add_argument("--symbol-filter", choices=["all", "strong", "elite", "ignition"], default="all")
+    parser.add_argument("--symbol-filter", choices=["all", "strong", "elite", "ignition", "ultra60"], default="all")
     parser.add_argument("--entry-filter-mode", choices=["any", "relative", "market"], default="any")
     parser.add_argument("--profile", choices=["balanced", "high-return", "success-rate", "trend-hold", "breakout-chase", "stable-2pct", "high-coverage-return", "sample-high-return", "exit-tight", "momentum-burst", "60m-confirmed-swing", "60m-sample-swing", "60m-relative-continuation", "ignition-continuation", "ignition-relaxed", "ignition-quality", "ignition-balanced"], default="balanced")
     parser.add_argument("--target-return", type=float, default=None)
@@ -149,6 +149,8 @@ def _sample_symbols(market_cache_dir: Path, period: str, random_symbols: int, rn
         pool = _elite_symbol_pool(market_cache_dir, pool)
     if symbol_filter == "ignition":
         pool = _ignition_symbol_pool(market_cache_dir, pool)
+    if symbol_filter == "ultra60":
+        pool = _ultra60_symbol_pool(market_cache_dir, pool)
     if not pool:
         return []
     return sorted(rng.sample(pool, min(random_symbols, len(pool))))
@@ -187,6 +189,17 @@ def _ignition_symbol_pool(market_cache_dir: Path, symbols: list[str], *, min_poo
         return [str(row["symbol"]) for row in scored]
     scored.sort(key=lambda row: float(row["score"]), reverse=True)
     return sorted(str(row["symbol"]) for row in scored)
+
+
+def _ultra60_symbol_pool(market_cache_dir: Path, symbols: list[str], *, min_pool_size: int = 6) -> list[str]:
+    from strategy_optimizer.rank_60m_pool import rank_60m_pool
+
+    allowed = set(symbols)
+    ranked = [row for row in rank_60m_pool(market_cache_dir, top=max(len(symbols), min_pool_size)) if str(row["symbol"]) in allowed]
+    if len(ranked) < min_pool_size:
+        return [str(row["symbol"]) for row in ranked]
+    keep_count = max(min_pool_size, min(12, round(len(ranked) * 0.35)))
+    return [str(row["symbol"]) for row in ranked[:keep_count]]
 
 
 def _symbol_strength_score(market_cache_dir: Path, symbol: str) -> dict[str, object] | None:
