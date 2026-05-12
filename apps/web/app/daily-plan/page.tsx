@@ -1,5 +1,6 @@
 import { DailyPlanDecisionButtons } from "../components/DailyPlanDecisionButtons";
 import { DailyPlanAutoReviewButton } from "../components/DailyPlanAutoReviewButton";
+import { DailyPlanRefreshButton } from "../components/DailyPlanRefreshButton";
 import { BUY_CHASE_RISK_PCT, computeSuggestedBuySizing } from "../tradingPolicy";
 
 type RiskStatus = {
@@ -292,6 +293,7 @@ export default async function DailyPlanPage({ searchParams }: { searchParams?: P
         </PlanPanel>
 
         <PlanPanel title="计划复盘统计" badge={`${planSummary.total} ITEMS`}>
+          <DailyPlanRefreshButton />
           <DailyPlanAutoReviewButton />
           <div className="planReviewStats">
             <span>确认 <strong>{planSummary.confirmed}</strong></span>

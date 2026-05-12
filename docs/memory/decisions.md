@@ -869,3 +869,10 @@ Date: 2026-05-12
 
 Decision:
 The daily plan may display the 30m `optimized_30m_elite_top12_candidate` as a dynamic Top 12 research pool ranked from the latest local daily-bar cache. This means the selected symbols can change after cache updates, but it is not a scheduler, not an execution trigger, and must not change Paper broker behavior, risk checks, QMT, or live trading.
+
+## D124: Daily Top 12 refresh is manual and cache-based
+Status: accepted
+Date: 2026-05-12
+
+Decision:
+The daily plan may expose a manual refresh button that warms local market-data cache for monitored symbols before re-ranking the 30m elite Top 12 pool. The refresh must require user action, use existing cache warm endpoints, and remain research-only; it must not schedule autonomous selection, place orders, bypass risk checks, or enable QMT/live trading.
