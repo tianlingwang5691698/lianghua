@@ -411,6 +411,18 @@ def test_60m_frequency_runner_profile_combines_frequency_and_runner_exits() -> N
     assert max(spaces["runner_max_hold_bars"]) > max(spaces["max_hold_bars"])
 
 
+def test_60m_secondary_start_profile_enables_pullback_restart_entries() -> None:
+    spaces = _search_spaces("60m-secondary-start")
+    entry_shape = _entry_shape_space("60m-secondary-start")
+    setups = _setup_space("60m-secondary-start")
+
+    assert spaces["secondary_start_enabled"] == [True]
+    assert min(spaces["secondary_pullback_pct"]) <= 0.02
+    assert "runner" in spaces["exit_mode"]
+    assert min(entry_shape["min_volume_ratio"]) < 1.0
+    assert max(row["max_consolidation_range_pct"] for row in setups) == 0.34
+
+
 def test_return_optimizer_profiles_can_search_breakout_retests() -> None:
     spaces = _search_spaces("sample-high-return")
 

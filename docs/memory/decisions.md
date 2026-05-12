@@ -981,3 +981,10 @@ Date: 2026-05-12
 
 Decision:
 The stricter `ultra60` continuation pool may remain the research stock-selection gate for 60m optimization because it improves win rate and keeps enough trades, but current return remains far below target. It must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading. Future 60m work should add a different entry family or pre-breakout setup, not only tighten the same continuation pool.
+
+## D140: 60m secondary-start entry is too sparse currently
+Status: accepted
+Date: 2026-05-12
+
+Decision:
+The optional `short_quick_v1` secondary-start entry and `60m-secondary-start` optimizer profile may remain research tools, but current strict ultra60 validation has too few trades and low win rate. It must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading. Future 60m work should measure entry families by per-symbol trade distribution before adding more entry conditions.

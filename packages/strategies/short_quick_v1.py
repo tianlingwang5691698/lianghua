@@ -47,6 +47,10 @@ def short_quick_v1_signals(
     allow_soft_trend: bool = False,
     retest_lookback: int = 0,
     retest_tolerance_pct: float = 0.0,
+    secondary_start_enabled: bool = False,
+    secondary_start_lookback: int = 12,
+    secondary_pullback_pct: float = 0.035,
+    secondary_min_rebound_pct: float = 0.006,
     ignition_lookback_sessions: int = 0,
     min_ignition_return_pct: float = 0.0,
     min_ignition_volume_ratio: float = 0.0,
@@ -120,6 +124,10 @@ def short_quick_v1_signals(
                 allow_soft_trend,
                 retest_lookback,
                 retest_tolerance_pct,
+                secondary_start_enabled,
+                secondary_start_lookback,
+                secondary_pullback_pct,
+                secondary_min_rebound_pct,
                 ignition_flags[index],
                 consolidation_bars,
                 max_consolidation_range_pct,
@@ -205,6 +213,10 @@ def _entry_quality(
     allow_soft_trend: bool,
     retest_lookback: int,
     retest_tolerance_pct: float,
+    secondary_start_enabled: bool,
+    secondary_start_lookback: int,
+    secondary_pullback_pct: float,
+    secondary_min_rebound_pct: float,
     ignition_ok: bool,
     consolidation_bars: int,
     max_consolidation_range_pct: float,
@@ -231,7 +243,18 @@ def _entry_quality(
         retest_tolerance_pct=retest_tolerance_pct,
         min_reclaim_pct=min_reclaim_pct,
     )
-    breakout_or_retest = reclaim_pct >= min_reclaim_pct or retest_ok
+    secondary_start_ok = _secondary_start_ok(
+        bars,
+        index,
+        ma7,
+        ma13,
+        hist,
+        enabled=secondary_start_enabled,
+        lookback=secondary_start_lookback,
+        pullback_pct=secondary_pullback_pct,
+        min_rebound_pct=secondary_min_rebound_pct,
+    )
+    breakout_or_retest = reclaim_pct >= min_reclaim_pct or retest_ok or secondary_start_ok
     volume_ratio = bar.volume / volume_ma[index] if volume_ma[index] else 0.0  # type: ignore[operator]
     hist_pct = hist[index] / bar.close if bar.close else -1.0
     macd_ok = hist_pct >= min_macd_hist_pct and hist[index] > hist[index - 1] and hist[index] > min(hist[index - 3:index]) if index >= 3 else False
@@ -250,6 +273,7 @@ def _entry_quality(
         35
         + min(max((reclaim_pct - min_reclaim_pct) / 0.025, 0), 1) * 20
         + (12 if retest_ok else 0)
+        + (14 if secondary_start_ok else 0)
         + (10 if ignition_ok else 0)
         + min(max((volume_ratio - min_volume_ratio) / 1.2, 0), 1) * 22
         + (10 if trend_ok else 0)
@@ -276,6 +300,35 @@ def _entry_quality(
         and consolidation_ok
     )
     return passed, round(score, 1), _quality_label(score)
+
+
+def _secondary_start_ok(
+    bars: list[_Row],
+    index: int,
+    ma7: list[float | None],
+    ma13: list[float | None],
+    hist: list[float],
+    *,
+    enabled: bool,
+    lookback: int,
+    pullback_pct: float,
+    min_rebound_pct: float,
+) -> bool:
+    if not enabled or lookback <= 3 or index < lookback + 1:
+        return False
+    current = bars[index]
+    previous = bars[index - 1]
+    window = bars[index - lookback:index]
+    prior_high = max(row.high for row in window[:-1])
+    pullback_low = min(row.low for row in window)
+    if prior_high <= 0 or previous.close <= 0 or ma7[index] is None or ma13[index] is None:
+        return False
+    pulled_back = pullback_low <= prior_high * (1 - pullback_pct)
+    reclaimed_short_ma = current.close >= ma7[index] and ma7[index] >= ma13[index]  # type: ignore[operator]
+    rebound = current.close / previous.close - 1 >= min_rebound_pct
+    macd_turns_up = hist[index] > hist[index - 1] and hist[index] > min(hist[max(0, index - 3):index])
+    not_far_from_high = current.close >= prior_high * (1 - pullback_pct * 0.8)
+    return pulled_back and reclaimed_short_ma and rebound and macd_turns_up and not_far_from_high
 
 
 def _daily_ignition_ok(
