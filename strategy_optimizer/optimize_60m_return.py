@@ -29,7 +29,7 @@ def main() -> None:
     parser.add_argument("--limit", type=int, default=20000)
     parser.add_argument("--symbol-filter", choices=["all", "strong", "elite", "ignition", "ultra60"], default="all")
     parser.add_argument("--entry-filter-mode", choices=["any", "relative", "market", "loose", "quality"], default="any")
-    parser.add_argument("--profile", choices=["balanced", "high-return", "success-rate", "trend-hold", "breakout-chase", "stable-2pct", "high-coverage-return", "sample-high-return", "exit-tight", "momentum-burst", "60m-confirmed-swing", "60m-sample-swing", "60m-relative-continuation", "60m-frequency", "60m-runner-exit", "ignition-continuation", "ignition-relaxed", "ignition-quality", "ignition-balanced"], default="balanced")
+    parser.add_argument("--profile", choices=["balanced", "high-return", "success-rate", "trend-hold", "breakout-chase", "stable-2pct", "high-coverage-return", "sample-high-return", "exit-tight", "momentum-burst", "60m-confirmed-swing", "60m-sample-swing", "60m-relative-continuation", "60m-frequency", "60m-runner-exit", "60m-frequency-runner", "ignition-continuation", "ignition-relaxed", "ignition-quality", "ignition-balanced"], default="balanced")
     parser.add_argument("--target-return", type=float, default=None)
     parser.add_argument("--target-win-rate", type=float, default=None)
     parser.add_argument("--min-closed-trades", type=float, default=None)
@@ -427,6 +427,34 @@ def _build_day_main_wave_candidate(
 
 
 def _search_spaces(profile: str) -> dict[str, list[float | int]]:
+    if profile == "60m-frequency-runner":
+        return {
+            "target_pct": [0.05, 0.065, 0.08, 0.095],
+            "intrabar_target_enabled": [True],
+            "stop_loss_pct": [0.012, 0.016, 0.022, 0.03],
+            "trailing_activation_pct": [0.03, 0.04, 0.055, 0.07],
+            "trailing_giveback_pct": [0.012, 0.018, 0.024, 0.032],
+            "breakeven_activation_pct": [0.0, 0.018, 0.03, 0.04],
+            "breakeven_floor_pct": [0.0, 0.006, 0.012],
+            "momentum_exit_min_return_pct": [0.0, 0.012, 0.024, 0.04],
+            "exit_mode": ["runner"],
+            "max_hold_bars": [6, 8, 10, 12],
+            "runner_min_bars": [1, 2, 3, 4],
+            "runner_max_hold_bars": [10, 12, 16, 20],
+            "pullback_lookback": [0, 1, 2, 3, 5],
+            "pullback_ma_pct": [0.0, 0.006, 0.014, 0.024, 0.04],
+            "momentum_lookback": [0, 2, 3, 5, 8],
+            "min_momentum_pct": [-0.004, 0.0, 0.004, 0.008, 0.012],
+            "max_momentum_pct": [0.12, 0.18, 0.28, 0.4],
+            "min_macd_hist_pct": [-0.008, -0.004, -0.002, 0.0],
+            "allow_soft_trend": [True],
+            "retest_lookback": [0, 2, 3, 5, 8],
+            "retest_tolerance_pct": [0.004, 0.008, 0.012, 0.018, 0.026],
+            "ignition_lookback_sessions": [0],
+            "min_ignition_return_pct": [0.0],
+            "min_ignition_volume_ratio": [0.0],
+            "max_bars_after_ignition": [0],
+        }
     if profile == "60m-runner-exit":
         return {
             "target_pct": [0.065, 0.08, 0.095, 0.11, 0.13],
@@ -886,7 +914,10 @@ def _search_spaces(profile: str) -> dict[str, list[float | int]]:
 
 def _setup_space(profile: str = "balanced") -> list[dict[str, float | int]]:
     rows = []
-    if profile == "60m-runner-exit":
+    if profile == "60m-frequency-runner":
+        consolidation_space = (1, 2, 3, 4, 5, 6)
+        range_space = (0.10, 0.16, 0.22, 0.30, 0.40)
+    elif profile == "60m-runner-exit":
         consolidation_space = (1, 2, 3, 4)
         range_space = (0.10, 0.16, 0.22, 0.30)
     elif profile == "60m-frequency":
@@ -952,6 +983,11 @@ def _setup_space(profile: str = "balanced") -> list[dict[str, float | int]]:
 
 
 def _entry_shape_space(profile: str) -> dict[str, list[float | int]]:
+    if profile == "60m-frequency-runner":
+        return {
+            "breakout_lookback": [4, 5, 6, 8, 10, 12],
+            "min_volume_ratio": [0.75, 0.85, 0.95, 1.0, 1.08],
+        }
     if profile == "60m-runner-exit":
         return {
             "breakout_lookback": [5, 6, 8, 10, 12],

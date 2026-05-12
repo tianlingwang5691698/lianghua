@@ -399,6 +399,18 @@ def test_60m_runner_exit_profile_extends_strong_trades() -> None:
     assert max(row["max_consolidation_range_pct"] for row in setups) == 0.30
 
 
+def test_60m_frequency_runner_profile_combines_frequency_and_runner_exits() -> None:
+    spaces = _search_spaces("60m-frequency-runner")
+    entry_shape = _entry_shape_space("60m-frequency-runner")
+    setups = _setup_space("60m-frequency-runner")
+
+    assert spaces["exit_mode"] == ["runner"]
+    assert min(spaces["target_pct"]) == 0.05
+    assert min(entry_shape["min_volume_ratio"]) < 0.9
+    assert max(row["max_consolidation_range_pct"] for row in setups) == 0.40
+    assert max(spaces["runner_max_hold_bars"]) > max(spaces["max_hold_bars"])
+
+
 def test_return_optimizer_profiles_can_search_breakout_retests() -> None:
     spaces = _search_spaces("sample-high-return")
 

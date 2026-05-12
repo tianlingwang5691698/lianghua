@@ -967,3 +967,10 @@ Date: 2026-05-12
 
 Decision:
 The `short_quick_v1` runner exit mode and `60m-runner-exit` search profile may remain research tools, but current validation improves payoff per winning trade at the cost of too few closed trades. It must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading. Future 60m work should combine higher sample entries with controlled runner exits instead of promoting runner-only candidates.
+
+## D138: 60m frequency-runner confirms entry quality is the bottleneck
+Status: accepted
+Date: 2026-05-12
+
+Decision:
+Combining high-frequency 60m entries with runner exits can produce enough trades and acceptable holding time, but current return and win rate remain below target. Future 60m work should improve entry selection or stock-pool scoring rather than only changing exits. This remains research-only and must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.
