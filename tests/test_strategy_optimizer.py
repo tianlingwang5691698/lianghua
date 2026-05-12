@@ -305,6 +305,14 @@ def test_entry_filter_space_can_force_market_regime_filters() -> None:
     assert all("min_context_ma_bias_pct" in row for row in result)
 
 
+def test_entry_filter_space_can_use_loose_frequency_filters() -> None:
+    result = _entry_filter_space("loose")
+
+    assert result[0] == {}
+    assert min(float(row.get("min_volume_ratio", 9)) for row in result if row) <= 0.75
+    assert any("relative_strength_lookback" in row for row in result)
+
+
 def test_stable_2pct_profile_keeps_30m_search_research_pragmatic() -> None:
     spaces = _search_spaces("stable-2pct")
     setups = _setup_space("stable-2pct")
@@ -356,6 +364,18 @@ def test_momentum_burst_profile_searches_stronger_60m_entries() -> None:
     assert min(entry_shape["breakout_lookback"]) == 5
     assert min(entry_shape["min_volume_ratio"]) == 1.15
     assert max(row["max_consolidation_range_pct"] for row in setups) == 0.26
+
+
+def test_60m_frequency_profile_prioritizes_more_triggers() -> None:
+    spaces = _search_spaces("60m-frequency")
+    entry_shape = _entry_shape_space("60m-frequency")
+    setups = _setup_space("60m-frequency")
+
+    assert min(entry_shape["breakout_lookback"]) == 4
+    assert min(entry_shape["min_volume_ratio"]) < 0.9
+    assert min(spaces["target_pct"]) == 0.04
+    assert 0 in spaces["retest_lookback"]
+    assert max(row["max_consolidation_range_pct"] for row in setups) == 0.40
 
 
 def test_return_optimizer_profiles_can_search_breakout_retests() -> None:

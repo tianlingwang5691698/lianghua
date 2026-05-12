@@ -946,3 +946,10 @@ Date: 2026-05-12
 
 Decision:
 The 60m ultra-short pool may rank symbols using local cached daily and 60m data plus relative strength against 000001.SH, but it is a research-only stock-selection layer. It must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading until paired strategy validation meets 60m return, win-rate, sample-size, and holding-time guardrails.
+
+## D135: 60m frequency mode solves triggers but not expectancy
+Status: accepted
+Date: 2026-05-12
+
+Decision:
+The `60m-frequency` profile and `loose` entry-filter mode can raise 60m trade frequency on the ultra-short pool, but current expectancy remains too weak and drawdown too high. Future 60m work should add quality gates to the high-frequency trigger set instead of further loosening entries. This remains research-only and must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.
