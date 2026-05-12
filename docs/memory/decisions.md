@@ -918,3 +918,10 @@ Date: 2026-05-12
 
 Decision:
 The `swing_pullback_60m` time-stop and MACD weakness exits can bring average trades and holding time into the 60m guardrail range, but current return remains below target. Future 60m work should combine the stricter high-return entry filters with the new faster exits instead of further tightening exits alone.
+
+## D131: 60m swing-pullback has a return/sample tradeoff
+Status: accepted
+Date: 2026-05-12
+
+Decision:
+The current `swing_pullback_60m` family cannot meet the 60m guardrails by parameter tuning alone: stricter entries improve return but lose sample size, while looser sample-oriented entries reduce return and win rate. Future 60m optimization should test a different entry family, such as breakout-retest or relative-strength continuation, instead of further tuning swing-pullback parameters.

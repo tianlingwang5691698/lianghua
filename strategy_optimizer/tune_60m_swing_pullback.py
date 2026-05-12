@@ -28,6 +28,7 @@ def main() -> None:
     parser.add_argument("--max-holding-days", type=float, default=6.0)
     parser.add_argument("--stop-after-targets", type=int, default=0)
     parser.add_argument("--write-best", type=Path, default=None)
+    parser.add_argument("--profile", choices=["balanced", "high-return-exit", "sample-return-exit"], default="balanced")
     args = parser.parse_args()
 
     base = _load_candidate(args.candidate)
@@ -39,7 +40,7 @@ def main() -> None:
     target_hit_count = 0
 
     for trial in range(args.trials):
-        params = _mutate(base.params, rng)
+        params = _mutate(base.params, rng, args.profile)
         candidate = StrategyCandidate(
             id=f"swing_pullback_60m_tuned_top_{args.width}_{trial:04d}",
             description=f"60m swing pullback tuned top {args.width} trial {trial}",
@@ -82,6 +83,7 @@ def main() -> None:
         "best": leaderboard[0] if leaderboard else None,
         "target_met": bool(target_leaders),
         "target_hit_count": len(target_leaders),
+        "profile": args.profile,
         "target_best": target_leaders[0] if target_leaders else None,
         "leaderboard": leaderboard[:50],
     }
@@ -112,9 +114,54 @@ def main() -> None:
     }, ensure_ascii=False))
 
 
-def _mutate(base: dict[str, Any], rng: random.Random) -> dict[str, Any]:
+def _mutate(base: dict[str, Any], rng: random.Random, profile: str = "balanced") -> dict[str, Any]:
     params = dict(base)
-    spaces: dict[str, list[Any]] = {
+    if profile == "sample-return-exit":
+        spaces: dict[str, list[Any]] = {
+            "daily_trend_mode": ["loose", "price_above_ma60"],
+            "min_daily_momentum_pct": [0.0, 0.015, 0.03, 0.04],
+            "min_volume_ratio": [0.75, 0.85, 0.9, 1.0],
+            "min_ma77_ratio": [0.975, 0.985, 0.995],
+            "min_ma77_slope": [-0.003, -0.001, 0.0],
+            "pullback_lookback": [6, 8, 10, 12],
+            "pullback_ma_pct": [0.02, 0.035, 0.05, 0.07],
+            "max_chase_pct": [0.05, 0.065, 0.08],
+            "min_macd_recover_bars": [2, 3, 4],
+            "macd_floor_pct": [-0.006, -0.003, 0.0],
+            "min_close_position": [0.48, 0.55, 0.62],
+            "target_pct": [0.08, 0.095, 0.11],
+            "stop_loss_pct": [0.024, 0.032, 0.04],
+            "trailing_activation_pct": [0.04, 0.055, 0.07],
+            "trailing_giveback_pct": [0.018, 0.026, 0.035],
+            "time_stop_bars": [9, 11, 13],
+            "min_profit_after_time_pct": [0.0, 0.012, 0.024],
+            "macd_exit_floor_pct": [-0.012, -0.008, -0.004],
+            "max_hold_bars": [12, 14, 18],
+        }
+    elif profile == "high-return-exit":
+        spaces: dict[str, list[Any]] = {
+            "daily_trend_mode": ["strict", "loose"],
+            "min_daily_momentum_pct": [0.015, 0.03, 0.04],
+            "min_volume_ratio": [0.9, 1.0, 1.08],
+            "min_ma77_ratio": [0.985, 0.995],
+            "min_ma77_slope": [-0.001, 0.0],
+            "pullback_lookback": [6, 8, 10],
+            "pullback_ma_pct": [0.02, 0.035, 0.05],
+            "max_chase_pct": [0.035, 0.05, 0.065],
+            "min_macd_recover_bars": [2, 3, 4],
+            "macd_floor_pct": [-0.006, -0.003, 0.0],
+            "min_close_position": [0.55, 0.62, 0.68],
+            "target_pct": [0.08, 0.095, 0.11, 0.13],
+            "stop_loss_pct": [0.024, 0.032, 0.04],
+            "trailing_activation_pct": [0.04, 0.055, 0.07],
+            "trailing_giveback_pct": [0.018, 0.026, 0.035],
+            "time_stop_bars": [7, 9, 11, 13],
+            "min_profit_after_time_pct": [0.0, 0.012, 0.024],
+            "macd_exit_floor_pct": [-0.012, -0.008, -0.004],
+            "max_hold_bars": [10, 12, 14, 18],
+        }
+    else:
+        spaces = {
         "daily_trend_mode": ["strict", "loose", "price_above_ma60"],
         "min_daily_momentum_pct": [0.0, 0.015, 0.03, 0.04, 0.055],
         "min_volume_ratio": [0.75, 0.9, 1.0, 1.08, 1.18],
@@ -134,7 +181,7 @@ def _mutate(base: dict[str, Any], rng: random.Random) -> dict[str, Any]:
         "min_profit_after_time_pct": [-0.01, 0.0, 0.012, 0.024],
         "macd_exit_floor_pct": [-0.012, -0.008, -0.004, 0.0],
         "max_hold_bars": [8, 10, 12, 14, 18],
-    }
+        }
     for key, values in spaces.items():
         params[key] = rng.choice(values)
     return params
