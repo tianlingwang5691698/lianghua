@@ -8,6 +8,7 @@ from packages.strategies.ma_reversion_w_macd import ma_reversion_w_macd_signals
 from packages.strategies.main_wave_trend_v2 import main_wave_trend_v2_signals
 from packages.strategies.main_wave_trend_v3 import main_wave_trend_v3_signals
 from packages.strategies.short_quick_v1 import short_quick_v1_signals
+from packages.strategies.swing_pullback_60m import swing_pullback_60m_signals
 
 
 @dataclass(frozen=True)
@@ -179,6 +180,24 @@ def _run_strategy(strategy: str, bars: list[dict[str, Any]], params: dict[str, A
         }
         allowed = {key: value for key, value in params.items() if key in allowed_keys}
         return list(short_quick_v1_signals(bars, **allowed))
+    if strategy == "swing_pullback_60m":
+        allowed_keys = {
+            "quantity",
+            "volume_window",
+            "min_daily_momentum_pct",
+            "min_volume_ratio",
+            "pullback_ma_pct",
+            "max_chase_pct",
+            "min_macd_recover_bars",
+            "min_close_position",
+            "target_pct",
+            "stop_loss_pct",
+            "trailing_activation_pct",
+            "trailing_giveback_pct",
+            "max_hold_bars",
+        }
+        allowed = {key: value for key, value in params.items() if key in allowed_keys}
+        return list(swing_pullback_60m_signals(bars, **allowed))
     raise ValueError(f"unsupported strategy: {strategy}")
 
 

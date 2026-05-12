@@ -897,3 +897,10 @@ Date: 2026-05-12
 
 Decision:
 The `60m-sample-swing` search shows that simply loosening 60m parameter ranges does not solve sample count or return quality. Future 60m optimization should change the signal structure itself before promotion; do not keep widening parameter ranges as if that alone can meet the 60m guardrails.
+
+## D128: 60m swing-pullback structure is promising but not promoted
+Status: accepted
+Date: 2026-05-12
+
+Decision:
+The dedicated `swing_pullback_60m` structure is allowed as a research strategy because it improves 60m win rate and drawdown versus prior parameter-only searches, but it still fails the 6.5% return and 2-trade sample guardrails. It must remain research-only and must not change daily-plan, dashboard defaults, Paper execution, risk checks, QMT, or live trading until it meets the 60m targets.

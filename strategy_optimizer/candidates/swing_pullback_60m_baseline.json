@@ -1,0 +1,22 @@
+{
+  "id": "swing_pullback_60m_baseline",
+  "description": "60m独立结构基线：日线趋势过滤 + 60m回踩确认 + MACD二次走强",
+  "strategy": "swing_pullback_60m",
+  "playbook": "intraday_quick",
+  "periods": ["60m"],
+  "symbols": [],
+  "params": {
+    "volume_window": 20,
+    "min_daily_momentum_pct": 0.04,
+    "min_volume_ratio": 1.0,
+    "pullback_ma_pct": 0.035,
+    "max_chase_pct": 0.055,
+    "min_macd_recover_bars": 2,
+    "min_close_position": 0.48,
+    "target_pct": 0.08,
+    "stop_loss_pct": 0.035,
+    "trailing_activation_pct": 0.055,
+    "trailing_giveback_pct": 0.028,
+    "max_hold_bars": 18
+  }
+}

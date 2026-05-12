@@ -1,0 +1,311 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
+
+from packages.core.entities import Side
+
+
+@dataclass(frozen=True)
+class SwingPullback60mSignal:
+    symbol: str
+    time: str
+    side: Side
+    price: float
+    quantity: int
+    reason: str
+    quality_score: float | None = None
+    quality_label: str | None = None
+
+
+@dataclass(frozen=True)
+class _Row:
+    symbol: str
+    time: str
+    open: float
+    high: float
+    low: float
+    close: float
+    volume: float
+
+
+def swing_pullback_60m_signals(
+    rows: list[dict[str, Any]],
+    *,
+    quantity: int = 100,
+    volume_window: int = 20,
+    min_daily_momentum_pct: float = 0.04,
+    min_volume_ratio: float = 1.0,
+    pullback_ma_pct: float = 0.035,
+    max_chase_pct: float = 0.055,
+    min_macd_recover_bars: int = 2,
+    min_close_position: float = 0.48,
+    target_pct: float = 0.08,
+    stop_loss_pct: float = 0.035,
+    trailing_activation_pct: float = 0.055,
+    trailing_giveback_pct: float = 0.028,
+    max_hold_bars: int = 18,
+) -> list[SwingPullback60mSignal]:
+    bars = [row for row in (_to_row(item) for item in rows) if row is not None]
+    if len(bars) < 120:
+        return []
+
+    closes = [bar.close for bar in bars]
+    volumes = [bar.volume for bar in bars]
+    ma7 = _sma(closes, 7)
+    ma13 = _sma(closes, 13)
+    ma34 = _sma(closes, 34)
+    ma77 = _sma(closes, 77)
+    ma99 = _sma(closes, 99)
+    volume_ma = _sma(volumes, volume_window)
+    hist = _macd_hist(closes)
+    daily_ok = _daily_trend_flags(bars, min_daily_momentum_pct)
+
+    output: list[SwingPullback60mSignal] = []
+    in_position = False
+    entry_price = 0.0
+    entry_index = 0
+    peak_price = 0.0
+
+    for index in range(105, len(bars)):
+        if not _has_values((index, index - 1, index - min_macd_recover_bars), ma7, ma13, ma34, ma77, ma99, volume_ma):
+            continue
+        if not in_position:
+            passed, score, label = _entry_quality(
+                bars,
+                index,
+                ma7,
+                ma13,
+                ma34,
+                ma77,
+                ma99,
+                volume_ma,
+                hist,
+                daily_ok,
+                min_volume_ratio,
+                pullback_ma_pct,
+                max_chase_pct,
+                min_macd_recover_bars,
+                min_close_position,
+            )
+            if not passed:
+                continue
+            output.append(SwingPullback60mSignal(
+                symbol=bars[index].symbol,
+                time=bars[index].time,
+                side=Side.BUY,
+                price=bars[index].close,
+                quantity=quantity,
+                reason="60m swing pullback entry: daily trend plus 60m pullback and MACD recovery",
+                quality_score=score,
+                quality_label=label,
+            ))
+            in_position = True
+            entry_price = bars[index].close
+            peak_price = bars[index].close
+            entry_index = index
+            continue
+
+        peak_price = max(peak_price, bars[index].close)
+        bars_held = index - entry_index
+        should_exit, reason, price = _exit_reason(
+            bars[index],
+            entry_price=entry_price,
+            peak_price=peak_price,
+            bars_held=bars_held,
+            target_pct=target_pct,
+            stop_loss_pct=stop_loss_pct,
+            trailing_activation_pct=trailing_activation_pct,
+            trailing_giveback_pct=trailing_giveback_pct,
+            max_hold_bars=max_hold_bars,
+            ma13=ma13[index],
+        )
+        if should_exit:
+            output.append(SwingPullback60mSignal(
+                symbol=bars[index].symbol,
+                time=bars[index].time,
+                side=Side.SELL,
+                price=price,
+                quantity=quantity,
+                reason=reason,
+            ))
+            in_position = False
+
+    return output
+
+
+def _entry_quality(
+    bars: list[_Row],
+    index: int,
+    ma7: list[float | None],
+    ma13: list[float | None],
+    ma34: list[float | None],
+    ma77: list[float | None],
+    ma99: list[float | None],
+    volume_ma: list[float | None],
+    hist: list[float],
+    daily_ok: list[bool],
+    min_volume_ratio: float,
+    pullback_ma_pct: float,
+    max_chase_pct: float,
+    min_macd_recover_bars: int,
+    min_close_position: float,
+) -> tuple[bool, float, str]:
+    bar = bars[index]
+    trend_ok = bar.close > ma34[index] and ma77[index] >= ma99[index] * 0.985 and _slope_ok(ma77, index, 5, -0.001)  # type: ignore[operator]
+    pullback_ok = (
+        min(b.low for b in bars[index - 4:index + 1]) <= ma34[index] * (1 + pullback_ma_pct)  # type: ignore[operator]
+        or min(b.low for b in bars[index - 6:index + 1]) <= ma77[index] * (1 + pullback_ma_pct)  # type: ignore[operator]
+    )
+    not_chasing = bar.close <= ma13[index] * (1 + max_chase_pct)  # type: ignore[operator]
+    volume_ratio = bar.volume / volume_ma[index] if volume_ma[index] else 0.0  # type: ignore[operator]
+    volume_ok = volume_ratio >= min_volume_ratio
+    recover_from = min(hist[index - min_macd_recover_bars:index])
+    macd_ok = hist[index] > hist[index - 1] and hist[index] > recover_from and hist[index] > -bar.close * 0.006
+    close_position = (bar.close - bar.low) / (bar.high - bar.low) if bar.high > bar.low else 0.0
+    close_ok = close_position >= min_close_position
+    score = _bounded(
+        35
+        + (20 if daily_ok[index] else 0)
+        + (18 if trend_ok else 0)
+        + min(max((volume_ratio - min_volume_ratio) / 1.0, 0), 1) * 12
+        + min(max((hist[index] - recover_from) / max(bar.close * 0.01, 0.01), 0), 1) * 10
+        + min(max(close_position - min_close_position, 0), 1) * 5
+    )
+    passed = daily_ok[index] and trend_ok and pullback_ok and not_chasing and volume_ok and macd_ok and close_ok
+    return passed, round(score, 1), _quality_label(score)
+
+
+def _exit_reason(
+    bar: _Row,
+    *,
+    entry_price: float,
+    peak_price: float,
+    bars_held: int,
+    target_pct: float,
+    stop_loss_pct: float,
+    trailing_activation_pct: float,
+    trailing_giveback_pct: float,
+    max_hold_bars: int,
+    ma13: float | None,
+) -> tuple[bool, str, float]:
+    target_price = entry_price * (1 + target_pct)
+    stop_price = entry_price * (1 - stop_loss_pct)
+    if bar.high >= target_price:
+        return True, f"60m target reached {target_pct:.1%}", target_price
+    if bar.low <= stop_price:
+        return True, f"60m stop loss {stop_loss_pct:.1%}", stop_price
+    runup = peak_price / entry_price - 1 if entry_price else 0.0
+    giveback = bar.close / peak_price - 1 if peak_price else 0.0
+    if runup >= trailing_activation_pct and giveback <= -trailing_giveback_pct:
+        return True, "60m trailing giveback", bar.close
+    if ma13 and bars_held >= 3 and bar.close < ma13 * 0.985:
+        return True, "60m lost MA13 after rebound", bar.close
+    if bars_held >= max_hold_bars:
+        return True, "60m max hold exit", bar.close
+    return False, "", bar.close
+
+
+def _daily_trend_flags(bars: list[_Row], min_daily_momentum_pct: float) -> list[bool]:
+    sessions: list[tuple[str, float, float, float]] = []
+    current = ""
+    day_open = day_close = day_volume = 0.0
+    for bar in bars:
+        day = bar.time[:10]
+        if day != current:
+            if current:
+                sessions.append((current, day_open, day_close, day_volume))
+            current = day
+            day_open = bar.open
+            day_volume = 0.0
+        day_close = bar.close
+        day_volume += bar.volume
+    if current:
+        sessions.append((current, day_open, day_close, day_volume))
+    day_index = {day: idx for idx, (day, _, _, _) in enumerate(sessions)}
+    closes = [row[2] for row in sessions]
+    volumes = [row[3] for row in sessions]
+    ma20 = _sma(closes, 20)
+    ma60 = _sma(closes, 60)
+    volume_ma20 = _sma(volumes, 20)
+    flags = []
+    for bar in bars:
+        idx = day_index.get(bar.time[:10], -1)
+        if idx < 60 or not ma20[idx] or not ma60[idx] or not volume_ma20[idx]:
+            flags.append(False)
+            continue
+        momentum = closes[idx] / closes[idx - 20] - 1 if closes[idx - 20] else 0.0
+        day_return = closes[idx] / sessions[idx][1] - 1 if sessions[idx][1] else 0.0
+        volume_ratio = volumes[idx] / volume_ma20[idx] if volume_ma20[idx] else 0.0
+        flags.append(closes[idx] > ma20[idx] > ma60[idx] and momentum >= min_daily_momentum_pct and (day_return > -0.035 or volume_ratio >= 1.2))
+    return flags
+
+
+def _to_row(item: dict[str, Any]) -> _Row | None:
+    try:
+        return _Row(
+            symbol=str(item.get("symbol") or ""),
+            time=str(item.get("trade_date") or item.get("time") or ""),
+            open=float(item["open"]),
+            high=float(item["high"]),
+            low=float(item["low"]),
+            close=float(item["close"]),
+            volume=float(item.get("volume") or 0),
+        )
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def _sma(values: list[float], window: int) -> list[float | None]:
+    output: list[float | None] = []
+    total = 0.0
+    for index, value in enumerate(values):
+        total += value
+        if index >= window:
+            total -= values[index - window]
+        output.append(total / window if index + 1 >= window else None)
+    return output
+
+
+def _macd_hist(closes: list[float]) -> list[float]:
+    ema12 = _ema(closes, 12)
+    ema26 = _ema(closes, 26)
+    dif = [a - b for a, b in zip(ema12, ema26)]
+    dea = _ema(dif, 9)
+    return [(d - e) * 2 for d, e in zip(dif, dea)]
+
+
+def _ema(values: list[float], window: int) -> list[float]:
+    if not values:
+        return []
+    alpha = 2 / (window + 1)
+    output = [values[0]]
+    for value in values[1:]:
+        output.append(value * alpha + output[-1] * (1 - alpha))
+    return output
+
+
+def _has_values(indices: tuple[int, ...], *series: list[float | None]) -> bool:
+    return all(index >= 0 and index < len(item) and item[index] is not None for item in series for index in indices)
+
+
+def _slope_ok(series: list[float | None], index: int, bars: int, min_slope: float) -> bool:
+    if index - bars < 0 or series[index] is None or series[index - bars] is None:
+        return False
+    start = series[index - bars]
+    end = series[index]
+    return bool(start and end and end / start - 1 >= min_slope)
+
+
+def _bounded(value: float) -> float:
+    return max(0.0, min(100.0, value))
+
+
+def _quality_label(score: float) -> str:
+    if score >= 82:
+        return "A"
+    if score >= 68:
+        return "B"
+    if score >= 55:
+        return "C"
+    return "D"
