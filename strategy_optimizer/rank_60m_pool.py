@@ -55,7 +55,7 @@ def rank_60m_pool(
     rows = []
     for symbol in _symbols_with_periods(market_cache_dir, ["60m"]):
         score = score_60m_symbol(market_cache_dir, symbol, context_rows=context_rows)
-        if score is not None and float(score["score"]) >= min_score:
+        if score is not None and bool(score["continuation_ok"]) and float(score["score"]) >= min_score:
             rows.append(score)
     rows.sort(key=lambda row: (float(row["score"]), float(row["relative_strength_12"]), float(row["momentum_12"])), reverse=True)
     return [{"rank": rank, **row} for rank, row in enumerate(rows[: max(top, 0)], start=1)]
@@ -82,9 +82,21 @@ def score_60m_symbol(
     momentum_24 = _return(closes, 24)
     volume_ratio = volumes[-1] / _mean(volumes[-20:]) if _mean(volumes[-20:]) > 0 else 0.0
     close_position = _close_position(latest)
+    positive_bar_ratio_12 = _positive_bar_ratio(closes, 12)
+    ma5 = _mean(closes[-5:])
+    ma13 = _mean(closes[-13:])
+    ma_alignment = close > ma5 > ma13 and ma5 > _mean(closes[-8:-3])
+    pullback_from_12_high = close / max(closes[-13:-1]) - 1 if max(closes[-13:-1]) > 0 else 0.0
     context = context_rows if context_rows is not None else _load_period_rows(market_cache_dir, "000001.SH", "60m")
     context_momentum_12 = _return([_float(row.get("close")) for row in context], 12) if len(context) >= 13 else 0.0
     relative_strength_12 = momentum_12 - context_momentum_12
+    continuation_ok = (
+        momentum_12 > 0
+        and relative_strength_12 >= -0.005
+        and positive_bar_ratio_12 >= 0.58
+        and ma_alignment
+        and pullback_from_12_high >= -0.03
+    )
     group = _symbol_group(symbol)
     score = (
         float(day_strength["score"]) * 0.70
@@ -94,6 +106,9 @@ def score_60m_symbol(
         + min(volume_ratio, 3.0) * 5
         + close_position * 8
         + max(relative_strength_12, -0.10) * 160
+        + positive_bar_ratio_12 * 18
+        + (10 if ma_alignment else -8)
+        + max(pullback_from_12_high, -0.08) * 140
         + (6 if group["is_leader"] else 0)
     )
     return {
@@ -113,9 +128,13 @@ def score_60m_symbol(
         "momentum_24": round(momentum_24, 4),
         "volume_ratio_60m": round(volume_ratio, 4),
         "close_position": round(close_position, 4),
+        "positive_bar_ratio_12": round(positive_bar_ratio_12, 4),
+        "ma_alignment": ma_alignment,
+        "pullback_from_12_high": round(pullback_from_12_high, 4),
         "context_momentum_12": round(context_momentum_12, 4),
         "relative_strength_12": round(relative_strength_12, 4),
-        "reasons": _reasons(momentum_6, momentum_12, volume_ratio, close_position, relative_strength_12, bool(group["is_leader"])),
+        "continuation_ok": continuation_ok,
+        "reasons": _reasons(momentum_6, momentum_12, volume_ratio, close_position, relative_strength_12, positive_bar_ratio_12, ma_alignment, pullback_from_12_high, bool(group["is_leader"])),
         "decision": "进入60分钟超短研究池",
     }
 
@@ -146,7 +165,24 @@ def _close_position(row: dict[str, object]) -> float:
     return max(0.0, min(1.0, (close - low) / (high - low)))
 
 
-def _reasons(momentum_6: float, momentum_12: float, volume_ratio: float, close_position: float, relative_strength: float, is_leader: bool) -> list[str]:
+def _positive_bar_ratio(values: list[float], lookback: int) -> float:
+    if len(values) <= lookback:
+        return 0.0
+    pairs = zip(values[-lookback:], values[-lookback - 1:-1])
+    return sum(1 for current, previous in pairs if current > previous) / lookback
+
+
+def _reasons(
+    momentum_6: float,
+    momentum_12: float,
+    volume_ratio: float,
+    close_position: float,
+    relative_strength: float,
+    positive_bar_ratio: float,
+    ma_alignment: bool,
+    pullback_from_high: float,
+    is_leader: bool,
+) -> list[str]:
     reasons = []
     if momentum_12 >= 0.045:
         reasons.append("60分钟趋势强")
@@ -160,6 +196,12 @@ def _reasons(momentum_6: float, momentum_12: float, volume_ratio: float, close_p
         reasons.append("收盘位置强")
     if relative_strength >= 0.012:
         reasons.append("强于沪指")
+    if positive_bar_ratio >= 0.58:
+        reasons.append("60分钟持续性强")
+    if ma_alignment:
+        reasons.append("60分钟均线顺排")
+    if pullback_from_high >= -0.025:
+        reasons.append("贴近近12根高位")
     if is_leader:
         reasons.append("板块核心股")
     return reasons or ["观察"]

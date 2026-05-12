@@ -529,12 +529,30 @@ def test_rank_60m_pool_prioritizes_intraday_relative_strength(tmp_path) -> None:
     assert rows[0]["symbol"] == "300750.SZ"
     assert rows[0]["decision"] == "进入60分钟超短研究池"
     assert "强于沪指" in rows[0]["reasons"]
+    assert rows[0]["ma_alignment"] is True
+    assert rows[0]["positive_bar_ratio_12"] >= 0.9
+    assert rows[0]["continuation_ok"] is True
+    assert "600519.SH" not in [row["symbol"] for row in rows]
 
 
 def test_score_60m_symbol_requires_daily_and_60m_cache(tmp_path) -> None:
     _write_60m_cache(tmp_path, "300750.SZ", start=10.0, step=0.08, last_volume=2600)
 
     assert score_60m_symbol(tmp_path, "300750.SZ") is None
+
+
+def test_score_60m_symbol_marks_sustained_intraday_trend(tmp_path) -> None:
+    _write_day_cache(tmp_path, "300750.SZ", start=10.0, step=0.06, last_volume=2200)
+    _write_60m_cache(tmp_path, "300750.SZ", start=10.0, step=0.08, last_volume=2600)
+
+    result = score_60m_symbol(tmp_path, "300750.SZ")
+
+    assert result is not None
+    assert result["ma_alignment"] is True
+    assert result["continuation_ok"] is True
+    assert result["pullback_from_12_high"] >= -0.03
+    assert "60分钟持续性强" in result["reasons"]
+    assert "60分钟均线顺排" in result["reasons"]
 
 
 def test_ultra60_symbol_pool_uses_ranked_60m_pool(tmp_path) -> None:

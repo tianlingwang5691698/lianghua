@@ -974,3 +974,10 @@ Date: 2026-05-12
 
 Decision:
 Combining high-frequency 60m entries with runner exits can produce enough trades and acceptable holding time, but current return and win rate remain below target. Future 60m work should improve entry selection or stock-pool scoring rather than only changing exits. This remains research-only and must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.
+
+## D139: 60m continuation pool improves win rate but not target return
+Status: accepted
+Date: 2026-05-12
+
+Decision:
+The stricter `ultra60` continuation pool may remain the research stock-selection gate for 60m optimization because it improves win rate and keeps enough trades, but current return remains far below target. It must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading. Future 60m work should add a different entry family or pre-breakout setup, not only tighten the same continuation pool.
