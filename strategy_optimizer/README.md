@@ -164,3 +164,18 @@ PYTHONPATH=.:apps/api python3 strategy_optimizer/sweep_elite_pool.py \
 ```
 
 当前最佳池宽是 Top 8：平均收益 5.31%，胜率 80.39%，平均交易 4.38。Top 10 降至 4.71%，Top 15 降至 3.89%，说明 5% 候选必须绑定极窄精英池。
+
+30m elite Top 12 dynamic pool export:
+
+```bash
+PYTHONPATH=.:apps/api python3 strategy_optimizer/export_elite_pool.py \
+  strategy_optimizer/candidates/optimized_30m_elite_top12_candidate.json \
+  --period 30m \
+  --width 12 \
+  --target-return 0.05 \
+  --target-win-rate 0.55 \
+  --min-closed-trades 4 \
+  --max-holding-days 5
+```
+
+This exports the current daily-strength-ranked Top 12 pool and validates the 30m elite candidate on that pool. It is research-only and does not change dashboard defaults or broker execution.
