@@ -876,3 +876,10 @@ Date: 2026-05-12
 
 Decision:
 The daily plan may expose a manual refresh button that warms local market-data cache for monitored symbols before re-ranking the 30m elite Top 12 pool. The refresh must require user action, use existing cache warm endpoints, and remain research-only; it must not schedule autonomous selection, place orders, bypass risk checks, or enable QMT/live trading.
+
+## D125: 60m needs independent structure, not 30m parameter migration
+Status: accepted
+Date: 2026-05-12
+
+Decision:
+60m strategies should keep the same validation discipline as 30m but must not be promoted by directly migrating the 30m Top12 parameters. Current 60m tests fail the 6.5% return/sample/holding guardrails, so 60m needs a separate entry/exit structure before daily-plan or dashboard defaults change.
