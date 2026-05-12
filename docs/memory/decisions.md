@@ -953,3 +953,10 @@ Date: 2026-05-12
 
 Decision:
 The `60m-frequency` profile and `loose` entry-filter mode can raise 60m trade frequency on the ultra-short pool, but current expectancy remains too weak and drawdown too high. Future 60m work should add quality gates to the high-frequency trigger set instead of further loosening entries. This remains research-only and must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.
+
+## D136: 60m quality filters improve risk but not target return
+Status: accepted
+Date: 2026-05-12
+
+Decision:
+The 60m `quality` entry-filter mode may be used for research because it can reduce weak high-frequency trades and surface lower-drawdown candidates, but current returns remain far below the 6.5% 60m target. Future 60m work should adjust profit-taking and exit structure, not promote quality-filtered frequency candidates. This must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.

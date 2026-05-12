@@ -313,6 +313,15 @@ def test_entry_filter_space_can_use_loose_frequency_filters() -> None:
     assert any("relative_strength_lookback" in row for row in result)
 
 
+def test_entry_filter_space_can_use_quality_filters() -> None:
+    result = _entry_filter_space("quality")
+
+    assert result
+    assert all("min_quality_score" in row for row in result)
+    assert min(float(row["min_quality_score"]) for row in result) >= 18
+    assert any("relative_strength_lookback" in row for row in result)
+
+
 def test_stable_2pct_profile_keeps_30m_search_research_pragmatic() -> None:
     spaces = _search_spaces("stable-2pct")
     setups = _setup_space("stable-2pct")

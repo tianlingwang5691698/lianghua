@@ -28,7 +28,7 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=20260505)
     parser.add_argument("--limit", type=int, default=20000)
     parser.add_argument("--symbol-filter", choices=["all", "strong", "elite", "ignition", "ultra60"], default="all")
-    parser.add_argument("--entry-filter-mode", choices=["any", "relative", "market", "loose"], default="any")
+    parser.add_argument("--entry-filter-mode", choices=["any", "relative", "market", "loose", "quality"], default="any")
     parser.add_argument("--profile", choices=["balanced", "high-return", "success-rate", "trend-hold", "breakout-chase", "stable-2pct", "high-coverage-return", "sample-high-return", "exit-tight", "momentum-burst", "60m-confirmed-swing", "60m-sample-swing", "60m-relative-continuation", "60m-frequency", "ignition-continuation", "ignition-relaxed", "ignition-quality", "ignition-balanced"], default="balanced")
     parser.add_argument("--target-return", type=float, default=None)
     parser.add_argument("--target-win-rate", type=float, default=None)
@@ -971,6 +971,13 @@ def _entry_shape_space(profile: str) -> dict[str, list[float | int]]:
 
 
 def _entry_filter_space(mode: str = "any") -> list[dict[str, float | int]]:
+    if mode == "quality":
+        return [
+            {"min_trend_strength": 0.006, "min_volume_ratio": 0.9, "max_chase_pct": 0.07, "min_quality_score": 18},
+            {"min_trend_strength": 0.008, "min_volume_ratio": 0.95, "max_chase_pct": 0.065, "min_quality_score": 22, "relative_strength_lookback": 4, "min_relative_strength_pct": 0.002, "min_context_momentum_pct": -0.018},
+            {"min_trend_strength": 0.010, "min_volume_ratio": 1.0, "max_chase_pct": 0.06, "min_quality_score": 26, "relative_strength_lookback": 6, "min_relative_strength_pct": 0.004, "min_context_momentum_pct": -0.012},
+            {"min_trend_strength": 0.014, "min_volume_ratio": 1.08, "max_chase_pct": 0.055, "min_quality_score": 30, "relative_strength_lookback": 8, "min_relative_strength_pct": 0.006, "min_context_momentum_pct": -0.006},
+        ]
     if mode == "loose":
         return [
             {},
