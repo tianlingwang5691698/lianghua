@@ -995,3 +995,10 @@ Date: 2026-05-13
 
 Decision:
 The 60m entry-family diagnostic shows `pullback_reclaim` is currently the least-bad family on the strict ultra60 pool, but all tested entry families remain far below the 6.5% return target. It must remain research-only and must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading. Future 60m work should tune `pullback_reclaim` specifically or add stronger post-entry filters instead of treating all entry families equally.
+
+## D142: 60m pullback-reclaim tuning improves quality but not return target
+Status: accepted
+Date: 2026-05-13
+
+Decision:
+The dedicated `60m-pullback-reclaim` profile may remain the preferred 60m research entry family because it improves win rate and return over the generic diagnostic, but it still fails the 6.5% return target. It must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading. Future 60m work should add regime/sector catalyst filters or reduce losing trades, not merely widen pullback-reclaim parameter ranges.

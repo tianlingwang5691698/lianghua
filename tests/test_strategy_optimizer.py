@@ -425,6 +425,18 @@ def test_60m_secondary_start_profile_enables_pullback_restart_entries() -> None:
     assert max(row["max_consolidation_range_pct"] for row in setups) == 0.34
 
 
+def test_60m_pullback_reclaim_profile_focuses_on_reclaim_entries() -> None:
+    spaces = _search_spaces("60m-pullback-reclaim")
+    entry_shape = _entry_shape_space("60m-pullback-reclaim")
+    setups = _setup_space("60m-pullback-reclaim")
+
+    assert spaces["secondary_start_enabled"] == [False]
+    assert min(spaces["pullback_lookback"]) >= 5
+    assert min(spaces["pullback_ma_pct"]) >= 0.018
+    assert min(entry_shape["min_volume_ratio"]) < 0.9
+    assert max(row["max_consolidation_range_pct"] for row in setups) == 0.26
+
+
 def test_60m_entry_family_diagnostic_builds_distinct_families() -> None:
     candidates = entry_family_candidates(["300750.SZ"], period="60m")
 
