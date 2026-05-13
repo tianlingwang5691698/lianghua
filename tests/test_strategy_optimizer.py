@@ -21,6 +21,7 @@ from strategy_optimizer.optimize_60m_return import _ignition_symbol_pool
 from strategy_optimizer.optimize_60m_return import _strong_symbol_pool
 from strategy_optimizer.optimize_60m_return import _target_met
 from strategy_optimizer.optimize_60m_return import _ultra60_symbol_pool
+from strategy_optimizer.optimize_60m_return import _mainwave60_symbol_pool
 from strategy_optimizer.period_targets import period_target
 from strategy_optimizer.rank_elite_pool import _strength_reasons
 from strategy_optimizer.rank_elite_pool import _symbol_group
@@ -28,6 +29,7 @@ from strategy_optimizer.rank_elite_pool import rank_elite_pool
 from strategy_optimizer.rank_ignition_pool import ignition_score
 from strategy_optimizer.rank_ignition_pool import rank_ignition_pool
 from strategy_optimizer.rank_60m_pool import rank_60m_pool, score_60m_symbol
+from strategy_optimizer.rank_60m_main_wave_pool import rank_60m_main_wave_pool, score_60m_main_wave_symbol
 from strategy_optimizer.sweep_elite_pool import best_passing_pool
 from strategy_optimizer.strategy_validator import StrategyCandidate
 from strategy_optimizer.validate_return_candidate import _aggregate_runs
@@ -686,6 +688,50 @@ def test_ultra60_symbol_pool_uses_ranked_60m_pool(tmp_path) -> None:
     result = _ultra60_symbol_pool(tmp_path, symbols, min_pool_size=2)
 
     assert result[0] == "300750.SZ"
+    assert "600519.SH" not in result
+
+
+def test_rank_60m_main_wave_pool_accepts_broader_setup_pool(tmp_path) -> None:
+    _write_day_cache(tmp_path, "300750.SZ", start=10.0, step=0.06, last_volume=2200)
+    _write_day_cache(tmp_path, "002594.SZ", start=11.0, step=0.05, last_volume=2100)
+    _write_day_cache(tmp_path, "000001.SZ", start=10.0, step=0.02, last_volume=1500)
+    _write_day_cache(tmp_path, "600519.SH", start=20.0, step=0.01, last_volume=1200)
+    _write_60m_cache(tmp_path, "300750.SZ", start=10.0, step=0.06, last_volume=2600)
+    _write_60m_cache(tmp_path, "002594.SZ", start=11.0, step=0.05, last_volume=2400)
+    _write_60m_cache(tmp_path, "000001.SZ", start=10.0, step=0.01, last_volume=1000)
+    _write_60m_cache(tmp_path, "600519.SH", start=20.0, step=-0.01, last_volume=900)
+
+    rows = rank_60m_main_wave_pool(tmp_path, top=3)
+
+    assert rows[0]["symbol"] == "300750.SZ"
+    assert rows[0]["decision"] == "进入60分钟主升启动研究池"
+    assert rows[0]["setup_ok"] is True
+    assert rows[0]["compression_12"] <= 0.22
+    assert "60分钟均线支撑" in rows[0]["reasons"]
+    assert "600519.SH" not in [row["symbol"] for row in rows]
+
+
+def test_score_60m_main_wave_symbol_requires_daily_and_60m_cache(tmp_path) -> None:
+    _write_60m_cache(tmp_path, "300750.SZ", start=10.0, step=0.06, last_volume=2600)
+
+    assert score_60m_main_wave_symbol(tmp_path, "300750.SZ") is None
+
+
+def test_mainwave60_symbol_pool_uses_ranked_main_wave_pool(tmp_path) -> None:
+    symbols = ["300750.SZ", "002594.SZ", "000001.SZ", "600519.SH"]
+    _write_day_cache(tmp_path, "300750.SZ", start=10.0, step=0.06, last_volume=2200)
+    _write_day_cache(tmp_path, "002594.SZ", start=11.0, step=0.05, last_volume=2100)
+    _write_day_cache(tmp_path, "000001.SZ", start=10.0, step=0.02, last_volume=1500)
+    _write_day_cache(tmp_path, "600519.SH", start=20.0, step=0.01, last_volume=1200)
+    _write_60m_cache(tmp_path, "300750.SZ", start=10.0, step=0.06, last_volume=2600)
+    _write_60m_cache(tmp_path, "002594.SZ", start=11.0, step=0.05, last_volume=2400)
+    _write_60m_cache(tmp_path, "000001.SZ", start=10.0, step=0.01, last_volume=1000)
+    _write_60m_cache(tmp_path, "600519.SH", start=20.0, step=-0.01, last_volume=900)
+
+    result = _mainwave60_symbol_pool(tmp_path, symbols, min_pool_size=2)
+
+    assert result[0] == "300750.SZ"
+    assert "002594.SZ" in result
     assert "600519.SH" not in result
 
 

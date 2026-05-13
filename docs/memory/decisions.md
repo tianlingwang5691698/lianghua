@@ -1037,3 +1037,10 @@ Date: 2026-05-13
 
 Decision:
 Widening `main_wave_start_60m` trigger conditions keeps high payoff but does not increase sample count on the current 4-symbol sector-synced ultra60 pool. The strategy remains research-only. Future work should expand the main-wave scan universe or add a dedicated main-wave pool instead of only widening trigger parameters. This must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.
+
+## D148: 60m main-wave pool improves coverage but exposes strategy weakness
+Status: accepted
+Date: 2026-05-13
+
+Decision:
+The `mainwave60` pool may remain as a research-only stock-selection universe for 60m main-wave setup scans because it broadens candidates beyond the strict sector-synced ultra60 pool. However, validation shows the current `main_wave_start_60m` rule loses payoff when sample coverage improves, so future work should redesign the entry/exit structure rather than only expanding the pool. This must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.
