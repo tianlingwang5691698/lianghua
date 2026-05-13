@@ -1009,3 +1009,10 @@ Date: 2026-05-13
 
 Decision:
 The `ultra60` sector-synchronization gate may remain in the research stock pool because it ensures candidates come from active sector clusters, but current validation only marginally improves 60m pullback-reclaim returns and remains far below target. It must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading. Future 60m work should focus on reducing loser size or changing exit payoff structure, not only adding more pool filters.
+
+## D144: Tight 60m stop control cuts winners too much
+Status: accepted
+Date: 2026-05-13
+
+Decision:
+The `60m-pullback-risk-control` profile shows that simply tightening stops and earlier trailing exits worsens 60m pullback-reclaim expectancy. It may remain as a failed research profile, but future 60m work should not keep compressing stop/exit windows as the primary path. This must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.
