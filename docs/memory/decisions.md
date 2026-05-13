@@ -1002,3 +1002,10 @@ Date: 2026-05-13
 
 Decision:
 The dedicated `60m-pullback-reclaim` profile may remain the preferred 60m research entry family because it improves win rate and return over the generic diagnostic, but it still fails the 6.5% return target. It must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading. Future 60m work should add regime/sector catalyst filters or reduce losing trades, not merely widen pullback-reclaim parameter ranges.
+
+## D143: 60m sector sync is useful but not sufficient
+Status: accepted
+Date: 2026-05-13
+
+Decision:
+The `ultra60` sector-synchronization gate may remain in the research stock pool because it ensures candidates come from active sector clusters, but current validation only marginally improves 60m pullback-reclaim returns and remains far below target. It must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading. Future 60m work should focus on reducing loser size or changing exit payoff structure, not only adding more pool filters.

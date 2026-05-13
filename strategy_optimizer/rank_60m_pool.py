@@ -52,10 +52,18 @@ def rank_60m_pool(
     context_symbol: str = "000001.SH",
 ) -> list[dict[str, object]]:
     context_rows = _load_period_rows(market_cache_dir, context_symbol, "60m")
-    rows = []
+    scored_rows = []
     for symbol in _symbols_with_periods(market_cache_dir, ["60m"]):
         score = score_60m_symbol(market_cache_dir, symbol, context_rows=context_rows)
-        if score is not None and bool(score["continuation_ok"]) and float(score["score"]) >= min_score:
+        if score is not None:
+            scored_rows.append(score)
+    sector_context = _sector_context(scored_rows)
+    rows = []
+    for score in scored_rows:
+        code = str(score.get("sector_code") or "")
+        context = sector_context.get(code, {})
+        score = {**score, **context}
+        if score is not None and bool(score["continuation_ok"]) and bool(score["sector_sync_ok"]) and float(score["score"]) >= min_score:
             rows.append(score)
     rows.sort(key=lambda row: (float(row["score"]), float(row["relative_strength_12"]), float(row["momentum_12"])), reverse=True)
     return [{"rank": rank, **row} for rank, row in enumerate(rows[: max(top, 0)], start=1)]
@@ -134,6 +142,9 @@ def score_60m_symbol(
         "context_momentum_12": round(context_momentum_12, 4),
         "relative_strength_12": round(relative_strength_12, 4),
         "continuation_ok": continuation_ok,
+        "sector_sync_count": 0,
+        "sector_sync_ok": False,
+        "sector_momentum_12": 0.0,
         "reasons": _reasons(momentum_6, momentum_12, volume_ratio, close_position, relative_strength_12, positive_bar_ratio_12, ma_alignment, pullback_from_12_high, bool(group["is_leader"])),
         "decision": "进入60分钟超短研究池",
     }
@@ -148,6 +159,24 @@ def _load_period_rows(market_cache_dir: Path, symbol: str, period: str) -> list[
     except json.JSONDecodeError:
         return []
     return [row for row in payload if isinstance(row, dict)] if isinstance(payload, list) else []
+
+
+def _sector_context(rows: list[dict[str, object]]) -> dict[str, dict[str, object]]:
+    grouped: dict[str, list[dict[str, object]]] = {}
+    for row in rows:
+        code = str(row.get("sector_code") or "")
+        if code:
+            grouped.setdefault(code, []).append(row)
+    output = {}
+    for code, members in grouped.items():
+        synced = [row for row in members if bool(row.get("continuation_ok"))]
+        sector_momentum = _mean([float(row.get("momentum_12") or 0) for row in members])
+        output[code] = {
+            "sector_sync_count": len(synced),
+            "sector_sync_ok": len(synced) >= 2 and sector_momentum > 0,
+            "sector_momentum_12": round(sector_momentum, 4),
+        }
+    return output
 
 
 def _return(values: list[float], lookback: int) -> float:

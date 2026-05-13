@@ -574,9 +574,11 @@ def test_rank_ignition_pool_outputs_daily_start_candidates(tmp_path) -> None:
 
 def test_rank_60m_pool_prioritizes_intraday_relative_strength(tmp_path) -> None:
     _write_day_cache(tmp_path, "300750.SZ", start=10.0, step=0.06, last_volume=2200)
+    _write_day_cache(tmp_path, "002594.SZ", start=11.0, step=0.05, last_volume=2100)
     _write_day_cache(tmp_path, "000001.SZ", start=10.0, step=0.05, last_volume=2000)
     _write_day_cache(tmp_path, "600519.SH", start=20.0, step=0.01, last_volume=1200)
     _write_60m_cache(tmp_path, "300750.SZ", start=10.0, step=0.08, last_volume=2600)
+    _write_60m_cache(tmp_path, "002594.SZ", start=11.0, step=0.07, last_volume=2400)
     _write_60m_cache(tmp_path, "000001.SZ", start=10.0, step=0.01, last_volume=1000)
     _write_60m_cache(tmp_path, "600519.SH", start=20.0, step=-0.01, last_volume=900)
 
@@ -588,6 +590,8 @@ def test_rank_60m_pool_prioritizes_intraday_relative_strength(tmp_path) -> None:
     assert rows[0]["ma_alignment"] is True
     assert rows[0]["positive_bar_ratio_12"] >= 0.9
     assert rows[0]["continuation_ok"] is True
+    assert rows[0]["sector_sync_ok"] is True
+    assert rows[0]["sector_sync_count"] >= 2
     assert "600519.SH" not in [row["symbol"] for row in rows]
 
 
@@ -611,12 +615,25 @@ def test_score_60m_symbol_marks_sustained_intraday_trend(tmp_path) -> None:
     assert "60分钟均线顺排" in result["reasons"]
 
 
+def test_rank_60m_pool_requires_sector_sync(tmp_path) -> None:
+    _write_day_cache(tmp_path, "300750.SZ", start=10.0, step=0.06, last_volume=2200)
+    _write_day_cache(tmp_path, "000001.SZ", start=10.0, step=0.05, last_volume=2000)
+    _write_60m_cache(tmp_path, "300750.SZ", start=10.0, step=0.08, last_volume=2600)
+    _write_60m_cache(tmp_path, "000001.SZ", start=10.0, step=0.01, last_volume=1000)
+
+    rows = rank_60m_pool(tmp_path, top=3)
+
+    assert rows == []
+
+
 def test_ultra60_symbol_pool_uses_ranked_60m_pool(tmp_path) -> None:
     symbols = ["300750.SZ", "000001.SZ", "600519.SH"]
     _write_day_cache(tmp_path, "300750.SZ", start=10.0, step=0.06, last_volume=2200)
+    _write_day_cache(tmp_path, "002594.SZ", start=11.0, step=0.05, last_volume=2100)
     _write_day_cache(tmp_path, "000001.SZ", start=10.0, step=0.05, last_volume=2000)
     _write_day_cache(tmp_path, "600519.SH", start=20.0, step=0.01, last_volume=1200)
     _write_60m_cache(tmp_path, "300750.SZ", start=10.0, step=0.08, last_volume=2600)
+    _write_60m_cache(tmp_path, "002594.SZ", start=11.0, step=0.07, last_volume=2400)
     _write_60m_cache(tmp_path, "000001.SZ", start=10.0, step=0.01, last_volume=1000)
     _write_60m_cache(tmp_path, "600519.SH", start=20.0, step=-0.01, last_volume=900)
 
