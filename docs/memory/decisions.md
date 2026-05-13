@@ -1030,3 +1030,10 @@ Date: 2026-05-13
 
 Decision:
 The new `main_wave_start_60m` strategy is the first 60m research family to show target-level payoff, but current triggers are too sparse and holding is slightly over the 6-day guardrail. It must remain research-only and must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading. Future work should widen this strategy's trigger frequency while preserving the compressed-breakout main-wave structure.
+
+## D147: 60m main-wave trigger widening did not fix sample count
+Status: accepted
+Date: 2026-05-13
+
+Decision:
+Widening `main_wave_start_60m` trigger conditions keeps high payoff but does not increase sample count on the current 4-symbol sector-synced ultra60 pool. The strategy remains research-only. Future work should expand the main-wave scan universe or add a dedicated main-wave pool instead of only widening trigger parameters. This must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.

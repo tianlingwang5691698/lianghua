@@ -460,6 +460,16 @@ def test_60m_main_wave_start_candidate_builder_uses_new_strategy() -> None:
     assert "compression_lookback" in candidate.params
     assert candidate.params["target_pct"] >= 0.065
 
+
+def test_60m_main_wave_start_wide_candidate_relaxes_trigger_frequency() -> None:
+    candidate = _build_candidate(1, "60m", "main_wave_start_60m", ["300750.SZ"], random.Random(1), "60m-main-wave-start-wide", "quality")
+
+    assert candidate.strategy == "main_wave_start_60m"
+    assert candidate.params["min_breakout_pct"] <= 0.008
+    assert candidate.params["ma_alignment_tolerance_pct"] >= 0.0
+    assert candidate.params["min_close_position"] >= 0.48
+
+
 def test_60m_pullback_profit_runner_profile_extends_winners() -> None:
     spaces = _search_spaces("60m-pullback-profit-runner")
     entry_shape = _entry_shape_space("60m-pullback-profit-runner")

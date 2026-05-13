@@ -39,9 +39,11 @@ def main_wave_start_60m_signals(
     min_breakout_pct: float = 0.006,
     volume_window: int = 20,
     min_volume_ratio: float = 1.15,
+    ma_alignment_tolerance_pct: float = 0.0,
     min_ma13_slope: float = 0.001,
     min_ma34_slope: float = 0.0,
     min_macd_hist_pct: float = -0.003,
+    min_close_position: float = 0.58,
     target_pct: float = 0.095,
     stop_loss_pct: float = 0.024,
     trailing_activation_pct: float = 0.055,
@@ -85,9 +87,11 @@ def main_wave_start_60m_signals(
                 max_compression_pct=max_compression_pct,
                 min_breakout_pct=min_breakout_pct,
                 min_volume_ratio=min_volume_ratio,
+                ma_alignment_tolerance_pct=ma_alignment_tolerance_pct,
                 min_ma13_slope=min_ma13_slope,
                 min_ma34_slope=min_ma34_slope,
                 min_macd_hist_pct=min_macd_hist_pct,
+                min_close_position=min_close_position,
             )
             if not passed:
                 continue
@@ -151,9 +155,11 @@ def _entry_quality(
     max_compression_pct: float,
     min_breakout_pct: float,
     min_volume_ratio: float,
+    ma_alignment_tolerance_pct: float,
     min_ma13_slope: float,
     min_ma34_slope: float,
     min_macd_hist_pct: float,
+    min_close_position: float,
 ) -> tuple[bool, float, str]:
     bar = bars[index]
     prior = bars[max(0, index - breakout_lookback):index]
@@ -167,7 +173,7 @@ def _entry_quality(
     compression = (base_high - base_low) / base_mid if base_mid > 0 else 1.0
     breakout_pct = bar.close / prior_high - 1 if prior_high > 0 else 0.0
     volume_ratio = bar.volume / volume_ma[index] if volume_ma[index] else 0.0  # type: ignore[operator]
-    trend_ok = bar.close > ma7[index] > ma13[index] > ma34[index]  # type: ignore[operator]
+    trend_ok = bar.close > ma7[index] and ma7[index] >= ma13[index] * (1 - ma_alignment_tolerance_pct) and ma13[index] >= ma34[index] * (1 - ma_alignment_tolerance_pct)  # type: ignore[operator]
     slope_ok = _slope_ok(ma13, index, 3, min_ma13_slope) and _slope_ok(ma34, index, 5, min_ma34_slope)
     macd_ok = hist[index] / bar.close >= min_macd_hist_pct and hist[index] > hist[index - 1] and hist[index] > min(hist[index - 3:index])
     close_position = (bar.close - bar.low) / (bar.high - bar.low) if bar.high > bar.low else 0.0
@@ -178,7 +184,7 @@ def _entry_quality(
         and trend_ok
         and slope_ok
         and macd_ok
-        and close_position >= 0.58
+        and close_position >= min_close_position
     )
     score = _bounded(
         35
@@ -188,7 +194,7 @@ def _entry_quality(
         + (10 if trend_ok else 0)
         + (8 if slope_ok else 0)
         + (8 if macd_ok else 0)
-        + min(max(close_position - 0.58, 0), 1) * 6
+        + min(max(close_position - min_close_position, 0), 1) * 6
     )
     return passed, round(score, 1), _quality_label(score)
 
