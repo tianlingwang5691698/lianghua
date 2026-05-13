@@ -1044,3 +1044,10 @@ Date: 2026-05-13
 
 Decision:
 The `mainwave60` pool may remain as a research-only stock-selection universe for 60m main-wave setup scans because it broadens candidates beyond the strict sector-synced ultra60 pool. However, validation shows the current `main_wave_start_60m` rule loses payoff when sample coverage improves, so future work should redesign the entry/exit structure rather than only expanding the pool. This must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.
+
+## D149: Confirmed 60m main-wave entry restores payoff but is too sparse
+Status: accepted
+Date: 2026-05-13
+
+Decision:
+The `main_wave_start_60m` confirmation-style entry should remain research-only because it restores high payoff by requiring breakout, retest, and renewed confirmation, but current validation has too few closed trades. Future 60m work should add a semi-confirmed entry path or expand eligible setup detection while preserving failed-retest rejection. This must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.

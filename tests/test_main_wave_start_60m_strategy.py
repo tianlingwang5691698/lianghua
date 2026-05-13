@@ -17,10 +17,10 @@ def make_rows(closes: list[float], volumes: list[float] | None = None) -> list[d
     return rows
 
 
-def test_main_wave_start_buys_compressed_breakout_and_exits() -> None:
+def test_main_wave_start_buys_confirmed_breakout_retest_and_exits() -> None:
     trend = [10 + index * 0.05 for index in range(60)]
     base = [trend[-1] + 0.05 + (index % 2) * 0.03 for index in range(10)]
-    breakout = [base[-1] * 1.04, base[-1] * 1.08, base[-1] * 1.12]
+    breakout = [base[-1] * 1.04, base[-1] * 1.015, base[-1] * 1.05, base[-1] * 1.10, base[-1] * 1.13, base[-1] * 1.22]
     closes = trend + base + breakout
     volumes = [1000.0 for _ in closes]
     volumes[-3] = 3000
@@ -34,12 +34,41 @@ def test_main_wave_start_buys_compressed_breakout_and_exits() -> None:
         min_volume_ratio=1.2,
         min_ma13_slope=0.0,
         min_ma34_slope=0.0,
+        confirmation_lookback=3,
+        retest_tolerance_pct=0.035,
+        max_failed_retest_pct=0.04,
+        confirmation_breakout_pct=0.002,
         target_pct=0.06,
         stop_loss_pct=0.03,
     )
 
     assert [signal.side.value for signal in signals][:2] == ["buy", "sell"]
-    assert "main wave start" in signals[0].reason
+    assert "retest confirmation" in signals[0].reason
+
+
+def test_main_wave_start_rejects_failed_retest() -> None:
+    trend = [10 + index * 0.05 for index in range(60)]
+    base = [trend[-1] + 0.05 + (index % 2) * 0.03 for index in range(10)]
+    breakout = [base[-1] * 1.04, base[-1] * 0.96, base[-1] * 1.05]
+    closes = trend + base + breakout
+    volumes = [1000.0 for _ in closes]
+    volumes[-1] = 3000
+
+    signals = main_wave_start_60m_signals(
+        make_rows(closes, volumes),
+        breakout_lookback=10,
+        compression_lookback=8,
+        max_compression_pct=0.06,
+        min_breakout_pct=0.004,
+        min_volume_ratio=1.2,
+        min_ma13_slope=0.0,
+        min_ma34_slope=0.0,
+        confirmation_lookback=3,
+        retest_tolerance_pct=0.035,
+        max_failed_retest_pct=0.02,
+    )
+
+    assert signals == []
 
 
 def test_main_wave_start_rejects_loose_base() -> None:

@@ -44,6 +44,10 @@ def main_wave_start_60m_signals(
     min_ma34_slope: float = 0.0,
     min_macd_hist_pct: float = -0.003,
     min_close_position: float = 0.58,
+    confirmation_lookback: int = 4,
+    retest_tolerance_pct: float = 0.018,
+    max_failed_retest_pct: float = 0.026,
+    confirmation_breakout_pct: float = 0.002,
     target_pct: float = 0.095,
     stop_loss_pct: float = 0.024,
     trailing_activation_pct: float = 0.055,
@@ -92,6 +96,10 @@ def main_wave_start_60m_signals(
                 min_ma34_slope=min_ma34_slope,
                 min_macd_hist_pct=min_macd_hist_pct,
                 min_close_position=min_close_position,
+                confirmation_lookback=confirmation_lookback,
+                retest_tolerance_pct=retest_tolerance_pct,
+                max_failed_retest_pct=max_failed_retest_pct,
+                confirmation_breakout_pct=confirmation_breakout_pct,
             )
             if not passed:
                 continue
@@ -101,7 +109,7 @@ def main_wave_start_60m_signals(
                 side=Side.BUY,
                 price=bars[index].close,
                 quantity=quantity,
-                reason="60m main wave start: compressed base breakout with volume and MACD expansion",
+                reason="60m main wave start: breakout retest confirmation with volume and MACD expansion",
                 quality_score=score,
                 quality_label=label,
             ))
@@ -160,27 +168,36 @@ def _entry_quality(
     min_ma34_slope: float,
     min_macd_hist_pct: float,
     min_close_position: float,
+    confirmation_lookback: int,
+    retest_tolerance_pct: float,
+    max_failed_retest_pct: float,
+    confirmation_breakout_pct: float,
 ) -> tuple[bool, float, str]:
     bar = bars[index]
-    prior = bars[max(0, index - breakout_lookback):index]
-    base = bars[max(0, index - compression_lookback):index]
-    if not prior or not base:
-        return False, 0.0, "D"
-    prior_high = max(row.high for row in prior)
-    base_high = max(row.high for row in base)
-    base_low = min(row.low for row in base)
-    base_mid = (base_high + base_low) / 2
-    compression = (base_high - base_low) / base_mid if base_mid > 0 else 1.0
-    breakout_pct = bar.close / prior_high - 1 if prior_high > 0 else 0.0
     volume_ratio = bar.volume / volume_ma[index] if volume_ma[index] else 0.0  # type: ignore[operator]
     trend_ok = bar.close > ma7[index] and ma7[index] >= ma13[index] * (1 - ma_alignment_tolerance_pct) and ma13[index] >= ma34[index] * (1 - ma_alignment_tolerance_pct)  # type: ignore[operator]
     slope_ok = _slope_ok(ma13, index, 3, min_ma13_slope) and _slope_ok(ma34, index, 5, min_ma34_slope)
     macd_ok = hist[index] / bar.close >= min_macd_hist_pct and hist[index] > hist[index - 1] and hist[index] > min(hist[index - 3:index])
     close_position = (bar.close - bar.low) / (bar.high - bar.low) if bar.high > bar.low else 0.0
+    setup = _confirmed_breakout_setup(
+        bars,
+        index,
+        breakout_lookback=breakout_lookback,
+        compression_lookback=compression_lookback,
+        max_compression_pct=max_compression_pct,
+        min_breakout_pct=min_breakout_pct,
+        confirmation_lookback=confirmation_lookback,
+        retest_tolerance_pct=retest_tolerance_pct,
+        max_failed_retest_pct=max_failed_retest_pct,
+        confirmation_breakout_pct=confirmation_breakout_pct,
+    )
+    if setup is None:
+        return False, 0.0, "D"
+    compression = setup["compression"]
+    breakout_pct = setup["breakout_pct"]
+    retest_depth = setup["retest_depth"]
     passed = (
-        compression <= max_compression_pct
-        and breakout_pct >= min_breakout_pct
-        and volume_ratio >= min_volume_ratio
+        volume_ratio >= min_volume_ratio
         and trend_ok
         and slope_ok
         and macd_ok
@@ -195,8 +212,86 @@ def _entry_quality(
         + (8 if slope_ok else 0)
         + (8 if macd_ok else 0)
         + min(max(close_position - min_close_position, 0), 1) * 6
+        + min(max((max_failed_retest_pct - retest_depth) / max(max_failed_retest_pct, 0.001), 0), 1) * 8
     )
     return passed, round(score, 1), _quality_label(score)
+
+
+def _confirmed_breakout_setup(
+    bars: list[_Row],
+    index: int,
+    *,
+    breakout_lookback: int,
+    compression_lookback: int,
+    max_compression_pct: float,
+    min_breakout_pct: float,
+    confirmation_lookback: int,
+    retest_tolerance_pct: float,
+    max_failed_retest_pct: float,
+    confirmation_breakout_pct: float,
+) -> dict[str, float] | None:
+    if confirmation_lookback <= 0:
+        return _breakout_setup_at(
+            bars,
+            index,
+            breakout_lookback=breakout_lookback,
+            compression_lookback=compression_lookback,
+            max_compression_pct=max_compression_pct,
+            min_breakout_pct=min_breakout_pct,
+        )
+    start = max(0, index - confirmation_lookback)
+    for breakout_index in range(index - 1, start - 1, -1):
+        setup = _breakout_setup_at(
+            bars,
+            breakout_index,
+            breakout_lookback=breakout_lookback,
+            compression_lookback=compression_lookback,
+            max_compression_pct=max_compression_pct,
+            min_breakout_pct=min_breakout_pct,
+        )
+        if setup is None:
+            continue
+        breakout_level = setup["breakout_level"]
+        pullback = bars[breakout_index + 1:index]
+        if not pullback:
+            continue
+        lowest_low = min(row.low for row in pullback)
+        touched_support = any(row.low <= breakout_level * (1 + retest_tolerance_pct) for row in pullback)
+        failed_retest = lowest_low < breakout_level * (1 - max_failed_retest_pct)
+        confirm_close = bars[index].close >= breakout_level * (1 + confirmation_breakout_pct)
+        if touched_support and not failed_retest and confirm_close:
+            return {**setup, "retest_depth": max(0.0, breakout_level / lowest_low - 1 if lowest_low > 0 else 1.0)}
+    return None
+
+
+def _breakout_setup_at(
+    bars: list[_Row],
+    index: int,
+    *,
+    breakout_lookback: int,
+    compression_lookback: int,
+    max_compression_pct: float,
+    min_breakout_pct: float,
+) -> dict[str, float] | None:
+    bar = bars[index]
+    prior = bars[max(0, index - breakout_lookback):index]
+    base = bars[max(0, index - compression_lookback):index]
+    if not prior or not base:
+        return None
+    prior_high = max(row.high for row in prior)
+    base_high = max(row.high for row in base)
+    base_low = min(row.low for row in base)
+    base_mid = (base_high + base_low) / 2
+    compression = (base_high - base_low) / base_mid if base_mid > 0 else 1.0
+    breakout_pct = bar.close / prior_high - 1 if prior_high > 0 else 0.0
+    if compression > max_compression_pct or breakout_pct < min_breakout_pct:
+        return None
+    return {
+        "breakout_level": prior_high,
+        "compression": compression,
+        "breakout_pct": breakout_pct,
+        "retest_depth": 0.0,
+    }
 
 
 def _exit_reason(
