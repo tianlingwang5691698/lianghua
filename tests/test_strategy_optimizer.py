@@ -449,6 +449,19 @@ def test_60m_pullback_risk_control_profile_tightens_losses() -> None:
     assert max(row["max_consolidation_range_pct"] for row in setups) == 0.26
 
 
+def test_60m_pullback_profit_runner_profile_extends_winners() -> None:
+    spaces = _search_spaces("60m-pullback-profit-runner")
+    entry_shape = _entry_shape_space("60m-pullback-profit-runner")
+    setups = _setup_space("60m-pullback-profit-runner")
+
+    assert spaces["exit_mode"] == ["runner"]
+    assert min(spaces["target_pct"]) >= 0.08
+    assert min(spaces["trailing_activation_pct"]) >= 0.045
+    assert max(spaces["runner_max_hold_bars"]) >= 20
+    assert min(entry_shape["min_volume_ratio"]) < 0.9
+    assert max(row["max_consolidation_range_pct"] for row in setups) == 0.26
+
+
 def test_60m_entry_family_diagnostic_builds_distinct_families() -> None:
     candidates = entry_family_candidates(["300750.SZ"], period="60m")
 

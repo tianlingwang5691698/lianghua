@@ -1016,3 +1016,10 @@ Date: 2026-05-13
 
 Decision:
 The `60m-pullback-risk-control` profile shows that simply tightening stops and earlier trailing exits worsens 60m pullback-reclaim expectancy. It may remain as a failed research profile, but future 60m work should not keep compressing stop/exit windows as the primary path. This must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.
+
+## D145: Pure 60m profit-runner exits are too sparse
+Status: accepted
+Date: 2026-05-13
+
+Decision:
+The `60m-pullback-profit-runner` profile can improve payoff on a small number of trades, but it drops sample size below the 60m guardrail. It may remain research-only, but future 60m work should test split exits or staged profit-taking rather than a pure long-runner exit. This must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.
