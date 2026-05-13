@@ -11,6 +11,7 @@ from strategy_optimizer.search_strategy_candidates import _with_random_symbols
 from strategy_optimizer.optimize_60m_return import _objective_score
 from strategy_optimizer.optimize_60m_return import _entry_shape_space
 from strategy_optimizer.optimize_60m_return import _entry_filter_space
+from strategy_optimizer.optimize_60m_return import _build_candidate
 from strategy_optimizer.optimize_60m_return import _make_cached_bar_loader
 from strategy_optimizer.optimize_60m_return import _sample_symbols
 from strategy_optimizer.optimize_60m_return import _search_spaces
@@ -448,6 +449,16 @@ def test_60m_pullback_risk_control_profile_tightens_losses() -> None:
     assert min(entry_shape["min_volume_ratio"]) < 0.9
     assert max(row["max_consolidation_range_pct"] for row in setups) == 0.26
 
+
+
+
+def test_60m_main_wave_start_candidate_builder_uses_new_strategy() -> None:
+    candidate = _build_candidate(1, "60m", "main_wave_start_60m", ["300750.SZ"], random.Random(1), "60m-main-wave-start", "quality")
+
+    assert candidate.strategy == "main_wave_start_60m"
+    assert candidate.playbook == "intraday_quick"
+    assert "compression_lookback" in candidate.params
+    assert candidate.params["target_pct"] >= 0.065
 
 def test_60m_pullback_profit_runner_profile_extends_winners() -> None:
     spaces = _search_spaces("60m-pullback-profit-runner")

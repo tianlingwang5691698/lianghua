@@ -7,6 +7,7 @@ from packages.backtest.signal_performance import evaluate_signal_performance
 from packages.strategies.ma_reversion_w_macd import ma_reversion_w_macd_signals
 from packages.strategies.main_wave_trend_v2 import main_wave_trend_v2_signals
 from packages.strategies.main_wave_trend_v3 import main_wave_trend_v3_signals
+from packages.strategies.main_wave_start_60m import main_wave_start_60m_signals
 from packages.strategies.short_quick_v1 import short_quick_v1_signals
 from packages.strategies.swing_pullback_60m import swing_pullback_60m_signals
 
@@ -136,6 +137,28 @@ def _run_strategy(strategy: str, bars: list[dict[str, Any]], params: dict[str, A
         return list(main_wave_trend_v2_signals(bars, **params))
     if strategy == "main_wave_trend_v3":
         return list(main_wave_trend_v3_signals(bars, **params))
+    if strategy == "main_wave_start_60m":
+        allowed_keys = {
+            "quantity",
+            "breakout_lookback",
+            "compression_lookback",
+            "max_compression_pct",
+            "min_breakout_pct",
+            "volume_window",
+            "min_volume_ratio",
+            "min_ma13_slope",
+            "min_ma34_slope",
+            "min_macd_hist_pct",
+            "target_pct",
+            "stop_loss_pct",
+            "trailing_activation_pct",
+            "trailing_giveback_pct",
+            "breakeven_activation_pct",
+            "breakeven_floor_pct",
+            "max_hold_bars",
+        }
+        allowed = {key: value for key, value in params.items() if key in allowed_keys}
+        return list(main_wave_start_60m_signals(bars, **allowed))
     if strategy == "ma_reversion_w_macd":
         allowed = {key: value for key, value in params.items() if key in {"quantity"}}
         return list(ma_reversion_w_macd_signals(bars, **allowed))

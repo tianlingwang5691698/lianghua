@@ -1023,3 +1023,10 @@ Date: 2026-05-13
 
 Decision:
 The `60m-pullback-profit-runner` profile can improve payoff on a small number of trades, but it drops sample size below the 60m guardrail. It may remain research-only, but future 60m work should test split exits or staged profit-taking rather than a pure long-runner exit. This must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.
+
+## D146: 60m main-wave start has payoff but not enough samples
+Status: accepted
+Date: 2026-05-13
+
+Decision:
+The new `main_wave_start_60m` strategy is the first 60m research family to show target-level payoff, but current triggers are too sparse and holding is slightly over the 6-day guardrail. It must remain research-only and must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading. Future work should widen this strategy's trigger frequency while preserving the compressed-breakout main-wave structure.
