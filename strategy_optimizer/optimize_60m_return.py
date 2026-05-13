@@ -378,6 +378,8 @@ def _build_60m_main_wave_start_candidate(
         "retest_tolerance_pct": rng.choice([0.01, 0.016, 0.022, 0.03]),
         "max_failed_retest_pct": rng.choice([0.012, 0.018, 0.026, 0.035]),
         "confirmation_breakout_pct": rng.choice([-0.002, 0.0, 0.003, 0.006] if wide else [0.0, 0.003, 0.006]),
+        "semi_confirmation_enabled": rng.choice([False, True] if wide else [False]),
+        "min_hold_above_breakout_bars": rng.choice([1, 2, 3]),
         "target_pct": rng.choice([0.05, 0.065, 0.08, 0.095, 0.11] if wide else [0.065, 0.08, 0.095, 0.11, 0.13]),
         "stop_loss_pct": rng.choice([0.014, 0.018, 0.024, 0.032]),
         "trailing_activation_pct": rng.choice([0.035, 0.05, 0.065, 0.08]),

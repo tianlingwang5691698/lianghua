@@ -48,6 +48,8 @@ def main_wave_start_60m_signals(
     retest_tolerance_pct: float = 0.018,
     max_failed_retest_pct: float = 0.026,
     confirmation_breakout_pct: float = 0.002,
+    semi_confirmation_enabled: bool = False,
+    min_hold_above_breakout_bars: int = 2,
     target_pct: float = 0.095,
     stop_loss_pct: float = 0.024,
     trailing_activation_pct: float = 0.055,
@@ -100,6 +102,8 @@ def main_wave_start_60m_signals(
                 retest_tolerance_pct=retest_tolerance_pct,
                 max_failed_retest_pct=max_failed_retest_pct,
                 confirmation_breakout_pct=confirmation_breakout_pct,
+                semi_confirmation_enabled=semi_confirmation_enabled,
+                min_hold_above_breakout_bars=min_hold_above_breakout_bars,
             )
             if not passed:
                 continue
@@ -172,6 +176,8 @@ def _entry_quality(
     retest_tolerance_pct: float,
     max_failed_retest_pct: float,
     confirmation_breakout_pct: float,
+    semi_confirmation_enabled: bool,
+    min_hold_above_breakout_bars: int,
 ) -> tuple[bool, float, str]:
     bar = bars[index]
     volume_ratio = bar.volume / volume_ma[index] if volume_ma[index] else 0.0  # type: ignore[operator]
@@ -190,6 +196,8 @@ def _entry_quality(
         retest_tolerance_pct=retest_tolerance_pct,
         max_failed_retest_pct=max_failed_retest_pct,
         confirmation_breakout_pct=confirmation_breakout_pct,
+        semi_confirmation_enabled=semi_confirmation_enabled,
+        min_hold_above_breakout_bars=min_hold_above_breakout_bars,
     )
     if setup is None:
         return False, 0.0, "D"
@@ -229,6 +237,8 @@ def _confirmed_breakout_setup(
     retest_tolerance_pct: float,
     max_failed_retest_pct: float,
     confirmation_breakout_pct: float,
+    semi_confirmation_enabled: bool = False,
+    min_hold_above_breakout_bars: int = 2,
 ) -> dict[str, float] | None:
     if confirmation_lookback <= 0:
         return _breakout_setup_at(
@@ -261,7 +271,36 @@ def _confirmed_breakout_setup(
         confirm_close = bars[index].close >= breakout_level * (1 + confirmation_breakout_pct)
         if touched_support and not failed_retest and confirm_close:
             return {**setup, "retest_depth": max(0.0, breakout_level / lowest_low - 1 if lowest_low > 0 else 1.0)}
+        if semi_confirmation_enabled and _semi_confirmed_breakout(
+            bars,
+            index,
+            breakout_index=breakout_index,
+            breakout_level=breakout_level,
+            max_failed_retest_pct=max_failed_retest_pct,
+            confirmation_breakout_pct=confirmation_breakout_pct,
+            min_hold_above_breakout_bars=min_hold_above_breakout_bars,
+        ):
+            return {**setup, "retest_depth": max(0.0, breakout_level / lowest_low - 1 if lowest_low > 0 else 1.0)}
     return None
+
+
+def _semi_confirmed_breakout(
+    bars: list[_Row],
+    index: int,
+    *,
+    breakout_index: int,
+    breakout_level: float,
+    max_failed_retest_pct: float,
+    confirmation_breakout_pct: float,
+    min_hold_above_breakout_bars: int,
+) -> bool:
+    post_breakout = bars[breakout_index + 1:index + 1]
+    if len(post_breakout) < max(1, min_hold_above_breakout_bars):
+        return False
+    failed_retest = min(row.low for row in post_breakout) < breakout_level * (1 - max_failed_retest_pct)
+    held_above = sum(1 for row in post_breakout if row.close >= breakout_level) >= min_hold_above_breakout_bars
+    confirm_close = bars[index].close >= breakout_level * (1 + confirmation_breakout_pct)
+    return not failed_retest and held_above and confirm_close
 
 
 def _breakout_setup_at(

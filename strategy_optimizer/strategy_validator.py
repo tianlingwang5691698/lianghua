@@ -155,6 +155,8 @@ def _run_strategy(strategy: str, bars: list[dict[str, Any]], params: dict[str, A
             "retest_tolerance_pct",
             "max_failed_retest_pct",
             "confirmation_breakout_pct",
+            "semi_confirmation_enabled",
+            "min_hold_above_breakout_bars",
             "target_pct",
             "stop_loss_pct",
             "trailing_activation_pct",

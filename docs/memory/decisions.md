@@ -1051,3 +1051,10 @@ Date: 2026-05-13
 
 Decision:
 The `main_wave_start_60m` confirmation-style entry should remain research-only because it restores high payoff by requiring breakout, retest, and renewed confirmation, but current validation has too few closed trades. Future 60m work should add a semi-confirmed entry path or expand eligible setup detection while preserving failed-retest rejection. This must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.
+
+## D150: Semi-confirmed 60m main-wave entries do not solve sparse samples
+Status: accepted
+Date: 2026-05-13
+
+Decision:
+Optional semi-confirmation may remain as a research-only branch in `main_wave_start_60m`, but current validation shows it does not materially increase closed trades on the `mainwave60` pool. Future 60m work should diagnose which gate removes most candidates across compression, breakout, volume, MACD, and entry filters before adding more entry variants. This must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.
