@@ -30,6 +30,8 @@ from strategy_optimizer.rank_60m_pool import rank_60m_pool, score_60m_symbol
 from strategy_optimizer.sweep_elite_pool import best_passing_pool
 from strategy_optimizer.strategy_validator import StrategyCandidate
 from strategy_optimizer.validate_return_candidate import _aggregate_runs
+from strategy_optimizer.diagnose_60m_entry_families import entry_family_candidates
+from strategy_optimizer.diagnose_60m_entry_families import _family_summary
 from strategy_optimizer.strategy_validator import _apply_entry_filters
 from strategy_optimizer.strategy_validator import _period_params
 from strategy_optimizer.strategy_validator import _strategy_params
@@ -421,6 +423,36 @@ def test_60m_secondary_start_profile_enables_pullback_restart_entries() -> None:
     assert "runner" in spaces["exit_mode"]
     assert min(entry_shape["min_volume_ratio"]) < 1.0
     assert max(row["max_consolidation_range_pct"] for row in setups) == 0.34
+
+
+def test_60m_entry_family_diagnostic_builds_distinct_families() -> None:
+    candidates = entry_family_candidates(["300750.SZ"], period="60m")
+
+    assert [candidate.id for candidate in candidates] == [
+        "breakout_continuation",
+        "breakout_retest",
+        "secondary_start",
+        "pullback_reclaim",
+    ]
+    secondary = next(candidate for candidate in candidates if candidate.id == "secondary_start")
+    assert secondary.params["secondary_start_enabled"] is True
+    assert all(candidate.params["exit_mode"] == "runner" for candidate in candidates)
+
+
+def test_60m_entry_family_summary_aggregates_symbol_cases() -> None:
+    result = {
+        "qualified_cases": 1,
+        "cases": [
+            {"average_return": 0.02, "win_rate": 0.6, "closed_trades": 3, "profit_factor": 2.0, "max_drawdown": 0.03, "average_holding_days": 2.0},
+            {"average_return": -0.01, "win_rate": 0.4, "closed_trades": 1, "profit_factor": 0.8, "max_drawdown": 0.05, "average_holding_days": 1.0},
+        ],
+    }
+
+    summary = _family_summary("demo", result)
+
+    assert summary["average_return"] == 0.005
+    assert summary["closed_trades"] == 2.0
+    assert summary["qualified_cases"] == 1
 
 
 def test_return_optimizer_profiles_can_search_breakout_retests() -> None:

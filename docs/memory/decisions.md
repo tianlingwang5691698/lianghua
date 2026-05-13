@@ -988,3 +988,10 @@ Date: 2026-05-12
 
 Decision:
 The optional `short_quick_v1` secondary-start entry and `60m-secondary-start` optimizer profile may remain research tools, but current strict ultra60 validation has too few trades and low win rate. It must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading. Future 60m work should measure entry families by per-symbol trade distribution before adding more entry conditions.
+
+## D141: 60m entry-family diagnostics favor pullback reclaim but remain weak
+Status: accepted
+Date: 2026-05-13
+
+Decision:
+The 60m entry-family diagnostic shows `pullback_reclaim` is currently the least-bad family on the strict ultra60 pool, but all tested entry families remain far below the 6.5% return target. It must remain research-only and must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading. Future 60m work should tune `pullback_reclaim` specifically or add stronger post-entry filters instead of treating all entry families equally.
