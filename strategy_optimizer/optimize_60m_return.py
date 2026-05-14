@@ -27,7 +27,7 @@ def main() -> None:
     parser.add_argument("--random-symbols", type=int, default=24)
     parser.add_argument("--seed", type=int, default=20260505)
     parser.add_argument("--limit", type=int, default=20000)
-    parser.add_argument("--symbol-filter", choices=["all", "strong", "elite", "ignition", "daily60", "daily60rs", "ultra60", "mainwave60"], default="all")
+    parser.add_argument("--symbol-filter", choices=["all", "strong", "elite", "ignition", "daily60", "daily60rs", "daily60rswide", "ultra60", "mainwave60"], default="all")
     parser.add_argument("--entry-filter-mode", choices=["any", "relative", "market", "loose", "quality", "mainwave", "mainwave_regime", "catalyst"], default="any")
     parser.add_argument("--profile", choices=["balanced", "high-return", "success-rate", "trend-hold", "breakout-chase", "stable-2pct", "high-coverage-return", "sample-high-return", "exit-tight", "momentum-burst", "60m-confirmed-swing", "60m-sample-swing", "60m-relative-continuation", "60m-frequency", "60m-runner-exit", "60m-frequency-runner", "60m-secondary-start", "60m-pullback-reclaim", "60m-pullback-risk-control", "60m-pullback-profit-runner", "60m-reversal-pullback", "60m-reversal-runner", "60m-reversal-balanced-runner", "60m-main-wave-start", "60m-main-wave-start-wide", "ignition-continuation", "ignition-relaxed", "ignition-quality", "ignition-balanced"], default="balanced")
     parser.add_argument("--target-return", type=float, default=None)
@@ -153,6 +153,8 @@ def _sample_symbols(market_cache_dir: Path, period: str, random_symbols: int, rn
         pool = _daily60_symbol_pool(market_cache_dir, pool)
     if symbol_filter == "daily60rs":
         pool = _daily60_relative_symbol_pool(market_cache_dir, pool)
+    if symbol_filter == "daily60rswide":
+        pool = _daily60_relative_wide_symbol_pool(market_cache_dir, pool)
     if symbol_filter == "ultra60":
         pool = _ultra60_symbol_pool(market_cache_dir, pool)
     if symbol_filter == "mainwave60":
@@ -221,7 +223,7 @@ def _daily60_relative_symbol_pool(market_cache_dir: Path, symbols: list[str], *,
     context_closes = [_float(row.get("close")) for row in context_rows]
     scored = [
         row for symbol in symbols
-        if (row := _daily60_relative_score(market_cache_dir, symbol, context_closes)) is not None
+        if symbol != context_symbol and (row := _daily60_relative_score(market_cache_dir, symbol, context_closes)) is not None
     ]
     if len(scored) < min_pool_size:
         return [str(row["symbol"]) for row in scored]
@@ -237,7 +239,35 @@ def _daily60_relative_symbol_pool(market_cache_dir: Path, symbols: list[str], *,
     return [str(row["symbol"]) for row in scored[:keep_count]]
 
 
-def _daily60_relative_score(market_cache_dir: Path, symbol: str, context_closes: list[float]) -> dict[str, object] | None:
+def _daily60_relative_wide_symbol_pool(market_cache_dir: Path, symbols: list[str], *, min_pool_size: int = 12, context_symbol: str = "000001.SH") -> list[str]:
+    context_rows = _load_period_cache_rows(market_cache_dir, context_symbol, "60m")
+    context_closes = [_float(row.get("close")) for row in context_rows]
+    scored = [
+        row for symbol in symbols
+        if symbol != context_symbol and (row := _daily60_relative_score(market_cache_dir, symbol, context_closes, min_momentum_24=-0.06, min_relative_strength_24=-0.035)) is not None
+    ]
+    if len(scored) < min_pool_size:
+        return [str(row["symbol"]) for row in scored]
+    scored.sort(
+        key=lambda row: (
+            float(row["score"]),
+            float(row["relative_strength_24"]),
+            float(row["momentum_24"]),
+        ),
+        reverse=True,
+    )
+    keep_count = max(min_pool_size, min(36, round(len(scored) * 0.55)))
+    return [str(row["symbol"]) for row in scored[:keep_count]]
+
+
+def _daily60_relative_score(
+    market_cache_dir: Path,
+    symbol: str,
+    context_closes: list[float],
+    *,
+    min_momentum_24: float = -0.04,
+    min_relative_strength_24: float = -0.02,
+) -> dict[str, object] | None:
     daily = _symbol_strength_score(market_cache_dir, symbol)
     rows = _load_period_cache_rows(market_cache_dir, symbol, "60m")
     if daily is None or len(rows) < 40 or len(context_closes) < 25:
@@ -254,7 +284,7 @@ def _daily60_relative_score(market_cache_dir: Path, symbol: str, context_closes:
     relative_strength_24 = momentum_24 - context_momentum_24
     volume_ma20 = _mean(volumes[-20:])
     volume_ratio = volumes[-1] / volume_ma20 if volume_ma20 > 0 else 0.0
-    if momentum_24 < -0.04 or relative_strength_24 < -0.02:
+    if momentum_24 < min_momentum_24 or relative_strength_24 < min_relative_strength_24:
         return None
     score = float(daily["score"]) + max(relative_strength_24, -0.02) * 180 + max(relative_strength_12, -0.02) * 90 + max(momentum_24, -0.04) * 80 + min(volume_ratio, 3.0) * 3
     return {

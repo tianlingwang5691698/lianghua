@@ -1149,3 +1149,10 @@ Date: 2026-05-14
 
 Decision:
 The `daily60rs` pool may remain research-only because moving relative strength into pool ranking materially improves 60m reversal-pullback return versus strict entry filtering. Current validation still fails sample guardrails, so future work should broaden the `daily60rs` pool or tune the objective for coverage while preserving the relative-strength ranking approach. This must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.
+
+## D164: Wider relative-strength pool restores samples but loses return
+Status: accepted
+Date: 2026-05-14
+
+Decision:
+The `daily60rswide` pool may remain research-only as a coverage experiment, but current validation shows broadening the relative-strength pool restores sample count while losing most of the return edge. Future work should not simply widen the pool further; it should keep the narrower `daily60rs` quality edge and improve sample count through search objective/validation aggregation or a second qualified setup family. This must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.
