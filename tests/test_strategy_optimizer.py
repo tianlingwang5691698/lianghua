@@ -132,6 +132,39 @@ def test_60m_return_optimizer_penalizes_sparse_high_return() -> None:
     assert covered > sparse
 
 
+def test_60m_return_optimizer_caps_profit_factor_outliers() -> None:
+    outlier = _objective_score(
+        average_return=0.01,
+        profit_factor=80.0,
+        win_rate=0.45,
+        max_drawdown=0.04,
+        average_holding_days=3.0,
+        closed_trades=5.0,
+        coverage=1.0,
+        qualified_cases=0,
+        target_return=0.065,
+        target_win_rate=0.58,
+        min_closed_trades=2,
+        max_holding_days=6,
+    )
+    normal = _objective_score(
+        average_return=0.012,
+        profit_factor=4.0,
+        win_rate=0.45,
+        max_drawdown=0.04,
+        average_holding_days=3.0,
+        closed_trades=5.0,
+        coverage=1.0,
+        qualified_cases=0,
+        target_return=0.065,
+        target_win_rate=0.58,
+        min_closed_trades=2,
+        max_holding_days=6,
+    )
+
+    assert normal > outlier
+
+
 def test_60m_high_return_target_requires_return_and_sample() -> None:
     assert _target_met({"average_return": 0.081, "closed_trades": 6, "win_rate": 0.56}, 0.08, 5, 0.55) is True
     assert _target_met({"average_return": 0.081, "closed_trades": 2, "win_rate": 0.8}, 0.08, 5, 0.55) is False

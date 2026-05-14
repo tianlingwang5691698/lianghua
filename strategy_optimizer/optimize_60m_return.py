@@ -386,6 +386,9 @@ def _build_60m_main_wave_start_candidate(
         "trailing_giveback_pct": rng.choice([0.012, 0.018, 0.026, 0.035]),
         "breakeven_activation_pct": rng.choice([0.018, 0.03, 0.045]),
         "breakeven_floor_pct": rng.choice([0.0, 0.006, 0.012]),
+        "early_failure_bars": rng.choice([0, 2, 3, 4, 5]),
+        "early_failure_return_pct": rng.choice([-0.012, -0.006, 0.0, 0.004]),
+        "early_failure_peak_pct": rng.choice([0.012, 0.018, 0.026, 0.035]),
         "max_hold_bars": rng.choice([6, 8, 10, 12, 16] if wide else [8, 10, 12, 16, 20]),
         "entry_filters": rng.choice(_entry_filter_space(entry_filter_mode)),
     }
@@ -1415,9 +1418,13 @@ def _objective_score(
     negative_penalty = 20.0 if average_return <= 0 else 0.0
     target_gap_penalty = max(target_return - average_return, 0.0) * 180.0
     win_rate_gap_penalty = max(target_win_rate - win_rate, 0.0) * 18.0
+    sample_ratio = min(closed_trades / min_closed_trades, 1.0) if min_closed_trades > 0 else 1.0
+    coverage_ratio = min(coverage / 0.50, 1.0)
+    effective_return = average_return * sample_ratio * coverage_ratio
+    capped_profit_factor = min(profit_factor, 5.0)
     return round(
-        average_return * 1400.0
-        + profit_factor * 1.8
+        effective_return * 1400.0
+        + capped_profit_factor * 1.8
         + win_rate * 10.0
         + qualified_cases * 0.25
         - max_drawdown * 70.0

@@ -1079,3 +1079,10 @@ Date: 2026-05-14
 
 Decision:
 The 60m optimizer should penalize low closed-trade counts and low active-case coverage strongly enough that sparse high-return candidates do not rank first. With sample-aware scoring, `main_wave_start_60m` has adequate coverage but weak return and win rate, so future work should improve exits and losing-trade control rather than chasing sparse high-payoff entries. This remains research-only and must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.
+
+## D154: 60m main-wave improves but still lacks target return
+Status: accepted
+Date: 2026-05-14
+
+Decision:
+Early-failure exit support and sample-scaled optimizer scoring improve the 60m main-wave research result, but the best credible candidate remains below the 6.5% target. Future work should focus on entry-quality improvement or staged profit-taking rather than relying on early-failure exits alone. This remains research-only and must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.

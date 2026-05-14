@@ -163,6 +163,9 @@ def _run_strategy(strategy: str, bars: list[dict[str, Any]], params: dict[str, A
             "trailing_giveback_pct",
             "breakeven_activation_pct",
             "breakeven_floor_pct",
+            "early_failure_bars",
+            "early_failure_return_pct",
+            "early_failure_peak_pct",
             "max_hold_bars",
         }
         allowed = {key: value for key, value in params.items() if key in allowed_keys}
