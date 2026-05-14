@@ -1135,3 +1135,10 @@ Date: 2026-05-14
 
 Decision:
 The `60m-reversal-balanced-runner` profile may remain research-only, but current validation shows the balanced exit search restores sample count at the cost of lower return. Future work should not keep interpolating between runner exit windows; it should improve the candidate pool or add a catalyst/relative-strength gate before entry. This must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.
+
+## D162: Catalyst entry filter is too restrictive for 60m reversal pullback
+Status: accepted
+Date: 2026-05-14
+
+Decision:
+The `catalyst` entry-filter mode may remain research-only, but current validation shows it reduces both sample count and return for `swing_pullback_60m`. Future work should not apply strict relative-strength/context filters as a late entry filter for this family; instead, relative strength should be handled earlier in pool construction or relaxed into a ranking score. This must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.

@@ -28,7 +28,7 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=20260505)
     parser.add_argument("--limit", type=int, default=20000)
     parser.add_argument("--symbol-filter", choices=["all", "strong", "elite", "ignition", "daily60", "ultra60", "mainwave60"], default="all")
-    parser.add_argument("--entry-filter-mode", choices=["any", "relative", "market", "loose", "quality", "mainwave", "mainwave_regime"], default="any")
+    parser.add_argument("--entry-filter-mode", choices=["any", "relative", "market", "loose", "quality", "mainwave", "mainwave_regime", "catalyst"], default="any")
     parser.add_argument("--profile", choices=["balanced", "high-return", "success-rate", "trend-hold", "breakout-chase", "stable-2pct", "high-coverage-return", "sample-high-return", "exit-tight", "momentum-burst", "60m-confirmed-swing", "60m-sample-swing", "60m-relative-continuation", "60m-frequency", "60m-runner-exit", "60m-frequency-runner", "60m-secondary-start", "60m-pullback-reclaim", "60m-pullback-risk-control", "60m-pullback-profit-runner", "60m-reversal-pullback", "60m-reversal-runner", "60m-reversal-balanced-runner", "60m-main-wave-start", "60m-main-wave-start-wide", "ignition-continuation", "ignition-relaxed", "ignition-quality", "ignition-balanced"], default="balanced")
     parser.add_argument("--target-return", type=float, default=None)
     parser.add_argument("--target-win-rate", type=float, default=None)
@@ -1344,6 +1344,13 @@ def _entry_shape_space(profile: str) -> dict[str, list[float | int]]:
 
 
 def _entry_filter_space(mode: str = "any") -> list[dict[str, float | int]]:
+    if mode == "catalyst":
+        return [
+            {"min_trend_strength": 0.0, "min_volume_ratio": 0.9, "max_chase_pct": 0.095, "relative_strength_lookback": 4, "min_relative_strength_pct": 0.004, "min_context_momentum_pct": -0.012, "context_ma_window": 13, "min_context_ma_bias_pct": -0.004},
+            {"min_trend_strength": 0.004, "min_volume_ratio": 0.95, "max_chase_pct": 0.085, "relative_strength_lookback": 6, "min_relative_strength_pct": 0.008, "min_context_momentum_pct": -0.006, "context_ma_window": 13, "min_context_ma_bias_pct": -0.002},
+            {"min_trend_strength": 0.008, "min_volume_ratio": 1.0, "max_chase_pct": 0.075, "relative_strength_lookback": 8, "min_relative_strength_pct": 0.012, "min_context_momentum_pct": 0.0, "context_ma_window": 20, "min_context_ma_bias_pct": 0.0},
+            {"min_trend_strength": 0.012, "min_volume_ratio": 1.08, "max_chase_pct": 0.065, "relative_strength_lookback": 10, "min_relative_strength_pct": 0.016, "min_context_momentum_pct": 0.002, "context_ma_window": 20, "min_context_ma_bias_pct": 0.002},
+        ]
     if mode == "mainwave_regime":
         return [
             {"min_trend_strength": 0.0, "min_volume_ratio": 0.75, "max_chase_pct": 0.11, "relative_strength_lookback": 4, "min_relative_strength_pct": 0.0, "min_context_momentum_pct": -0.012, "context_ma_window": 13, "min_context_ma_bias_pct": -0.004},
