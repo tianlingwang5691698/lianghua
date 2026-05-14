@@ -1058,3 +1058,10 @@ Date: 2026-05-13
 
 Decision:
 Optional semi-confirmation may remain as a research-only branch in `main_wave_start_60m`, but current validation shows it does not materially increase closed trades on the `mainwave60` pool. Future 60m work should diagnose which gate removes most candidates across compression, breakout, volume, MACD, and entry filters before adding more entry variants. This must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.
+
+## D151: 60m main-wave sample loss is mainly the shared quality filter
+Status: accepted
+Date: 2026-05-14
+
+Decision:
+The 60m main-wave diagnostic shows the strategy itself can produce more candidate entries, but the shared `quality` entry filter removes most of them. Future 60m main-wave optimization should use a main-wave-specific entry filter or tune the existing filter thresholds before adding more entry shapes. This remains research-only and must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.

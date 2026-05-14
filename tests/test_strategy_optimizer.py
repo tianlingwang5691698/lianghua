@@ -35,6 +35,8 @@ from strategy_optimizer.strategy_validator import StrategyCandidate
 from strategy_optimizer.validate_return_candidate import _aggregate_runs
 from strategy_optimizer.diagnose_60m_entry_families import entry_family_candidates
 from strategy_optimizer.diagnose_60m_entry_families import _family_summary
+from strategy_optimizer.diagnose_60m_main_wave_gates import MainWaveGateParams
+from strategy_optimizer.diagnose_60m_main_wave_gates import diagnose_main_wave_gates
 from strategy_optimizer.strategy_validator import _apply_entry_filters
 from strategy_optimizer.strategy_validator import _period_params
 from strategy_optimizer.strategy_validator import _strategy_params
@@ -513,6 +515,48 @@ def test_60m_entry_family_summary_aggregates_symbol_cases() -> None:
     assert summary["average_return"] == 0.005
     assert summary["closed_trades"] == 2.0
     assert summary["qualified_cases"] == 1
+
+
+def test_60m_main_wave_gate_diagnostic_counts_attrition(tmp_path) -> None:
+    rows = []
+    trend = [10 + index * 0.05 for index in range(60)]
+    base = [trend[-1] + 0.05 + (index % 2) * 0.03 for index in range(10)]
+    breakout = [base[-1] * 1.04, base[-1] * 1.015, base[-1] * 1.05, base[-1] * 1.10, base[-1] * 1.13]
+    closes = trend + base + breakout
+    for index, close in enumerate(closes):
+        rows.append({
+            "symbol": "300750.SZ",
+            "trade_date": f"2026-03-{index // 4 + 1:02d} {9 + index % 4:02d}:30:00",
+            "open": close * 0.995,
+            "high": close * 1.004,
+            "low": close * 0.985,
+            "close": close,
+            "volume": 3000 if index == len(closes) - 3 else 1000,
+        })
+    (tmp_path / "300750_SZ_60m.json").write_text(json_dumps(rows), encoding="utf-8")
+
+    result = diagnose_main_wave_gates(
+        tmp_path,
+        symbols=["300750.SZ"],
+        params=MainWaveGateParams(
+            breakout_lookback=10,
+            compression_lookback=8,
+            max_compression_pct=0.06,
+            min_breakout_pct=0.004,
+            min_volume_ratio=1.2,
+            min_ma13_slope=0.0,
+            min_ma34_slope=0.0,
+            confirmation_lookback=3,
+            retest_tolerance_pct=0.035,
+            max_failed_retest_pct=0.04,
+            confirmation_breakout_pct=0.002,
+        ),
+    )
+
+    assert result["totals"]["eligible_bars"] > 0
+    assert result["totals"]["raw_breakout"] >= 1
+    assert result["totals"]["entry_ok"] >= 1
+    assert result["bottlenecks"][0]["from"] in {"eligible_bars", "raw_breakout", "confirmed_setup", "volume_ok", "trend_ok", "slope_ok", "macd_ok", "close_position_ok", "entry_ok"}
 
 
 def test_return_optimizer_profiles_can_search_breakout_retests() -> None:
