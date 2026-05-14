@@ -565,6 +565,16 @@ def test_60m_reversal_runner_searches_higher_payoff_exits() -> None:
     assert candidate.params["daily_trend_mode"] in {"strict", "loose"}
 
 
+def test_60m_reversal_balanced_runner_keeps_sample_friendly_exits() -> None:
+    candidate = _build_candidate(3, "60m", "swing_pullback_60m", ["300750.SZ"], random.Random(3), "60m-reversal-balanced-runner", "mainwave")
+
+    assert candidate.strategy == "swing_pullback_60m"
+    assert candidate.params["reversal_confirm_enabled"] is True
+    assert 0.065 <= candidate.params["target_pct"] <= 0.11
+    assert candidate.params["max_hold_bars"] >= 8
+    assert candidate.params["min_profit_after_time_pct"] <= 0.012
+
+
 def test_60m_pullback_risk_control_profile_tightens_losses() -> None:
     spaces = _search_spaces("60m-pullback-risk-control")
     entry_shape = _entry_shape_space("60m-pullback-risk-control")

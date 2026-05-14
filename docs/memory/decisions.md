@@ -1128,3 +1128,10 @@ Date: 2026-05-14
 
 Decision:
 The `60m-reversal-runner` profile may remain research-only because it tests higher-payoff exits for the reversal-confirmed pullback family. Current validation shows it slightly improves average return but drops sample coverage below guardrails, so future work should improve pool coverage or add a balanced runner profile rather than simply raising targets further. This must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.
+
+## D161: Balanced reversal runner restores sample but lowers return
+Status: accepted
+Date: 2026-05-14
+
+Decision:
+The `60m-reversal-balanced-runner` profile may remain research-only, but current validation shows the balanced exit search restores sample count at the cost of lower return. Future work should not keep interpolating between runner exit windows; it should improve the candidate pool or add a catalyst/relative-strength gate before entry. This must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.
