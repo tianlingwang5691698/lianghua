@@ -1072,3 +1072,10 @@ Date: 2026-05-14
 
 Decision:
 The `mainwave` entry-filter mode may remain as a research-only filter set for 60m main-wave optimization because it avoids the shared quality-score gate. However, validation still selects sparse high-payoff candidates, so future work should make the optimizer objective more sample-aware or require active-case coverage before ranking candidates. This must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.
+
+## D153: Sample-aware optimizer exposes weak 60m main-wave expectancy
+Status: accepted
+Date: 2026-05-14
+
+Decision:
+The 60m optimizer should penalize low closed-trade counts and low active-case coverage strongly enough that sparse high-return candidates do not rank first. With sample-aware scoring, `main_wave_start_60m` has adequate coverage but weak return and win rate, so future work should improve exits and losing-trade control rather than chasing sparse high-payoff entries. This remains research-only and must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.

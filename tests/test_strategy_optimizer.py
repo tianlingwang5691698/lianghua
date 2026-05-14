@@ -99,6 +99,39 @@ def test_60m_return_optimizer_prioritizes_positive_return() -> None:
     assert positive > negative
 
 
+def test_60m_return_optimizer_penalizes_sparse_high_return() -> None:
+    sparse = _objective_score(
+        average_return=0.11,
+        profit_factor=0.1,
+        win_rate=1.0,
+        max_drawdown=0.0,
+        average_holding_days=3.0,
+        closed_trades=0.125,
+        coverage=0.125,
+        qualified_cases=0,
+        target_return=0.065,
+        target_win_rate=0.58,
+        min_closed_trades=2,
+        max_holding_days=6,
+    )
+    covered = _objective_score(
+        average_return=0.03,
+        profit_factor=1.0,
+        win_rate=0.62,
+        max_drawdown=0.03,
+        average_holding_days=3.0,
+        closed_trades=2.0,
+        coverage=0.75,
+        qualified_cases=1,
+        target_return=0.065,
+        target_win_rate=0.58,
+        min_closed_trades=2,
+        max_holding_days=6,
+    )
+
+    assert covered > sparse
+
+
 def test_60m_high_return_target_requires_return_and_sample() -> None:
     assert _target_met({"average_return": 0.081, "closed_trades": 6, "win_rate": 0.56}, 0.08, 5, 0.55) is True
     assert _target_met({"average_return": 0.081, "closed_trades": 2, "win_rate": 0.8}, 0.08, 5, 0.55) is False
