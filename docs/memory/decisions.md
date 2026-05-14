@@ -1142,3 +1142,10 @@ Date: 2026-05-14
 
 Decision:
 The `catalyst` entry-filter mode may remain research-only, but current validation shows it reduces both sample count and return for `swing_pullback_60m`. Future work should not apply strict relative-strength/context filters as a late entry filter for this family; instead, relative strength should be handled earlier in pool construction or relaxed into a ranking score. This must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.
+
+## D163: Relative-strength pool ranking improves 60m return but is still sparse
+Status: accepted
+Date: 2026-05-14
+
+Decision:
+The `daily60rs` pool may remain research-only because moving relative strength into pool ranking materially improves 60m reversal-pullback return versus strict entry filtering. Current validation still fails sample guardrails, so future work should broaden the `daily60rs` pool or tune the objective for coverage while preserving the relative-strength ranking approach. This must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.

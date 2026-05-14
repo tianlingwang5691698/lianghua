@@ -21,6 +21,7 @@ from strategy_optimizer.optimize_60m_return import _ignition_symbol_pool
 from strategy_optimizer.optimize_60m_return import _strong_symbol_pool
 from strategy_optimizer.optimize_60m_return import _target_met
 from strategy_optimizer.optimize_60m_return import _daily60_symbol_pool
+from strategy_optimizer.optimize_60m_return import _daily60_relative_symbol_pool
 from strategy_optimizer.optimize_60m_return import _ultra60_symbol_pool
 from strategy_optimizer.optimize_60m_return import _mainwave60_symbol_pool
 from strategy_optimizer.period_targets import period_target
@@ -377,6 +378,21 @@ def test_daily60_symbol_pool_uses_daily_strength_for_60m_entries(tmp_path) -> No
     assert len(result) == 4
     assert result[0] == "300009.SZ"
     assert "300000.SZ" not in result
+
+
+def test_daily60_relative_symbol_pool_ranks_relative_strength_before_entry(tmp_path) -> None:
+    symbols = ["300750.SZ", "002594.SZ", "600519.SH", "000001.SH"]
+    for symbol in symbols:
+        _write_day_cache(tmp_path, symbol, start=10.0, step=0.04, last_volume=1800)
+    _write_60m_cache(tmp_path, "300750.SZ", start=10.0, step=0.08, last_volume=2600)
+    _write_60m_cache(tmp_path, "002594.SZ", start=10.0, step=0.04, last_volume=2200)
+    _write_60m_cache(tmp_path, "600519.SH", start=10.0, step=-0.01, last_volume=1600)
+    _write_60m_cache(tmp_path, "000001.SH", start=10.0, step=0.01, last_volume=1200)
+
+    result = _daily60_relative_symbol_pool(tmp_path, symbols, min_pool_size=2)
+
+    assert result[0] == "300750.SZ"
+    assert "600519.SH" not in result
 
 
 def test_entry_filter_space_can_force_relative_strength_filters() -> None:
