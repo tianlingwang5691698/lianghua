@@ -59,6 +59,8 @@ def main_wave_start_60m_signals(
     early_failure_bars: int = 0,
     early_failure_return_pct: float = -0.006,
     early_failure_peak_pct: float = 0.018,
+    profit_lock_activation_pct: float = 0.0,
+    profit_lock_floor_pct: float = 0.0,
     max_hold_bars: int = 18,
 ) -> list[MainWaveStart60mSignal]:
     bars = [row for row in (_to_row(item) for item in rows) if row is not None]
@@ -144,6 +146,8 @@ def main_wave_start_60m_signals(
             early_failure_bars=early_failure_bars,
             early_failure_return_pct=early_failure_return_pct,
             early_failure_peak_pct=early_failure_peak_pct,
+            profit_lock_activation_pct=profit_lock_activation_pct,
+            profit_lock_floor_pct=profit_lock_floor_pct,
             max_hold_bars=max_hold_bars,
         )
         if should_exit:
@@ -357,6 +361,8 @@ def _exit_reason(
     early_failure_bars: int,
     early_failure_return_pct: float,
     early_failure_peak_pct: float,
+    profit_lock_activation_pct: float,
+    profit_lock_floor_pct: float,
     max_hold_bars: int,
 ) -> tuple[bool, str, float]:
     if entry_price <= 0:
@@ -371,6 +377,8 @@ def _exit_reason(
     peak_return = peak_price / entry_price - 1
     if early_failure_bars > 0 and bars_held >= early_failure_bars and peak_return < early_failure_peak_pct and current_return <= early_failure_return_pct:
         return True, "60m main wave early failure", bar.close
+    if profit_lock_activation_pct > 0 and peak_return >= profit_lock_activation_pct and current_return <= profit_lock_floor_pct:
+        return True, "60m main wave profit lock", bar.close
     if peak_price > entry_price * (1 + breakeven_activation_pct) and current_return <= breakeven_floor_pct:
         return True, "60m main wave breakeven floor", bar.close
     if peak_price > entry_price * (1 + trailing_activation_pct) and bar.close <= peak_price * (1 - trailing_giveback_pct):

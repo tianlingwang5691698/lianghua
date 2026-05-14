@@ -1086,3 +1086,10 @@ Date: 2026-05-14
 
 Decision:
 Early-failure exit support and sample-scaled optimizer scoring improve the 60m main-wave research result, but the best credible candidate remains below the 6.5% target. Future work should focus on entry-quality improvement or staged profit-taking rather than relying on early-failure exits alone. This remains research-only and must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.
+
+## D155: Profit-lock exits do not materially improve 60m main-wave target return
+Status: accepted
+Date: 2026-05-14
+
+Decision:
+Optional profit-lock exits may remain as a research-only risk-control feature, but current 60m main-wave validation shows they do not materially raise return toward the 6.5% target. Future work should prioritize entry-quality filtering, sector/regime selection, or a different 60m main-wave entry structure over additional exit refinements. This must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.

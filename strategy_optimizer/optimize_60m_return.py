@@ -389,6 +389,8 @@ def _build_60m_main_wave_start_candidate(
         "early_failure_bars": rng.choice([0, 2, 3, 4, 5]),
         "early_failure_return_pct": rng.choice([-0.012, -0.006, 0.0, 0.004]),
         "early_failure_peak_pct": rng.choice([0.012, 0.018, 0.026, 0.035]),
+        "profit_lock_activation_pct": rng.choice([0.0, 0.035, 0.05, 0.065, 0.08]),
+        "profit_lock_floor_pct": rng.choice([0.006, 0.012, 0.018, 0.026, 0.035]),
         "max_hold_bars": rng.choice([6, 8, 10, 12, 16] if wide else [8, 10, 12, 16, 20]),
         "entry_filters": rng.choice(_entry_filter_space(entry_filter_mode)),
     }
