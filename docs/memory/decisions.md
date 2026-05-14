@@ -1065,3 +1065,10 @@ Date: 2026-05-14
 
 Decision:
 The 60m main-wave diagnostic shows the strategy itself can produce more candidate entries, but the shared `quality` entry filter removes most of them. Future 60m main-wave optimization should use a main-wave-specific entry filter or tune the existing filter thresholds before adding more entry shapes. This remains research-only and must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.
+
+## D152: Main-wave-specific entry filters alone do not fix 60m sample coverage
+Status: accepted
+Date: 2026-05-14
+
+Decision:
+The `mainwave` entry-filter mode may remain as a research-only filter set for 60m main-wave optimization because it avoids the shared quality-score gate. However, validation still selects sparse high-payoff candidates, so future work should make the optimizer objective more sample-aware or require active-case coverage before ranking candidates. This must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.
