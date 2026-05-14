@@ -50,6 +50,10 @@ def main_wave_start_60m_signals(
     confirmation_breakout_pct: float = 0.002,
     semi_confirmation_enabled: bool = False,
     min_hold_above_breakout_bars: int = 2,
+    continuation_entry_enabled: bool = False,
+    continuation_lookback: int = 3,
+    continuation_min_gain_pct: float = 0.018,
+    continuation_max_pullback_pct: float = 0.035,
     target_pct: float = 0.095,
     stop_loss_pct: float = 0.024,
     trailing_activation_pct: float = 0.055,
@@ -109,6 +113,10 @@ def main_wave_start_60m_signals(
                 confirmation_breakout_pct=confirmation_breakout_pct,
                 semi_confirmation_enabled=semi_confirmation_enabled,
                 min_hold_above_breakout_bars=min_hold_above_breakout_bars,
+                continuation_entry_enabled=continuation_entry_enabled,
+                continuation_lookback=continuation_lookback,
+                continuation_min_gain_pct=continuation_min_gain_pct,
+                continuation_max_pullback_pct=continuation_max_pullback_pct,
             )
             if not passed:
                 continue
@@ -188,6 +196,10 @@ def _entry_quality(
     confirmation_breakout_pct: float,
     semi_confirmation_enabled: bool,
     min_hold_above_breakout_bars: int,
+    continuation_entry_enabled: bool,
+    continuation_lookback: int,
+    continuation_min_gain_pct: float,
+    continuation_max_pullback_pct: float,
 ) -> tuple[bool, float, str]:
     bar = bars[index]
     volume_ratio = bar.volume / volume_ma[index] if volume_ma[index] else 0.0  # type: ignore[operator]
@@ -208,6 +220,10 @@ def _entry_quality(
         confirmation_breakout_pct=confirmation_breakout_pct,
         semi_confirmation_enabled=semi_confirmation_enabled,
         min_hold_above_breakout_bars=min_hold_above_breakout_bars,
+        continuation_entry_enabled=continuation_entry_enabled,
+        continuation_lookback=continuation_lookback,
+        continuation_min_gain_pct=continuation_min_gain_pct,
+        continuation_max_pullback_pct=continuation_max_pullback_pct,
     )
     if setup is None:
         return False, 0.0, "D"
@@ -249,6 +265,10 @@ def _confirmed_breakout_setup(
     confirmation_breakout_pct: float,
     semi_confirmation_enabled: bool = False,
     min_hold_above_breakout_bars: int = 2,
+    continuation_entry_enabled: bool = False,
+    continuation_lookback: int = 3,
+    continuation_min_gain_pct: float = 0.018,
+    continuation_max_pullback_pct: float = 0.035,
 ) -> dict[str, float] | None:
     if confirmation_lookback <= 0:
         return _breakout_setup_at(
@@ -291,6 +311,17 @@ def _confirmed_breakout_setup(
             min_hold_above_breakout_bars=min_hold_above_breakout_bars,
         ):
             return {**setup, "retest_depth": max(0.0, breakout_level / lowest_low - 1 if lowest_low > 0 else 1.0)}
+        if continuation_entry_enabled and _continuation_breakout(
+            bars,
+            index,
+            breakout_index=breakout_index,
+            breakout_level=breakout_level,
+            max_failed_retest_pct=max_failed_retest_pct,
+            continuation_lookback=continuation_lookback,
+            continuation_min_gain_pct=continuation_min_gain_pct,
+            continuation_max_pullback_pct=continuation_max_pullback_pct,
+        ):
+            return {**setup, "retest_depth": max(0.0, breakout_level / lowest_low - 1 if lowest_low > 0 else 1.0)}
     return None
 
 
@@ -311,6 +342,35 @@ def _semi_confirmed_breakout(
     held_above = sum(1 for row in post_breakout if row.close >= breakout_level) >= min_hold_above_breakout_bars
     confirm_close = bars[index].close >= breakout_level * (1 + confirmation_breakout_pct)
     return not failed_retest and held_above and confirm_close
+
+
+def _continuation_breakout(
+    bars: list[_Row],
+    index: int,
+    *,
+    breakout_index: int,
+    breakout_level: float,
+    max_failed_retest_pct: float,
+    continuation_lookback: int,
+    continuation_min_gain_pct: float,
+    continuation_max_pullback_pct: float,
+) -> bool:
+    post_breakout = bars[breakout_index + 1:index + 1]
+    if len(post_breakout) < max(2, continuation_lookback):
+        return False
+    failed_retest = min(row.low for row in post_breakout) < breakout_level * (1 - max_failed_retest_pct)
+    if failed_retest:
+        return False
+    current = bars[index]
+    prior_window = post_breakout[-continuation_lookback:-1]
+    if not prior_window:
+        return False
+    prior_high_close = max(row.close for row in prior_window)
+    window_peak = max(row.high for row in post_breakout[-continuation_lookback:])
+    window_low = min(row.low for row in post_breakout[-continuation_lookback:])
+    pullback_pct = window_peak / window_low - 1 if window_low > 0 else 1.0
+    gained_enough = current.close / breakout_level - 1 >= continuation_min_gain_pct if breakout_level > 0 else False
+    return current.close >= prior_high_close and gained_enough and pullback_pct <= continuation_max_pullback_pct
 
 
 def _breakout_setup_at(

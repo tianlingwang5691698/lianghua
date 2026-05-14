@@ -1100,3 +1100,10 @@ Date: 2026-05-14
 
 Decision:
 The `mainwave_regime` entry-filter mode may remain as a research-only environment filter for 60m main-wave optimization, but current validation shows it improves apparent payoff by reducing sample size rather than producing a robust promoted strategy. Future 60m work should change the entry structure or pool construction instead of adding stricter regime gates. This must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.
+
+## D157: 60m continuation entries improve sample but not expectancy
+Status: accepted
+Date: 2026-05-14
+
+Decision:
+The optional continuation-entry branch may remain as a research-only structure in `main_wave_start_60m` because it increases 60m sample coverage, but current validation shows it does not produce enough return or win rate. Future 60m work should avoid adding more entry variants to the same compressed-breakout family and instead test a separate stock-pool/ranking or daily-to-60m regime selection layer. This must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.

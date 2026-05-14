@@ -126,6 +126,38 @@ def test_main_wave_start_rejects_semi_confirmation_failed_hold() -> None:
     assert signals == []
 
 
+def test_main_wave_start_allows_continuation_entry_after_shallow_pause() -> None:
+    trend = [10 + index * 0.05 for index in range(60)]
+    base = [trend[-1] + 0.05 + (index % 2) * 0.03 for index in range(10)]
+    breakout = [base[-1] * 1.04, base[-1] * 1.055, base[-1] * 1.052, base[-1] * 1.082, base[-1] * 1.15]
+    closes = trend + base + breakout
+    volumes = [1000.0 for _ in closes]
+    volumes[-2] = 3000
+
+    signals = main_wave_start_60m_signals(
+        make_rows(closes, volumes),
+        breakout_lookback=10,
+        compression_lookback=8,
+        max_compression_pct=0.06,
+        min_breakout_pct=0.004,
+        min_volume_ratio=1.2,
+        min_ma13_slope=0.0,
+        min_ma34_slope=0.0,
+        confirmation_lookback=4,
+        retest_tolerance_pct=0.001,
+        max_failed_retest_pct=0.02,
+        confirmation_breakout_pct=0.01,
+        semi_confirmation_enabled=False,
+        continuation_entry_enabled=True,
+        continuation_lookback=3,
+        continuation_min_gain_pct=0.018,
+        continuation_max_pullback_pct=0.05,
+        target_pct=0.06,
+    )
+
+    assert [signal.side.value for signal in signals][:2] == ["buy", "sell"]
+
+
 def test_main_wave_start_exits_early_failed_follow_through() -> None:
     trend = [10 + index * 0.05 for index in range(60)]
     base = [trend[-1] + 0.05 + (index % 2) * 0.03 for index in range(10)]
