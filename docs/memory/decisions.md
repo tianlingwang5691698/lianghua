@@ -1121,3 +1121,10 @@ Date: 2026-05-14
 
 Decision:
 The `60m-reversal-pullback` profile and optional reversal-confirmation gates may remain as a research-only 60m strategy family because they improve win rate and average return versus the previous main-wave-start family. However, current validation still misses the 6.5% 60m target, so future work should tune this new family rather than return to `main_wave_start_60m`. This must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.
+
+## D160: 60m reversal runner raises payoff but loses sample
+Status: accepted
+Date: 2026-05-14
+
+Decision:
+The `60m-reversal-runner` profile may remain research-only because it tests higher-payoff exits for the reversal-confirmed pullback family. Current validation shows it slightly improves average return but drops sample coverage below guardrails, so future work should improve pool coverage or add a balanced runner profile rather than simply raising targets further. This must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.
