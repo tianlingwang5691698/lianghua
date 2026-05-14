@@ -1596,7 +1596,8 @@ def _objective_score(
     min_closed_trades: float = 5.0,
     max_holding_days: float | None = None,
 ) -> float:
-    sample_penalty = max(min_closed_trades - closed_trades, 0.0) * 30.0
+    sample_shortfall = max(min_closed_trades - closed_trades, 0.0)
+    sample_penalty = sample_shortfall * 42.0
     coverage_penalty = max(0.50 - coverage, 0.0) * 220.0
     qualified_penalty = max(min_closed_trades - qualified_cases, 0.0) * 1.0
     holding_limit = max_holding_days if max_holding_days is not None else 6.0

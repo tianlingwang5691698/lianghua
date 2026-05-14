@@ -135,6 +135,39 @@ def test_60m_return_optimizer_penalizes_sparse_high_return() -> None:
     assert covered > sparse
 
 
+def test_60m_return_optimizer_prefers_min_sample_near_target_over_sparse_return() -> None:
+    sparse_high = _objective_score(
+        average_return=0.0526,
+        profit_factor=0.2,
+        win_rate=0.66,
+        max_drawdown=0.027,
+        average_holding_days=4.1,
+        closed_trades=1.625,
+        coverage=0.625,
+        qualified_cases=0,
+        target_return=0.065,
+        target_win_rate=0.58,
+        min_closed_trades=2,
+        max_holding_days=6,
+    )
+    sampled_near = _objective_score(
+        average_return=0.050,
+        profit_factor=1.2,
+        win_rate=0.61,
+        max_drawdown=0.03,
+        average_holding_days=3.2,
+        closed_trades=2.05,
+        coverage=0.70,
+        qualified_cases=1,
+        target_return=0.065,
+        target_win_rate=0.58,
+        min_closed_trades=2,
+        max_holding_days=6,
+    )
+
+    assert sampled_near > sparse_high
+
+
 def test_60m_return_optimizer_caps_profit_factor_outliers() -> None:
     outlier = _objective_score(
         average_return=0.01,

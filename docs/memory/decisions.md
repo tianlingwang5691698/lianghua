@@ -1156,3 +1156,10 @@ Date: 2026-05-14
 
 Decision:
 The `daily60rswide` pool may remain research-only as a coverage experiment, but current validation shows broadening the relative-strength pool restores sample count while losing most of the return edge. Future work should not simply widen the pool further; it should keep the narrower `daily60rs` quality edge and improve sample count through search objective/validation aggregation or a second qualified setup family. This must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.
+
+## D165: Sample-aware objective cannot by itself solve 60m reversal sparsity
+Status: accepted
+Date: 2026-05-14
+
+Decision:
+The 60m optimizer may keep a medium closed-trade shortfall penalty because it reduces over-ranking of sparse high-return candidates, but current validation shows objective tuning alone does not reach both return and sample targets on `daily60rs`. Future work should add a second qualified setup family or broaden validation aggregation without losing the `daily60rs` relative-strength edge, rather than only changing the scoring formula. This must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.
