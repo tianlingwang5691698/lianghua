@@ -45,6 +45,9 @@ def swing_pullback_60m_signals(
     min_macd_recover_bars: int = 2,
     macd_floor_pct: float = -0.006,
     min_close_position: float = 0.48,
+    reversal_confirm_enabled: bool = False,
+    reversal_volume_ratio: float = 1.15,
+    reversal_close_above_prior_high_pct: float = 0.0,
     target_pct: float = 0.08,
     stop_loss_pct: float = 0.035,
     trailing_activation_pct: float = 0.055,
@@ -99,6 +102,9 @@ def swing_pullback_60m_signals(
                 min_macd_recover_bars,
                 macd_floor_pct,
                 min_close_position,
+                reversal_confirm_enabled,
+                reversal_volume_ratio,
+                reversal_close_above_prior_high_pct,
             )
             if not passed:
                 continue
@@ -170,6 +176,9 @@ def _entry_quality(
     min_macd_recover_bars: int,
     macd_floor_pct: float,
     min_close_position: float,
+    reversal_confirm_enabled: bool,
+    reversal_volume_ratio: float,
+    reversal_close_above_prior_high_pct: float,
 ) -> tuple[bool, float, str]:
     bar = bars[index]
     trend_ok = bar.close > ma34[index] and ma77[index] >= ma99[index] * min_ma77_ratio and _slope_ok(ma77, index, 5, min_ma77_slope)  # type: ignore[operator]
@@ -185,6 +194,13 @@ def _entry_quality(
     macd_ok = hist[index] > hist[index - 1] and hist[index] > recover_from and hist[index] > bar.close * macd_floor_pct
     close_position = (bar.close - bar.low) / (bar.high - bar.low) if bar.high > bar.low else 0.0
     close_ok = close_position >= min_close_position
+    reversal_ok = _reversal_confirmed(
+        bars,
+        index,
+        volume_ma,
+        reversal_volume_ratio,
+        reversal_close_above_prior_high_pct,
+    ) if reversal_confirm_enabled else True
     score = _bounded(
         35
         + (20 if daily_ok[index] else 0)
@@ -192,9 +208,28 @@ def _entry_quality(
         + min(max((volume_ratio - min_volume_ratio) / 1.0, 0), 1) * 12
         + min(max((hist[index] - recover_from) / max(bar.close * 0.01, 0.01), 0), 1) * 10
         + min(max(close_position - min_close_position, 0), 1) * 5
+        + (8 if reversal_ok and reversal_confirm_enabled else 0)
     )
-    passed = daily_ok[index] and trend_ok and pullback_ok and not_chasing and volume_ok and macd_ok and close_ok
+    passed = daily_ok[index] and trend_ok and pullback_ok and not_chasing and volume_ok and macd_ok and close_ok and reversal_ok
     return passed, round(score, 1), _quality_label(score)
+
+
+def _reversal_confirmed(
+    bars: list[_Row],
+    index: int,
+    volume_ma: list[float | None],
+    min_volume_ratio: float,
+    close_above_prior_high_pct: float,
+) -> bool:
+    if index <= 0 or volume_ma[index] in (None, 0):
+        return False
+    current = bars[index]
+    previous = bars[index - 1]
+    volume_ratio = current.volume / volume_ma[index]  # type: ignore[operator]
+    bullish_body = current.close > current.open and current.close > previous.close
+    body_reversal = current.close >= max(previous.open, previous.close)
+    high_reclaim = current.close >= previous.high * (1 + close_above_prior_high_pct)
+    return volume_ratio >= min_volume_ratio and bullish_body and (body_reversal or high_reclaim)
 
 
 def _exit_reason(

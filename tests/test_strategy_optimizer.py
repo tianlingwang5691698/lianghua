@@ -545,6 +545,16 @@ def test_60m_pullback_reclaim_profile_focuses_on_reclaim_entries() -> None:
     assert max(row["max_consolidation_range_pct"] for row in setups) == 0.26
 
 
+def test_60m_reversal_pullback_candidate_builder_uses_swing_strategy() -> None:
+    candidate = _build_candidate(1, "60m", "swing_pullback_60m", ["300750.SZ"], random.Random(1), "60m-reversal-pullback", "mainwave")
+
+    assert candidate.strategy == "swing_pullback_60m"
+    assert candidate.playbook == "intraday_quick"
+    assert candidate.params["reversal_confirm_enabled"] is True
+    assert "reversal_volume_ratio" in candidate.params
+    assert "entry_filters" in candidate.params
+
+
 def test_60m_pullback_risk_control_profile_tightens_losses() -> None:
     spaces = _search_spaces("60m-pullback-risk-control")
     entry_shape = _entry_shape_space("60m-pullback-risk-control")

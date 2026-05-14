@@ -1114,3 +1114,10 @@ Date: 2026-05-14
 
 Decision:
 The `daily60` symbol filter may remain as a research-only pool selector because it separates daily strength stock selection from 60m entry timing. Current validation shows the 60m `main_wave_start_60m` entry/exit family still has weak expectancy even when selected from daily-strength leaders, so future work should test a different 60m strategy family or a stricter daily event catalyst layer rather than continuing the same main-wave-start optimizer. This must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.
+
+## D159: Reversal-confirmed 60m pullback improves quality but not target return
+Status: accepted
+Date: 2026-05-14
+
+Decision:
+The `60m-reversal-pullback` profile and optional reversal-confirmation gates may remain as a research-only 60m strategy family because they improve win rate and average return versus the previous main-wave-start family. However, current validation still misses the 6.5% 60m target, so future work should tune this new family rather than return to `main_wave_start_60m`. This must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.

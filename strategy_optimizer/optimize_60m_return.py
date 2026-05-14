@@ -20,7 +20,7 @@ from strategy_optimizer.strategy_validator import validate_candidate
 def main() -> None:
     parser = argparse.ArgumentParser(description="Karpathy-style local search for intraday short_quick_v1 return.")
     parser.add_argument("--period", choices=["30m", "60m", "day"], default="60m")
-    parser.add_argument("--strategy", choices=["short_quick_v1", "main_wave_trend_v2", "main_wave_trend_v3", "main_wave_start_60m"], default="short_quick_v1")
+    parser.add_argument("--strategy", choices=["short_quick_v1", "main_wave_trend_v2", "main_wave_trend_v3", "main_wave_start_60m", "swing_pullback_60m"], default="short_quick_v1")
     parser.add_argument("--market-cache-dir", type=Path, default=DEFAULT_MARKET_CACHE_DIR)
     parser.add_argument("--artifacts-dir", type=Path, default=DEFAULT_ARTIFACTS_DIR)
     parser.add_argument("--trials", type=int, default=160)
@@ -29,7 +29,7 @@ def main() -> None:
     parser.add_argument("--limit", type=int, default=20000)
     parser.add_argument("--symbol-filter", choices=["all", "strong", "elite", "ignition", "daily60", "ultra60", "mainwave60"], default="all")
     parser.add_argument("--entry-filter-mode", choices=["any", "relative", "market", "loose", "quality", "mainwave", "mainwave_regime"], default="any")
-    parser.add_argument("--profile", choices=["balanced", "high-return", "success-rate", "trend-hold", "breakout-chase", "stable-2pct", "high-coverage-return", "sample-high-return", "exit-tight", "momentum-burst", "60m-confirmed-swing", "60m-sample-swing", "60m-relative-continuation", "60m-frequency", "60m-runner-exit", "60m-frequency-runner", "60m-secondary-start", "60m-pullback-reclaim", "60m-pullback-risk-control", "60m-pullback-profit-runner", "60m-main-wave-start", "60m-main-wave-start-wide", "ignition-continuation", "ignition-relaxed", "ignition-quality", "ignition-balanced"], default="balanced")
+    parser.add_argument("--profile", choices=["balanced", "high-return", "success-rate", "trend-hold", "breakout-chase", "stable-2pct", "high-coverage-return", "sample-high-return", "exit-tight", "momentum-burst", "60m-confirmed-swing", "60m-sample-swing", "60m-relative-continuation", "60m-frequency", "60m-runner-exit", "60m-frequency-runner", "60m-secondary-start", "60m-pullback-reclaim", "60m-pullback-risk-control", "60m-pullback-profit-runner", "60m-reversal-pullback", "60m-main-wave-start", "60m-main-wave-start-wide", "ignition-continuation", "ignition-relaxed", "ignition-quality", "ignition-balanced"], default="balanced")
     parser.add_argument("--target-return", type=float, default=None)
     parser.add_argument("--target-win-rate", type=float, default=None)
     parser.add_argument("--min-closed-trades", type=float, default=None)
@@ -322,6 +322,8 @@ def _load_daily_rows(market_cache_dir: Path, symbol: str) -> list[dict[str, obje
 def _build_candidate(trial: int, period: str, strategy: str, symbols: list[str], rng: random.Random, profile: str, entry_filter_mode: str = "any") -> StrategyCandidate:
     if strategy == "main_wave_start_60m":
         return _build_60m_main_wave_start_candidate(trial, period, symbols, rng, profile, entry_filter_mode)
+    if strategy == "swing_pullback_60m":
+        return _build_60m_swing_pullback_candidate(trial, period, symbols, rng, profile, entry_filter_mode)
     if strategy in {"main_wave_trend_v2", "main_wave_trend_v3"}:
         return _build_main_wave_candidate(trial, period, symbols, rng, profile, strategy, entry_filter_mode)
     setup = rng.choice(_setup_space(profile))
@@ -424,6 +426,53 @@ def _build_60m_main_wave_start_candidate(
         id=candidate_id,
         description=f"{period}收益率局部搜索 main_wave_start_60m profile={profile} trial={trial}",
         strategy="main_wave_start_60m",
+        playbook="intraday_quick",
+        periods=[period],
+        symbols=symbols,
+        params=params,
+    )
+
+
+def _build_60m_swing_pullback_candidate(
+    trial: int,
+    period: str,
+    symbols: list[str],
+    rng: random.Random,
+    profile: str,
+    entry_filter_mode: str = "any",
+) -> StrategyCandidate:
+    strict = profile == "60m-reversal-pullback"
+    params = {
+        "volume_window": rng.choice([10, 15, 20, 30]),
+        "daily_trend_mode": rng.choice(["strict", "loose", "price_above_ma60"]),
+        "min_daily_momentum_pct": rng.choice([0.0, 0.015, 0.03, 0.045]),
+        "min_volume_ratio": rng.choice([0.85, 0.95, 1.05, 1.2] if strict else [0.75, 0.9, 1.05]),
+        "min_ma77_ratio": rng.choice([0.965, 0.975, 0.985, 0.995]),
+        "min_ma77_slope": rng.choice([-0.004, -0.002, 0.0, 0.002]),
+        "pullback_lookback": rng.choice([3, 5, 8, 10, 12]),
+        "pullback_ma_pct": rng.choice([0.018, 0.026, 0.035, 0.05]),
+        "max_chase_pct": rng.choice([0.026, 0.035, 0.05, 0.065]),
+        "min_macd_recover_bars": rng.choice([1, 2, 3, 4]),
+        "macd_floor_pct": rng.choice([-0.01, -0.006, -0.003, 0.0]),
+        "min_close_position": rng.choice([0.46, 0.52, 0.58, 0.64]),
+        "reversal_confirm_enabled": rng.choice([True] if strict else [False, True]),
+        "reversal_volume_ratio": rng.choice([1.0, 1.1, 1.2, 1.35]),
+        "reversal_close_above_prior_high_pct": rng.choice([-0.006, 0.0, 0.004]),
+        "target_pct": rng.choice([0.05, 0.065, 0.08, 0.095, 0.11]),
+        "stop_loss_pct": rng.choice([0.012, 0.016, 0.022, 0.03]),
+        "trailing_activation_pct": rng.choice([0.024, 0.035, 0.05, 0.065]),
+        "trailing_giveback_pct": rng.choice([0.008, 0.012, 0.018, 0.026]),
+        "time_stop_bars": rng.choice([4, 6, 8, 10, 12]),
+        "min_profit_after_time_pct": rng.choice([0.0, 0.006, 0.012, 0.02]),
+        "macd_exit_floor_pct": rng.choice([-0.01, -0.006, -0.003]),
+        "max_hold_bars": rng.choice([6, 8, 10, 12, 16]),
+        "entry_filters": rng.choice(_entry_filter_space(entry_filter_mode)),
+    }
+    candidate_id = f"karpathy_{period}_swing_pullback_60m_{trial:04d}"
+    return StrategyCandidate(
+        id=candidate_id,
+        description=f"{period}收益率局部搜索 swing_pullback_60m profile={profile} trial={trial}",
+        strategy="swing_pullback_60m",
         playbook="intraday_quick",
         periods=[period],
         symbols=symbols,
