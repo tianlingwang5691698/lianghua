@@ -1107,3 +1107,10 @@ Date: 2026-05-14
 
 Decision:
 The optional continuation-entry branch may remain as a research-only structure in `main_wave_start_60m` because it increases 60m sample coverage, but current validation shows it does not produce enough return or win rate. Future 60m work should avoid adding more entry variants to the same compressed-breakout family and instead test a separate stock-pool/ranking or daily-to-60m regime selection layer. This must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.
+
+## D158: Daily-strength-first 60m pool does not fix main-wave expectancy
+Status: accepted
+Date: 2026-05-14
+
+Decision:
+The `daily60` symbol filter may remain as a research-only pool selector because it separates daily strength stock selection from 60m entry timing. Current validation shows the 60m `main_wave_start_60m` entry/exit family still has weak expectancy even when selected from daily-strength leaders, so future work should test a different 60m strategy family or a stricter daily event catalyst layer rather than continuing the same main-wave-start optimizer. This must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.

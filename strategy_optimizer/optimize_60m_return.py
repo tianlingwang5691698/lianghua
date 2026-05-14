@@ -27,7 +27,7 @@ def main() -> None:
     parser.add_argument("--random-symbols", type=int, default=24)
     parser.add_argument("--seed", type=int, default=20260505)
     parser.add_argument("--limit", type=int, default=20000)
-    parser.add_argument("--symbol-filter", choices=["all", "strong", "elite", "ignition", "ultra60", "mainwave60"], default="all")
+    parser.add_argument("--symbol-filter", choices=["all", "strong", "elite", "ignition", "daily60", "ultra60", "mainwave60"], default="all")
     parser.add_argument("--entry-filter-mode", choices=["any", "relative", "market", "loose", "quality", "mainwave", "mainwave_regime"], default="any")
     parser.add_argument("--profile", choices=["balanced", "high-return", "success-rate", "trend-hold", "breakout-chase", "stable-2pct", "high-coverage-return", "sample-high-return", "exit-tight", "momentum-burst", "60m-confirmed-swing", "60m-sample-swing", "60m-relative-continuation", "60m-frequency", "60m-runner-exit", "60m-frequency-runner", "60m-secondary-start", "60m-pullback-reclaim", "60m-pullback-risk-control", "60m-pullback-profit-runner", "60m-main-wave-start", "60m-main-wave-start-wide", "ignition-continuation", "ignition-relaxed", "ignition-quality", "ignition-balanced"], default="balanced")
     parser.add_argument("--target-return", type=float, default=None)
@@ -149,6 +149,8 @@ def _sample_symbols(market_cache_dir: Path, period: str, random_symbols: int, rn
         pool = _elite_symbol_pool(market_cache_dir, pool)
     if symbol_filter == "ignition":
         pool = _ignition_symbol_pool(market_cache_dir, pool)
+    if symbol_filter == "daily60":
+        pool = _daily60_symbol_pool(market_cache_dir, pool)
     if symbol_filter == "ultra60":
         pool = _ultra60_symbol_pool(market_cache_dir, pool)
     if symbol_filter == "mainwave60":
@@ -191,6 +193,25 @@ def _ignition_symbol_pool(market_cache_dir: Path, symbols: list[str], *, min_poo
         return [str(row["symbol"]) for row in scored]
     scored.sort(key=lambda row: float(row["score"]), reverse=True)
     return sorted(str(row["symbol"]) for row in scored)
+
+
+def _daily60_symbol_pool(market_cache_dir: Path, symbols: list[str], *, min_pool_size: int = 8) -> list[str]:
+    scored = [
+        row for symbol in symbols
+        if (row := _symbol_strength_score(market_cache_dir, symbol)) is not None
+    ]
+    if len(scored) < min_pool_size:
+        return [str(row["symbol"]) for row in scored]
+    scored.sort(
+        key=lambda row: (
+            float(row["score"]),
+            float(row["momentum_20d"]),
+            float(row["momentum_5d"]),
+        ),
+        reverse=True,
+    )
+    keep_count = max(min_pool_size, min(24, round(len(scored) * 0.35)))
+    return [str(row["symbol"]) for row in scored[:keep_count]]
 
 
 def _ultra60_symbol_pool(market_cache_dir: Path, symbols: list[str], *, min_pool_size: int = 6) -> list[str]:
