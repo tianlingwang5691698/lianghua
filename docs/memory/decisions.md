@@ -1093,3 +1093,10 @@ Date: 2026-05-14
 
 Decision:
 Optional profit-lock exits may remain as a research-only risk-control feature, but current 60m main-wave validation shows they do not materially raise return toward the 6.5% target. Future work should prioritize entry-quality filtering, sector/regime selection, or a different 60m main-wave entry structure over additional exit refinements. This must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.
+
+## D156: 60m main-wave regime filtering remains too sparse
+Status: accepted
+Date: 2026-05-14
+
+Decision:
+The `mainwave_regime` entry-filter mode may remain as a research-only environment filter for 60m main-wave optimization, but current validation shows it improves apparent payoff by reducing sample size rather than producing a robust promoted strategy. Future 60m work should change the entry structure or pool construction instead of adding stricter regime gates. This must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.

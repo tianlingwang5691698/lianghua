@@ -405,6 +405,17 @@ def test_entry_filter_space_can_use_mainwave_filters() -> None:
     assert any("relative_strength_lookback" in row for row in result)
 
 
+def test_entry_filter_space_can_use_mainwave_regime_filters() -> None:
+    result = _entry_filter_space("mainwave_regime")
+
+    assert result
+    assert all("min_quality_score" not in row for row in result)
+    assert all("context_ma_window" in row for row in result)
+    assert all("min_context_ma_bias_pct" in row for row in result)
+    assert min(float(row["min_relative_strength_pct"]) for row in result) >= 0.0
+    assert min(float(row["min_context_momentum_pct"]) for row in result) >= -0.012
+
+
 def test_stable_2pct_profile_keeps_30m_search_research_pragmatic() -> None:
     spaces = _search_spaces("stable-2pct")
     setups = _setup_space("stable-2pct")
