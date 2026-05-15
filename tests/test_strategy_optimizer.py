@@ -41,6 +41,7 @@ from strategy_optimizer.diagnose_60m_entry_families import entry_family_candidat
 from strategy_optimizer.diagnose_60m_entry_families import _family_summary
 from strategy_optimizer.diagnose_60m_main_wave_gates import MainWaveGateParams
 from strategy_optimizer.diagnose_60m_main_wave_gates import diagnose_main_wave_gates
+from strategy_optimizer.diagnose_60m_return_distribution import summarize_trade_paths
 from strategy_optimizer.strategy_validator import _apply_entry_filters
 from strategy_optimizer.strategy_validator import _period_params
 from strategy_optimizer.strategy_validator import _strategy_params
@@ -759,6 +760,25 @@ def test_60m_entry_family_summary_aggregates_symbol_cases() -> None:
     assert summary["average_return"] == 0.005
     assert summary["closed_trades"] == 2.0
     assert summary["qualified_cases"] == 1
+
+
+def test_60m_return_distribution_marks_weak_follow_through() -> None:
+    result = summarize_trade_paths([
+        {"return_rate": 0.01, "max_favorable_return": 0.02, "max_adverse_return": -0.01, "exit_efficiency": 0.5, "exit_reason": "time"},
+        {"return_rate": -0.01, "max_favorable_return": 0.015, "max_adverse_return": -0.02, "exit_efficiency": -0.66, "exit_reason": "stop"},
+    ])
+
+    assert result["primary_diagnosis"] == "entry_has_weak_follow_through"
+    assert result["no_follow_through_count"] == 2
+
+
+def test_60m_return_distribution_marks_weak_follow_through_with_adverse_excursion() -> None:
+    result = summarize_trade_paths([
+        {"return_rate": 0.01, "max_favorable_return": 0.02, "max_adverse_return": -0.03, "exit_efficiency": 0.5, "exit_reason": "time"},
+        {"return_rate": -0.01, "max_favorable_return": 0.015, "max_adverse_return": -0.04, "exit_efficiency": -0.66, "exit_reason": "stop"},
+    ])
+
+    assert result["primary_diagnosis"] == "entry_has_weak_follow_through_and_high_adverse_excursion"
 
 
 def test_60m_main_wave_gate_diagnostic_counts_attrition(tmp_path) -> None:

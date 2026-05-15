@@ -1184,3 +1184,10 @@ Date: 2026-05-15
 
 Decision:
 The `volume_retest_60m` strategy may remain research-only because it tests a distinct 60m signal family: volume breakout, retest hold, and restart confirmation. Current validation shows this structure produces enough coverage but weak average return and no qualified cases, so future work should improve exit/payoff logic or add profit-distribution diagnostics before further parameter search. This must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.
+
+## D169: 60m volume-retest weakness is entry follow-through, not only exits
+Status: accepted
+Date: 2026-05-15
+
+Decision:
+The 60m return-distribution diagnostic shows `volume_retest_60m` is primarily hurt by weak post-entry follow-through and large adverse excursion: over half of trades fail to reach 3% MFE and over half suffer at least 2.5% MAE. Future work should tighten restart quality, trend acceleration, or entry timing before trying more exit-only tuning. This must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.
