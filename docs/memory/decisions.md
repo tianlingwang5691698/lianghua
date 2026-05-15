@@ -1212,3 +1212,10 @@ Date: 2026-05-15
 
 Decision:
 The project should treat main-wave research as a multi-timeframe sequence: week/day direction defines the pool, 5m/15m stabilization gives early warning, and 60m confirmation filters false starts. The first research-only scanner produced no candidates on current local cache, so future work should first expand 5m/15m cache coverage and then backtest the multi-timeframe candidates. This must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.
+
+## D173: Small-timeframe cache warming must stay explicit
+Status: accepted
+Date: 2026-05-15
+
+Decision:
+The multi-timeframe early-warning research may use Tencent or Eastmoney to warm 5m/15m caches, but this must remain an explicit research command guarded by `--allow-network`. Default scans and dashboard behavior must never silently call external行情源, and warming should target the research universe first before validating the strategy. This must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.

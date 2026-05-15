@@ -37,6 +37,7 @@ from strategy_optimizer.rank_60m_pool import rank_60m_pool, score_60m_symbol
 from strategy_optimizer.rank_60m_main_wave_pool import rank_60m_main_wave_pool, score_60m_main_wave_symbol
 from strategy_optimizer.rank_multi_timeframe_early_pool import rank_multi_timeframe_early_pool
 from strategy_optimizer.rank_multi_timeframe_early_pool import score_multi_timeframe_symbol
+from strategy_optimizer.warm_multi_timeframe_cache import cache_coverage
 from strategy_optimizer.sweep_elite_pool import best_passing_pool
 from strategy_optimizer.strategy_validator import StrategyCandidate
 from strategy_optimizer.validate_return_candidate import _aggregate_runs
@@ -1069,6 +1070,20 @@ def test_rank_multi_timeframe_early_pool_orders_candidates(tmp_path) -> None:
 
     assert {row["symbol"] for row in rows} == {"688256.SH", "002594.SZ"}
     assert rows[0]["score"] >= rows[1]["score"]
+
+
+def test_multi_timeframe_cache_coverage_reports_period_gaps(tmp_path) -> None:
+    symbols = ["688256.SH", "002594.SZ"]
+    _write_period_custom_cache(tmp_path, "688256.SH", "15m", [10.0, 10.2], 1000)
+    _write_period_custom_cache(tmp_path, "688256.SH", "5m", [10.0, 10.2], 1000)
+    _write_period_custom_cache(tmp_path, "002594.SZ", "15m", [10.0, 10.2], 1000)
+
+    result = cache_coverage(tmp_path, symbols, ["5m", "15m"])
+
+    assert result["all_periods_ready"] == 1
+    five = next(row for row in result["periods"] if row["period"] == "5m")
+    assert five["ready"] == 1
+    assert "002594.SZ" in five["missing_symbols"]
 
 
 def test_score_60m_main_wave_symbol_requires_daily_and_60m_cache(tmp_path) -> None:
