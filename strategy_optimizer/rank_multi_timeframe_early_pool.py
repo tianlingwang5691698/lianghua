@@ -64,16 +64,15 @@ def rank_multi_timeframe_early_pool(market_cache_dir: Path = DEFAULT_MARKET_CACH
 
 def score_multi_timeframe_symbol(market_cache_dir: Path, symbol: str) -> dict[str, object] | None:
     day_rows = _load_rows(market_cache_dir, symbol, "day")
-    small_period = "15m" if _load_rows(market_cache_dir, symbol, "15m") else "5m"
-    small_rows = _load_rows(market_cache_dir, symbol, small_period)
+    small_pick = _best_small_timeframe(market_cache_dir, symbol)
     sixty_rows = _load_rows(market_cache_dir, symbol, "60m")
     week_rows = _load_rows(market_cache_dir, symbol, "week")
-    if len(day_rows) < 60 or len(small_rows) < 34:
+    if len(day_rows) < 60 or small_pick is None:
         return None
 
     day = _direction_score(day_rows, long_window=60, short_window=20)
     week = _direction_score(week_rows, long_window=20, short_window=5) if len(week_rows) >= 20 else {"score": 50.0, "ok": True, "momentum": 0.0}
-    small = _small_stabilization_score(small_rows)
+    small_period, small = small_pick
     sixty = _sixty_confirmation_score(sixty_rows) if len(sixty_rows) >= 34 else {"score": 50.0, "ok": True, "momentum": 0.0}
     if not bool(day["ok"]) or not bool(small["ok"]):
         return None
@@ -106,6 +105,18 @@ def score_multi_timeframe_symbol(market_cache_dir: Path, symbol: str) -> dict[st
         "reasons": _reasons(day, small, sixty, group),
         "decision": "多周期主升预警候选",
     }
+
+
+def _best_small_timeframe(market_cache_dir: Path, symbol: str) -> tuple[str, dict[str, object]] | None:
+    candidates: list[tuple[str, dict[str, object]]] = []
+    for period in ["5m", "15m"]:
+        rows = _load_rows(market_cache_dir, symbol, period)
+        if len(rows) >= 34:
+            candidates.append((period, _small_stabilization_score(rows)))
+    if not candidates:
+        return None
+    candidates.sort(key=lambda item: (bool(item[1]["ok"]), float(item[1]["score"])), reverse=True)
+    return candidates[0]
 
 
 def _direction_score(rows: list[dict[str, object]], *, long_window: int, short_window: int) -> dict[str, object]:

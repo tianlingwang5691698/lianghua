@@ -1219,3 +1219,10 @@ Date: 2026-05-15
 
 Decision:
 The multi-timeframe early-warning research may use Tencent or Eastmoney to warm 5m/15m caches, but this must remain an explicit research command guarded by `--allow-network`. Default scans and dashboard behavior must never silently call external行情源, and warming should target the research universe first before validating the strategy. This must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.
+
+## D174: Multi-timeframe scanner should choose the best small timeframe
+Status: accepted
+Date: 2026-05-16
+
+Decision:
+The multi-timeframe early-warning scanner must evaluate both 5m and 15m stabilization and choose the stronger passing small timeframe instead of always preferring 15m. Current refreshed cache shows 5m can identify early stabilization before 15m is ready, matching the user's observation that larger-cycle moves often start from smaller-timeframe stabilization. This remains research-only and must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.

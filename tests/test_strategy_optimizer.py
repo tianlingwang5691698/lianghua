@@ -1072,6 +1072,19 @@ def test_rank_multi_timeframe_early_pool_orders_candidates(tmp_path) -> None:
     assert rows[0]["score"] >= rows[1]["score"]
 
 
+def test_multi_timeframe_pool_can_use_5m_when_15m_is_not_ready(tmp_path) -> None:
+    symbol = "688256.SH"
+    _write_day_cache(tmp_path, symbol, start=10.0, step=0.04, last_volume=1800)
+    _write_period_custom_cache(tmp_path, symbol, "15m", [10.40, 10.38, 10.36, 10.35, 10.34, 10.33, 10.32, 10.31, 10.30, 10.29, 10.28, 10.27, 10.26, 10.25, 10.24, 10.23, 10.22, 10.21, 10.20, 10.19, 10.18, 10.17, 10.16, 10.15, 10.14, 10.13, 10.12, 10.11, 10.10, 10.09, 10.08, 10.07, 10.06, 10.05, 10.04, 10.03], 1000)
+    _write_period_custom_cache(tmp_path, symbol, "5m", [10 + index * 0.005 for index in range(36)] + [10.25, 10.22, 10.21, 10.24, 10.28, 10.35, 10.45, 10.58], 2200)
+    _write_60m_custom_cache(tmp_path, symbol, [10 + index * 0.01 for index in range(48)], 1600)
+
+    row = score_multi_timeframe_symbol(tmp_path, symbol)
+
+    assert row is not None
+    assert row["small_period"] == "5m"
+
+
 def test_multi_timeframe_cache_coverage_reports_period_gaps(tmp_path) -> None:
     symbols = ["688256.SH", "002594.SZ"]
     _write_period_custom_cache(tmp_path, "688256.SH", "15m", [10.0, 10.2], 1000)
