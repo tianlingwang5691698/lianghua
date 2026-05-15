@@ -35,6 +35,8 @@ from strategy_optimizer.rank_ignition_pool import ignition_score
 from strategy_optimizer.rank_ignition_pool import rank_ignition_pool
 from strategy_optimizer.rank_60m_pool import rank_60m_pool, score_60m_symbol
 from strategy_optimizer.rank_60m_main_wave_pool import rank_60m_main_wave_pool, score_60m_main_wave_symbol
+from strategy_optimizer.rank_multi_timeframe_early_pool import rank_multi_timeframe_early_pool
+from strategy_optimizer.rank_multi_timeframe_early_pool import score_multi_timeframe_symbol
 from strategy_optimizer.sweep_elite_pool import best_passing_pool
 from strategy_optimizer.strategy_validator import StrategyCandidate
 from strategy_optimizer.validate_return_candidate import _aggregate_runs
@@ -1037,6 +1039,38 @@ def test_rank_60m_main_wave_pool_accepts_broader_setup_pool(tmp_path) -> None:
     assert "600519.SH" not in [row["symbol"] for row in rows]
 
 
+def test_multi_timeframe_early_pool_uses_small_period_stabilization(tmp_path) -> None:
+    _write_day_cache(tmp_path, "688256.SH", start=10.0, step=0.04, last_volume=1800)
+    _write_60m_custom_cache(tmp_path, "688256.SH", [10 + index * 0.02 for index in range(48)], 1600)
+    _write_period_custom_cache(tmp_path, "688256.SH", "15m", [10 + index * 0.005 for index in range(36)] + [10.25, 10.22, 10.21, 10.24, 10.28, 10.35, 10.45, 10.58], 2400)
+
+    result = score_multi_timeframe_symbol(tmp_path, "688256.SH")
+
+    assert result is not None
+    assert result["small_period"] == "15m"
+    assert result["small_reclaim"] is True
+    assert "小级别均线收复" in result["reasons"]
+
+
+def test_multi_timeframe_early_pool_filters_weak_small_period(tmp_path) -> None:
+    _write_day_cache(tmp_path, "688256.SH", start=10.0, step=0.04, last_volume=1800)
+    _write_period_custom_cache(tmp_path, "688256.SH", "15m", [12 - index * 0.02 for index in range(48)], 1200)
+
+    assert score_multi_timeframe_symbol(tmp_path, "688256.SH") is None
+
+
+def test_rank_multi_timeframe_early_pool_orders_candidates(tmp_path) -> None:
+    for symbol, boost in [("688256.SH", 0.04), ("002594.SZ", 0.01)]:
+        _write_day_cache(tmp_path, symbol, start=10.0, step=0.04, last_volume=1800)
+        _write_period_custom_cache(tmp_path, symbol, "15m", [10 + index * 0.005 for index in range(36)] + [10.25, 10.22, 10.21, 10.24, 10.28, 10.35, 10.45, 10.58 + boost], 2200)
+        _write_60m_custom_cache(tmp_path, symbol, [10 + index * 0.01 for index in range(48)], 1600)
+
+    rows = rank_multi_timeframe_early_pool(tmp_path, top=2)
+
+    assert {row["symbol"] for row in rows} == {"688256.SH", "002594.SZ"}
+    assert rows[0]["score"] >= rows[1]["score"]
+
+
 def test_score_60m_main_wave_symbol_requires_daily_and_60m_cache(tmp_path) -> None:
     _write_60m_cache(tmp_path, "300750.SZ", start=10.0, step=0.06, last_volume=2600)
 
@@ -1156,6 +1190,21 @@ def _write_60m_custom_cache(tmp_path, symbol: str, closes: list[float], last_vol
             "volume": last_volume if index == len(closes) - 1 else 1000,
         })
     (tmp_path / f"{symbol.replace('.', '_')}_60m.json").write_text(json_dumps(rows), encoding="utf-8")
+
+
+def _write_period_custom_cache(tmp_path, symbol: str, period: str, closes: list[float], last_volume: float) -> None:
+    rows = []
+    for index, close in enumerate(closes):
+        rows.append({
+            "symbol": symbol,
+            "trade_date": f"2026-04-{index + 1:02d} 10:30:00",
+            "open": close * 0.99,
+            "high": close * 1.015,
+            "low": close * 0.985,
+            "close": close,
+            "volume": last_volume if index == len(closes) - 1 else 1000,
+        })
+    (tmp_path / f"{symbol.replace('.', '_')}_{period}.json").write_text(json_dumps(rows), encoding="utf-8")
 
 
 def json_dumps(rows: list[dict[str, object]]) -> str:

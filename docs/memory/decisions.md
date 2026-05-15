@@ -1205,3 +1205,10 @@ Date: 2026-05-15
 
 Decision:
 The `daily60rssync` pool may remain research-only because market/sector synchronization plus 60m trend acceleration improves `volume_retest_60m` average return and restores minimum sample count. However, current validation still fails the 6.5% target and leaves too many weak-follow-through/deep-adverse trades, so future work should add regime-aware stop/early failure control or switch to a different 60m payoff model rather than only tightening stock-pool selection further. This must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.
+
+## D172: Multi-timeframe early-warning framework becomes the preferred 60m research direction
+Status: accepted
+Date: 2026-05-15
+
+Decision:
+The project should treat main-wave research as a multi-timeframe sequence: week/day direction defines the pool, 5m/15m stabilization gives early warning, and 60m confirmation filters false starts. The first research-only scanner produced no candidates on current local cache, so future work should first expand 5m/15m cache coverage and then backtest the multi-timeframe candidates. This must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.
