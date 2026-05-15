@@ -1163,3 +1163,10 @@ Date: 2026-05-14
 
 Decision:
 The 60m optimizer may keep a medium closed-trade shortfall penalty because it reduces over-ranking of sparse high-return candidates, but current validation shows objective tuning alone does not reach both return and sample targets on `daily60rs`. Future work should add a second qualified setup family or broaden validation aggregation without losing the `daily60rs` relative-strength edge, rather than only changing the scoring formula. This must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.
+
+## D166: 60m reclaim combo increases setup variety but lowers expectancy
+Status: accepted
+Date: 2026-05-14
+
+Decision:
+The optional `reclaim` setup family may remain research-only inside `swing_pullback_60m`, but current validation shows adding MA13/MA34 reclaim entries to the 60m reversal-pullback family lowers return and win rate instead of solving the 6.5% target. Future 60m work should avoid adding more similar reclaim/pullback variants and should instead change the stock selection layer or use a different strategy family. This must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.

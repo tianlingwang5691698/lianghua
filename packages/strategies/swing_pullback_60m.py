@@ -48,6 +48,11 @@ def swing_pullback_60m_signals(
     reversal_confirm_enabled: bool = False,
     reversal_volume_ratio: float = 1.15,
     reversal_close_above_prior_high_pct: float = 0.0,
+    reclaim_entry_enabled: bool = False,
+    reclaim_lookback: int = 4,
+    reclaim_ma_pct: float = 0.018,
+    reclaim_min_momentum_pct: float = 0.004,
+    reclaim_volume_ratio: float = 1.0,
     target_pct: float = 0.08,
     stop_loss_pct: float = 0.035,
     trailing_activation_pct: float = 0.055,
@@ -105,6 +110,11 @@ def swing_pullback_60m_signals(
                 reversal_confirm_enabled,
                 reversal_volume_ratio,
                 reversal_close_above_prior_high_pct,
+                reclaim_entry_enabled,
+                reclaim_lookback,
+                reclaim_ma_pct,
+                reclaim_min_momentum_pct,
+                reclaim_volume_ratio,
             )
             if not passed:
                 continue
@@ -179,6 +189,11 @@ def _entry_quality(
     reversal_confirm_enabled: bool,
     reversal_volume_ratio: float,
     reversal_close_above_prior_high_pct: float,
+    reclaim_entry_enabled: bool,
+    reclaim_lookback: int,
+    reclaim_ma_pct: float,
+    reclaim_min_momentum_pct: float,
+    reclaim_volume_ratio: float,
 ) -> tuple[bool, float, str]:
     bar = bars[index]
     trend_ok = bar.close > ma34[index] and ma77[index] >= ma99[index] * min_ma77_ratio and _slope_ok(ma77, index, 5, min_ma77_slope)  # type: ignore[operator]
@@ -187,6 +202,17 @@ def _entry_quality(
         min(b.low for b in bars[index - min(lookback, 4):index + 1]) <= ma34[index] * (1 + pullback_ma_pct)  # type: ignore[operator]
         or min(b.low for b in bars[index - lookback:index + 1]) <= ma77[index] * (1 + pullback_ma_pct)  # type: ignore[operator]
     )
+    reclaim_ok = _reclaim_entry_confirmed(
+        bars,
+        index,
+        ma13,
+        ma34,
+        volume_ma,
+        reclaim_lookback,
+        reclaim_ma_pct,
+        reclaim_min_momentum_pct,
+        reclaim_volume_ratio,
+    ) if reclaim_entry_enabled else False
     not_chasing = bar.close <= ma13[index] * (1 + max_chase_pct)  # type: ignore[operator]
     volume_ratio = bar.volume / volume_ma[index] if volume_ma[index] else 0.0  # type: ignore[operator]
     volume_ok = volume_ratio >= min_volume_ratio
@@ -209,8 +235,9 @@ def _entry_quality(
         + min(max((hist[index] - recover_from) / max(bar.close * 0.01, 0.01), 0), 1) * 10
         + min(max(close_position - min_close_position, 0), 1) * 5
         + (8 if reversal_ok and reversal_confirm_enabled else 0)
+        + (6 if reclaim_ok else 0)
     )
-    passed = daily_ok[index] and trend_ok and pullback_ok and not_chasing and volume_ok and macd_ok and close_ok and reversal_ok
+    passed = daily_ok[index] and trend_ok and (pullback_ok or reclaim_ok) and not_chasing and volume_ok and macd_ok and close_ok and reversal_ok
     return passed, round(score, 1), _quality_label(score)
 
 
@@ -230,6 +257,44 @@ def _reversal_confirmed(
     body_reversal = current.close >= max(previous.open, previous.close)
     high_reclaim = current.close >= previous.high * (1 + close_above_prior_high_pct)
     return volume_ratio >= min_volume_ratio and bullish_body and (body_reversal or high_reclaim)
+
+
+def _reclaim_entry_confirmed(
+    bars: list[_Row],
+    index: int,
+    ma13: list[float | None],
+    ma34: list[float | None],
+    volume_ma: list[float | None],
+    lookback: int,
+    reclaim_ma_pct: float,
+    min_momentum_pct: float,
+    min_volume_ratio: float,
+) -> bool:
+    if index <= 0 or ma13[index] is None or ma34[index] is None or volume_ma[index] in (None, 0):
+        return False
+    previous_ma13 = ma13[index - 1]
+    if previous_ma13 is None:
+        return False
+    start = max(0, index - max(lookback, 1))
+    current = bars[index]
+    previous = bars[index - 1]
+    pullback_low = min(bar.low for bar in bars[start:index + 1])
+    touched_fast_support = pullback_low <= ma13[index] * (1 + reclaim_ma_pct)  # type: ignore[operator]
+    touched_mid_support = pullback_low <= ma34[index] * (1 + reclaim_ma_pct)  # type: ignore[operator]
+    reclaimed_ma13 = previous.close < previous_ma13 and current.close > ma13[index]  # type: ignore[operator]
+    reclaimed_range = current.close > max(bar.close for bar in bars[start:index])
+    momentum_base = bars[start].close
+    momentum = current.close / momentum_base - 1 if momentum_base else 0.0
+    volume_ratio = current.volume / volume_ma[index]  # type: ignore[operator]
+    bullish = current.close > current.open and current.close > previous.close
+    return (
+        (touched_fast_support or touched_mid_support)
+        and (reclaimed_ma13 or reclaimed_range)
+        and momentum >= min_momentum_pct
+        and volume_ratio >= min_volume_ratio
+        and bullish
+        and current.close > ma34[index]  # type: ignore[operator]
+    )
 
 
 def _exit_reason(

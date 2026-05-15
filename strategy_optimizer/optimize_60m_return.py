@@ -29,7 +29,7 @@ def main() -> None:
     parser.add_argument("--limit", type=int, default=20000)
     parser.add_argument("--symbol-filter", choices=["all", "strong", "elite", "ignition", "daily60", "daily60rs", "daily60rswide", "ultra60", "mainwave60"], default="all")
     parser.add_argument("--entry-filter-mode", choices=["any", "relative", "market", "loose", "quality", "mainwave", "mainwave_regime", "catalyst"], default="any")
-    parser.add_argument("--profile", choices=["balanced", "high-return", "success-rate", "trend-hold", "breakout-chase", "stable-2pct", "high-coverage-return", "sample-high-return", "exit-tight", "momentum-burst", "60m-confirmed-swing", "60m-sample-swing", "60m-relative-continuation", "60m-frequency", "60m-runner-exit", "60m-frequency-runner", "60m-secondary-start", "60m-pullback-reclaim", "60m-pullback-risk-control", "60m-pullback-profit-runner", "60m-reversal-pullback", "60m-reversal-runner", "60m-reversal-balanced-runner", "60m-main-wave-start", "60m-main-wave-start-wide", "ignition-continuation", "ignition-relaxed", "ignition-quality", "ignition-balanced"], default="balanced")
+    parser.add_argument("--profile", choices=["balanced", "high-return", "success-rate", "trend-hold", "breakout-chase", "stable-2pct", "high-coverage-return", "sample-high-return", "exit-tight", "momentum-burst", "60m-confirmed-swing", "60m-sample-swing", "60m-relative-continuation", "60m-frequency", "60m-runner-exit", "60m-frequency-runner", "60m-secondary-start", "60m-pullback-reclaim", "60m-pullback-risk-control", "60m-pullback-profit-runner", "60m-reversal-pullback", "60m-reversal-runner", "60m-reversal-balanced-runner", "60m-reversal-combo", "60m-main-wave-start", "60m-main-wave-start-wide", "ignition-continuation", "ignition-relaxed", "ignition-quality", "ignition-balanced"], default="balanced")
     parser.add_argument("--target-return", type=float, default=None)
     parser.add_argument("--target-win-rate", type=float, default=None)
     parser.add_argument("--min-closed-trades", type=float, default=None)
@@ -538,6 +538,7 @@ def _build_60m_swing_pullback_candidate(
     strict = profile in {"60m-reversal-pullback", "60m-reversal-runner", "60m-reversal-balanced-runner"}
     runner = profile == "60m-reversal-runner"
     balanced_runner = profile == "60m-reversal-balanced-runner"
+    combo = profile == "60m-reversal-combo"
     params = {
         "volume_window": rng.choice([10, 15, 20, 30]),
         "daily_trend_mode": rng.choice(["strict", "loose"] if runner else ["strict", "loose", "price_above_ma60"]),
@@ -554,6 +555,11 @@ def _build_60m_swing_pullback_candidate(
         "reversal_confirm_enabled": rng.choice([True] if strict else [False, True]),
         "reversal_volume_ratio": rng.choice([1.0, 1.1, 1.2, 1.35]),
         "reversal_close_above_prior_high_pct": rng.choice([-0.006, 0.0, 0.004]),
+        "reclaim_entry_enabled": rng.choice([True] if combo else [False]),
+        "reclaim_lookback": rng.choice([3, 4, 6, 8]),
+        "reclaim_ma_pct": rng.choice([0.012, 0.018, 0.026, 0.035]),
+        "reclaim_min_momentum_pct": rng.choice([0.0, 0.004, 0.008, 0.012]),
+        "reclaim_volume_ratio": rng.choice([0.85, 0.95, 1.05, 1.15]),
         "target_pct": rng.choice([0.08, 0.095, 0.11, 0.13] if runner else ([0.065, 0.08, 0.095, 0.11] if balanced_runner else [0.05, 0.065, 0.08, 0.095, 0.11])),
         "stop_loss_pct": rng.choice([0.012, 0.016, 0.022, 0.026] if runner else [0.012, 0.016, 0.022, 0.03]),
         "trailing_activation_pct": rng.choice([0.05, 0.065, 0.08, 0.10] if runner else ([0.035, 0.05, 0.065, 0.08] if balanced_runner else [0.024, 0.035, 0.05, 0.065])),

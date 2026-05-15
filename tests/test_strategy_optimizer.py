@@ -653,6 +653,15 @@ def test_60m_reversal_balanced_runner_keeps_sample_friendly_exits() -> None:
     assert candidate.params["min_profit_after_time_pct"] <= 0.012
 
 
+def test_60m_reversal_combo_enables_second_setup_family() -> None:
+    candidate = _build_candidate(4, "60m", "swing_pullback_60m", ["300750.SZ"], random.Random(4), "60m-reversal-combo", "mainwave")
+
+    assert candidate.strategy == "swing_pullback_60m"
+    assert candidate.params["reclaim_entry_enabled"] is True
+    assert "reclaim_lookback" in candidate.params
+    assert "reclaim_volume_ratio" in candidate.params
+
+
 def test_60m_pullback_risk_control_profile_tightens_losses() -> None:
     spaces = _search_spaces("60m-pullback-risk-control")
     entry_shape = _entry_shape_space("60m-pullback-risk-control")
