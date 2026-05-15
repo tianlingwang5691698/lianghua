@@ -1198,3 +1198,10 @@ Date: 2026-05-15
 
 Decision:
 Adding restart-body, retest-rebound, and post-breakout close-hold gates to `volume_retest_60m` improves average return and win rate but does not solve the core problem: too many trades still suffer deep adverse excursion and sample count drops below the 2-trade guardrail. Future work should not only keep tightening the same confirmation gates; it should add a pre-entry trend acceleration or market/sector synchronization condition before the volume-retest setup. This must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.
+
+## D171: Market and sector sync helps 60m volume-retest but does not solve expectancy
+Status: accepted
+Date: 2026-05-15
+
+Decision:
+The `daily60rssync` pool may remain research-only because market/sector synchronization plus 60m trend acceleration improves `volume_retest_60m` average return and restores minimum sample count. However, current validation still fails the 6.5% target and leaves too many weak-follow-through/deep-adverse trades, so future work should add regime-aware stop/early failure control or switch to a different 60m payoff model rather than only tightening stock-pool selection further. This must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.

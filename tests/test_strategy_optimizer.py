@@ -22,6 +22,7 @@ from strategy_optimizer.optimize_60m_return import _strong_symbol_pool
 from strategy_optimizer.optimize_60m_return import _target_met
 from strategy_optimizer.optimize_60m_return import _daily60_symbol_pool
 from strategy_optimizer.optimize_60m_return import _daily60_relative_symbol_pool
+from strategy_optimizer.optimize_60m_return import _daily60_relative_sync_symbol_pool
 from strategy_optimizer.optimize_60m_return import _daily60_relative_focus_symbol_pool
 from strategy_optimizer.optimize_60m_return import _daily60_relative_wide_symbol_pool
 from strategy_optimizer.optimize_60m_return import _ultra60_symbol_pool
@@ -460,6 +461,21 @@ def test_daily60_relative_focus_symbol_pool_requires_relative_pullback(tmp_path)
     result = _daily60_relative_focus_symbol_pool(tmp_path, symbols, min_pool_size=1)
 
     assert result == ["300750.SZ"]
+
+
+def test_daily60_relative_sync_symbol_pool_requires_market_sector_and_acceleration(tmp_path) -> None:
+    symbols = ["688256.SH", "002371.SZ", "002594.SZ", "000001.SH"]
+    for symbol in symbols:
+        _write_day_cache(tmp_path, symbol, start=10.0, step=0.04, last_volume=1800)
+    _write_60m_cache(tmp_path, "000001.SH", start=10.0, step=0.01, last_volume=1200)
+    _write_60m_custom_cache(tmp_path, "688256.SH", [10 + i * 0.02 for i in range(38)] + [10.9, 11.1, 11.35, 11.65, 11.95, 12.25, 12.6, 13.0, 13.45, 13.9], 2600)
+    _write_60m_custom_cache(tmp_path, "002371.SZ", [10 + i * 0.018 for i in range(38)] + [10.75, 10.95, 11.2, 11.5, 11.82, 12.15, 12.5, 12.88, 13.25, 13.65], 2400)
+    _write_60m_custom_cache(tmp_path, "002594.SZ", [10 + i * 0.003 for i in range(48)], 1800)
+
+    result = _daily60_relative_sync_symbol_pool(tmp_path, symbols, min_pool_size=2)
+
+    assert result == ["688256.SH", "002371.SZ"]
+    assert "002594.SZ" not in result
 
 
 def test_entry_filter_space_can_force_relative_strength_filters() -> None:

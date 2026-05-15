@@ -27,7 +27,7 @@ def main() -> None:
     parser.add_argument("--random-symbols", type=int, default=24)
     parser.add_argument("--seed", type=int, default=20260505)
     parser.add_argument("--limit", type=int, default=20000)
-    parser.add_argument("--symbol-filter", choices=["all", "strong", "elite", "ignition", "daily60", "daily60rs", "daily60rsfocus", "daily60rswide", "ultra60", "mainwave60"], default="all")
+    parser.add_argument("--symbol-filter", choices=["all", "strong", "elite", "ignition", "daily60", "daily60rs", "daily60rssync", "daily60rsfocus", "daily60rswide", "ultra60", "mainwave60"], default="all")
     parser.add_argument("--entry-filter-mode", choices=["any", "relative", "market", "loose", "quality", "mainwave", "mainwave_regime", "catalyst"], default="any")
     parser.add_argument("--profile", choices=["balanced", "high-return", "success-rate", "trend-hold", "breakout-chase", "stable-2pct", "high-coverage-return", "sample-high-return", "exit-tight", "momentum-burst", "60m-confirmed-swing", "60m-sample-swing", "60m-relative-continuation", "60m-frequency", "60m-runner-exit", "60m-frequency-runner", "60m-secondary-start", "60m-pullback-reclaim", "60m-pullback-risk-control", "60m-pullback-profit-runner", "60m-reversal-pullback", "60m-reversal-runner", "60m-reversal-balanced-runner", "60m-reversal-combo", "60m-volume-retest", "60m-main-wave-start", "60m-main-wave-start-wide", "ignition-continuation", "ignition-relaxed", "ignition-quality", "ignition-balanced"], default="balanced")
     parser.add_argument("--target-return", type=float, default=None)
@@ -153,6 +153,8 @@ def _sample_symbols(market_cache_dir: Path, period: str, random_symbols: int, rn
         pool = _daily60_symbol_pool(market_cache_dir, pool)
     if symbol_filter == "daily60rs":
         pool = _daily60_relative_symbol_pool(market_cache_dir, pool)
+    if symbol_filter == "daily60rssync":
+        pool = _daily60_relative_sync_symbol_pool(market_cache_dir, pool)
     if symbol_filter == "daily60rsfocus":
         pool = _daily60_relative_focus_symbol_pool(market_cache_dir, pool)
     if symbol_filter == "daily60rswide":
@@ -262,6 +264,36 @@ def _daily60_relative_focus_symbol_pool(market_cache_dir: Path, symbols: list[st
     return [str(row["symbol"]) for row in scored[:keep_count]]
 
 
+def _daily60_relative_sync_symbol_pool(market_cache_dir: Path, symbols: list[str], *, min_pool_size: int = 6, context_symbol: str = "000001.SH") -> list[str]:
+    context_rows = _load_period_cache_rows(market_cache_dir, context_symbol, "60m")
+    context_closes = [_float(row.get("close")) for row in context_rows]
+    if len(context_closes) < 25 or _return_from_values(context_closes, 12) < -0.01:
+        return []
+    scored = [
+        row for symbol in symbols
+        if symbol != context_symbol and (row := _daily60_relative_sync_score(market_cache_dir, symbol, context_closes)) is not None
+    ]
+    sector_context = _relative_sector_context(scored)
+    rows = []
+    for row in scored:
+        context = sector_context.get(str(row.get("sector_code") or ""), {})
+        row = {**row, **context}
+        if bool(row.get("sector_sync_ok")):
+            rows.append(row)
+    if len(rows) < min_pool_size:
+        return [str(row["symbol"]) for row in rows]
+    rows.sort(
+        key=lambda row: (
+            float(row["score"]),
+            float(row["sector_momentum_12"]),
+            float(row["acceleration_6v24"]),
+        ),
+        reverse=True,
+    )
+    keep_count = max(min_pool_size, min(16, round(len(rows) * 0.35)))
+    return [str(row["symbol"]) for row in rows[:keep_count]]
+
+
 def _daily60_relative_wide_symbol_pool(market_cache_dir: Path, symbols: list[str], *, min_pool_size: int = 12, context_symbol: str = "000001.SH") -> list[str]:
     context_rows = _load_period_cache_rows(market_cache_dir, context_symbol, "60m")
     context_closes = [_float(row.get("close")) for row in context_rows]
@@ -281,6 +313,70 @@ def _daily60_relative_wide_symbol_pool(market_cache_dir: Path, symbols: list[str
     )
     keep_count = max(min_pool_size, min(36, round(len(scored) * 0.55)))
     return [str(row["symbol"]) for row in scored[:keep_count]]
+
+
+def _daily60_relative_sync_score(market_cache_dir: Path, symbol: str, context_closes: list[float]) -> dict[str, object] | None:
+    from strategy_optimizer.rank_elite_pool import _symbol_group
+
+    row = _daily60_relative_score(
+        market_cache_dir,
+        symbol,
+        context_closes,
+        min_momentum_24=-0.015,
+        min_relative_strength_24=-0.005,
+    )
+    rows = _load_period_cache_rows(market_cache_dir, symbol, "60m")
+    if row is None or len(rows) < 34:
+        return None
+    closes = [_float(item.get("close")) for item in rows]
+    close = closes[-1]
+    if close <= 0:
+        return None
+    momentum_6 = _return_from_values(closes, 6)
+    momentum_12 = _return_from_values(closes, 12)
+    momentum_24 = _return_from_values(closes, 24)
+    ma5 = _mean(closes[-5:])
+    ma13 = _mean(closes[-13:])
+    ma34 = _mean(closes[-34:])
+    acceleration = momentum_6 - momentum_24 * 0.25
+    trend_accel_ok = momentum_6 > 0.008 and momentum_12 > -0.005 and close > ma5 > ma13 and ma13 >= ma34 * 0.99 and acceleration >= 0.0
+    if not trend_accel_ok:
+        return None
+    group = _symbol_group(symbol)
+    score = (
+        float(row["score"])
+        + max(momentum_6, -0.04) * 160
+        + max(acceleration, -0.04) * 180
+        + (8 if group["is_leader"] else 0)
+    )
+    return {
+        **row,
+        "sector_code": group["code"],
+        "sector": group["name"],
+        "is_leader": group["is_leader"],
+        "score": round(score, 4),
+        "momentum_6": round(momentum_6, 4),
+        "acceleration_6v24": round(acceleration, 4),
+        "trend_accel_ok": trend_accel_ok,
+    }
+
+
+def _relative_sector_context(rows: list[dict[str, object]]) -> dict[str, dict[str, object]]:
+    grouped: dict[str, list[dict[str, object]]] = {}
+    for row in rows:
+        code = str(row.get("sector_code") or "")
+        if code:
+            grouped.setdefault(code, []).append(row)
+    output: dict[str, dict[str, object]] = {}
+    for code, members in grouped.items():
+        synced = [row for row in members if bool(row.get("trend_accel_ok"))]
+        sector_momentum = _mean([float(row.get("momentum_12") or 0) for row in members])
+        output[code] = {
+            "sector_sync_count": len(synced),
+            "sector_sync_ok": len(synced) >= 2 and sector_momentum > 0,
+            "sector_momentum_12": round(sector_momentum, 4),
+        }
+    return output
 
 
 def _daily60_relative_focus_score(market_cache_dir: Path, symbol: str, context_closes: list[float]) -> dict[str, object] | None:
@@ -1769,6 +1865,12 @@ def _average(rows: list[dict[str, object]], key: str) -> float:
 
 def _mean(values: list[float]) -> float:
     return sum(values) / len(values) if values else 0.0
+
+
+def _return_from_values(values: list[float], lookback: int) -> float:
+    if len(values) <= lookback or values[-lookback - 1] <= 0:
+        return 0.0
+    return values[-1] / values[-lookback - 1] - 1
 
 
 def _float(value: object) -> float:
