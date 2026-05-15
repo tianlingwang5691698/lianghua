@@ -22,6 +22,7 @@ from strategy_optimizer.optimize_60m_return import _strong_symbol_pool
 from strategy_optimizer.optimize_60m_return import _target_met
 from strategy_optimizer.optimize_60m_return import _daily60_symbol_pool
 from strategy_optimizer.optimize_60m_return import _daily60_relative_symbol_pool
+from strategy_optimizer.optimize_60m_return import _daily60_relative_focus_symbol_pool
 from strategy_optimizer.optimize_60m_return import _daily60_relative_wide_symbol_pool
 from strategy_optimizer.optimize_60m_return import _ultra60_symbol_pool
 from strategy_optimizer.optimize_60m_return import _mainwave60_symbol_pool
@@ -444,6 +445,20 @@ def test_daily60_relative_wide_symbol_pool_keeps_more_ranked_symbols(tmp_path) -
     assert result[0] == "300750.SZ"
     assert "601318.SH" in result
     assert "600519.SH" not in result
+
+
+def test_daily60_relative_focus_symbol_pool_requires_relative_pullback(tmp_path) -> None:
+    symbols = ["300750.SZ", "002594.SZ", "601318.SH", "000001.SH"]
+    for symbol in symbols:
+        _write_day_cache(tmp_path, symbol, start=10.0, step=0.04, last_volume=1800)
+    _write_60m_cache(tmp_path, "000001.SH", start=10.0, step=0.01, last_volume=1200)
+    _write_60m_custom_cache(tmp_path, "300750.SZ", [10 + i * 0.08 for i in range(40)] + [13.2, 13.4, 13.55, 13.4, 13.2, 13.05, 13.15, 13.25], 2600)
+    _write_60m_custom_cache(tmp_path, "002594.SZ", [10 + i * 0.07 for i in range(48)], 2400)
+    _write_60m_custom_cache(tmp_path, "601318.SH", [10 + i * 0.005 for i in range(48)], 1800)
+
+    result = _daily60_relative_focus_symbol_pool(tmp_path, symbols, min_pool_size=1)
+
+    assert result == ["300750.SZ"]
 
 
 def test_entry_filter_space_can_force_relative_strength_filters() -> None:
@@ -1077,6 +1092,21 @@ def _write_60m_cache(tmp_path, symbol: str, *, start: float, step: float, last_v
             "low": close * 0.985,
             "close": close,
             "volume": last_volume if index == 47 else 1000,
+        })
+    (tmp_path / f"{symbol.replace('.', '_')}_60m.json").write_text(json_dumps(rows), encoding="utf-8")
+
+
+def _write_60m_custom_cache(tmp_path, symbol: str, closes: list[float], last_volume: float) -> None:
+    rows = []
+    for index, close in enumerate(closes):
+        rows.append({
+            "symbol": symbol,
+            "trade_date": f"2026-03-{index + 1:02d} 10:30:00",
+            "open": close * 0.99,
+            "high": close * 1.015,
+            "low": close * 0.985,
+            "close": close,
+            "volume": last_volume if index == len(closes) - 1 else 1000,
         })
     (tmp_path / f"{symbol.replace('.', '_')}_60m.json").write_text(json_dumps(rows), encoding="utf-8")
 

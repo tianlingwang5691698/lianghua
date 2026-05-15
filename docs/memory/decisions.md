@@ -1170,3 +1170,10 @@ Date: 2026-05-14
 
 Decision:
 The optional `reclaim` setup family may remain research-only inside `swing_pullback_60m`, but current validation shows adding MA13/MA34 reclaim entries to the 60m reversal-pullback family lowers return and win rate instead of solving the 6.5% target. Future 60m work should avoid adding more similar reclaim/pullback variants and should instead change the stock selection layer or use a different strategy family. This must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.
+
+## D167: Narrow relative-strength pullback pool lowers 60m coverage and return
+Status: accepted
+Date: 2026-05-15
+
+Decision:
+The `daily60rsfocus` pool may remain research-only as a stricter stock-selection experiment, but current validation shows forcing positive relative strength plus a high-level pullback/rebound shape reduces coverage and does not restore the 60m return target. Future 60m work should not keep narrowing the same relative-strength pool; it should test a different signal family or add multi-run validation before optimizing further. This must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.
