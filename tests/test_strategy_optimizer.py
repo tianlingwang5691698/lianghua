@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import random
 
+from packages.strategies.multi_timeframe_early_5m import multi_timeframe_early_5m_signals
 from strategy_optimizer.search_strategy_candidates import _symbol_from_cache_name
 from strategy_optimizer.search_strategy_candidates import _best_by_period
 from strategy_optimizer.search_strategy_candidates import _make_research_provider
@@ -85,6 +86,34 @@ def test_is_qualified_requires_positive_return_and_enough_trades() -> None:
     assert is_qualified(metrics, "30m", "intraday_quick") is True
     assert is_qualified({**metrics, "closed_trades": 2}, "30m", "intraday_quick") is False
     assert is_qualified({**metrics, "average_return": -0.01}, "30m", "intraday_quick") is False
+
+
+def test_multi_timeframe_early_5m_emits_paired_trade() -> None:
+    prices = [10.0] * 35 + [9.96, 9.97, 9.98, 10.0, 10.03, 10.07, 10.12, 10.18, 10.22, 10.30, 10.42]
+    rows = [
+        {
+            "symbol": "688256.SH",
+            "trade_date": f"2026-05-15 09:{30 + index:02d}:00",
+            "open": price * 0.998,
+            "high": price * 1.01,
+            "low": price * 0.99,
+            "close": price,
+            "volume": 1200 + index * 10,
+        }
+        for index, price in enumerate(prices)
+    ]
+
+    signals = multi_timeframe_early_5m_signals(rows, target_pct=0.015, max_hold_bars=8)
+
+    assert [signal.side.value for signal in signals] == ["buy", "sell"]
+    assert signals[0].quality_label == "5m_early_start"
+
+
+def test_multi_timeframe_validation_includes_5m_strategy() -> None:
+    candidate = _candidate_for_period("5m", ["688256.SH"])
+
+    assert candidate.strategy == "multi_timeframe_early_5m"
+    assert candidate.periods == ["5m"]
 
 
 def test_60m_return_optimizer_prioritizes_positive_return() -> None:

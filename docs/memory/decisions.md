@@ -1233,3 +1233,10 @@ Date: 2026-05-16
 
 Decision:
 The refreshed multi-timeframe early-warning pool may be used as an observation and research pool only. Validation across 30m, 60m, and day presets failed return, win-rate, and sample guardrails, so it must not be promoted to daily-plan defaults, Paper execution, or live/QMT trading. Future work should convert the pool into a timed entry/exit model and validate it before treating it as a strategy.
+
+## D176: 5m early-start strategy solves sample count but not expectancy
+Status: accepted
+Date: 2026-05-16
+
+Decision:
+The `multi_timeframe_early_5m` strategy may remain research-only because it converts the user's smaller-timeframe early-stabilization idea into explicit paired buy/sell signals. First validation shows enough trades but weak expectancy and low win rate, so it must not be promoted to daily-plan defaults, Paper execution, QMT, or live trading. Future work should tighten entry quality and false-positive filters before tuning exits.

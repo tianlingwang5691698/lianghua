@@ -13,11 +13,19 @@ from strategy_optimizer.search_strategy_candidates import DEFAULT_ARTIFACTS_DIR,
 from strategy_optimizer.strategy_validator import StrategyCandidate, validate_candidate
 
 
+class _Target:
+    def __init__(self, target_return: float, target_win_rate: float, min_closed_trades: float, max_holding_days: float) -> None:
+        self.target_return = target_return
+        self.target_win_rate = target_win_rate
+        self.min_closed_trades = min_closed_trades
+        self.max_holding_days = max_holding_days
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Validate the research-only multi-timeframe early-warning pool.")
     parser.add_argument("--market-cache-dir", type=Path, default=DEFAULT_MARKET_CACHE_DIR)
     parser.add_argument("--artifacts-dir", type=Path, default=DEFAULT_ARTIFACTS_DIR)
-    parser.add_argument("--periods", nargs="+", default=["30m", "60m", "day"])
+    parser.add_argument("--periods", nargs="+", default=["5m", "30m", "60m", "day"])
     parser.add_argument("--top", type=int, default=12)
     parser.add_argument("--limit", type=int, default=20000)
     parser.add_argument("--output", type=Path, default=None)
@@ -61,7 +69,7 @@ def main() -> None:
 
 def _validate_period(period: str, symbols: list[str], market_cache_dir: Path, limit: int) -> dict[str, object]:
     candidate = _candidate_for_period(period, symbols)
-    target = period_target(period)
+    target = _target_for_period(period)
     result = validate_candidate(candidate, _local_cache_loader(market_cache_dir, limit), None)
     summary = _summary(
         result,
@@ -90,6 +98,28 @@ def _validate_period(period: str, symbols: list[str], market_cache_dir: Path, li
 
 
 def _candidate_for_period(period: str, symbols: list[str]) -> StrategyCandidate:
+    if period == "5m":
+        return StrategyCandidate(
+            id="multi_timeframe_early_5m_start",
+            description="多周期早感知候选池 / 5m 企稳启动验证",
+            strategy="multi_timeframe_early_5m",
+            playbook="intraday_quick",
+            periods=["5m"],
+            symbols=symbols,
+            params={
+                "compression_window": 20,
+                "max_compression_pct": 0.18,
+                "min_momentum_6_pct": 0.0,
+                "min_volume_ratio": 0.75,
+                "target_pct": 0.028,
+                "stop_loss_pct": 0.014,
+                "trailing_activation_pct": 0.018,
+                "trailing_giveback_pct": 0.010,
+                "early_failure_bars": 6,
+                "early_failure_return_pct": -0.006,
+                "max_hold_bars": 36,
+            },
+        )
     if period == "30m":
         return StrategyCandidate(
             id="multi_timeframe_early_30m_short_quick",
@@ -173,6 +203,12 @@ def _candidate_for_period(period: str, symbols: list[str]) -> StrategyCandidate:
             "min_setup_bars": 70,
         },
     )
+
+
+def _target_for_period(period: str) -> _Target:
+    if period == "5m":
+        return _Target(target_return=0.025, target_win_rate=0.55, min_closed_trades=8.0, max_holding_days=2.0)
+    return period_target(period)
 
 
 def _local_cache_loader(market_cache_dir: Path, limit: int):

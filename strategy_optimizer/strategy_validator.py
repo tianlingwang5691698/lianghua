@@ -8,6 +8,7 @@ from packages.strategies.ma_reversion_w_macd import ma_reversion_w_macd_signals
 from packages.strategies.main_wave_trend_v2 import main_wave_trend_v2_signals
 from packages.strategies.main_wave_trend_v3 import main_wave_trend_v3_signals
 from packages.strategies.main_wave_start_60m import main_wave_start_60m_signals
+from packages.strategies.multi_timeframe_early_5m import multi_timeframe_early_5m_signals
 from packages.strategies.short_quick_v1 import short_quick_v1_signals
 from packages.strategies.swing_pullback_60m import swing_pullback_60m_signals
 from packages.strategies.volume_retest_60m import volume_retest_60m_signals
@@ -176,6 +177,23 @@ def _run_strategy(strategy: str, bars: list[dict[str, Any]], params: dict[str, A
     if strategy == "ma_reversion_w_macd":
         allowed = {key: value for key, value in params.items() if key in {"quantity"}}
         return list(ma_reversion_w_macd_signals(bars, **allowed))
+    if strategy == "multi_timeframe_early_5m":
+        allowed_keys = {
+            "quantity",
+            "compression_window",
+            "max_compression_pct",
+            "min_momentum_6_pct",
+            "min_volume_ratio",
+            "target_pct",
+            "stop_loss_pct",
+            "trailing_activation_pct",
+            "trailing_giveback_pct",
+            "early_failure_bars",
+            "early_failure_return_pct",
+            "max_hold_bars",
+        }
+        allowed = {key: value for key, value in params.items() if key in allowed_keys}
+        return list(multi_timeframe_early_5m_signals(bars, **allowed))
     if strategy == "short_quick_v1":
         allowed_keys = {
             "quantity",
