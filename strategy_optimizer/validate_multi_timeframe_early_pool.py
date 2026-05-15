@@ -118,6 +118,13 @@ def _candidate_for_period(period: str, symbols: list[str]) -> StrategyCandidate:
                 "early_failure_bars": 6,
                 "early_failure_return_pct": -0.006,
                 "max_hold_bars": 36,
+                "entry_filters": {
+                    "self_context_period": "60m",
+                    "self_context_ma_window": 13,
+                    "min_self_context_ma_bias_pct": 0.0,
+                    "self_context_momentum_lookback": 12,
+                    "min_self_context_momentum_pct": -0.02,
+                },
             },
         )
     if period == "30m":

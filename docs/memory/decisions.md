@@ -1240,3 +1240,10 @@ Date: 2026-05-16
 
 Decision:
 The `multi_timeframe_early_5m` strategy may remain research-only because it converts the user's smaller-timeframe early-stabilization idea into explicit paired buy/sell signals. First validation shows enough trades but weak expectancy and low win rate, so it must not be promoted to daily-plan defaults, Paper execution, QMT, or live trading. Future work should tighten entry quality and false-positive filters before tuning exits.
+
+## D177: 60m confirmation alone is not enough for 5m early-start entries
+Status: accepted
+Date: 2026-05-16
+
+Decision:
+Same-symbol 60m confirmation may remain as a reusable research filter, but requiring 60m close above MA13 and non-weak 60m momentum did not improve the 5m early-start strategy after 60m cache was completed. It reduced sample count but kept expectancy weak, so future work should add higher-quality 5m trigger conditions or sector/index synchronization rather than relying only on 60m trend confirmation. This remains research-only and must not change dashboard defaults, daily-plan defaults, Paper execution, QMT, or live trading.

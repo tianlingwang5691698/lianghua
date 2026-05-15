@@ -380,6 +380,34 @@ def test_entry_filters_require_market_context_regime_when_configured() -> None:
     assert len(_apply_entry_filters(signals, bars, filters, strong_context)["signals"]) == 2
 
 
+def test_entry_filters_require_self_higher_period_context_when_configured() -> None:
+    bars = [
+        {"trade_date": f"2026-02-01 09:{30 + minute:02d}:00", "close": 10 + minute * 0.01, "volume": 1000}
+        for minute in range(10)
+    ]
+    weak_self_context = [
+        {"trade_date": f"2026-02-01 {hour:02d}:00:00", "close": 12 - hour * 0.05, "volume": 1000}
+        for hour in range(7, 16)
+    ]
+    strong_self_context = [
+        {"trade_date": f"2026-02-01 {hour:02d}:00:00", "close": 10 + hour * 0.08, "volume": 1000}
+        for hour in range(7, 16)
+    ]
+    signals = [
+        {"time": "2026-02-01 09:35:00", "side": "buy", "price": 10.05},
+        {"time": "2026-02-01 09:36:00", "side": "sell", "price": 10.18},
+    ]
+    filters = {
+        "self_context_ma_window": 3,
+        "min_self_context_ma_bias_pct": 0.0,
+        "self_context_momentum_lookback": 2,
+        "min_self_context_momentum_pct": -0.02,
+    }
+
+    assert _apply_entry_filters(signals, bars, filters, None, weak_self_context)["signals"] == []
+    assert len(_apply_entry_filters(signals, bars, filters, None, strong_self_context)["signals"]) == 2
+
+
 def test_strategy_params_strip_optimizer_only_entry_filters() -> None:
     assert _strategy_params({"entry_filters": {"min_volume_ratio": 1.1}, "quantity": 100}) == {"quantity": 100}
 
