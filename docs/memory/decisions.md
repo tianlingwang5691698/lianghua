@@ -1247,3 +1247,10 @@ Date: 2026-05-16
 
 Decision:
 Same-symbol 60m confirmation may remain as a reusable research filter, but requiring 60m close above MA13 and non-weak 60m momentum did not improve the 5m early-start strategy after 60m cache was completed. It reduced sample count but kept expectancy weak, so future work should add higher-quality 5m trigger conditions or sector/index synchronization rather than relying only on 60m trend confirmation. This remains research-only and must not change dashboard defaults, daily-plan defaults, Paper execution, QMT, or live trading.
+
+## D178: Simple 5m platform breakout did not improve the early-start strategy
+Status: accepted
+Date: 2026-05-16
+
+Decision:
+The 5m platform-breakout gate may remain configurable for research, but the current validation shows requiring a recent-high breakout, stronger volume, and high close position worsens return and win rate versus the prior 60m-confirmed 5m setup. Future work should not assume "breakout above prior high" is sufficient; it should test sector/index synchronization, pullback-after-breakout entries, or better exit/payoff control. This remains research-only and must not change dashboard defaults, daily-plan defaults, Paper execution, QMT, or live trading.

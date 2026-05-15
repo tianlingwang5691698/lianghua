@@ -89,13 +89,13 @@ def test_is_qualified_requires_positive_return_and_enough_trades() -> None:
 
 
 def test_multi_timeframe_early_5m_emits_paired_trade() -> None:
-    prices = [10.0] * 35 + [9.96, 9.97, 9.98, 10.0, 10.03, 10.07, 10.12, 10.18, 10.22, 10.30, 10.42]
+    prices = [10.0] * 35 + [9.96, 9.97, 9.98, 10.0, 10.03, 10.07, 10.12, 10.18, 10.22, 10.30, 10.42, 10.58, 10.70]
     rows = [
         {
             "symbol": "688256.SH",
             "trade_date": f"2026-05-15 09:{30 + index:02d}:00",
             "open": price * 0.998,
-            "high": price * 1.01,
+            "high": price * 1.002,
             "low": price * 0.99,
             "close": price,
             "volume": 1200 + index * 10,
@@ -107,6 +107,29 @@ def test_multi_timeframe_early_5m_emits_paired_trade() -> None:
 
     assert [signal.side.value for signal in signals] == ["buy", "sell"]
     assert signals[0].quality_label == "5m_early_start"
+
+
+def test_multi_timeframe_early_5m_can_require_platform_breakout() -> None:
+    prices = [10.0] * 35 + [9.96, 9.97, 9.98, 10.0, 10.03, 10.07, 10.12, 10.18, 10.22, 10.30, 10.42, 10.58, 10.70]
+    rows = [
+        {
+            "symbol": "688256.SH",
+            "trade_date": f"2026-05-15 10:{index:02d}:00",
+            "open": price * 0.998,
+            "high": price * 1.002,
+            "low": price * 0.99,
+            "close": price,
+            "volume": 1200 + index * 20,
+        }
+        for index, price in enumerate(prices)
+    ]
+    blocked_rows = [{**row, "high": max(float(row["high"]), 10.8)} for row in rows]
+
+    blocked = multi_timeframe_early_5m_signals(blocked_rows, require_platform_breakout=True, min_volume_ratio=1.0)
+    passed = multi_timeframe_early_5m_signals(rows, require_platform_breakout=True, min_volume_ratio=1.0, target_pct=0.015)
+
+    assert blocked == []
+    assert [signal.side.value for signal in passed] == ["buy", "sell"]
 
 
 def test_multi_timeframe_validation_includes_5m_strategy() -> None:

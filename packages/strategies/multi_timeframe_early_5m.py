@@ -37,6 +37,10 @@ def multi_timeframe_early_5m_signals(
     max_compression_pct: float = 0.18,
     min_momentum_6_pct: float = 0.0,
     min_volume_ratio: float = 0.75,
+    breakout_lookback: int = 20,
+    min_breakout_pct: float = 0.0,
+    require_platform_breakout: bool = False,
+    min_close_position: float = 0.55,
     target_pct: float = 0.028,
     stop_loss_pct: float = 0.014,
     trailing_activation_pct: float = 0.018,
@@ -79,8 +83,12 @@ def multi_timeframe_early_5m_signals(
             max_compression_pct,
             min_momentum_6_pct,
             min_volume_ratio,
+            breakout_lookback,
+            min_breakout_pct,
+            require_platform_breakout,
+            min_close_position,
         ):
-            score = _entry_score(bars, index, ma7, ma13, volume_ma, hist, compression_window)
+            score = _entry_score(bars, index, ma7, ma13, volume_ma, hist, compression_window, breakout_lookback)
             output.append(MultiTimeframeEarly5mSignal(
                 symbol=bar.symbol,
                 time=bar.time,
@@ -133,6 +141,10 @@ def _entry_ok(
     max_compression_pct: float,
     min_momentum_6_pct: float,
     min_volume_ratio: float,
+    breakout_lookback: int,
+    min_breakout_pct: float,
+    require_platform_breakout: bool,
+    min_close_position: float,
 ) -> bool:
     bar = bars[index]
     previous = bars[index - 1]
@@ -148,6 +160,9 @@ def _entry_ok(
     fresh_reclaim = previous.close <= float(ma7[index - 1] or 0) * 1.004 or bars[index - 1].low <= float(ma13[index - 1] or 0) * 1.01
     macd_recover = hist[index] > hist[index - 1] > min(hist[index - 5:index]) and hist[index] > -bar.close * 0.006
     volume_ratio = bar.volume / volume_ma_value
+    previous_high = max(row.high for row in bars[index - breakout_lookback : index])
+    breakout = bar.close >= previous_high * (1 + min_breakout_pct)
+    close_position = (bar.close - bar.low) / (bar.high - bar.low) if bar.high > bar.low else 0.0
     return (
         reclaim
         and fresh_reclaim
@@ -155,6 +170,8 @@ def _entry_ok(
         and momentum_6 >= min_momentum_6_pct
         and compression <= max_compression_pct
         and volume_ratio >= min_volume_ratio
+        and (not require_platform_breakout or breakout)
+        and close_position >= min_close_position
     )
 
 
@@ -166,6 +183,7 @@ def _entry_score(
     volume_ma: list[float | None],
     hist: list[float],
     compression_window: int,
+    breakout_lookback: int,
 ) -> float:
     bar = bars[index]
     compression = _range_pct([row.close for row in bars[index + 1 - compression_window : index + 1]])
@@ -173,7 +191,9 @@ def _entry_score(
     volume_ratio = bar.volume / float(volume_ma[index] or 1)
     ma_gap = bar.close / float(ma13[index] or bar.close) - 1
     hist_lift = hist[index] - min(hist[index - 5:index])
-    return round(50 + momentum_6 * 280 + min(volume_ratio, 3.0) * 5 + max(0.0, 1 - compression / 0.18) * 12 + ma_gap * 100 + hist_lift * 8, 4)
+    previous_high = max(row.high for row in bars[index - breakout_lookback : index])
+    breakout_pct = bar.close / previous_high - 1 if previous_high > 0 else 0.0
+    return round(50 + momentum_6 * 280 + min(volume_ratio, 3.0) * 5 + max(0.0, 1 - compression / 0.18) * 12 + ma_gap * 100 + hist_lift * 8 + max(breakout_pct, 0.0) * 180, 4)
 
 
 def _sell(bar: _Row, price: float, quantity: int, reason: str) -> MultiTimeframeEarly5mSignal:
