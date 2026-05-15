@@ -1226,3 +1226,10 @@ Date: 2026-05-16
 
 Decision:
 The multi-timeframe early-warning scanner must evaluate both 5m and 15m stabilization and choose the stronger passing small timeframe instead of always preferring 15m. Current refreshed cache shows 5m can identify early stabilization before 15m is ready, matching the user's observation that larger-cycle moves often start from smaller-timeframe stabilization. This remains research-only and must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.
+
+## D175: Multi-timeframe early pool is not yet an executable strategy
+Status: accepted
+Date: 2026-05-16
+
+Decision:
+The refreshed multi-timeframe early-warning pool may be used as an observation and research pool only. Validation across 30m, 60m, and day presets failed return, win-rate, and sample guardrails, so it must not be promoted to daily-plan defaults, Paper execution, or live/QMT trading. Future work should convert the pool into a timed entry/exit model and validate it before treating it as a strategy.

@@ -41,6 +41,8 @@ from strategy_optimizer.warm_multi_timeframe_cache import cache_coverage
 from strategy_optimizer.sweep_elite_pool import best_passing_pool
 from strategy_optimizer.strategy_validator import StrategyCandidate
 from strategy_optimizer.validate_return_candidate import _aggregate_runs
+from strategy_optimizer.validate_multi_timeframe_early_pool import _candidate_for_period
+from strategy_optimizer.validate_multi_timeframe_early_pool import _local_cache_loader
 from strategy_optimizer.diagnose_60m_entry_families import entry_family_candidates
 from strategy_optimizer.diagnose_60m_entry_families import _family_summary
 from strategy_optimizer.diagnose_60m_main_wave_gates import MainWaveGateParams
@@ -1097,6 +1099,22 @@ def test_multi_timeframe_cache_coverage_reports_period_gaps(tmp_path) -> None:
     five = next(row for row in result["periods"] if row["period"] == "5m")
     assert five["ready"] == 1
     assert "002594.SZ" in five["missing_symbols"]
+
+
+def test_multi_timeframe_validation_uses_period_specific_strategy() -> None:
+    symbols = ["688256.SH", "300223.SZ"]
+
+    assert _candidate_for_period("30m", symbols).strategy == "short_quick_v1"
+    assert _candidate_for_period("60m", symbols).strategy == "main_wave_start_60m"
+    assert _candidate_for_period("day", symbols).strategy == "main_wave_trend_v3"
+
+
+def test_local_cache_loader_reads_period_rows(tmp_path) -> None:
+    _write_period_custom_cache(tmp_path, "688256.SH", "30m", [10.0, 10.2, 10.4], 1000)
+
+    rows = _local_cache_loader(tmp_path, 2)("688256.SH", "30m")
+
+    assert [row["close"] for row in rows] == [10.2, 10.4]
 
 
 def test_score_60m_main_wave_symbol_requires_daily_and_60m_cache(tmp_path) -> None:
