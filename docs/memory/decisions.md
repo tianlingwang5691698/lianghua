@@ -1191,3 +1191,10 @@ Date: 2026-05-15
 
 Decision:
 The 60m return-distribution diagnostic shows `volume_retest_60m` is primarily hurt by weak post-entry follow-through and large adverse excursion: over half of trades fail to reach 3% MFE and over half suffer at least 2.5% MAE. Future work should tighten restart quality, trend acceleration, or entry timing before trying more exit-only tuning. This must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.
+
+## D170: Tightened volume-retest entry improves 60m return but still leaves adverse excursion
+Status: accepted
+Date: 2026-05-15
+
+Decision:
+Adding restart-body, retest-rebound, and post-breakout close-hold gates to `volume_retest_60m` improves average return and win rate but does not solve the core problem: too many trades still suffer deep adverse excursion and sample count drops below the 2-trade guardrail. Future work should not only keep tightening the same confirmation gates; it should add a pre-entry trend acceleration or market/sector synchronization condition before the volume-retest setup. This must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.

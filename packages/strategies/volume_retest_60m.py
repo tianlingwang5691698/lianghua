@@ -42,6 +42,9 @@ def volume_retest_60m_signals(
     max_failed_retest_pct: float = 0.018,
     restart_breakout_pct: float = 0.002,
     min_restart_volume_ratio: float = 0.95,
+    min_restart_body_pct: float = 0.004,
+    min_retest_rebound_pct: float = 0.012,
+    min_retest_close_hold_pct: float = -0.006,
     ma_alignment_tolerance_pct: float = 0.006,
     min_ma13_slope: float = -0.001,
     min_close_position: float = 0.52,
@@ -91,6 +94,9 @@ def volume_retest_60m_signals(
                 max_failed_retest_pct=max_failed_retest_pct,
                 restart_breakout_pct=restart_breakout_pct,
                 min_restart_volume_ratio=min_restart_volume_ratio,
+                min_restart_body_pct=min_restart_body_pct,
+                min_retest_rebound_pct=min_retest_rebound_pct,
+                min_retest_close_hold_pct=min_retest_close_hold_pct,
                 ma_alignment_tolerance_pct=ma_alignment_tolerance_pct,
                 min_ma13_slope=min_ma13_slope,
                 min_close_position=min_close_position,
@@ -159,6 +165,9 @@ def _entry_quality(
     max_failed_retest_pct: float,
     restart_breakout_pct: float,
     min_restart_volume_ratio: float,
+    min_restart_body_pct: float,
+    min_retest_rebound_pct: float,
+    min_retest_close_hold_pct: float,
     ma_alignment_tolerance_pct: float,
     min_ma13_slope: float,
     min_close_position: float,
@@ -176,6 +185,9 @@ def _entry_quality(
         max_failed_retest_pct=max_failed_retest_pct,
         restart_breakout_pct=restart_breakout_pct,
         min_restart_volume_ratio=min_restart_volume_ratio,
+        min_restart_body_pct=min_restart_body_pct,
+        min_retest_rebound_pct=min_retest_rebound_pct,
+        min_retest_close_hold_pct=min_retest_close_hold_pct,
     )
     if setup is None:
         return False, 0.0, "D"
@@ -190,6 +202,8 @@ def _entry_quality(
         + min(max(setup["breakout_pct"] / 0.05, 0), 1) * 18
         + min(max((setup["breakout_volume_ratio"] - min_breakout_volume_ratio) / 1.2, 0), 1) * 16
         + min(max((setup["restart_volume_ratio"] - min_restart_volume_ratio) / 1.0, 0), 1) * 10
+        + min(max(setup["restart_body_pct"] / 0.025, 0), 1) * 8
+        + min(max(setup["retest_rebound_pct"] / 0.06, 0), 1) * 8
         + min(max((max_failed_retest_pct - setup["failed_retest_pct"]) / max(max_failed_retest_pct, 0.001), 0), 1) * 10
         + (10 if trend_ok else 0)
         + (8 if slope_ok else 0)
@@ -212,6 +226,9 @@ def _volume_retest_setup(
     max_failed_retest_pct: float,
     restart_breakout_pct: float,
     min_restart_volume_ratio: float,
+    min_restart_body_pct: float,
+    min_retest_rebound_pct: float,
+    min_retest_close_hold_pct: float,
 ) -> dict[str, float] | None:
     start = max(breakout_lookback, index - retest_lookback)
     for breakout_index in range(start, index):
@@ -227,20 +244,26 @@ def _volume_retest_setup(
         if not retest_bars:
             continue
         retest_low = min(bar.low for bar in retest_bars)
+        retest_close_hold_pct = min(bar.close / prior_high - 1 for bar in retest_bars if prior_high)
         touched_platform = retest_low <= prior_high * (1 + retest_tolerance_pct)
         failed_retest_pct = prior_high / retest_low - 1 if retest_low else 1.0
-        if not touched_platform or failed_retest_pct > max_failed_retest_pct:
+        if not touched_platform or failed_retest_pct > max_failed_retest_pct or retest_close_hold_pct < min_retest_close_hold_pct:
             continue
         restart_level = max(bar.close for bar in retest_bars)
         restart_bar = bars[index]
         restart_volume_ratio = restart_bar.volume / volume_ma[index] if volume_ma[index] else 0.0  # type: ignore[operator]
-        restarted = restart_bar.close >= restart_level * (1 + restart_breakout_pct) and restart_bar.close > restart_bar.open
-        if restarted and restart_volume_ratio >= min_restart_volume_ratio:
+        restart_body_pct = restart_bar.close / restart_bar.open - 1 if restart_bar.open else 0.0
+        retest_rebound_pct = restart_bar.close / retest_low - 1 if retest_low else 0.0
+        restarted = restart_bar.close >= restart_level * (1 + restart_breakout_pct) and restart_body_pct >= min_restart_body_pct
+        if restarted and restart_volume_ratio >= min_restart_volume_ratio and retest_rebound_pct >= min_retest_rebound_pct:
             return {
                 "breakout_pct": breakout_pct,
                 "breakout_volume_ratio": breakout_volume_ratio,
                 "failed_retest_pct": failed_retest_pct,
                 "restart_volume_ratio": restart_volume_ratio,
+                "restart_body_pct": restart_body_pct,
+                "retest_rebound_pct": retest_rebound_pct,
+                "retest_close_hold_pct": retest_close_hold_pct,
             }
     return None
 

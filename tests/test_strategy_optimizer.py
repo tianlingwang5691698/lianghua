@@ -685,6 +685,8 @@ def test_60m_volume_retest_candidate_builder_uses_new_strategy() -> None:
     assert candidate.playbook == "intraday_quick"
     assert "min_breakout_volume_ratio" in candidate.params
     assert "restart_breakout_pct" in candidate.params
+    assert "min_restart_body_pct" in candidate.params
+    assert "min_retest_rebound_pct" in candidate.params
 
 
 def test_60m_pullback_risk_control_profile_tightens_losses() -> None:
