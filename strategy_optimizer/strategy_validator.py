@@ -10,6 +10,7 @@ from packages.strategies.main_wave_trend_v3 import main_wave_trend_v3_signals
 from packages.strategies.main_wave_start_60m import main_wave_start_60m_signals
 from packages.strategies.short_quick_v1 import short_quick_v1_signals
 from packages.strategies.swing_pullback_60m import swing_pullback_60m_signals
+from packages.strategies.volume_retest_60m import volume_retest_60m_signals
 
 
 @dataclass(frozen=True)
@@ -256,6 +257,31 @@ def _run_strategy(strategy: str, bars: list[dict[str, Any]], params: dict[str, A
         }
         allowed = {key: value for key, value in params.items() if key in allowed_keys}
         return list(swing_pullback_60m_signals(bars, **allowed))
+    if strategy == "volume_retest_60m":
+        allowed_keys = {
+            "quantity",
+            "breakout_lookback",
+            "retest_lookback",
+            "volume_window",
+            "min_breakout_pct",
+            "min_breakout_volume_ratio",
+            "retest_tolerance_pct",
+            "max_failed_retest_pct",
+            "restart_breakout_pct",
+            "min_restart_volume_ratio",
+            "ma_alignment_tolerance_pct",
+            "min_ma13_slope",
+            "min_close_position",
+            "min_macd_hist_pct",
+            "target_pct",
+            "stop_loss_pct",
+            "trailing_activation_pct",
+            "trailing_giveback_pct",
+            "time_stop_bars",
+            "max_hold_bars",
+        }
+        allowed = {key: value for key, value in params.items() if key in allowed_keys}
+        return list(volume_retest_60m_signals(bars, **allowed))
     raise ValueError(f"unsupported strategy: {strategy}")
 
 

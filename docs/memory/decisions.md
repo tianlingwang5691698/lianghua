@@ -1177,3 +1177,10 @@ Date: 2026-05-15
 
 Decision:
 The `daily60rsfocus` pool may remain research-only as a stricter stock-selection experiment, but current validation shows forcing positive relative strength plus a high-level pullback/rebound shape reduces coverage and does not restore the 60m return target. Future 60m work should not keep narrowing the same relative-strength pool; it should test a different signal family or add multi-run validation before optimizing further. This must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.
+
+## D168: Volume-breakout retest 60m family solves sample but not expectancy
+Status: accepted
+Date: 2026-05-15
+
+Decision:
+The `volume_retest_60m` strategy may remain research-only because it tests a distinct 60m signal family: volume breakout, retest hold, and restart confirmation. Current validation shows this structure produces enough coverage but weak average return and no qualified cases, so future work should improve exit/payoff logic or add profit-distribution diagnostics before further parameter search. This must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.

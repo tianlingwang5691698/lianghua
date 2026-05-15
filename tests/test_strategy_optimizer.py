@@ -677,6 +677,15 @@ def test_60m_reversal_combo_enables_second_setup_family() -> None:
     assert "reclaim_volume_ratio" in candidate.params
 
 
+def test_60m_volume_retest_candidate_builder_uses_new_strategy() -> None:
+    candidate = _build_candidate(5, "60m", "volume_retest_60m", ["300750.SZ"], random.Random(5), "60m-volume-retest", "mainwave")
+
+    assert candidate.strategy == "volume_retest_60m"
+    assert candidate.playbook == "intraday_quick"
+    assert "min_breakout_volume_ratio" in candidate.params
+    assert "restart_breakout_pct" in candidate.params
+
+
 def test_60m_pullback_risk_control_profile_tightens_losses() -> None:
     spaces = _search_spaces("60m-pullback-risk-control")
     entry_shape = _entry_shape_space("60m-pullback-risk-control")
