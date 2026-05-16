@@ -1289,3 +1289,10 @@ Date: 2026-05-16
 
 Decision:
 The 60m multi-timeframe positive-row setup may remain research-only because it creates enough samples and some favorable excursion, but current trade-path diagnosis shows weak win rate, high adverse excursion, and negative exit efficiency. Future work should test confirmation-after-breakout entries, earlier invalidation, breakeven/profit-protection, or partial exits before running larger parameter sweeps. This must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.
+
+## D184: Protective exits alone do not fix the 60m main-wave setup
+Status: accepted
+Date: 2026-05-16
+
+Decision:
+The 60m main-wave strategy should use intrabar high to recognize available profit for breakeven, trailing, and profit-lock exits, because close-only peak tracking underestimates real favorable excursion. However, the protective-exit sweep did not reach the 60m target and still shows many deep-adverse trades, so future work should redesign the entry trigger around stronger confirmation or pullback-quality filters rather than only tightening exits. This remains research-only and must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.

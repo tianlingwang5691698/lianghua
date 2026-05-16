@@ -136,7 +136,7 @@ def main_wave_start_60m_signals(
             entry_index = index
             continue
 
-        peak_price = max(peak_price, bars[index].close)
+        peak_price = max(peak_price, bars[index].high)
         should_exit, reason, price = _exit_reason(
             bars[index],
             hist[index],

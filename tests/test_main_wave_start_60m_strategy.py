@@ -220,6 +220,37 @@ def test_main_wave_start_locks_profit_after_giveback() -> None:
     assert "profit lock" in signals[1].reason
 
 
+def test_main_wave_start_uses_intrabar_high_for_profit_protection() -> None:
+    trend = [10 + index * 0.05 for index in range(60)]
+    base = [trend[-1] + 0.05 + (index % 2) * 0.03 for index in range(10)]
+    breakout = [base[-1] * 1.04, base[-1] * 1.015, base[-1] * 1.05, base[-1] * 1.025, base[-1] * 1.023, base[-1] * 1.021]
+    rows = make_rows(trend + base + breakout)
+    rows[-4]["volume"] = 3000
+    rows[-3]["high"] = float(rows[-3]["close"]) * 1.08
+
+    signals = main_wave_start_60m_signals(
+        rows,
+        breakout_lookback=10,
+        compression_lookback=8,
+        max_compression_pct=0.06,
+        min_breakout_pct=0.004,
+        min_volume_ratio=1.2,
+        min_ma13_slope=0.0,
+        min_ma34_slope=0.0,
+        confirmation_lookback=3,
+        retest_tolerance_pct=0.035,
+        max_failed_retest_pct=0.04,
+        confirmation_breakout_pct=0.002,
+        breakeven_activation_pct=0.02,
+        breakeven_floor_pct=0.03,
+        target_pct=0.20,
+        stop_loss_pct=0.08,
+    )
+
+    assert [signal.side.value for signal in signals][:2] == ["buy", "sell"]
+    assert "breakeven floor" in signals[1].reason
+
+
 def test_main_wave_start_rejects_loose_base() -> None:
     closes = [10 + index * 0.03 for index in range(60)] + [11.2, 12.1, 11.3, 12.2, 11.4, 12.3, 11.5, 12.4, 12.8]
     volumes = [1000.0 for _ in closes]
