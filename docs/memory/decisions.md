@@ -1268,3 +1268,10 @@ Date: 2026-05-16
 
 Decision:
 The project should keep market-index exclusion and expanded sector membership for the multi-timeframe research pool because indices should not be treated as tradable stock candidates and sector labels are needed for research. However, adding index/sector synchronization on top of the current 5m breakout-retest setup made 5m signals even sparser and still negative. Future work should not keep stacking entry filters on the same 5m setup; it should compare different exit/payoff models or widen/refresh candidate selection before further filtering. This remains research-only and must not change dashboard defaults, daily-plan defaults, Paper execution, QMT, or live trading.
+
+## D181: 5m exit/payoff tuning alone does not recover the current setup
+Status: accepted
+Date: 2026-05-16
+
+Decision:
+The 5m exit/payoff sweep may remain as a research tool, but the current early-start setup cannot be promoted based on exit tuning alone. A bounded 120-trial sweep found only a tiny positive best return with far too few trades. Future work should not keep tuning 5m exits on the same sparse entry; it should either broaden/refactor candidate selection, evaluate the better 60m rows, or design a different setup family. This remains research-only and must not change dashboard defaults, daily-plan defaults, Paper execution, QMT, or live trading.
