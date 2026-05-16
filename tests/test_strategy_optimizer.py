@@ -48,6 +48,7 @@ from strategy_optimizer.validate_multi_timeframe_early_pool import _local_cache_
 from strategy_optimizer.tune_5m_exit_payoff import _exit_param_grid
 from strategy_optimizer.tune_60m_entry_confirmation import _entry_confirmation_grid
 from strategy_optimizer.tune_60m_protective_exit import _protective_grid
+from strategy_optimizer.tune_60m_sector_strength_pool import rank_sector_strength_pool
 from strategy_optimizer.tune_60m_multitimeframe_pool import _param_grid as _60m_param_grid
 from strategy_optimizer.tune_60m_multitimeframe_pool import _positive_60m_symbols
 from strategy_optimizer.diagnose_60m_entry_families import entry_family_candidates
@@ -214,6 +215,18 @@ def test_60m_entry_confirmation_grid_contains_retest_rebound() -> None:
 
     assert rows
     assert any("min_retest_rebound_pct" in row for row in rows)
+
+
+def test_60m_sector_strength_pool_keeps_synced_sector(tmp_path) -> None:
+    for symbol, step in [("300750.SZ", 0.08), ("002594.SZ", 0.07), ("000625.SZ", 0.06)]:
+        _write_day_cache(tmp_path, symbol, start=10.0, step=0.04, last_volume=2000)
+        _write_60m_cache(tmp_path, symbol, start=10.0, step=step, last_volume=2200)
+
+    rows = rank_sector_strength_pool(tmp_path, themes=["ev"], top=3)
+
+    assert len(rows) == 3
+    assert rows[0]["sector_sync_count"] >= 2
+    assert rows[0]["decision"] == "进入60分钟板块强度研究池"
 
 
 def test_60m_return_optimizer_prioritizes_positive_return() -> None:
