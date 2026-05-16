@@ -46,6 +46,8 @@ from strategy_optimizer.validate_return_candidate import _aggregate_runs
 from strategy_optimizer.validate_multi_timeframe_early_pool import _candidate_for_period
 from strategy_optimizer.validate_multi_timeframe_early_pool import _local_cache_loader
 from strategy_optimizer.tune_5m_exit_payoff import _exit_param_grid
+from strategy_optimizer.tune_60m_multitimeframe_pool import _param_grid as _60m_param_grid
+from strategy_optimizer.tune_60m_multitimeframe_pool import _positive_60m_symbols
 from strategy_optimizer.diagnose_60m_entry_families import entry_family_candidates
 from strategy_optimizer.diagnose_60m_entry_families import _family_summary
 from strategy_optimizer.diagnose_60m_main_wave_gates import MainWaveGateParams
@@ -175,6 +177,25 @@ def test_5m_exit_payoff_grid_contains_fast_exit_parameters() -> None:
     assert rows
     assert any(row["target_pct"] == 0.012 and row["stop_loss_pct"] == 0.006 for row in rows)
     assert all("max_hold_bars" in row for row in rows)
+
+
+def test_60m_focus_pool_uses_positive_cases_first() -> None:
+    result = {
+        "cases": [
+            {"symbol": "A", "average_return": -0.01, "win_rate": 0.0, "closed_trades": 2},
+            {"symbol": "B", "average_return": 0.03, "win_rate": 0.6, "closed_trades": 3},
+            {"symbol": "C", "average_return": 0.05, "win_rate": 0.4, "closed_trades": 1},
+        ]
+    }
+
+    assert _positive_60m_symbols(result, max_symbols=2) == ["C", "B"]
+
+
+def test_60m_multitimeframe_grid_contains_main_wave_params() -> None:
+    rows = _60m_param_grid()
+
+    assert rows
+    assert all("breakout_lookback" in row and "target_pct" in row for row in rows)
 
 
 def test_60m_return_optimizer_prioritizes_positive_return() -> None:

@@ -1275,3 +1275,10 @@ Date: 2026-05-16
 
 Decision:
 The 5m exit/payoff sweep may remain as a research tool, but the current early-start setup cannot be promoted based on exit tuning alone. A bounded 120-trial sweep found only a tiny positive best return with far too few trades. Future work should not keep tuning 5m exits on the same sparse entry; it should either broaden/refactor candidate selection, evaluate the better 60m rows, or design a different setup family. This remains research-only and must not change dashboard defaults, daily-plan defaults, Paper execution, QMT, or live trading.
+
+## D182: 60m positive-row focus improves sample but not edge
+Status: accepted
+Date: 2026-05-16
+
+Decision:
+The 60m multi-timeframe positive-row tuner may remain as a research tool, and the focused pool of `603986.SH`, `002008.SZ`, `600150.SH`, `300223.SZ`, `600699.SH`, and `002025.SZ` is useful for diagnostics. However, the first bounded sweep showed enough trades but weak win rate and low average return, so this 60m setup must not be promoted. Future work should diagnose losing trades and entry false positives before more parameter sweeps. This remains research-only and must not change dashboard defaults, daily-plan defaults, Paper execution, QMT, or live trading.
