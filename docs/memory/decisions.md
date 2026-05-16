@@ -1282,3 +1282,10 @@ Date: 2026-05-16
 
 Decision:
 The 60m multi-timeframe positive-row tuner may remain as a research tool, and the focused pool of `603986.SH`, `002008.SZ`, `600150.SH`, `300223.SZ`, `600699.SH`, and `002025.SZ` is useful for diagnostics. However, the first bounded sweep showed enough trades but weak win rate and low average return, so this 60m setup must not be promoted. Future work should diagnose losing trades and entry false positives before more parameter sweeps. This remains research-only and must not change dashboard defaults, daily-plan defaults, Paper execution, QMT, or live trading.
+
+## D183: 60m multi-timeframe setup needs entry timing and protective exits before more sweeps
+Status: accepted
+Date: 2026-05-16
+
+Decision:
+The 60m multi-timeframe positive-row setup may remain research-only because it creates enough samples and some favorable excursion, but current trade-path diagnosis shows weak win rate, high adverse excursion, and negative exit efficiency. Future work should test confirmation-after-breakout entries, earlier invalidation, breakeven/profit-protection, or partial exits before running larger parameter sweeps. This must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.

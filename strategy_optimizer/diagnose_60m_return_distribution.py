@@ -24,22 +24,13 @@ def main() -> None:
     args = parser.parse_args()
 
     artifact = json.loads(args.optimizer_artifact.read_text(encoding="utf-8"))
-    best = artifact["best"]
-    candidate = StrategyCandidate(
-        id=str(best["candidate_id"]),
-        description=str(best["description"]),
-        strategy=str(best["strategy"]),
-        playbook=str(best["playbook"]),
-        periods=[str(artifact["period"])],
-        symbols=[str(symbol) for symbol in artifact["symbols"]],
-        params=dict(best["params"]),
-    )
-    rows = diagnose_candidate(candidate, args.market_cache_dir, str(artifact["period"]))
+    candidate, period = candidate_from_optimizer_artifact(artifact)
+    rows = diagnose_candidate(candidate, args.market_cache_dir, period)
     payload = {
         "source_optimizer": str(args.optimizer_artifact),
         "candidate_id": candidate.id,
         "strategy": candidate.strategy,
-        "period": artifact["period"],
+        "period": period,
         "symbols": candidate.symbols,
         "diagnosis": summarize_trade_paths(rows),
         "trades": rows,
@@ -47,6 +38,24 @@ def main() -> None:
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({"status": "ok", "output": str(args.output), **payload["diagnosis"]}, ensure_ascii=False))
+
+
+def candidate_from_optimizer_artifact(artifact: dict[str, Any]) -> tuple[StrategyCandidate, str]:
+    best = artifact["best"]
+    period = str(artifact.get("period") or best.get("period") or "60m")
+    symbols = artifact.get("symbols") or artifact.get("focus_symbols") or []
+    return (
+        StrategyCandidate(
+            id=str(best["candidate_id"]),
+            description=str(best["description"]),
+            strategy=str(best["strategy"]),
+            playbook=str(best["playbook"]),
+            periods=[period],
+            symbols=[str(symbol) for symbol in symbols],
+            params=dict(best["params"]),
+        ),
+        period,
+    )
 
 
 def diagnose_candidate(candidate: StrategyCandidate, market_cache_dir: Path, period: str) -> list[dict[str, object]]:

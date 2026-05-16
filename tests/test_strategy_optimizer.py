@@ -52,6 +52,7 @@ from strategy_optimizer.diagnose_60m_entry_families import entry_family_candidat
 from strategy_optimizer.diagnose_60m_entry_families import _family_summary
 from strategy_optimizer.diagnose_60m_main_wave_gates import MainWaveGateParams
 from strategy_optimizer.diagnose_60m_main_wave_gates import diagnose_main_wave_gates
+from strategy_optimizer.diagnose_60m_return_distribution import candidate_from_optimizer_artifact
 from strategy_optimizer.diagnose_60m_return_distribution import summarize_trade_paths
 from strategy_optimizer.strategy_validator import _apply_entry_filters
 from strategy_optimizer.strategy_validator import _period_params
@@ -974,6 +975,25 @@ def test_60m_return_distribution_marks_weak_follow_through_with_adverse_excursio
     ])
 
     assert result["primary_diagnosis"] == "entry_has_weak_follow_through_and_high_adverse_excursion"
+
+
+def test_60m_distribution_accepts_multitimeframe_pool_artifact() -> None:
+    artifact = {
+        "focus_symbols": ["603986.SH"],
+        "best": {
+            "candidate_id": "multi_timeframe_60m_tune_0001",
+            "description": "60m multi-timeframe focused sweep",
+            "strategy": "main_wave_start_60m",
+            "playbook": "intraday_quick",
+            "params": {"target_pct": 0.065},
+        },
+    }
+
+    candidate, period = candidate_from_optimizer_artifact(artifact)
+
+    assert period == "60m"
+    assert candidate.symbols == ["603986.SH"]
+    assert candidate.params["target_pct"] == 0.065
 
 
 def test_60m_main_wave_gate_diagnostic_counts_attrition(tmp_path) -> None:
