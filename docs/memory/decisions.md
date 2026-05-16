@@ -1254,3 +1254,10 @@ Date: 2026-05-16
 
 Decision:
 The 5m platform-breakout gate may remain configurable for research, but the current validation shows requiring a recent-high breakout, stronger volume, and high close position worsens return and win rate versus the prior 60m-confirmed 5m setup. Future work should not assume "breakout above prior high" is sufficient; it should test sector/index synchronization, pullback-after-breakout entries, or better exit/payoff control. This remains research-only and must not change dashboard defaults, daily-plan defaults, Paper execution, QMT, or live trading.
+
+## D179: 5m breakout-retest confirmation is too sparse and still negative
+Status: accepted
+Date: 2026-05-16
+
+Decision:
+The 5m breakout-retest gate may remain configurable for research, but it should not become the default trading logic. Current validation shows waiting for breakout, retest hold, and rebound cuts samples sharply and still produces negative return. Future work should stop adding stricter 5m shape filters in isolation and instead test sector/index synchronization, broader candidate selection, or payoff/exit redesign. This remains research-only and must not change dashboard defaults, daily-plan defaults, Paper execution, QMT, or live trading.

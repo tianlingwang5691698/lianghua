@@ -40,6 +40,10 @@ def multi_timeframe_early_5m_signals(
     breakout_lookback: int = 20,
     min_breakout_pct: float = 0.0,
     require_platform_breakout: bool = False,
+    require_breakout_retest: bool = False,
+    retest_lookback: int = 8,
+    retest_tolerance_pct: float = 0.012,
+    min_retest_rebound_pct: float = 0.004,
     min_close_position: float = 0.55,
     target_pct: float = 0.028,
     stop_loss_pct: float = 0.014,
@@ -86,6 +90,10 @@ def multi_timeframe_early_5m_signals(
             breakout_lookback,
             min_breakout_pct,
             require_platform_breakout,
+            require_breakout_retest,
+            retest_lookback,
+            retest_tolerance_pct,
+            min_retest_rebound_pct,
             min_close_position,
         ):
             score = _entry_score(bars, index, ma7, ma13, volume_ma, hist, compression_window, breakout_lookback)
@@ -144,6 +152,10 @@ def _entry_ok(
     breakout_lookback: int,
     min_breakout_pct: float,
     require_platform_breakout: bool,
+    require_breakout_retest: bool,
+    retest_lookback: int,
+    retest_tolerance_pct: float,
+    min_retest_rebound_pct: float,
     min_close_position: float,
 ) -> bool:
     bar = bars[index]
@@ -162,6 +174,15 @@ def _entry_ok(
     volume_ratio = bar.volume / volume_ma_value
     previous_high = max(row.high for row in bars[index - breakout_lookback : index])
     breakout = bar.close >= previous_high * (1 + min_breakout_pct)
+    retest = _breakout_retest_ok(
+        bars,
+        index,
+        breakout_lookback=breakout_lookback,
+        min_breakout_pct=min_breakout_pct,
+        retest_lookback=retest_lookback,
+        retest_tolerance_pct=retest_tolerance_pct,
+        min_retest_rebound_pct=min_retest_rebound_pct,
+    )
     close_position = (bar.close - bar.low) / (bar.high - bar.low) if bar.high > bar.low else 0.0
     return (
         reclaim
@@ -171,8 +192,40 @@ def _entry_ok(
         and compression <= max_compression_pct
         and volume_ratio >= min_volume_ratio
         and (not require_platform_breakout or breakout)
+        and (not require_breakout_retest or retest)
         and close_position >= min_close_position
     )
+
+
+def _breakout_retest_ok(
+    bars: list[_Row],
+    index: int,
+    *,
+    breakout_lookback: int,
+    min_breakout_pct: float,
+    retest_lookback: int,
+    retest_tolerance_pct: float,
+    min_retest_rebound_pct: float,
+) -> bool:
+    earliest = max(breakout_lookback, index - retest_lookback)
+    breakout_candidates: list[tuple[int, float]] = []
+    for candidate_index in range(earliest, index):
+        prior_high = max(row.high for row in bars[candidate_index - breakout_lookback : candidate_index])
+        if bars[candidate_index].close >= prior_high * (1 + min_breakout_pct):
+            breakout_candidates.append((candidate_index, prior_high))
+    if not breakout_candidates:
+        return False
+    breakout_index, breakout_level = breakout_candidates[-1]
+    if index - breakout_index < 2:
+        return False
+    after_breakout = bars[breakout_index + 1 : index + 1]
+    if not after_breakout:
+        return False
+    retest_low = min(row.low for row in after_breakout)
+    held_platform = retest_low >= breakout_level * (1 - retest_tolerance_pct)
+    pulled_back = any(row.low <= breakout_level * (1 + retest_tolerance_pct) for row in after_breakout[:-1])
+    rebound = bars[index].close / retest_low - 1 if retest_low > 0 else 0.0
+    return held_platform and pulled_back and rebound >= min_retest_rebound_pct and bars[index].close >= breakout_level
 
 
 def _entry_score(

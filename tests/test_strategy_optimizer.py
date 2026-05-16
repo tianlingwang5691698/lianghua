@@ -132,6 +132,34 @@ def test_multi_timeframe_early_5m_can_require_platform_breakout() -> None:
     assert [signal.side.value for signal in passed] == ["buy", "sell"]
 
 
+def test_multi_timeframe_early_5m_can_require_breakout_retest() -> None:
+    prices = [10.0] * 35 + [10.02, 10.04, 10.08, 10.14, 10.22, 10.36, 10.28, 10.24, 10.31, 10.42, 10.55]
+    rows = [
+        {
+            "symbol": "688256.SH",
+            "trade_date": f"2026-05-15 11:{index:02d}:00",
+            "open": price * 0.998,
+            "high": price * 1.002,
+            "low": price * 0.992,
+            "close": price,
+            "volume": 1400 + index * 20,
+        }
+        for index, price in enumerate(prices)
+    ]
+
+    no_retest = multi_timeframe_early_5m_signals(rows[:42], require_breakout_retest=True, min_volume_ratio=1.0)
+    retest = multi_timeframe_early_5m_signals(
+        rows,
+        require_breakout_retest=True,
+        min_volume_ratio=1.0,
+        min_retest_rebound_pct=0.004,
+        target_pct=0.012,
+    )
+
+    assert no_retest == []
+    assert [signal.side.value for signal in retest] == ["buy", "sell"]
+
+
 def test_multi_timeframe_validation_includes_5m_strategy() -> None:
     candidate = _candidate_for_period("5m", ["688256.SH"])
 
