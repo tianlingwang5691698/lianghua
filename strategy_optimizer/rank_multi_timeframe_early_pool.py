@@ -47,6 +47,7 @@ def rank_multi_timeframe_early_pool(market_cache_dir: Path = DEFAULT_MARKET_CACH
         + _symbols_with_periods(market_cache_dir, ["15m"])
         + _symbols_with_periods(market_cache_dir, ["5m"])
     ))
+    symbols = [symbol for symbol in symbols if not _is_market_index(symbol)]
     rows = [
         row for symbol in symbols
         if (row := score_multi_timeframe_symbol(market_cache_dir, symbol)) is not None
@@ -60,6 +61,10 @@ def rank_multi_timeframe_early_pool(market_cache_dir: Path = DEFAULT_MARKET_CACH
         reverse=True,
     )
     return [{"rank": rank, **row} for rank, row in enumerate(rows[: max(top, 0)], start=1)]
+
+
+def _is_market_index(symbol: str) -> bool:
+    return symbol.upper() in {"000001.SH", "399001.SZ", "399006.SZ", "000300.SH", "000905.SH", "000852.SH"}
 
 
 def score_multi_timeframe_symbol(market_cache_dir: Path, symbol: str) -> dict[str, object] | None:

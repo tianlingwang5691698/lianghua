@@ -37,6 +37,7 @@ from strategy_optimizer.rank_ignition_pool import rank_ignition_pool
 from strategy_optimizer.rank_60m_pool import rank_60m_pool, score_60m_symbol
 from strategy_optimizer.rank_60m_main_wave_pool import rank_60m_main_wave_pool, score_60m_main_wave_symbol
 from strategy_optimizer.rank_multi_timeframe_early_pool import rank_multi_timeframe_early_pool
+from strategy_optimizer.rank_multi_timeframe_early_pool import _is_market_index
 from strategy_optimizer.rank_multi_timeframe_early_pool import score_multi_timeframe_symbol
 from strategy_optimizer.warm_multi_timeframe_cache import cache_coverage
 from strategy_optimizer.sweep_elite_pool import best_passing_pool
@@ -457,6 +458,39 @@ def test_entry_filters_require_self_higher_period_context_when_configured() -> N
 
     assert _apply_entry_filters(signals, bars, filters, None, weak_self_context)["signals"] == []
     assert len(_apply_entry_filters(signals, bars, filters, None, strong_self_context)["signals"]) == 2
+
+
+def test_entry_filters_require_sector_sync_when_configured() -> None:
+    bars = [
+        {"trade_date": f"2026-02-01 09:{30 + minute:02d}:00", "close": 10 + minute * 0.01, "volume": 1000}
+        for minute in range(10)
+    ]
+    weak_peer = [
+        {"trade_date": f"2026-02-01 09:{30 + minute:02d}:00", "close": 10 - minute * 0.01, "volume": 1000}
+        for minute in range(10)
+    ]
+    strong_peer = [
+        {"trade_date": f"2026-02-01 09:{30 + minute:02d}:00", "close": 10 + minute * 0.03, "volume": 1000}
+        for minute in range(10)
+    ]
+    signals = [
+        {"time": "2026-02-01 09:38:00", "side": "buy", "price": 10.08},
+        {"time": "2026-02-01 09:39:00", "side": "sell", "price": 10.18},
+    ]
+    filters = {
+        "sector_sync_lookback": 3,
+        "min_sector_sync_count": 1,
+        "min_sector_member_momentum_pct": 0.0,
+        "min_sector_momentum_pct": -0.001,
+    }
+
+    assert _apply_entry_filters(signals, bars, filters, None, None, [weak_peer])["signals"] == []
+    assert len(_apply_entry_filters(signals, bars, filters, None, None, [strong_peer])["signals"]) == 2
+
+
+def test_multi_timeframe_pool_excludes_market_indices() -> None:
+    assert _is_market_index("000300.SH") is True
+    assert _is_market_index("688256.SH") is False
 
 
 def test_strategy_params_strip_optimizer_only_entry_filters() -> None:

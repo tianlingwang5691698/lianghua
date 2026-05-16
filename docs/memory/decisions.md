@@ -1261,3 +1261,10 @@ Date: 2026-05-16
 
 Decision:
 The 5m breakout-retest gate may remain configurable for research, but it should not become the default trading logic. Current validation shows waiting for breakout, retest hold, and rebound cuts samples sharply and still produces negative return. Future work should stop adding stricter 5m shape filters in isolation and instead test sector/index synchronization, broader candidate selection, or payoff/exit redesign. This remains research-only and must not change dashboard defaults, daily-plan defaults, Paper execution, QMT, or live trading.
+
+## D180: Sector/index sync helps pool hygiene but not 5m expectancy
+Status: accepted
+Date: 2026-05-16
+
+Decision:
+The project should keep market-index exclusion and expanded sector membership for the multi-timeframe research pool because indices should not be treated as tradable stock candidates and sector labels are needed for research. However, adding index/sector synchronization on top of the current 5m breakout-retest setup made 5m signals even sparser and still negative. Future work should not keep stacking entry filters on the same 5m setup; it should compare different exit/payoff models or widen/refresh candidate selection before further filtering. This remains research-only and must not change dashboard defaults, daily-plan defaults, Paper execution, QMT, or live trading.
