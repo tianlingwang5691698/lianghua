@@ -1296,3 +1296,10 @@ Date: 2026-05-16
 
 Decision:
 The 60m main-wave strategy should use intrabar high to recognize available profit for breakeven, trailing, and profit-lock exits, because close-only peak tracking underestimates real favorable excursion. However, the protective-exit sweep did not reach the 60m target and still shows many deep-adverse trades, so future work should redesign the entry trigger around stronger confirmation or pullback-quality filters rather than only tightening exits. This remains research-only and must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.
+
+## D185: Retest rebound confirmation improves 60m quality but is still not enough
+Status: accepted
+Date: 2026-05-16
+
+Decision:
+The 60m main-wave setup should keep retest-rebound confirmation as a research parameter because requiring rebound after retest improved win rate, drawdown, and average return versus the prior multi-timeframe 60m row. However, the best combined entry-confirmation plus protective-exit result still only reached 2.91% average return and missed the 60m target, so it must not be promoted. Future work should either add broader symbol/regime selection, redesign payoff for partial/runner exits, or test a different main-wave entry family instead of only tightening the same retest trigger. This remains research-only and must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.

@@ -37,6 +37,7 @@ class MainWaveGateParams:
     retest_tolerance_pct: float = 0.016
     max_failed_retest_pct: float = 0.035
     confirmation_breakout_pct: float = 0.0
+    min_retest_rebound_pct: float = 0.0
     semi_confirmation_enabled: bool = True
     min_hold_above_breakout_bars: int = 2
 
@@ -160,6 +161,7 @@ def _diagnose_symbol(
             retest_tolerance_pct=params.retest_tolerance_pct,
             max_failed_retest_pct=params.max_failed_retest_pct,
             confirmation_breakout_pct=params.confirmation_breakout_pct,
+            min_retest_rebound_pct=params.min_retest_rebound_pct,
             semi_confirmation_enabled=params.semi_confirmation_enabled,
             min_hold_above_breakout_bars=params.min_hold_above_breakout_bars,
         ) is None:

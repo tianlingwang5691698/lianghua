@@ -71,6 +71,33 @@ def test_main_wave_start_rejects_failed_retest() -> None:
     assert signals == []
 
 
+def test_main_wave_start_can_require_rebound_after_retest() -> None:
+    trend = [10 + index * 0.05 for index in range(60)]
+    base = [trend[-1] + 0.05 + (index % 2) * 0.03 for index in range(10)]
+    breakout = [base[-1] * 1.04, base[-1] * 1.012, base[-1] * 1.018]
+    closes = trend + base + breakout
+    volumes = [1000.0 for _ in closes]
+    volumes[-1] = 3000
+
+    signals = main_wave_start_60m_signals(
+        make_rows(closes, volumes),
+        breakout_lookback=10,
+        compression_lookback=8,
+        max_compression_pct=0.06,
+        min_breakout_pct=0.004,
+        min_volume_ratio=1.2,
+        min_ma13_slope=0.0,
+        min_ma34_slope=0.0,
+        confirmation_lookback=3,
+        retest_tolerance_pct=0.035,
+        max_failed_retest_pct=0.04,
+        confirmation_breakout_pct=0.002,
+        min_retest_rebound_pct=0.05,
+    )
+
+    assert signals == []
+
+
 def test_main_wave_start_allows_semi_confirmation_without_deep_retest() -> None:
     trend = [10 + index * 0.05 for index in range(60)]
     base = [trend[-1] + 0.05 + (index % 2) * 0.03 for index in range(10)]

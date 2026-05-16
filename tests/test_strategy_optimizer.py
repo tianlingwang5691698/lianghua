@@ -46,6 +46,7 @@ from strategy_optimizer.validate_return_candidate import _aggregate_runs
 from strategy_optimizer.validate_multi_timeframe_early_pool import _candidate_for_period
 from strategy_optimizer.validate_multi_timeframe_early_pool import _local_cache_loader
 from strategy_optimizer.tune_5m_exit_payoff import _exit_param_grid
+from strategy_optimizer.tune_60m_entry_confirmation import _entry_confirmation_grid
 from strategy_optimizer.tune_60m_protective_exit import _protective_grid
 from strategy_optimizer.tune_60m_multitimeframe_pool import _param_grid as _60m_param_grid
 from strategy_optimizer.tune_60m_multitimeframe_pool import _positive_60m_symbols
@@ -206,6 +207,13 @@ def test_60m_protective_exit_grid_contains_profit_protection() -> None:
     assert rows
     assert any("breakeven_activation_pct" in row for row in rows)
     assert any("profit_lock_activation_pct" in row for row in rows)
+
+
+def test_60m_entry_confirmation_grid_contains_retest_rebound() -> None:
+    rows = _entry_confirmation_grid()
+
+    assert rows
+    assert any("min_retest_rebound_pct" in row for row in rows)
 
 
 def test_60m_return_optimizer_prioritizes_positive_return() -> None:

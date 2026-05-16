@@ -48,6 +48,7 @@ def main_wave_start_60m_signals(
     retest_tolerance_pct: float = 0.018,
     max_failed_retest_pct: float = 0.026,
     confirmation_breakout_pct: float = 0.002,
+    min_retest_rebound_pct: float = 0.0,
     semi_confirmation_enabled: bool = False,
     min_hold_above_breakout_bars: int = 2,
     continuation_entry_enabled: bool = False,
@@ -111,6 +112,7 @@ def main_wave_start_60m_signals(
                 retest_tolerance_pct=retest_tolerance_pct,
                 max_failed_retest_pct=max_failed_retest_pct,
                 confirmation_breakout_pct=confirmation_breakout_pct,
+                min_retest_rebound_pct=min_retest_rebound_pct,
                 semi_confirmation_enabled=semi_confirmation_enabled,
                 min_hold_above_breakout_bars=min_hold_above_breakout_bars,
                 continuation_entry_enabled=continuation_entry_enabled,
@@ -194,6 +196,7 @@ def _entry_quality(
     retest_tolerance_pct: float,
     max_failed_retest_pct: float,
     confirmation_breakout_pct: float,
+    min_retest_rebound_pct: float,
     semi_confirmation_enabled: bool,
     min_hold_above_breakout_bars: int,
     continuation_entry_enabled: bool,
@@ -218,6 +221,7 @@ def _entry_quality(
         retest_tolerance_pct=retest_tolerance_pct,
         max_failed_retest_pct=max_failed_retest_pct,
         confirmation_breakout_pct=confirmation_breakout_pct,
+        min_retest_rebound_pct=min_retest_rebound_pct,
         semi_confirmation_enabled=semi_confirmation_enabled,
         min_hold_above_breakout_bars=min_hold_above_breakout_bars,
         continuation_entry_enabled=continuation_entry_enabled,
@@ -263,6 +267,7 @@ def _confirmed_breakout_setup(
     retest_tolerance_pct: float,
     max_failed_retest_pct: float,
     confirmation_breakout_pct: float,
+    min_retest_rebound_pct: float,
     semi_confirmation_enabled: bool = False,
     min_hold_above_breakout_bars: int = 2,
     continuation_entry_enabled: bool = False,
@@ -299,7 +304,9 @@ def _confirmed_breakout_setup(
         touched_support = any(row.low <= breakout_level * (1 + retest_tolerance_pct) for row in pullback)
         failed_retest = lowest_low < breakout_level * (1 - max_failed_retest_pct)
         confirm_close = bars[index].close >= breakout_level * (1 + confirmation_breakout_pct)
-        if touched_support and not failed_retest and confirm_close:
+        retest_rebound = bars[index].close / lowest_low - 1 if lowest_low > 0 else 0.0
+        rebound_confirmed = retest_rebound >= min_retest_rebound_pct
+        if touched_support and not failed_retest and confirm_close and rebound_confirmed:
             return {**setup, "retest_depth": max(0.0, breakout_level / lowest_low - 1 if lowest_low > 0 else 1.0)}
         if semi_confirmation_enabled and _semi_confirmed_breakout(
             bars,
