@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any, Callable
 
 from app.api.data import MARKET_MONITOR_GROUPS
@@ -39,6 +39,7 @@ def validate_candidate(
         for symbol in candidate.symbols:
             self_context_bars = _self_context_bars(candidate.params.get("entry_filters", {}), symbol, load_bars)
             sector_context_bars = _sector_context_bars(candidate.params.get("entry_filters", {}), symbol, load_bars)
+            lead_context_bars = _lead_context_bars(candidate.params.get("entry_filters", {}), symbol, load_bars)
             metrics = evaluate_candidate_case(
                 candidate,
                 symbol,
@@ -48,6 +49,7 @@ def validate_candidate(
                 context_bars=context_cache[period],
                 self_context_bars=self_context_bars,
                 sector_context_bars=sector_context_bars,
+                lead_context_bars=lead_context_bars,
             )
             rows.append(metrics)
     average_score = round(sum(float(row["score"]) for row in rows) / max(len(rows), 1), 4)
@@ -72,10 +74,19 @@ def evaluate_candidate_case(
     context_bars: list[dict[str, Any]] | None = None,
     self_context_bars: list[dict[str, Any]] | None = None,
     sector_context_bars: list[list[dict[str, Any]]] | None = None,
+    lead_context_bars: list[dict[str, Any]] | None = None,
 ) -> dict[str, object]:
     signals = _run_strategy(candidate.strategy, bars, {**_period_params(period), **_strategy_params(candidate.params)})
     formatted_signals = [_format_signal(signal, candidate.strategy) for signal in signals]
-    filter_result = _apply_entry_filters(formatted_signals, bars, candidate.params.get("entry_filters", {}), context_bars, self_context_bars, sector_context_bars)
+    filter_result = _apply_entry_filters(
+        formatted_signals,
+        bars,
+        candidate.params.get("entry_filters", {}),
+        context_bars,
+        self_context_bars,
+        sector_context_bars,
+        lead_context_bars,
+    )
     metrics = evaluate_signal_performance(filter_result["signals"])
     technical_score = strategy_score(metrics, period=period, playbook=candidate.playbook)
     research = research_provider(candidate, symbol, period, metrics) if research_provider else _neutral_research_score()
@@ -350,6 +361,16 @@ def _sector_context_bars(
     return [load_bars(peer, period) for peer in peers if peer != symbol]
 
 
+def _lead_context_bars(
+    raw_filters: object,
+    symbol: str,
+    load_bars: Callable[[str, str], list[dict[str, Any]]],
+) -> list[dict[str, Any]] | None:
+    filters = raw_filters if isinstance(raw_filters, dict) else {}
+    period = str(filters.get("lead_context_period") or "")
+    return load_bars(symbol, period) if period else None
+
+
 def _apply_entry_filters(
     signals: list[dict[str, object]],
     bars: list[dict[str, Any]],
@@ -357,6 +378,7 @@ def _apply_entry_filters(
     context_bars: list[dict[str, Any]] | None = None,
     self_context_bars: list[dict[str, Any]] | None = None,
     sector_context_bars: list[list[dict[str, Any]]] | None = None,
+    lead_context_bars: list[dict[str, Any]] | None = None,
 ) -> dict[str, object]:
     filters = raw_filters if isinstance(raw_filters, dict) else {}
     if not filters:
@@ -369,7 +391,16 @@ def _apply_entry_filters(
         side = str(signal.get("side", "")).lower()
         if side == "buy":
             match = bars_by_time.get(str(signal.get("time", "")))
-            if match is not None and _entry_filter_passes(match[0], match[1], bars, filters, context_bars, self_context_bars, sector_context_bars):
+            if match is not None and _entry_filter_passes(
+                match[0],
+                match[1],
+                bars,
+                filters,
+                context_bars,
+                self_context_bars,
+                sector_context_bars,
+                lead_context_bars,
+            ):
                 output.append(signal)
                 accepted_position = True
             else:
@@ -404,6 +435,9 @@ def _apply_entry_filters(
             "min_sector_sync_count": filters.get("min_sector_sync_count"),
             "min_sector_member_momentum_pct": filters.get("min_sector_member_momentum_pct"),
             "min_sector_momentum_pct": filters.get("min_sector_momentum_pct"),
+            "lead_context_period": filters.get("lead_context_period"),
+            "lead_context_lookback_hours": filters.get("lead_context_lookback_hours"),
+            "min_lead_context_score": filters.get("min_lead_context_score"),
         },
     }
 
@@ -416,6 +450,7 @@ def _entry_filter_passes(
     context_bars: list[dict[str, Any]] | None = None,
     self_context_bars: list[dict[str, Any]] | None = None,
     sector_context_bars: list[list[dict[str, Any]]] | None = None,
+    lead_context_bars: list[dict[str, Any]] | None = None,
 ) -> bool:
     closes = [_float(row.get("close")) for row in bars[: index + 1]]
     volumes = [_float(row.get("volume")) for row in bars[: index + 1]]
@@ -449,6 +484,8 @@ def _entry_filter_passes(
     if not _self_context_regime_passes(bar, filters, self_context_bars):
         return False
     if not _sector_sync_passes(bar, filters, sector_context_bars):
+        return False
+    if not _lead_context_passes(bar, filters, lead_context_bars):
         return False
     return True
 
@@ -567,6 +604,71 @@ def _sector_sync_passes(
     return len(synced) >= min_count and sector_momentum >= min_sector_momentum
 
 
+def _lead_context_passes(
+    bar: dict[str, Any],
+    filters: dict[str, object],
+    lead_context_bars: list[dict[str, Any]] | None,
+) -> bool:
+    if not filters.get("lead_context_period"):
+        return True
+    if not lead_context_bars:
+        return False
+    signal_dt = _parse_time(str(bar.get("trade_date") or bar.get("time") or ""))
+    if signal_dt is None:
+        return False
+    lookback_hours = float(filters.get("lead_context_lookback_hours") or 24)
+    window_start = signal_dt - timedelta(hours=lookback_hours)
+    min_score = float(filters.get("min_lead_context_score") or 0)
+    closes = [_float(row.get("close")) for row in lead_context_bars]
+    volumes = [_float(row.get("volume")) for row in lead_context_bars]
+    ma_fast = _sma_series(closes, int(filters.get("lead_context_fast_ma") or 7))
+    ma_slow = _sma_series(closes, int(filters.get("lead_context_slow_ma") or 13))
+    ma_trend = _sma_series(closes, int(filters.get("lead_context_trend_ma") or 34))
+    volume_ma = _sma_series(volumes, int(filters.get("lead_context_volume_window") or 20))
+    hist = _macd_hist(closes)
+    for index, row in enumerate(lead_context_bars):
+        row_dt = _parse_time(str(row.get("trade_date") or row.get("time") or ""))
+        if row_dt is None or row_dt < window_start or row_dt > signal_dt:
+            continue
+        score = _lead_context_score(index, closes, volumes, ma_fast, ma_slow, ma_trend, volume_ma, hist, filters)
+        if score >= min_score:
+            return True
+    return False
+
+
+def _lead_context_score(
+    index: int,
+    closes: list[float],
+    volumes: list[float],
+    ma_fast: list[float | None],
+    ma_slow: list[float | None],
+    ma_trend: list[float | None],
+    volume_ma: list[float | None],
+    hist: list[float],
+    filters: dict[str, object],
+) -> float:
+    momentum_lookback = int(filters.get("lead_context_momentum_lookback") or 6)
+    if index < max(34, momentum_lookback, 5):
+        return -1.0
+    close = closes[index]
+    fast = float(ma_fast[index] or 0)
+    slow = float(ma_slow[index] or 0)
+    trend = float(ma_trend[index] or 0)
+    volume_base = float(volume_ma[index] or 0)
+    previous = closes[index - momentum_lookback]
+    if min(close, fast, slow, trend, volume_base, previous) <= 0:
+        return -1.0
+    momentum = close / previous - 1
+    min_momentum = float(filters.get("min_lead_context_momentum_pct") or 0)
+    volume_ratio = volumes[index] / volume_base
+    min_volume_ratio = float(filters.get("min_lead_context_volume_ratio") or 0.75)
+    reclaim = close > fast > slow and slow >= trend * 0.985
+    macd_recover = hist[index] > hist[index - 1] > min(hist[index - 5:index]) and hist[index] > -close * 0.006
+    if not reclaim or not macd_recover or momentum < min_momentum or volume_ratio < min_volume_ratio:
+        return -1.0
+    return round(abs(momentum) * 300 + min(volume_ratio, 3.0) * 8, 4)
+
+
 def _sector_peers(symbol: str) -> list[str]:
     symbol = symbol.upper()
     for group in MARKET_MONITOR_GROUPS:
@@ -598,6 +700,38 @@ def _sma_value(values: list[float], window: int) -> float:
     if len(values) < window:
         return 0.0
     return sum(values[-window:]) / window
+
+
+def _sma_series(values: list[float], window: int) -> list[float | None]:
+    output: list[float | None] = [None] * len(values)
+    if window <= 0:
+        return output
+    running = 0.0
+    for index, value in enumerate(values):
+        running += value
+        if index >= window:
+            running -= values[index - window]
+        if index >= window - 1:
+            output[index] = running / window
+    return output
+
+
+def _macd_hist(closes: list[float]) -> list[float]:
+    ema12 = _ema(closes, 12)
+    ema26 = _ema(closes, 26)
+    dif = [a - b for a, b in zip(ema12, ema26)]
+    dea = _ema(dif, 9)
+    return [(d - e) * 2 for d, e in zip(dif, dea)]
+
+
+def _ema(values: list[float], window: int) -> list[float]:
+    if not values:
+        return []
+    alpha = 2 / (window + 1)
+    output = [values[0]]
+    for value in values[1:]:
+        output.append(value * alpha + output[-1] * (1 - alpha))
+    return output
 
 
 def _float(value: object) -> float:

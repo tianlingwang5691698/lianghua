@@ -1338,3 +1338,10 @@ Date: 2026-05-17
 
 Decision:
 For the current cache and event definitions, `15m->60m` is the strongest lead-lag path, while direct `5m/15m->day` coverage is too weak. Future research should prioritize using 15m early-warning signals as an entry-quality layer for 60m main-wave candidates before attempting day-level prediction. This remains research-only and must not change dashboard defaults, daily-plan defaults, Paper execution, QMT, or live trading until out-of-sample validation passes.
+
+## D191: 15m early warning should not be a hard 60m entry gate yet
+Status: accepted
+Date: 2026-05-17
+
+Decision:
+The 15m lead-context filter can remain as research instrumentation, but it should not be promoted as a hard gate for 60m main-wave entries. Current validation improves apparent payoff only by cutting sample count too aggressively and extending holding time beyond the 60m guardrail. Future work should turn 15m early warning into a score/rank boost or pool selector instead of requiring it on every 60m entry. This remains research-only and must not change dashboard defaults, daily-plan defaults, Paper execution, QMT, or live trading.

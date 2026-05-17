@@ -51,6 +51,7 @@ from strategy_optimizer.tune_60m_protective_exit import _protective_grid
 from strategy_optimizer.tune_60m_sector_strength_pool import rank_sector_strength_pool
 from strategy_optimizer.classify_60m_symbol_fit import fit_label
 from strategy_optimizer.tune_60m_fit_runner_exit import _runner_grid
+from strategy_optimizer.tune_60m_15m_lead_filter import _lead_filter_grid
 from strategy_optimizer.tune_60m_multitimeframe_pool import _param_grid as _60m_param_grid
 from strategy_optimizer.tune_60m_multitimeframe_pool import _positive_60m_symbols
 from strategy_optimizer.compare_micro_to_macro_leads import _parse_scenario
@@ -304,6 +305,14 @@ def test_60m_fit_runner_grid_contains_high_targets() -> None:
     assert rows
     assert max(float(row.get("target_pct") or 0) for row in rows) >= 0.12
     assert max(int(row.get("max_hold_bars") or 0) for row in rows) >= 20
+
+
+def test_60m_15m_lead_filter_grid_uses_15m_context() -> None:
+    rows = _lead_filter_grid()
+
+    assert rows
+    assert all(row["lead_context_period"] == "15m" for row in rows)
+    assert max(float(row["lead_context_lookback_hours"]) for row in rows) >= 24
 
 
 def test_60m_return_optimizer_prioritizes_positive_return() -> None:
@@ -624,6 +633,45 @@ def test_entry_filters_require_sector_sync_when_configured() -> None:
 
     assert _apply_entry_filters(signals, bars, filters, None, None, [weak_peer])["signals"] == []
     assert len(_apply_entry_filters(signals, bars, filters, None, None, [strong_peer])["signals"]) == 2
+
+
+def test_entry_filters_require_lower_period_lead_context_when_configured() -> None:
+    datetime_module = __import__("datetime")
+    start = datetime_module.datetime(2026, 2, 1, 1, 0)
+    bars = [
+        {"trade_date": "2026-02-01 13:30:00", "close": 10.5, "volume": 1000},
+        {"trade_date": "2026-02-01 14:30:00", "close": 10.8, "volume": 1200},
+    ]
+    weak_lead = [
+        {
+            "trade_date": (start + datetime_module.timedelta(minutes=15 * index)).strftime("%Y-%m-%d %H:%M:%S"),
+            "close": 11 - index * 0.02,
+            "volume": 1000,
+        }
+        for index in range(44)
+    ]
+    strong_closes = [10.0] * 34 + [9.96, 9.98, 10.01, 10.05, 10.10, 10.18, 10.27, 10.38, 10.52, 10.68]
+    strong_lead = [
+        {
+            "trade_date": (start + datetime_module.timedelta(minutes=15 * index)).strftime("%Y-%m-%d %H:%M:%S"),
+            "close": close,
+            "volume": 1600 + index * 10,
+        }
+        for index, close in enumerate(strong_closes)
+    ]
+    signals = [
+        {"time": "2026-02-01 14:30:00", "side": "buy", "price": 10.8},
+        {"time": "2026-02-01 15:00:00", "side": "sell", "price": 11.2},
+    ]
+    filters = {
+        "lead_context_period": "15m",
+        "lead_context_lookback_hours": 8,
+        "min_lead_context_score": 1,
+        "min_lead_context_momentum_pct": 0.0,
+    }
+
+    assert _apply_entry_filters(signals, bars, filters, None, None, None, weak_lead)["signals"] == []
+    assert len(_apply_entry_filters(signals, bars, filters, None, None, None, strong_lead)["signals"]) == 2
 
 
 def test_multi_timeframe_pool_excludes_market_indices() -> None:
