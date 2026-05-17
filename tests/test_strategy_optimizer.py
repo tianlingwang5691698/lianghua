@@ -49,6 +49,7 @@ from strategy_optimizer.tune_5m_exit_payoff import _exit_param_grid
 from strategy_optimizer.tune_60m_entry_confirmation import _entry_confirmation_grid
 from strategy_optimizer.tune_60m_protective_exit import _protective_grid
 from strategy_optimizer.tune_60m_sector_strength_pool import rank_sector_strength_pool
+from strategy_optimizer.classify_60m_symbol_fit import fit_label
 from strategy_optimizer.tune_60m_multitimeframe_pool import _param_grid as _60m_param_grid
 from strategy_optimizer.tune_60m_multitimeframe_pool import _positive_60m_symbols
 from strategy_optimizer.diagnose_60m_entry_families import entry_family_candidates
@@ -227,6 +228,12 @@ def test_60m_sector_strength_pool_keeps_synced_sector(tmp_path) -> None:
     assert len(rows) == 3
     assert rows[0]["sector_sync_count"] >= 2
     assert rows[0]["decision"] == "进入60分钟板块强度研究池"
+
+
+def test_60m_symbol_fit_classifier_labels_rows() -> None:
+    assert fit_label(trades=8, average_return=0.033, win_rate=0.875, max_drawdown=0.008) == "fit"
+    assert fit_label(trades=1, average_return=0.02, win_rate=1.0, max_drawdown=0.0) == "watch"
+    assert fit_label(trades=3, average_return=-0.01, win_rate=0.0, max_drawdown=0.02) == "reject"
 
 
 def test_60m_return_optimizer_prioritizes_positive_return() -> None:

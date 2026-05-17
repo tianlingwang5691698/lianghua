@@ -1310,3 +1310,10 @@ Date: 2026-05-16
 
 Decision:
 The sector-strength pool may remain a research tool for explaining broad板块热度, but the current 60m main-wave entry-confirmation strategy should not be expanded directly to a broader sector-strength pool. Validation showed return and win rate deteriorate as the pool widens, so future work should not assume broader hot-sector coverage improves this technical setup. The next improvement should either keep a narrow event/technical pool, add a stronger per-symbol setup classifier, or split strategies by symbol/sector behavior. This remains research-only and must not change dashboard defaults, daily-plan defaults, Paper execution, risk checks, QMT, or live trading.
+
+## D187: Per-symbol fit classification is useful but not enough for promotion
+Status: accepted
+Date: 2026-05-17
+
+Decision:
+The 60m strategy research should keep per-symbol fit classification because it identifies a narrow set of symbols where the current main-wave setup behaves materially better than broad sector expansion. Current fit symbols are `002008.SZ`, `002025.SZ`, and `300395.SZ`, with stronger win rate and drawdown control, but average return remains below the 60m target. Future work should use the fit pool for payoff/runner redesign or separate symbol-specific setup families, not promote it to daily-plan defaults, Paper execution, QMT, or live trading.
