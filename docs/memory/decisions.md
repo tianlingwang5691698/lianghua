@@ -1324,3 +1324,10 @@ Date: 2026-05-17
 
 Decision:
 The 60m fit-pool runner configuration may become the leading research candidate because it reached the 60m return, win-rate, trade-count, drawdown, and holding-time guardrails on the fit symbols `002008.SZ`, `002025.SZ`, and `300395.SZ`. However, it must remain research-only until validated on out-of-sample symbols/time windows and reviewed for overfitting, because the same strategy failed broad sector expansion. Do not promote it to daily-plan defaults, Paper execution, QMT, or live trading until separate validation passes.
+
+## D189: Micro-to-macro lead-lag must be validated separately from returns
+Status: accepted
+Date: 2026-05-17
+
+Decision:
+The project should explicitly test whether 5m/15m anomalies lead 30m/60m/day moves before turning the idea into entries. The first 5m-to-60m lead-lag validation found measurable upside lead coverage but weak downside coverage, so the concept should remain a research signal layer and not become an executable strategy by itself. Future work should improve early-event definitions and then connect validated lead signals back into 60m/day strategy scoring only after out-of-sample validation.

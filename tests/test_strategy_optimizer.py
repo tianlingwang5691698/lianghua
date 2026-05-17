@@ -53,6 +53,7 @@ from strategy_optimizer.classify_60m_symbol_fit import fit_label
 from strategy_optimizer.tune_60m_fit_runner_exit import _runner_grid
 from strategy_optimizer.tune_60m_multitimeframe_pool import _param_grid as _60m_param_grid
 from strategy_optimizer.tune_60m_multitimeframe_pool import _positive_60m_symbols
+from strategy_optimizer.validate_micro_to_macro_lead import validate_micro_to_macro_lead
 from strategy_optimizer.diagnose_60m_entry_families import entry_family_candidates
 from strategy_optimizer.diagnose_60m_entry_families import _family_summary
 from strategy_optimizer.diagnose_60m_main_wave_gates import MainWaveGateParams
@@ -175,6 +176,54 @@ def test_multi_timeframe_validation_includes_5m_strategy() -> None:
 
     assert candidate.strategy == "multi_timeframe_early_5m"
     assert candidate.periods == ["5m"]
+
+
+def test_micro_to_macro_lead_matches_low_period_before_high_breakout(tmp_path) -> None:
+    symbol = "300750.SZ"
+    low_rows = []
+    start = __import__("datetime").datetime(2026, 5, 11, 9, 30)
+    prices = [10.0] * 34 + [9.96, 9.98, 10.0, 10.04, 10.09, 10.16, 10.24, 10.35, 10.48, 10.62]
+    for index, close in enumerate(prices):
+        time = start + __import__("datetime").timedelta(minutes=5 * index)
+        low_rows.append({
+            "symbol": symbol,
+            "trade_date": time.strftime("%Y-%m-%d %H:%M:%S"),
+            "open": close * 0.995,
+            "high": close * 1.004,
+            "low": close * 0.992,
+            "close": close,
+            "volume": 1800 + index * 10,
+        })
+    high_prices = [10.0] * 22 + [10.08, 10.18, 10.35, 10.62, 10.95, 11.24]
+    high_rows = []
+    high_start = __import__("datetime").datetime(2026, 5, 11, 10, 30)
+    for index, close in enumerate(high_prices):
+        time = high_start + __import__("datetime").timedelta(hours=index)
+        high_rows.append({
+            "symbol": symbol,
+            "trade_date": time.strftime("%Y-%m-%d %H:%M:%S"),
+            "open": close * 0.995,
+            "high": close * 1.01,
+            "low": close * 0.99,
+            "close": close,
+            "volume": 2000,
+        })
+    (tmp_path / f"{symbol.replace('.', '_')}_5m.json").write_text(json_dumps(low_rows), encoding="utf-8")
+    (tmp_path / f"{symbol.replace('.', '_')}_60m.json").write_text(json_dumps(high_rows), encoding="utf-8")
+
+    result = validate_micro_to_macro_lead(
+        tmp_path,
+        low_period="5m",
+        high_period="60m",
+        high_lookback=20,
+        high_forward_bars=3,
+        high_move_pct=0.03,
+        lead_lookback_hours=24,
+    )
+
+    assert result["up"]["matched"] >= 1
+    assert result["up"]["coverage"] > 0
+    assert result["up"]["avg_lead_hours"] > 0
 
 
 def test_5m_exit_payoff_grid_contains_fast_exit_parameters() -> None:
