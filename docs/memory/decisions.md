@@ -1317,3 +1317,10 @@ Date: 2026-05-17
 
 Decision:
 The 60m strategy research should keep per-symbol fit classification because it identifies a narrow set of symbols where the current main-wave setup behaves materially better than broad sector expansion. Current fit symbols are `002008.SZ`, `002025.SZ`, and `300395.SZ`, with stronger win rate and drawdown control, but average return remains below the 60m target. Future work should use the fit pool for payoff/runner redesign or separate symbol-specific setup families, not promote it to daily-plan defaults, Paper execution, QMT, or live trading.
+
+## D188: Fit-pool runner reaches 60m target but needs out-of-sample validation
+Status: accepted
+Date: 2026-05-17
+
+Decision:
+The 60m fit-pool runner configuration may become the leading research candidate because it reached the 60m return, win-rate, trade-count, drawdown, and holding-time guardrails on the fit symbols `002008.SZ`, `002025.SZ`, and `300395.SZ`. However, it must remain research-only until validated on out-of-sample symbols/time windows and reviewed for overfitting, because the same strategy failed broad sector expansion. Do not promote it to daily-plan defaults, Paper execution, QMT, or live trading until separate validation passes.
