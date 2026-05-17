@@ -1331,3 +1331,10 @@ Date: 2026-05-17
 
 Decision:
 The project should explicitly test whether 5m/15m anomalies lead 30m/60m/day moves before turning the idea into entries. The first 5m-to-60m lead-lag validation found measurable upside lead coverage but weak downside coverage, so the concept should remain a research signal layer and not become an executable strategy by itself. Future work should improve early-event definitions and then connect validated lead signals back into 60m/day strategy scoring only after out-of-sample validation.
+
+## D190: 15m-to-60m is the leading micro-to-macro research path
+Status: accepted
+Date: 2026-05-17
+
+Decision:
+For the current cache and event definitions, `15m->60m` is the strongest lead-lag path, while direct `5m/15m->day` coverage is too weak. Future research should prioritize using 15m early-warning signals as an entry-quality layer for 60m main-wave candidates before attempting day-level prediction. This remains research-only and must not change dashboard defaults, daily-plan defaults, Paper execution, QMT, or live trading until out-of-sample validation passes.

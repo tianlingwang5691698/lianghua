@@ -53,6 +53,9 @@ from strategy_optimizer.classify_60m_symbol_fit import fit_label
 from strategy_optimizer.tune_60m_fit_runner_exit import _runner_grid
 from strategy_optimizer.tune_60m_multitimeframe_pool import _param_grid as _60m_param_grid
 from strategy_optimizer.tune_60m_multitimeframe_pool import _positive_60m_symbols
+from strategy_optimizer.compare_micro_to_macro_leads import _parse_scenario
+from strategy_optimizer.compare_micro_to_macro_leads import _rank_key
+from strategy_optimizer.compare_micro_to_macro_leads import _scenario_params
 from strategy_optimizer.validate_micro_to_macro_lead import validate_micro_to_macro_lead
 from strategy_optimizer.diagnose_60m_entry_families import entry_family_candidates
 from strategy_optimizer.diagnose_60m_entry_families import _family_summary
@@ -224,6 +227,15 @@ def test_micro_to_macro_lead_matches_low_period_before_high_breakout(tmp_path) -
     assert result["up"]["matched"] >= 1
     assert result["up"]["coverage"] > 0
     assert result["up"]["avg_lead_hours"] > 0
+
+
+def test_micro_to_macro_comparison_ranks_best_up_coverage() -> None:
+    weak = {"scenario": "5m->60m", "up": {"coverage": 0.1, "avg_forward_return": 0.05, "avg_lead_hours": 1.0}}
+    strong = {"scenario": "15m->60m", "up": {"coverage": 0.3, "avg_forward_return": 0.04, "avg_lead_hours": 2.0}}
+
+    assert sorted([weak, strong], key=_rank_key, reverse=True)[0]["scenario"] == "15m->60m"
+    assert _parse_scenario("15m:day") == ("15m", "day")
+    assert _scenario_params("day")["lead_lookback_hours"] > _scenario_params("60m")["lead_lookback_hours"]
 
 
 def test_5m_exit_payoff_grid_contains_fast_exit_parameters() -> None:
