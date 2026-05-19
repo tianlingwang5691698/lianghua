@@ -74,6 +74,8 @@ from strategy_optimizer.validate_60m_fit_lead_intersection import intersection_g
 from strategy_optimizer.validate_60m_fit_runner_oos import DEFAULT_FIT_ARTIFACT as RUNNER_OOS_FIT_ARTIFACT
 from strategy_optimizer.validate_60m_fit_runner_oos import fit_symbols_from_artifact
 from strategy_optimizer.validate_60m_fit_runner_oos import split_rows_by_fraction
+from strategy_optimizer.validate_60m_feedback_top_oos import oos_pass as feedback_top_oos_pass
+from strategy_optimizer.validate_60m_feedback_top_oos import top_symbols_from_similarity
 from strategy_optimizer.diagnose_60m_entry_families import entry_family_candidates
 from strategy_optimizer.diagnose_60m_entry_families import _family_summary
 from strategy_optimizer.diagnose_60m_main_wave_gates import MainWaveGateParams
@@ -1910,3 +1912,19 @@ def test_60m_runner_feedback_score_rewards_oos_return() -> None:
 
     assert runner_feedback_score(full, good_oos) > runner_feedback_score(full, weak_oos)
     assert runner_combined_score(40, 80) > runner_combined_score(80, 20)
+
+
+def test_60m_feedback_top_oos_helpers_require_full_and_last30_pass() -> None:
+    similarity = {"rows": [{"symbol": "A"}, {"symbol": "B"}, {"symbol": "C"}]}
+    passing = [
+        {"scenario": "feedback_top_full_reference", "target_met": True},
+        {"scenario": "feedback_top_last_30pct_oos", "target_met": True},
+    ]
+    failing = [
+        {"scenario": "feedback_top_full_reference", "target_met": True},
+        {"scenario": "feedback_top_last_30pct_oos", "target_met": False},
+    ]
+
+    assert top_symbols_from_similarity(similarity, 2) == ["A", "B"]
+    assert feedback_top_oos_pass(passing) is True
+    assert feedback_top_oos_pass(failing) is False

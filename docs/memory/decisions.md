@@ -1415,3 +1415,10 @@ Date: 2026-05-19
 
 Decision:
 The 60m runner similarity ranker should combine entry-shape similarity with full-history and last-30% OOS feedback instead of using shape alone. The first feedback-ranked Top5 pool met in-sample 60m guardrails, while pure shape ranking failed. However, because some selected symbols are individually weak and the result is a ranked-pool validation, it must remain research-only until a separate Top5 combination OOS validation passes. Do not promote it to dashboard defaults, daily-plan defaults, Paper execution, QMT, or live trading yet.
+
+## D202: Feedback-ranked 60m Top5 fails clean promotion checks
+Status: accepted
+Date: 2026-05-19
+
+Decision:
+The feedback-ranked 60m Top5 pool should remain research-only. It passes full-history validation but fails time-split OOS guardrails due to insufficient trade count and sub-target last-30% return, and its selection used OOS feedback. Future promotion requires walk-forward selection where ranking is trained before the test window, then validated on unseen forward data. Do not promote this pool to dashboard defaults, daily-plan defaults, Paper execution, QMT, or live trading.
