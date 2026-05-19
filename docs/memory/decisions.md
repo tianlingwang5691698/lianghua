@@ -1387,3 +1387,10 @@ Date: 2026-05-19
 
 Decision:
 The 60m per-symbol fit classifier must use the same active runner artifact being validated, not an older pre-runner parameter artifact. Runner-specific classification improves the current research result and identifies `002008.SZ`, `300308.SZ`, and `002025.SZ` as the active fit pool, while broader watch expansion still fails target. This supersedes stale classifier readings from older 60m parameter artifacts, but remains research-only and must not change dashboard defaults, daily-plan defaults, Paper execution, QMT, or live trading until OOS/generalization validation passes.
+
+## D198: Corrected runner OOS still fails promotion guardrails
+Status: accepted
+Date: 2026-05-19
+
+Decision:
+The current 60m runner fit pool remains research-only after corrected OOS validation. Full-history performance on the active runner fit symbols is strong, but time-split and watch-symbol OOS checks fail return or sample-count guardrails. Do not promote this 60m runner to dashboard defaults, daily-plan defaults, Paper execution, QMT, or live trading. Future work should improve OOS sample coverage or add a separate robustness filter before any promotion.

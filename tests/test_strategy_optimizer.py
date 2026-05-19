@@ -64,6 +64,8 @@ from strategy_optimizer.validate_micro_to_macro_lead import validate_micro_to_ma
 from strategy_optimizer.validate_60m_15m_weighted_pool import best_pool_result
 from strategy_optimizer.validate_60m_fit_compatible_pool import compatible_pool_groups
 from strategy_optimizer.validate_60m_fit_lead_intersection import intersection_groups
+from strategy_optimizer.validate_60m_fit_runner_oos import DEFAULT_FIT_ARTIFACT as RUNNER_OOS_FIT_ARTIFACT
+from strategy_optimizer.validate_60m_fit_runner_oos import fit_symbols_from_artifact
 from strategy_optimizer.validate_60m_fit_runner_oos import split_rows_by_fraction
 from strategy_optimizer.diagnose_60m_entry_families import entry_family_candidates
 from strategy_optimizer.diagnose_60m_entry_families import _family_summary
@@ -353,6 +355,23 @@ def test_60m_fit_runner_oos_splits_rows_by_fraction() -> None:
 
     assert split_rows_by_fraction(rows, (0.0, 0.7)) == rows[:7]
     assert split_rows_by_fraction(rows, (0.7, 1.0)) == rows[7:]
+
+
+def test_60m_runner_oos_uses_runner_fit_artifact_symbols() -> None:
+    base = StrategyCandidate(
+        id="base",
+        description="base",
+        strategy="main_wave_start_60m",
+        playbook="intraday_quick",
+        periods=["60m"],
+        symbols=["OLD"],
+        params={},
+    )
+
+    symbols = fit_symbols_from_artifact({"fit_symbols": ["NEW1", "NEW2"]}, {"symbols": ["OLD"]}, base)
+
+    assert RUNNER_OOS_FIT_ARTIFACT.name == "60m_runner_symbol_fit_classification.json"
+    assert symbols == ["NEW1", "NEW2"]
 
 
 def test_60m_return_optimizer_prioritizes_positive_return() -> None:

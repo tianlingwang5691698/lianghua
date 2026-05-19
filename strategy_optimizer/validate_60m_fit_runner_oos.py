@@ -13,10 +13,13 @@ from strategy_optimizer.strategy_validator import StrategyCandidate, validate_ca
 from strategy_optimizer.validate_multi_timeframe_early_pool import _target_for_period
 
 
+DEFAULT_FIT_ARTIFACT = DEFAULT_ARTIFACTS_DIR / "60m_runner_symbol_fit_classification.json"
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run out-of-sample checks for the leading 60m fit-pool runner.")
     parser.add_argument("--source", type=Path, default=DEFAULT_ARTIFACTS_DIR / "60m_fit_runner_exit_tuning.json")
-    parser.add_argument("--fit-artifact", type=Path, default=DEFAULT_ARTIFACTS_DIR / "60m_symbol_fit_classification.json")
+    parser.add_argument("--fit-artifact", type=Path, default=DEFAULT_FIT_ARTIFACT)
     parser.add_argument("--market-cache-dir", type=Path, default=DEFAULT_MARKET_CACHE_DIR)
     parser.add_argument("--limit", type=int, default=20000)
     parser.add_argument("--output", type=Path, default=DEFAULT_ARTIFACTS_DIR / "60m_fit_runner_oos_validation.json")
@@ -26,7 +29,7 @@ def main() -> None:
     fit_artifact = json.loads(args.fit_artifact.read_text(encoding="utf-8"))
     base, period = candidate_from_optimizer_artifact(source)
     target = _target_for_period(period)
-    fit_symbols = [str(symbol) for symbol in source.get("symbols", base.symbols)]
+    fit_symbols = fit_symbols_from_artifact(fit_artifact, source, base)
     watch_symbols = [
         str(symbol)
         for symbol in fit_artifact.get("watch_symbols", [])
@@ -136,6 +139,15 @@ def split_rows_by_fraction(rows: list[dict[str, Any]], fraction: tuple[float, fl
     left = max(0, min(size, int(size * start)))
     right = max(left, min(size, int(size * end)))
     return rows[left:right]
+
+
+def fit_symbols_from_artifact(
+    fit_artifact: dict[str, Any],
+    source: dict[str, Any],
+    base: StrategyCandidate,
+) -> list[str]:
+    symbols = fit_artifact.get("fit_symbols") or source.get("symbols") or base.symbols
+    return [str(symbol) for symbol in symbols]
 
 
 def _oos_pass(rows: list[dict[str, object]]) -> bool:
