@@ -1366,3 +1366,10 @@ Date: 2026-05-19
 
 Decision:
 The intersection of per-symbol 60m fit classification and 15m lead scoring should remain research-only because the current strict intersection is empty and the loose watch intersection has only one symbol and one trade. Future work should use out-of-sample validation on the old fit-pool runner first, or expand the fit classifier with more data before relying on the 15m lead intersection. This must not change dashboard defaults, daily-plan defaults, Paper execution, QMT, or live trading.
+
+## D195: 60m fit-runner OOS is promising but unproven
+Status: accepted
+Date: 2026-05-19
+
+Decision:
+The 60m fit-pool runner should remain the leading research candidate but still cannot be promoted. Time-split and watch-symbol OOS checks kept positive returns and high win rates, but both failed sample-count guardrails, so the current evidence is too sparse to rule out overfitting. Future work should expand historical minute coverage or broaden a fit-compatible symbol set before changing dashboard defaults, daily-plan defaults, Paper execution, QMT, or live trading.

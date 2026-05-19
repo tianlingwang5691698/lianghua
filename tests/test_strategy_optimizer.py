@@ -61,6 +61,7 @@ from strategy_optimizer.compare_micro_to_macro_leads import _scenario_params
 from strategy_optimizer.validate_micro_to_macro_lead import validate_micro_to_macro_lead
 from strategy_optimizer.validate_60m_15m_weighted_pool import best_pool_result
 from strategy_optimizer.validate_60m_fit_lead_intersection import intersection_groups
+from strategy_optimizer.validate_60m_fit_runner_oos import split_rows_by_fraction
 from strategy_optimizer.diagnose_60m_entry_families import entry_family_candidates
 from strategy_optimizer.diagnose_60m_entry_families import _family_summary
 from strategy_optimizer.diagnose_60m_main_wave_gates import MainWaveGateParams
@@ -342,6 +343,13 @@ def test_60m_fit_lead_intersection_keeps_ranked_lead_symbols() -> None:
 
     assert result["fit_and_15m_lead"] == ["A.SZ"]
     assert result["watch_and_15m_lead"] == ["B.SZ", "A.SZ"]
+
+
+def test_60m_fit_runner_oos_splits_rows_by_fraction() -> None:
+    rows = [{"close": index} for index in range(10)]
+
+    assert split_rows_by_fraction(rows, (0.0, 0.7)) == rows[:7]
+    assert split_rows_by_fraction(rows, (0.7, 1.0)) == rows[7:]
 
 
 def test_60m_return_optimizer_prioritizes_positive_return() -> None:
