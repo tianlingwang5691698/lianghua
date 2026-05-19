@@ -80,10 +80,13 @@ from strategy_optimizer.validate_60m_walk_forward_pool import _compact_metrics a
 from strategy_optimizer.validate_60m_walk_forward_pool import parse_rolling_windows
 from strategy_optimizer.validate_60m_walk_forward_pool import summarize_rolling_validations
 from strategy_optimizer.validate_60m_micro_trigger import compact_summary as micro_trigger_compact_summary
+from strategy_optimizer.validate_60m_micro_trigger import DEFAULT_CONFIRMATION as MICRO_TRIGGER_DEFAULT_CONFIRMATION
 from strategy_optimizer.validate_60m_micro_trigger import lead_event_score as micro_trigger_lead_event_score
 from strategy_optimizer.validate_60m_micro_trigger import macd_hist as micro_trigger_macd_hist
+from strategy_optimizer.validate_60m_micro_trigger import next_confirmed_60m_index as micro_trigger_next_confirmed_60m_index
 from strategy_optimizer.validate_60m_micro_trigger import sma_series as micro_trigger_sma_series
 from strategy_optimizer.validate_60m_micro_trigger import summarize_trades as micro_trigger_summarize_trades
+from strategy_optimizer.tune_60m_micro_confirmation import confirmation_grid as micro_confirmation_grid
 from strategy_optimizer.diagnose_60m_entry_families import entry_family_candidates
 from strategy_optimizer.diagnose_60m_entry_families import _family_summary
 from strategy_optimizer.diagnose_60m_main_wave_gates import MainWaveGateParams
@@ -2017,3 +2020,25 @@ def test_60m_micro_trigger_compacts_best_summary() -> None:
         "average_holding_days": 3.0,
         "target_met": False,
     }
+
+
+def test_60m_micro_confirmation_grid_contains_strict_variants() -> None:
+    rows = micro_confirmation_grid()
+
+    assert any(row["min_60m_momentum_pct"] >= 0.01 and row["min_60m_macd_hist_pct"] >= 0 for row in rows)
+    assert any(row["min_lead_score"] == MICRO_TRIGGER_DEFAULT_CONFIRMATION["min_lead_score"] for row in rows)
+
+
+def test_60m_micro_confirmation_can_reject_weak_60m_bar() -> None:
+    datetime_module = __import__("datetime")
+    start = datetime_module.datetime(2026, 2, 1, 9, 30)
+    rows = [
+        {
+            "trade_date": (start + datetime_module.timedelta(hours=index)).strftime("%Y-%m-%d %H:%M:%S"),
+            "close": 10.0 + index * 0.001,
+        }
+        for index in range(50)
+    ]
+    trigger_time = start + datetime_module.timedelta(hours=45)
+
+    assert micro_trigger_next_confirmed_60m_index(rows, trigger_time, start=0, confirmation={**MICRO_TRIGGER_DEFAULT_CONFIRMATION, "min_60m_momentum_pct": 0.05}) is None

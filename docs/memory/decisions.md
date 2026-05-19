@@ -1443,3 +1443,10 @@ Date: 2026-05-19
 
 Decision:
 The micro-to-macro direction should continue as research because 15m/5m lower-period triggers materially increase 60m sample count, but the current 60m confirmation and exit rules do not create enough expectancy. Do not promote the micro-trigger validator to dashboard defaults, daily-plan defaults, Paper execution, QMT, or live trading. Future work should tune 60m confirmation quality and exits for the lower-period trigger stream rather than narrowing symbols further.
+
+## D206: 60m confirmation tuning improves micro triggers only marginally
+Status: accepted
+Date: 2026-05-19
+
+Decision:
+Tuning 60m confirmation after 15m lower-period triggers is directionally useful but insufficient by itself. The best short scan improved average return and kept enough trades, but win rate stayed below target and average return remains far from the 60m promotion threshold. Keep the micro-trigger strategy research-only; future work should analyze and reduce losing paths or tune exits, not only tighten 60m confirmation. Do not change dashboard defaults, daily-plan defaults, Paper execution, QMT, or live trading.

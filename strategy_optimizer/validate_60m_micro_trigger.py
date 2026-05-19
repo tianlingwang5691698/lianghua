@@ -11,6 +11,24 @@ from strategy_optimizer.research_universe import research_symbols
 from strategy_optimizer.search_strategy_candidates import DEFAULT_ARTIFACTS_DIR, DEFAULT_MARKET_CACHE_DIR
 
 
+DEFAULT_CONFIRMATION = {
+    "confirm_window_hours": 16.0,
+    "min_60m_momentum_pct": -0.005,
+    "min_60m_ma13_bias_pct": 0.0,
+    "min_60m_ma13_ma34_gap_pct": -0.015,
+    "min_60m_macd_hist_pct": -0.006,
+    "min_lead_score": 12.0,
+}
+
+DEFAULT_EXIT = {
+    "target_pct": 0.065,
+    "stop_loss_pct": 0.022,
+    "trailing_activation_pct": 0.038,
+    "trailing_giveback_pct": 0.016,
+    "max_hold_bars": 24,
+}
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Validate lower-period triggers confirmed by 60m structure.")
     parser.add_argument("--market-cache-dir", type=Path, default=DEFAULT_MARKET_CACHE_DIR)
@@ -46,12 +64,23 @@ def main() -> None:
 
 
 def validate_period(market_cache_dir: Path, symbols: list[str], lead_period: str, limit: int) -> dict[str, object]:
+    return validate_period_with_params(market_cache_dir, symbols, lead_period, limit, DEFAULT_CONFIRMATION, DEFAULT_EXIT)
+
+
+def validate_period_with_params(
+    market_cache_dir: Path,
+    symbols: list[str],
+    lead_period: str,
+    limit: int,
+    confirmation: dict[str, float],
+    exit_params: dict[str, float],
+) -> dict[str, object]:
     trades: list[dict[str, object]] = []
     symbol_rows: list[dict[str, object]] = []
     for symbol in symbols:
         lead_rows = load_rows(market_cache_dir, symbol, lead_period, limit)
         sixty_rows = load_rows(market_cache_dir, symbol, "60m", limit)
-        symbol_trades = simulate_symbol(symbol, lead_rows, sixty_rows, lead_period)
+        symbol_trades = simulate_symbol(symbol, lead_rows, sixty_rows, lead_period, confirmation, exit_params)
         trades.extend(symbol_trades)
         symbol_rows.append({"symbol": symbol, "trades": len(symbol_trades)})
     summary = summarize_trades(trades, symbol_count=len(symbols))
@@ -61,6 +90,8 @@ def validate_period(market_cache_dir: Path, symbols: list[str], lead_period: str
         "target_met": target_met(summary),
         "symbols_with_trades": sum(1 for row in symbol_rows if int(row["trades"]) > 0),
         "symbol_rows": symbol_rows,
+        "confirmation": confirmation,
+        "exit_params": exit_params,
         "sample_trades": trades[:20],
     }
 
@@ -70,17 +101,21 @@ def simulate_symbol(
     lead_rows: list[dict[str, Any]],
     sixty_rows: list[dict[str, Any]],
     lead_period: str,
+    confirmation: dict[str, float] | None = None,
+    exit_params: dict[str, float] | None = None,
 ) -> list[dict[str, object]]:
-    triggers = lead_trigger_times(lead_rows)
+    confirmation = confirmation or DEFAULT_CONFIRMATION
+    exit_params = exit_params or DEFAULT_EXIT
+    triggers = lead_trigger_times(lead_rows, min_score=float(confirmation.get("min_lead_score", 12.0)))
     if not triggers or len(sixty_rows) < 80:
         return []
     trades: list[dict[str, object]] = []
     next_allowed_index = 0
     for trigger_time in triggers:
-        entry_index = next_confirmed_60m_index(sixty_rows, trigger_time, start=next_allowed_index)
+        entry_index = next_confirmed_60m_index(sixty_rows, trigger_time, start=next_allowed_index, confirmation=confirmation)
         if entry_index is None:
             continue
-        trade = simulate_exit(symbol, sixty_rows, entry_index, lead_period, trigger_time)
+        trade = simulate_exit(symbol, sixty_rows, entry_index, lead_period, trigger_time, **exit_params)
         if trade is None:
             continue
         trades.append(trade)
@@ -88,7 +123,7 @@ def simulate_symbol(
     return trades
 
 
-def lead_trigger_times(rows: list[dict[str, Any]]) -> list[dt.datetime]:
+def lead_trigger_times(rows: list[dict[str, Any]], *, min_score: float = 12.0) -> list[dt.datetime]:
     closes = [to_float(row.get("close")) for row in rows]
     volumes = [to_float(row.get("volume")) for row in rows]
     ma7 = sma_series(closes, 7)
@@ -98,7 +133,7 @@ def lead_trigger_times(rows: list[dict[str, Any]]) -> list[dt.datetime]:
     hist = macd_hist(closes)
     output: list[dt.datetime] = []
     for index, row in enumerate(rows):
-        if lead_event_score(index, closes, volumes, ma7, ma13, ma34, volume_ma, hist) < 12:
+        if lead_event_score(index, closes, volumes, ma7, ma13, ma34, volume_ma, hist) < min_score:
             continue
         parsed = parse_time(str(row.get("trade_date") or row.get("time") or ""))
         if parsed is not None:
@@ -135,7 +170,19 @@ def lead_event_score(
     return round(momentum * 300 + min(volume_ratio, 3.0) * 8, 4)
 
 
-def next_confirmed_60m_index(rows: list[dict[str, Any]], trigger_time: dt.datetime, *, start: int) -> int | None:
+def next_confirmed_60m_index(
+    rows: list[dict[str, Any]],
+    trigger_time: dt.datetime,
+    *,
+    start: int,
+    confirmation: dict[str, float] | None = None,
+) -> int | None:
+    confirmation = confirmation or DEFAULT_CONFIRMATION
+    confirm_window_hours = float(confirmation.get("confirm_window_hours", 16.0))
+    min_momentum = float(confirmation.get("min_60m_momentum_pct", -0.005))
+    min_ma13_bias = float(confirmation.get("min_60m_ma13_bias_pct", 0.0))
+    min_ma_gap = float(confirmation.get("min_60m_ma13_ma34_gap_pct", -0.015))
+    min_macd_hist_pct = float(confirmation.get("min_60m_macd_hist_pct", -0.006))
     closes = [to_float(row.get("close")) for row in rows]
     ma13 = sma_series(closes, 13)
     ma34 = sma_series(closes, 34)
@@ -144,15 +191,17 @@ def next_confirmed_60m_index(rows: list[dict[str, Any]], trigger_time: dt.dateti
         row_time = parse_time(str(rows[index].get("trade_date") or rows[index].get("time") or ""))
         if row_time is None or row_time < trigger_time:
             continue
-        if row_time > trigger_time + dt.timedelta(hours=16):
+        if row_time > trigger_time + dt.timedelta(hours=confirm_window_hours):
             return None
         close = closes[index]
         previous = closes[index - 6]
         if min(close, previous, float(ma13[index] or 0), float(ma34[index] or 0)) <= 0:
             continue
-        trend_ok = close > float(ma13[index] or 0) and float(ma13[index] or 0) >= float(ma34[index] or 0) * 0.985
-        momentum_ok = close / previous - 1 >= -0.005
-        macd_ok = hist[index] > hist[index - 1] and hist[index] > -close * 0.006
+        ma13_value = float(ma13[index] or 0)
+        ma34_value = float(ma34[index] or 0)
+        trend_ok = close / ma13_value - 1 >= min_ma13_bias and ma13_value / ma34_value - 1 >= min_ma_gap
+        momentum_ok = close / previous - 1 >= min_momentum
+        macd_ok = hist[index] > hist[index - 1] and hist[index] / close >= min_macd_hist_pct
         if trend_ok and momentum_ok and macd_ok:
             return index
     return None
