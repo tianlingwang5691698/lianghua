@@ -1394,3 +1394,10 @@ Date: 2026-05-19
 
 Decision:
 The current 60m runner fit pool remains research-only after corrected OOS validation. Full-history performance on the active runner fit symbols is strong, but time-split and watch-symbol OOS checks fail return or sample-count guardrails. Do not promote this 60m runner to dashboard defaults, daily-plan defaults, Paper execution, QMT, or live trading. Future work should improve OOS sample coverage or add a separate robustness filter before any promotion.
+
+## D199: One robust 60m symbol is not enough for promotion
+Status: accepted
+Date: 2026-05-19
+
+Decision:
+The 60m runner robustness filter may identify single-symbol opportunity candidates, but promotion requires at least three robust symbols by default. Current validation finds only `002008.SZ` robust, so the strategy remains research-only. Do not promote single-symbol robustness to dashboard defaults, daily-plan defaults, Paper execution, QMT, or live trading; use it only as a watch/research signal until broader robustness is proven.

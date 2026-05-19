@@ -53,6 +53,9 @@ from strategy_optimizer.tune_60m_sector_strength_pool import rank_sector_strengt
 from strategy_optimizer.classify_60m_symbol_fit import DEFAULT_OUTPUT as RUNNER_FIT_CLASSIFICATION_OUTPUT
 from strategy_optimizer.classify_60m_symbol_fit import DEFAULT_SOURCE as RUNNER_FIT_CLASSIFICATION_SOURCE
 from strategy_optimizer.classify_60m_symbol_fit import fit_label
+from strategy_optimizer.filter_60m_runner_robust_symbols import candidate_symbols as runner_robust_candidate_symbols
+from strategy_optimizer.filter_60m_runner_robust_symbols import promotion_ready as runner_robust_promotion_ready
+from strategy_optimizer.filter_60m_runner_robust_symbols import robust_symbol_passes
 from strategy_optimizer.tune_60m_fit_runner_exit import _runner_grid
 from strategy_optimizer.tune_60m_15m_lead_filter import _lead_filter_grid
 from strategy_optimizer.tune_60m_multitimeframe_pool import _param_grid as _60m_param_grid
@@ -1853,3 +1856,35 @@ def test_60m_compatible_pool_groups_expand_fit_without_no_signal() -> None:
 def test_60m_fit_classifier_defaults_to_runner_artifact() -> None:
     assert RUNNER_FIT_CLASSIFICATION_SOURCE.name == "60m_fit_runner_exit_tuning.json"
     assert RUNNER_FIT_CLASSIFICATION_OUTPUT.name == "60m_runner_symbol_fit_classification.json"
+
+
+def test_60m_runner_robust_filter_requires_oos_trade_quality() -> None:
+    passing = {
+        "full": {"average_return": 0.08, "closed_trades": 3, "average_holding_days": 4},
+        "last_30pct_oos": {"average_return": 0.03, "closed_trades": 1, "win_rate": 0.6, "average_holding_days": 4},
+    }
+    weak_oos = {
+        "full": {"average_return": 0.08, "closed_trades": 3, "average_holding_days": 4},
+        "last_30pct_oos": {"average_return": 0.01, "closed_trades": 1, "win_rate": 0.6, "average_holding_days": 4},
+    }
+
+    assert robust_symbol_passes(passing) is True
+    assert robust_symbol_passes(weak_oos) is False
+
+
+def test_60m_runner_robust_candidates_use_fit_and_watch_only() -> None:
+    artifact = {
+        "rows": [
+            {"symbol": "A", "fit": "fit"},
+            {"symbol": "B", "fit": "watch"},
+            {"symbol": "C", "fit": "reject"},
+            {"symbol": "D", "fit": "no_signal"},
+        ]
+    }
+
+    assert runner_robust_candidate_symbols(artifact) == ["A", "B"]
+
+
+def test_60m_runner_promotion_requires_multiple_robust_symbols() -> None:
+    assert runner_robust_promotion_ready(["002008.SZ"]) is False
+    assert runner_robust_promotion_ready(["A", "B", "C"]) is True
