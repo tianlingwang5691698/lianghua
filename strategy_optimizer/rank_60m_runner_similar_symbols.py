@@ -13,7 +13,7 @@ from strategy_optimizer.rank_multi_timeframe_early_pool import _is_market_index
 from strategy_optimizer.research_universe import research_symbols
 from strategy_optimizer.search_strategy_candidates import DEFAULT_ARTIFACTS_DIR, DEFAULT_MARKET_CACHE_DIR
 from strategy_optimizer.strategy_validator import StrategyCandidate, _format_signal, _run_strategy, validate_candidate
-from strategy_optimizer.validate_60m_fit_runner_oos import _cache_loader
+from strategy_optimizer.validate_60m_fit_runner_oos import _cache_loader, _validate_scenario
 from strategy_optimizer.validate_multi_timeframe_early_pool import _local_cache_loader, _target_for_period
 
 
@@ -36,6 +36,7 @@ def main() -> None:
     base, period = candidate_from_optimizer_artifact(source)
     robust_symbols = [str(symbol) for symbol in robust_artifact.get("robust_symbols", [])]
     prototype = prototype_features(base, period, robust_symbols, args.market_cache_dir, args.limit)
+    target = _target_for_period(period)
     rows = rank_similar_symbols(
         base,
         period,
@@ -43,6 +44,7 @@ def main() -> None:
         [symbol for symbol in research_symbols(args.themes) if not _is_market_index(symbol)],
         args.market_cache_dir,
         args.limit,
+        target,
     )
     validations = validate_top_widths(base, period, rows, args.top_widths, args.market_cache_dir, args.limit)
     payload = {
@@ -89,6 +91,7 @@ def rank_similar_symbols(
     symbols: list[str],
     market_cache_dir: Path,
     limit: int,
+    target: object,
 ) -> list[dict[str, object]]:
     rows: list[dict[str, object]] = []
     for symbol in symbols:
@@ -97,13 +100,21 @@ def rank_similar_symbols(
         if not samples:
             continue
         avg = average_features(samples)
+        full = _validate_scenario(base, period, "full", [symbol], _cache_loader(market_cache_dir, limit, None), target)
+        oos = _validate_scenario(base, period, "last_30pct_oos", [symbol], _cache_loader(market_cache_dir, limit, (0.7, 1.0)), target)
+        shape = similarity_score(prototype, avg)
+        feedback = feedback_score(full, oos)
         rows.append({
             "symbol": symbol,
-            "similarity_score": similarity_score(prototype, avg),
+            "similarity_score": shape,
+            "feedback_score": feedback,
+            "combined_score": combined_score(shape, feedback),
             "entry_count": len(samples),
+            "full": _compact_metrics(full),
+            "last_30pct_oos": _compact_metrics(oos),
             "features": avg,
         })
-    rows.sort(key=lambda row: (float(row["similarity_score"]), int(row["entry_count"])), reverse=True)
+    rows.sort(key=lambda row: (float(row["combined_score"]), float(row["feedback_score"]), float(row["similarity_score"])), reverse=True)
     return rows
 
 
@@ -171,6 +182,33 @@ def similarity_score(prototype: dict[str, float], features: dict[str, float]) ->
     return round(max(0.0, 100.0 - distance * 100.0), 4)
 
 
+def feedback_score(full: dict[str, object], oos: dict[str, object]) -> float:
+    full_score = _return_score(full, return_weight=420.0, trade_cap=6.0)
+    oos_score = _return_score(oos, return_weight=650.0, trade_cap=3.0)
+    if float(oos.get("closed_trades") or 0) <= 0:
+        oos_score -= 20.0
+    return round(max(0.0, min(100.0, full_score * 0.45 + oos_score * 0.55)), 4)
+
+
+def combined_score(shape_score: float, return_feedback_score: float) -> float:
+    return round(shape_score * 0.35 + return_feedback_score * 0.65, 4)
+
+
+def _return_score(metrics: dict[str, object], *, return_weight: float, trade_cap: float) -> float:
+    avg_return = float(metrics.get("average_return") or 0)
+    win_rate = float(metrics.get("win_rate") or 0)
+    trades = float(metrics.get("closed_trades") or 0)
+    drawdown = float(metrics.get("max_drawdown") or 0)
+    holding_days = float(metrics.get("average_holding_days") or 0)
+    return (
+        avg_return * return_weight
+        + win_rate * 18.0
+        + min(trades, trade_cap) * 5.0
+        - drawdown * 220.0
+        - max(holding_days - 6.0, 0.0) * 4.0
+    )
+
+
 def validate_top_widths(
     base: StrategyCandidate,
     period: str,
@@ -220,6 +258,17 @@ def _compact_validation(row: dict[str, object] | None) -> dict[str, object] | No
         "average_return": row["average_return"],
         "win_rate": row["win_rate"],
         "closed_trades": row["closed_trades"],
+        "target_met": row["target_met"],
+    }
+
+
+def _compact_metrics(row: dict[str, object]) -> dict[str, object]:
+    return {
+        "average_return": row["average_return"],
+        "win_rate": row["win_rate"],
+        "closed_trades": row["closed_trades"],
+        "max_drawdown": row["max_drawdown"],
+        "average_holding_days": row["average_holding_days"],
         "target_met": row["target_met"],
     }
 

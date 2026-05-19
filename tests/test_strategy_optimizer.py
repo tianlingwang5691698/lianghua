@@ -57,6 +57,8 @@ from strategy_optimizer.filter_60m_runner_robust_symbols import candidate_symbol
 from strategy_optimizer.filter_60m_runner_robust_symbols import promotion_ready as runner_robust_promotion_ready
 from strategy_optimizer.filter_60m_runner_robust_symbols import robust_symbol_passes
 from strategy_optimizer.rank_60m_runner_similar_symbols import average_features as runner_average_features
+from strategy_optimizer.rank_60m_runner_similar_symbols import combined_score as runner_combined_score
+from strategy_optimizer.rank_60m_runner_similar_symbols import feedback_score as runner_feedback_score
 from strategy_optimizer.rank_60m_runner_similar_symbols import similarity_score as runner_similarity_score
 from strategy_optimizer.tune_60m_fit_runner_exit import _runner_grid
 from strategy_optimizer.tune_60m_15m_lead_filter import _lead_filter_grid
@@ -1899,3 +1901,12 @@ def test_60m_runner_similarity_scores_closer_features_higher() -> None:
 
     assert runner_similarity_score(prototype, close) > runner_similarity_score(prototype, far)
     assert runner_average_features([prototype, close])["volume_ratio"] == 1.205
+
+
+def test_60m_runner_feedback_score_rewards_oos_return() -> None:
+    full = {"average_return": 0.08, "win_rate": 0.7, "closed_trades": 4, "max_drawdown": 0.01, "average_holding_days": 4}
+    good_oos = {"average_return": 0.04, "win_rate": 0.7, "closed_trades": 2, "max_drawdown": 0.01, "average_holding_days": 4}
+    weak_oos = {"average_return": -0.01, "win_rate": 0.4, "closed_trades": 1, "max_drawdown": 0.03, "average_holding_days": 4}
+
+    assert runner_feedback_score(full, good_oos) > runner_feedback_score(full, weak_oos)
+    assert runner_combined_score(40, 80) > runner_combined_score(80, 20)

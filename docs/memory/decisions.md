@@ -1408,3 +1408,10 @@ Date: 2026-05-19
 
 Decision:
 The project may use robust-symbol entry features as a research ranking signal, but shape similarity alone must not define the 60m execution universe. The first similarity scan around `002008.SZ` found visually/technically similar symbols, yet Top3 still missed the 60m return and win-rate guardrails and wider pools degraded. Future work should combine similarity with OOS return feedback, sector/regime confirmation, or stronger adverse-excursion filters before any promotion. This remains research-only and must not change dashboard defaults, daily-plan defaults, Paper execution, QMT, or live trading.
+
+## D201: OOS feedback improves 60m similarity ranking but needs combo OOS
+Status: accepted
+Date: 2026-05-19
+
+Decision:
+The 60m runner similarity ranker should combine entry-shape similarity with full-history and last-30% OOS feedback instead of using shape alone. The first feedback-ranked Top5 pool met in-sample 60m guardrails, while pure shape ranking failed. However, because some selected symbols are individually weak and the result is a ranked-pool validation, it must remain research-only until a separate Top5 combination OOS validation passes. Do not promote it to dashboard defaults, daily-plan defaults, Paper execution, QMT, or live trading yet.
