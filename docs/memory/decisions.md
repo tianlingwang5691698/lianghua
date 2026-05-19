@@ -1422,3 +1422,10 @@ Date: 2026-05-19
 
 Decision:
 The feedback-ranked 60m Top5 pool should remain research-only. It passes full-history validation but fails time-split OOS guardrails due to insufficient trade count and sub-target last-30% return, and its selection used OOS feedback. Future promotion requires walk-forward selection where ranking is trained before the test window, then validated on unseen forward data. Do not promote this pool to dashboard defaults, daily-plan defaults, Paper execution, QMT, or live trading.
+
+## D203: 60m walk-forward selection is clean but still too sparse
+Status: accepted
+Date: 2026-05-19
+
+Decision:
+60m runner pool selection must be validated by train-before-test walk-forward logic before promotion. The first clean walk-forward run produced high forward return on the Top3 pool, but failed promotion because last-30% closed-trade count was too low. Keep this strategy research-only; do not promote it to dashboard defaults, daily-plan defaults, Paper execution, QMT, or live trading until forward sample coverage improves across multiple symbols/windows.

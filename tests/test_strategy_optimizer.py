@@ -76,6 +76,7 @@ from strategy_optimizer.validate_60m_fit_runner_oos import fit_symbols_from_arti
 from strategy_optimizer.validate_60m_fit_runner_oos import split_rows_by_fraction
 from strategy_optimizer.validate_60m_feedback_top_oos import oos_pass as feedback_top_oos_pass
 from strategy_optimizer.validate_60m_feedback_top_oos import top_symbols_from_similarity
+from strategy_optimizer.validate_60m_walk_forward_pool import _compact_metrics as walk_forward_compact_metrics
 from strategy_optimizer.diagnose_60m_entry_families import entry_family_candidates
 from strategy_optimizer.diagnose_60m_entry_families import _family_summary
 from strategy_optimizer.diagnose_60m_main_wave_gates import MainWaveGateParams
@@ -1928,3 +1929,20 @@ def test_60m_feedback_top_oos_helpers_require_full_and_last30_pass() -> None:
     assert top_symbols_from_similarity(similarity, 2) == ["A", "B"]
     assert feedback_top_oos_pass(passing) is True
     assert feedback_top_oos_pass(failing) is False
+
+
+def test_60m_walk_forward_compacts_metrics_without_params() -> None:
+    metrics = {
+        "average_return": 0.05,
+        "win_rate": 0.6,
+        "closed_trades": 2,
+        "max_drawdown": 0.01,
+        "average_holding_days": 3,
+        "target_met": False,
+        "params": {"ignored": True},
+    }
+
+    compact = walk_forward_compact_metrics(metrics)
+
+    assert compact["average_return"] == 0.05
+    assert "params" not in compact
