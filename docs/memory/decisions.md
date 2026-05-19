@@ -1380,3 +1380,10 @@ Date: 2026-05-19
 
 Decision:
 The leading 60m fit-runner should not be expanded from the current fit-only pool into watch or broader compatible pools yet. Validation showed expanded pools increased symbol count but fell below the 60m target, while the original fit-only pool remained the only target-met result. Future work should improve the classifier or add more historical data before broadening the execution universe. This remains research-only and must not change dashboard defaults, daily-plan defaults, Paper execution, QMT, or live trading.
+
+## D197: 60m fit classification must match the active runner artifact
+Status: accepted
+Date: 2026-05-19
+
+Decision:
+The 60m per-symbol fit classifier must use the same active runner artifact being validated, not an older pre-runner parameter artifact. Runner-specific classification improves the current research result and identifies `002008.SZ`, `300308.SZ`, and `002025.SZ` as the active fit pool, while broader watch expansion still fails target. This supersedes stale classifier readings from older 60m parameter artifacts, but remains research-only and must not change dashboard defaults, daily-plan defaults, Paper execution, QMT, or live trading until OOS/generalization validation passes.

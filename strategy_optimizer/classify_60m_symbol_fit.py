@@ -14,13 +14,17 @@ from strategy_optimizer.strategy_validator import StrategyCandidate, validate_ca
 from strategy_optimizer.validate_multi_timeframe_early_pool import _local_cache_loader, _target_for_period
 
 
+DEFAULT_SOURCE = DEFAULT_ARTIFACTS_DIR / "60m_fit_runner_exit_tuning.json"
+DEFAULT_OUTPUT = DEFAULT_ARTIFACTS_DIR / "60m_runner_symbol_fit_classification.json"
+
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Classify per-symbol fit for the current 60m strategy.")
-    parser.add_argument("--source", type=Path, default=DEFAULT_ARTIFACTS_DIR / "60m_entry_confirmation_protective_exit_tuning.json")
+    parser = argparse.ArgumentParser(description="Classify per-symbol fit for the current 60m runner strategy.")
+    parser.add_argument("--source", type=Path, default=DEFAULT_SOURCE)
     parser.add_argument("--market-cache-dir", type=Path, default=DEFAULT_MARKET_CACHE_DIR)
     parser.add_argument("--themes", nargs="*", default=["ai", "robotics", "defense", "ev"])
     parser.add_argument("--limit", type=int, default=20000)
-    parser.add_argument("--output", type=Path, default=DEFAULT_ARTIFACTS_DIR / "60m_symbol_fit_classification.json")
+    parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     args = parser.parse_args()
 
     artifact = json.loads(args.source.read_text(encoding="utf-8"))
@@ -39,7 +43,7 @@ def main() -> None:
     watch_summary = _validate_pool(base, watch_symbols, args.market_cache_dir, args.limit, target) if watch_symbols else None
     payload = {
         "generated_at": dt.datetime.now(dt.timezone.utc).isoformat(),
-        "mode": "research_only_60m_symbol_fit_classifier",
+        "mode": "research_only_60m_runner_symbol_fit_classifier",
         "source": str(args.source),
         "period": period,
         "fit_symbols": fit_symbols,

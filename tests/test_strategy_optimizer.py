@@ -50,6 +50,8 @@ from strategy_optimizer.tune_5m_exit_payoff import _exit_param_grid
 from strategy_optimizer.tune_60m_entry_confirmation import _entry_confirmation_grid
 from strategy_optimizer.tune_60m_protective_exit import _protective_grid
 from strategy_optimizer.tune_60m_sector_strength_pool import rank_sector_strength_pool
+from strategy_optimizer.classify_60m_symbol_fit import DEFAULT_OUTPUT as RUNNER_FIT_CLASSIFICATION_OUTPUT
+from strategy_optimizer.classify_60m_symbol_fit import DEFAULT_SOURCE as RUNNER_FIT_CLASSIFICATION_SOURCE
 from strategy_optimizer.classify_60m_symbol_fit import fit_label
 from strategy_optimizer.tune_60m_fit_runner_exit import _runner_grid
 from strategy_optimizer.tune_60m_15m_lead_filter import _lead_filter_grid
@@ -1827,3 +1829,8 @@ def test_60m_compatible_pool_groups_expand_fit_without_no_signal() -> None:
     assert groups["compatible_quality"] == ["A", "B"]
     assert groups["compatible_broad"] == ["A", "B", "C"]
     assert "D" not in groups["compatible_broad"]
+
+
+def test_60m_fit_classifier_defaults_to_runner_artifact() -> None:
+    assert RUNNER_FIT_CLASSIFICATION_SOURCE.name == "60m_fit_runner_exit_tuning.json"
+    assert RUNNER_FIT_CLASSIFICATION_OUTPUT.name == "60m_runner_symbol_fit_classification.json"

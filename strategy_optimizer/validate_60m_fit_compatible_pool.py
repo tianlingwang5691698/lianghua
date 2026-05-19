@@ -16,7 +16,7 @@ from strategy_optimizer.validate_multi_timeframe_early_pool import _local_cache_
 def main() -> None:
     parser = argparse.ArgumentParser(description="Validate expanded fit-compatible pools for the leading 60m runner.")
     parser.add_argument("--source", type=Path, default=DEFAULT_ARTIFACTS_DIR / "60m_fit_runner_exit_tuning.json")
-    parser.add_argument("--fit-artifact", type=Path, default=DEFAULT_ARTIFACTS_DIR / "60m_symbol_fit_classification.json")
+    parser.add_argument("--fit-artifact", type=Path, default=DEFAULT_ARTIFACTS_DIR / "60m_runner_symbol_fit_classification.json")
     parser.add_argument("--market-cache-dir", type=Path, default=DEFAULT_MARKET_CACHE_DIR)
     parser.add_argument("--limit", type=int, default=20000)
     parser.add_argument("--output", type=Path, default=DEFAULT_ARTIFACTS_DIR / "60m_fit_compatible_pool_validation.json")
