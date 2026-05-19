@@ -60,6 +60,7 @@ from strategy_optimizer.compare_micro_to_macro_leads import _rank_key
 from strategy_optimizer.compare_micro_to_macro_leads import _scenario_params
 from strategy_optimizer.validate_micro_to_macro_lead import validate_micro_to_macro_lead
 from strategy_optimizer.validate_60m_15m_weighted_pool import best_pool_result
+from strategy_optimizer.validate_60m_fit_compatible_pool import compatible_pool_groups
 from strategy_optimizer.validate_60m_fit_lead_intersection import intersection_groups
 from strategy_optimizer.validate_60m_fit_runner_oos import split_rows_by_fraction
 from strategy_optimizer.diagnose_60m_entry_families import entry_family_candidates
@@ -1809,3 +1810,20 @@ def test_research_universe_includes_monitor_and_theme_symbols() -> None:
     assert "300124.SZ" in symbols
     assert "002594.SZ" in symbols
     assert len(symbols) == len(set(symbols))
+
+
+def test_60m_compatible_pool_groups_expand_fit_without_no_signal() -> None:
+    rows = [
+        {"symbol": "A", "fit": "fit", "average_return": 0.04, "win_rate": 0.7, "closed_trades": 3, "max_drawdown": 0.01},
+        {"symbol": "B", "fit": "watch", "average_return": 0.024, "win_rate": 0.5, "closed_trades": 2, "max_drawdown": 0.02},
+        {"symbol": "C", "fit": "watch", "average_return": 0.01, "win_rate": 1.0, "closed_trades": 1, "max_drawdown": 0.0},
+        {"symbol": "D", "fit": "no_signal", "average_return": 0.2, "win_rate": 1.0, "closed_trades": 0, "max_drawdown": 0.0},
+    ]
+
+    groups = compatible_pool_groups(rows)
+
+    assert groups["fit_only"] == ["A"]
+    assert groups["fit_plus_watch"] == ["A", "B", "C"]
+    assert groups["compatible_quality"] == ["A", "B"]
+    assert groups["compatible_broad"] == ["A", "B", "C"]
+    assert "D" not in groups["compatible_broad"]

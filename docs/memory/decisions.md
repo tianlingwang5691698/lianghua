@@ -1373,3 +1373,10 @@ Date: 2026-05-19
 
 Decision:
 The 60m fit-pool runner should remain the leading research candidate but still cannot be promoted. Time-split and watch-symbol OOS checks kept positive returns and high win rates, but both failed sample-count guardrails, so the current evidence is too sparse to rule out overfitting. Future work should expand historical minute coverage or broaden a fit-compatible symbol set before changing dashboard defaults, daily-plan defaults, Paper execution, QMT, or live trading.
+
+## D196: Expanded 60m fit-compatible pools dilute runner payoff
+Status: accepted
+Date: 2026-05-19
+
+Decision:
+The leading 60m fit-runner should not be expanded from the current fit-only pool into watch or broader compatible pools yet. Validation showed expanded pools increased symbol count but fell below the 60m target, while the original fit-only pool remained the only target-met result. Future work should improve the classifier or add more historical data before broadening the execution universe. This remains research-only and must not change dashboard defaults, daily-plan defaults, Paper execution, QMT, or live trading.
