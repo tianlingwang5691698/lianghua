@@ -56,6 +56,8 @@ from strategy_optimizer.classify_60m_symbol_fit import fit_label
 from strategy_optimizer.filter_60m_runner_robust_symbols import candidate_symbols as runner_robust_candidate_symbols
 from strategy_optimizer.filter_60m_runner_robust_symbols import promotion_ready as runner_robust_promotion_ready
 from strategy_optimizer.filter_60m_runner_robust_symbols import robust_symbol_passes
+from strategy_optimizer.rank_60m_runner_similar_symbols import average_features as runner_average_features
+from strategy_optimizer.rank_60m_runner_similar_symbols import similarity_score as runner_similarity_score
 from strategy_optimizer.tune_60m_fit_runner_exit import _runner_grid
 from strategy_optimizer.tune_60m_15m_lead_filter import _lead_filter_grid
 from strategy_optimizer.tune_60m_multitimeframe_pool import _param_grid as _60m_param_grid
@@ -1888,3 +1890,12 @@ def test_60m_runner_robust_candidates_use_fit_and_watch_only() -> None:
 def test_60m_runner_promotion_requires_multiple_robust_symbols() -> None:
     assert runner_robust_promotion_ready(["002008.SZ"]) is False
     assert runner_robust_promotion_ready(["A", "B", "C"]) is True
+
+
+def test_60m_runner_similarity_scores_closer_features_higher() -> None:
+    prototype = {"volume_ratio": 1.2, "ma7_ma13": 0.02, "macd_hist_pct": 0.001}
+    close = {"volume_ratio": 1.21, "ma7_ma13": 0.021, "macd_hist_pct": 0.0011}
+    far = {"volume_ratio": 2.0, "ma7_ma13": -0.02, "macd_hist_pct": -0.004}
+
+    assert runner_similarity_score(prototype, close) > runner_similarity_score(prototype, far)
+    assert runner_average_features([prototype, close])["volume_ratio"] == 1.205

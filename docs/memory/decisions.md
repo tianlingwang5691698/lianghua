@@ -1401,3 +1401,10 @@ Date: 2026-05-19
 
 Decision:
 The 60m runner robustness filter may identify single-symbol opportunity candidates, but promotion requires at least three robust symbols by default. Current validation finds only `002008.SZ` robust, so the strategy remains research-only. Do not promote single-symbol robustness to dashboard defaults, daily-plan defaults, Paper execution, QMT, or live trading; use it only as a watch/research signal until broader robustness is proven.
+
+## D200: 60m runner shape similarity alone is insufficient
+Status: accepted
+Date: 2026-05-19
+
+Decision:
+The project may use robust-symbol entry features as a research ranking signal, but shape similarity alone must not define the 60m execution universe. The first similarity scan around `002008.SZ` found visually/technically similar symbols, yet Top3 still missed the 60m return and win-rate guardrails and wider pools degraded. Future work should combine similarity with OOS return feedback, sector/regime confirmation, or stronger adverse-excursion filters before any promotion. This remains research-only and must not change dashboard defaults, daily-plan defaults, Paper execution, QMT, or live trading.
