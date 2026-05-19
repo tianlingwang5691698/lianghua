@@ -79,6 +79,11 @@ from strategy_optimizer.validate_60m_feedback_top_oos import top_symbols_from_si
 from strategy_optimizer.validate_60m_walk_forward_pool import _compact_metrics as walk_forward_compact_metrics
 from strategy_optimizer.validate_60m_walk_forward_pool import parse_rolling_windows
 from strategy_optimizer.validate_60m_walk_forward_pool import summarize_rolling_validations
+from strategy_optimizer.validate_60m_micro_trigger import compact_summary as micro_trigger_compact_summary
+from strategy_optimizer.validate_60m_micro_trigger import lead_event_score as micro_trigger_lead_event_score
+from strategy_optimizer.validate_60m_micro_trigger import macd_hist as micro_trigger_macd_hist
+from strategy_optimizer.validate_60m_micro_trigger import sma_series as micro_trigger_sma_series
+from strategy_optimizer.validate_60m_micro_trigger import summarize_trades as micro_trigger_summarize_trades
 from strategy_optimizer.diagnose_60m_entry_families import entry_family_candidates
 from strategy_optimizer.diagnose_60m_entry_families import _family_summary
 from strategy_optimizer.diagnose_60m_main_wave_gates import MainWaveGateParams
@@ -1965,3 +1970,50 @@ def test_60m_walk_forward_summarizes_rolling_validations() -> None:
     assert summary["pass_count"] == 1
     assert summary["average_return"] == 0.05
     assert summary["promotion_ready"] is False
+
+
+def test_60m_micro_trigger_scores_lower_period_reclaim() -> None:
+    closes = [10.0] * 34 + [9.96, 9.98, 10.01, 10.05, 10.1, 10.18, 10.27, 10.38, 10.52, 10.68]
+    volumes = [1000.0] * 34 + [1500.0 + index * 20 for index in range(10)]
+    ma7 = micro_trigger_sma_series(closes, 7)
+    ma13 = micro_trigger_sma_series(closes, 13)
+    ma34 = micro_trigger_sma_series(closes, 34)
+    volume_ma = micro_trigger_sma_series(volumes, 20)
+    hist = micro_trigger_macd_hist(closes)
+
+    assert micro_trigger_lead_event_score(len(closes) - 1, closes, volumes, ma7, ma13, ma34, volume_ma, hist) >= 12
+
+
+def test_60m_micro_trigger_summarizes_trade_quality() -> None:
+    summary = micro_trigger_summarize_trades(
+        [
+            {"return": 0.06, "holding_days": 2.0},
+            {"return": -0.02, "holding_days": 1.0},
+        ],
+        symbol_count=1,
+    )
+
+    assert summary["closed_trades"] == 2.0
+    assert summary["average_return"] == 0.02
+    assert summary["win_rate"] == 0.5
+
+
+def test_60m_micro_trigger_compacts_best_summary() -> None:
+    compact = micro_trigger_compact_summary({
+        "lead_period": "15m",
+        "average_return": 0.05,
+        "win_rate": 0.6,
+        "closed_trades": 2.0,
+        "average_holding_days": 3.0,
+        "target_met": False,
+        "sample_trades": [{"ignored": True}],
+    })
+
+    assert compact == {
+        "lead_period": "15m",
+        "average_return": 0.05,
+        "win_rate": 0.6,
+        "closed_trades": 2.0,
+        "average_holding_days": 3.0,
+        "target_met": False,
+    }

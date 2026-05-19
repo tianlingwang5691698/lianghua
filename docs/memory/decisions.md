@@ -1436,3 +1436,10 @@ Date: 2026-05-19
 
 Decision:
 The current 60m runner pool must not be promoted after rolling walk-forward validation. Single-window forward payoff exists, but four rolling train/test windows show zero passing windows and too few forward trades. Future work should change the 60m signal structure or use lower-period early detection to create more verified triggers, rather than narrowing the symbol pool further. This remains research-only and must not change dashboard defaults, daily-plan defaults, Paper execution, QMT, or live trading.
+
+## D205: Lower-period triggers solve sample count but not edge yet
+Status: accepted
+Date: 2026-05-19
+
+Decision:
+The micro-to-macro direction should continue as research because 15m/5m lower-period triggers materially increase 60m sample count, but the current 60m confirmation and exit rules do not create enough expectancy. Do not promote the micro-trigger validator to dashboard defaults, daily-plan defaults, Paper execution, QMT, or live trading. Future work should tune 60m confirmation quality and exits for the lower-period trigger stream rather than narrowing symbols further.
