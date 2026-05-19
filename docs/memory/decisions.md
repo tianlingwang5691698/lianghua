@@ -1429,3 +1429,10 @@ Date: 2026-05-19
 
 Decision:
 60m runner pool selection must be validated by train-before-test walk-forward logic before promotion. The first clean walk-forward run produced high forward return on the Top3 pool, but failed promotion because last-30% closed-trade count was too low. Keep this strategy research-only; do not promote it to dashboard defaults, daily-plan defaults, Paper execution, QMT, or live trading until forward sample coverage improves across multiple symbols/windows.
+
+## D204: 60m runner fails rolling walk-forward stability
+Status: accepted
+Date: 2026-05-19
+
+Decision:
+The current 60m runner pool must not be promoted after rolling walk-forward validation. Single-window forward payoff exists, but four rolling train/test windows show zero passing windows and too few forward trades. Future work should change the 60m signal structure or use lower-period early detection to create more verified triggers, rather than narrowing the symbol pool further. This remains research-only and must not change dashboard defaults, daily-plan defaults, Paper execution, QMT, or live trading.

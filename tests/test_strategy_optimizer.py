@@ -77,6 +77,8 @@ from strategy_optimizer.validate_60m_fit_runner_oos import split_rows_by_fractio
 from strategy_optimizer.validate_60m_feedback_top_oos import oos_pass as feedback_top_oos_pass
 from strategy_optimizer.validate_60m_feedback_top_oos import top_symbols_from_similarity
 from strategy_optimizer.validate_60m_walk_forward_pool import _compact_metrics as walk_forward_compact_metrics
+from strategy_optimizer.validate_60m_walk_forward_pool import parse_rolling_windows
+from strategy_optimizer.validate_60m_walk_forward_pool import summarize_rolling_validations
 from strategy_optimizer.diagnose_60m_entry_families import entry_family_candidates
 from strategy_optimizer.diagnose_60m_entry_families import _family_summary
 from strategy_optimizer.diagnose_60m_main_wave_gates import MainWaveGateParams
@@ -1946,3 +1948,20 @@ def test_60m_walk_forward_compacts_metrics_without_params() -> None:
 
     assert compact["average_return"] == 0.05
     assert "params" not in compact
+
+
+def test_60m_walk_forward_parses_rolling_windows() -> None:
+    windows = parse_rolling_windows(["0.0:0.5:0.5:0.7"])
+
+    assert windows == [{"name": "0.0:0.5:0.5:0.7", "train_fraction": [0.0, 0.5], "test_fraction": [0.5, 0.7]}]
+
+
+def test_60m_walk_forward_summarizes_rolling_validations() -> None:
+    summary = summarize_rolling_validations([
+        {"best_validation": {"target_met": True, "average_return": 0.08, "closed_trades": 2}},
+        {"best_validation": {"target_met": False, "average_return": 0.02, "closed_trades": 1}},
+    ])
+
+    assert summary["pass_count"] == 1
+    assert summary["average_return"] == 0.05
+    assert summary["promotion_ready"] is False
