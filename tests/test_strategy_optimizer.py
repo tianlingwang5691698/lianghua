@@ -59,6 +59,7 @@ from strategy_optimizer.compare_micro_to_macro_leads import _parse_scenario
 from strategy_optimizer.compare_micro_to_macro_leads import _rank_key
 from strategy_optimizer.compare_micro_to_macro_leads import _scenario_params
 from strategy_optimizer.validate_micro_to_macro_lead import validate_micro_to_macro_lead
+from strategy_optimizer.validate_60m_15m_weighted_pool import best_pool_result
 from strategy_optimizer.diagnose_60m_entry_families import entry_family_candidates
 from strategy_optimizer.diagnose_60m_entry_families import _family_summary
 from strategy_optimizer.diagnose_60m_main_wave_gates import MainWaveGateParams
@@ -314,6 +315,15 @@ def test_60m_15m_lead_filter_grid_uses_15m_context() -> None:
     assert rows
     assert all(row["lead_context_period"] == "15m" for row in rows)
     assert max(float(row["lead_context_lookback_hours"]) for row in rows) >= 24
+
+
+def test_60m_15m_weighted_pool_prefers_target_then_return() -> None:
+    rows = [
+        {"width": 3, "target_met": False, "average_return": 0.2, "win_rate": 1.0, "closed_trades": 1},
+        {"width": 6, "target_met": True, "average_return": 0.06, "win_rate": 0.7, "closed_trades": 4},
+    ]
+
+    assert best_pool_result(rows)["width"] == 6
 
 
 def test_60m_return_optimizer_prioritizes_positive_return() -> None:

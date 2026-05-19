@@ -1352,3 +1352,10 @@ Date: 2026-05-19
 
 Decision:
 15m early-warning should be used as a soft ranking boost in the 60m main-wave research pool, not as a mandatory entry gate. This keeps the user's micro-to-macro idea in candidate selection while avoiding the sample collapse observed in hard-filter validation. The signal remains research-only and must not change dashboard defaults, daily-plan defaults, Paper execution, QMT, or live trading until separate out-of-sample validation passes.
+
+## D193: 15m-weighted 60m pool is observation-only after validation
+Status: accepted
+Date: 2026-05-19
+
+Decision:
+The 15m-weighted 60m main-wave pool should remain an observation/ranking pool, not the execution universe for the current 60m fit-runner strategy. Validation across Top3/6/9/12 widths failed return, win-rate, and trade-count guardrails and performed materially worse than the old narrow fit-pool. Future work should combine 15m lead scoring with per-symbol fit classification or out-of-sample split testing instead of directly replacing the fit pool. This remains research-only and must not change dashboard defaults, daily-plan defaults, Paper execution, QMT, or live trading.
