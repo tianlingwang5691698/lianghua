@@ -60,6 +60,7 @@ from strategy_optimizer.compare_micro_to_macro_leads import _rank_key
 from strategy_optimizer.compare_micro_to_macro_leads import _scenario_params
 from strategy_optimizer.validate_micro_to_macro_lead import validate_micro_to_macro_lead
 from strategy_optimizer.validate_60m_15m_weighted_pool import best_pool_result
+from strategy_optimizer.validate_60m_fit_lead_intersection import intersection_groups
 from strategy_optimizer.diagnose_60m_entry_families import entry_family_candidates
 from strategy_optimizer.diagnose_60m_entry_families import _family_summary
 from strategy_optimizer.diagnose_60m_main_wave_gates import MainWaveGateParams
@@ -324,6 +325,23 @@ def test_60m_15m_weighted_pool_prefers_target_then_return() -> None:
     ]
 
     assert best_pool_result(rows)["width"] == 6
+
+
+def test_60m_fit_lead_intersection_keeps_ranked_lead_symbols() -> None:
+    fit_artifact = {
+        "fit_symbols": ["A.SZ"],
+        "watch_symbols": ["A.SZ", "B.SZ", "C.SZ"],
+    }
+    pool = [
+        {"symbol": "B.SZ", "lead_15m_ok": True},
+        {"symbol": "A.SZ", "lead_15m_ok": True},
+        {"symbol": "C.SZ", "lead_15m_ok": False},
+    ]
+
+    result = intersection_groups(fit_artifact, pool)
+
+    assert result["fit_and_15m_lead"] == ["A.SZ"]
+    assert result["watch_and_15m_lead"] == ["B.SZ", "A.SZ"]
 
 
 def test_60m_return_optimizer_prioritizes_positive_return() -> None:

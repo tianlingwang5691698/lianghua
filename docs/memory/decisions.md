@@ -1359,3 +1359,10 @@ Date: 2026-05-19
 
 Decision:
 The 15m-weighted 60m main-wave pool should remain an observation/ranking pool, not the execution universe for the current 60m fit-runner strategy. Validation across Top3/6/9/12 widths failed return, win-rate, and trade-count guardrails and performed materially worse than the old narrow fit-pool. Future work should combine 15m lead scoring with per-symbol fit classification or out-of-sample split testing instead of directly replacing the fit pool. This remains research-only and must not change dashboard defaults, daily-plan defaults, Paper execution, QMT, or live trading.
+
+## D194: Fit plus 15m lead intersection is too sparse for execution
+Status: accepted
+Date: 2026-05-19
+
+Decision:
+The intersection of per-symbol 60m fit classification and 15m lead scoring should remain research-only because the current strict intersection is empty and the loose watch intersection has only one symbol and one trade. Future work should use out-of-sample validation on the old fit-pool runner first, or expand the fit classifier with more data before relying on the 15m lead intersection. This must not change dashboard defaults, daily-plan defaults, Paper execution, QMT, or live trading.
