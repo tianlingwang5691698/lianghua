@@ -1345,3 +1345,10 @@ Date: 2026-05-17
 
 Decision:
 The 15m lead-context filter can remain as research instrumentation, but it should not be promoted as a hard gate for 60m main-wave entries. Current validation improves apparent payoff only by cutting sample count too aggressively and extending holding time beyond the 60m guardrail. Future work should turn 15m early warning into a score/rank boost or pool selector instead of requiring it on every 60m entry. This remains research-only and must not change dashboard defaults, daily-plan defaults, Paper execution, QMT, or live trading.
+
+## D192: 15m early warning is a ranking boost for 60m setup pools
+Status: accepted
+Date: 2026-05-19
+
+Decision:
+15m early-warning should be used as a soft ranking boost in the 60m main-wave research pool, not as a mandatory entry gate. This keeps the user's micro-to-macro idea in candidate selection while avoiding the sample collapse observed in hard-filter validation. The signal remains research-only and must not change dashboard defaults, daily-plan defaults, Paper execution, QMT, or live trading until separate out-of-sample validation passes.

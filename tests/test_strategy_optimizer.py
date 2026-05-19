@@ -35,6 +35,7 @@ from strategy_optimizer.rank_elite_pool import rank_elite_pool
 from strategy_optimizer.rank_ignition_pool import ignition_score
 from strategy_optimizer.rank_ignition_pool import rank_ignition_pool
 from strategy_optimizer.rank_60m_pool import rank_60m_pool, score_60m_symbol
+from strategy_optimizer.rank_60m_main_wave_pool import _lead_warning_score
 from strategy_optimizer.rank_60m_main_wave_pool import rank_60m_main_wave_pool, score_60m_main_wave_symbol
 from strategy_optimizer.rank_multi_timeframe_early_pool import rank_multi_timeframe_early_pool
 from strategy_optimizer.rank_multi_timeframe_early_pool import _is_market_index
@@ -1387,6 +1388,24 @@ def test_rank_60m_main_wave_pool_accepts_broader_setup_pool(tmp_path) -> None:
     assert rows[0]["compression_12"] <= 0.22
     assert "60分钟均线支撑" in rows[0]["reasons"]
     assert "600519.SH" not in [row["symbol"] for row in rows]
+
+
+def test_60m_main_wave_pool_scores_15m_early_warning() -> None:
+    datetime_module = __import__("datetime")
+    start = datetime_module.datetime(2026, 2, 1, 9, 30)
+    closes = [10.0] * 34 + [9.96, 9.98, 10.01, 10.05, 10.1, 10.18, 10.27, 10.38, 10.52, 10.68]
+    rows = [
+        {
+            "trade_date": (start + datetime_module.timedelta(minutes=15 * index)).strftime("%Y-%m-%d %H:%M:%S"),
+            "close": close,
+            "volume": 1600 + index * 10,
+        }
+        for index, close in enumerate(closes)
+    ]
+
+    score = _lead_warning_score(rows, latest_time="2026-02-01 20:30:00")
+
+    assert score >= 12
 
 
 def test_multi_timeframe_early_pool_uses_small_period_stabilization(tmp_path) -> None:

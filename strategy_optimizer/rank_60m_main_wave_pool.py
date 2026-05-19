@@ -30,7 +30,7 @@ def main() -> None:
         "period": "60m",
         "top": args.top,
         "min_score": args.min_score,
-        "rule": "daily strength + 60m compression/near-breakout/MA alignment + relative strength vs 000001.SH",
+        "rule": "daily strength + 60m compression/near-breakout/MA alignment + 15m early-warning score + relative strength vs 000001.SH",
         "rows": rows,
     }
     output_path = args.output or args.artifacts_dir / "60m_main_wave_pool.json"
@@ -79,6 +79,7 @@ def score_60m_main_wave_symbol(
     day_strength = _symbol_strength_score(market_cache_dir, symbol)
     day_rows = _load_daily_rows(market_cache_dir, symbol)
     rows = _load_period_rows(market_cache_dir, symbol, "60m")
+    lead_rows = _load_period_rows(market_cache_dir, symbol, "15m")
     if day_strength is None or len(day_rows) < 60 or len(rows) < 40:
         return None
     closes = [_float(row.get("close")) for row in rows]
@@ -107,6 +108,7 @@ def score_60m_main_wave_symbol(
     context = context_rows if context_rows is not None else _load_period_rows(market_cache_dir, "000001.SH", "60m")
     context_momentum_12 = _return([_float(row.get("close")) for row in context], 12) if len(context) >= 13 else 0.0
     relative_strength_12 = momentum_12 - context_momentum_12
+    lead_score = _lead_warning_score(lead_rows, latest_time=str(latest.get("trade_date") or ""))
     day_closes = [_float(row.get("close")) for row in day_rows]
     daily_ma20 = _mean(day_closes[-20:])
     daily_ma60 = _mean(day_closes[-60:])
@@ -128,6 +130,7 @@ def score_60m_main_wave_symbol(
         + max(momentum_12, -0.08) * 120
         + max(momentum_24, -0.12) * 80
         + max(relative_strength_12, -0.08) * 150
+        + lead_score * 0.35
         + min(volume_ratio, 3.0) * 4
         + max(near_breakout, -0.12) * 80
         + (10 if ma_alignment else -10)
@@ -154,10 +157,12 @@ def score_60m_main_wave_symbol(
         "near_breakout": round(near_breakout, 4),
         "volume_ratio_60m": round(volume_ratio, 4),
         "relative_strength_12": round(relative_strength_12, 4),
+        "lead_15m_score": round(lead_score, 4),
+        "lead_15m_ok": lead_score >= 12,
         "ma_alignment": ma_alignment,
         "daily_trend_ok": daily_trend_ok,
         "setup_ok": setup_ok,
-        "reasons": _reasons(compression_12, near_breakout, relative_strength_12, volume_ratio, ma_alignment, daily_trend_ok, bool(group["is_leader"])),
+        "reasons": _reasons(compression_12, near_breakout, relative_strength_12, volume_ratio, lead_score, ma_alignment, daily_trend_ok, bool(group["is_leader"])),
         "decision": "进入60分钟主升启动研究池",
     }
 
@@ -167,6 +172,7 @@ def _reasons(
     near_breakout: float,
     relative_strength: float,
     volume_ratio: float,
+    lead_score: float,
     ma_alignment: bool,
     daily_trend_ok: bool,
     is_leader: bool,
@@ -184,11 +190,115 @@ def _reasons(
         reasons.append("强于沪指")
     if volume_ratio >= 1.2:
         reasons.append("量能抬升")
+    if lead_score >= 12:
+        reasons.append("15分钟提前异动")
     if ma_alignment:
         reasons.append("60分钟均线支撑")
     if is_leader:
         reasons.append("板块核心股")
     return reasons or ["观察"]
+
+
+def _lead_warning_score(rows: list[dict[str, object]], *, latest_time: str, lookback_hours: float = 24.0) -> float:
+    if len(rows) < 40:
+        return 0.0
+    latest_dt = _parse_time(latest_time)
+    if latest_dt is None:
+        return 0.0
+    window_start = latest_dt - dt.timedelta(hours=lookback_hours)
+    closes = [_float(row.get("close")) for row in rows]
+    volumes = [_float(row.get("volume")) for row in rows]
+    ma7 = _sma_series(closes, 7)
+    ma13 = _sma_series(closes, 13)
+    ma34 = _sma_series(closes, 34)
+    volume_ma = _sma_series(volumes, 20)
+    hist = _macd_hist(closes)
+    best = 0.0
+    for index, row in enumerate(rows):
+        row_dt = _parse_time(str(row.get("trade_date") or row.get("time") or ""))
+        if row_dt is None or row_dt < window_start or row_dt > latest_dt:
+            continue
+        score = _lead_event_score(index, closes, volumes, ma7, ma13, ma34, volume_ma, hist)
+        best = max(best, score)
+    return round(best, 4)
+
+
+def _lead_event_score(
+    index: int,
+    closes: list[float],
+    volumes: list[float],
+    ma7: list[float | None],
+    ma13: list[float | None],
+    ma34: list[float | None],
+    volume_ma: list[float | None],
+    hist: list[float],
+) -> float:
+    if index < 34 or index < 6 or index < 5:
+        return 0.0
+    close = closes[index]
+    previous = closes[index - 6]
+    ma7_value = float(ma7[index] or 0)
+    ma13_value = float(ma13[index] or 0)
+    ma34_value = float(ma34[index] or 0)
+    volume_base = float(volume_ma[index] or 0)
+    if min(close, previous, ma7_value, ma13_value, ma34_value, volume_base) <= 0:
+        return 0.0
+    momentum = close / previous - 1
+    volume_ratio = volumes[index] / volume_base
+    reclaim = close > ma7_value > ma13_value and ma13_value >= ma34_value * 0.985
+    macd_recover = hist[index] > hist[index - 1] > min(hist[index - 5:index]) and hist[index] > -close * 0.006
+    if not reclaim or not macd_recover or momentum <= 0 or volume_ratio < 0.75:
+        return 0.0
+    return round(momentum * 300 + min(volume_ratio, 3.0) * 8, 4)
+
+
+def _sma_series(values: list[float], window: int) -> list[float | None]:
+    output: list[float | None] = [None] * len(values)
+    if window <= 0:
+        return output
+    running = 0.0
+    for index, value in enumerate(values):
+        running += value
+        if index >= window:
+            running -= values[index - window]
+        if index >= window - 1:
+            output[index] = running / window
+    return output
+
+
+def _macd_hist(closes: list[float]) -> list[float]:
+    ema12 = _ema(closes, 12)
+    ema26 = _ema(closes, 26)
+    dif = [a - b for a, b in zip(ema12, ema26)]
+    dea = _ema(dif, 9)
+    return [(d - e) * 2 for d, e in zip(dif, dea)]
+
+
+def _ema(values: list[float], window: int) -> list[float]:
+    if not values:
+        return []
+    alpha = 2 / (window + 1)
+    output = [values[0]]
+    for value in values[1:]:
+        output.append(value * alpha + output[-1] * (1 - alpha))
+    return output
+
+
+def _parse_time(value: str) -> dt.datetime | None:
+    text = value.strip()
+    if not text:
+        return None
+    if len(text) == 16:
+        text = f"{text}:00"
+    for pattern in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d"):
+        try:
+            return dt.datetime.strptime(text[: len(pattern)], pattern)
+        except ValueError:
+            continue
+    try:
+        return dt.datetime.fromisoformat(text)
+    except ValueError:
+        return None
 
 
 if __name__ == "__main__":
