@@ -1,8 +1,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from http.client import RemoteDisconnected
 import json
+import time
 from typing import Any
+from urllib.error import URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
@@ -27,34 +30,44 @@ class EastmoneySectorProvider:
         rows: list[dict[str, object]] = []
         seen: set[tuple[str, str]] = set()
         for current_kind in kinds:
-            params = {
-                "pn": "1",
-                "pz": "1000",
-                "po": "1",
-                "np": "1",
-                "fltt": "2",
-                "invt": "2",
-                "fid": "f3",
-                "fs": "m:90+t:2" if current_kind == "industry" else "m:90+t:3",
-                "fields": "f12,f14,f3",
-            }
-            payload = self._get_json(f"{self.catalog_url}?{urlencode(params)}")
-            for item in ((payload.get("data") or {}).get("diff") or []):
-                code = str(item.get("f12") or "")
-                name = str(item.get("f14") or "")
-                key = (current_kind, code)
-                if not code or not name or key in seen:
-                    continue
-                seen.add(key)
-                rows.append(
-                    {
-                        "code": code,
-                        "name": name,
-                        "kind": current_kind,
-                        "change_pct": _optional_float(item.get("f3")),
-                    }
-                )
+            page = 1
+            while True:
+                data = self._catalog_page(current_kind, page)
+                items = list(data.get("diff") or [])
+                for item in items:
+                    code = str(item.get("f12") or "")
+                    name = str(item.get("f14") or "")
+                    key = (current_kind, code)
+                    if not code or not name or key in seen:
+                        continue
+                    seen.add(key)
+                    rows.append(
+                        {
+                            "code": code,
+                            "name": name,
+                            "kind": current_kind,
+                            "change_pct": _optional_float(item.get("f3")),
+                        }
+                    )
+                if page * 100 >= int(data.get("total") or 0) or not items:
+                    break
+                page += 1
         return rows
+
+    def _catalog_page(self, kind: str, page: int) -> dict[str, Any]:
+        params = {
+            "pn": str(page),
+            "pz": "100",
+            "po": "1",
+            "np": "1",
+            "fltt": "2",
+            "invt": "2",
+            "fid": "f3",
+            "fs": "m:90+t:2" if kind == "industry" else "m:90+t:3",
+            "fields": "f12,f14,f3",
+        }
+        payload = self._get_json(f"{self.catalog_url}?{urlencode(params)}")
+        return dict(payload.get("data") or {})
 
     def get_bars(self, code: str, period: str = "5m", limit: int = 180) -> list[dict[str, object]]:
         if not self.config.enabled:
@@ -83,8 +96,16 @@ class EastmoneySectorProvider:
                 "Referer": "https://quote.eastmoney.com/",
             },
         )
-        with urlopen(request, timeout=self.config.timeout) as response:
-            return json.loads(response.read().decode("utf-8"))
+        last_error: Exception | None = None
+        for attempt in range(3):
+            try:
+                with urlopen(request, timeout=self.config.timeout) as response:
+                    return json.loads(response.read().decode("utf-8"))
+            except (RemoteDisconnected, TimeoutError, URLError) as exc:
+                last_error = exc
+                if attempt < 2:
+                    time.sleep(0.2 * (attempt + 1))
+        raise RuntimeError(f"eastmoney sector request failed: {last_error}")
 
 
 def _parse_bar(code: str, name: str, value: object) -> dict[str, object]:

@@ -4,6 +4,7 @@ from fastapi.testclient import TestClient
 
 from app.api import sector_tracker
 from app.main import app
+from packages.sector_tracker.eastmoney import EastmoneySectorConfig, EastmoneySectorProvider
 from packages.sector_tracker.scanner import moving_average, scan_sector
 
 
@@ -73,3 +74,27 @@ def test_sector_tracker_scan_reads_cached_catalog(monkeypatch, tmp_path) -> None
     assert response.status_code == 200
     assert response.json()["signals"] == 1
     assert response.json()["rows"][0]["status"] == "breakout"
+
+
+def test_sector_catalog_reads_all_pages(monkeypatch) -> None:
+    provider = EastmoneySectorProvider(EastmoneySectorConfig(enabled=True))
+
+    def page(kind: str, number: int):
+        prefix = "I" if kind == "industry" else "C"
+        start = (number - 1) * 100
+        count = 100 if number < 3 else 5
+        return {
+            "total": 205,
+            "diff": [
+                {"f12": f"{prefix}{start + index:03d}", "f14": f"板块{start + index}", "f3": 1.0}
+                for index in range(count)
+            ],
+        }
+
+    monkeypatch.setattr(provider, "_catalog_page", page)
+
+    rows = provider.get_catalog("all")
+
+    assert len(rows) == 410
+    assert rows[204]["code"] == "I204"
+    assert rows[-1]["code"] == "C204"

@@ -3712,6 +3712,207 @@ th {
   padding: 4px 5px;
 }
 
+.sectorTrackerShell {
+  min-width: 0;
+}
+
+.sectorTrackerStats {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.sectorTrackerStats article:last-child strong {
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sectorTrackerToolbar {
+  margin-bottom: 6px;
+}
+
+.sectorTrackerControls,
+.sectorTrackerFilter,
+.sectorRefreshAction {
+  align-items: flex-end;
+  display: flex;
+  gap: 7px;
+}
+
+.sectorTrackerControls {
+  justify-content: space-between;
+}
+
+.sectorTrackerFilter label {
+  color: rgba(215, 226, 209, 0.58);
+  display: grid;
+  gap: 3px;
+}
+
+.sectorTrackerFilter input,
+.sectorTrackerFilter select,
+.sectorTrackerFilter button,
+.sectorRefreshAction button {
+  background: #09130f;
+  border: 1px solid rgba(215, 226, 209, 0.18);
+  border-radius: 3px;
+  color: #d7e2d1;
+  font: inherit;
+  min-height: 28px;
+  padding: 5px 7px;
+}
+
+.sectorTrackerFilter input[type="number"] {
+  width: 74px;
+}
+
+.sectorSearchField input {
+  width: 170px;
+}
+
+.sectorTrackerFilter button,
+.sectorRefreshAction button {
+  border-color: rgba(217, 164, 65, 0.55);
+  color: #d9a441;
+  cursor: pointer;
+  font-weight: 800;
+}
+
+.sectorRefreshAction {
+  align-items: center;
+}
+
+.sectorRefreshAction span {
+  color: rgba(215, 226, 209, 0.46);
+  min-width: 128px;
+}
+
+.sectorTrackerGrid {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: minmax(280px, 0.8fr) minmax(460px, 1.6fr) minmax(220px, 0.62fr);
+}
+
+.sectorTrackerList,
+.sectorTrackerAlerts {
+  min-width: 0;
+}
+
+.sectorTableWrap {
+  max-height: calc(100vh - 190px);
+  overflow: auto;
+}
+
+.sectorTableWrap table {
+  table-layout: fixed;
+}
+
+.sectorTableWrap th:first-child { width: 42%; }
+.sectorTableWrap th:nth-child(2) { width: 22%; }
+.sectorTableWrap th:nth-child(3) { width: 20%; }
+.sectorTableWrap th:nth-child(4) { width: 16%; }
+
+.sectorTableWrap td {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sectorTableWrap td:first-child a {
+  color: #d7e2d1;
+  display: grid;
+  text-decoration: none;
+}
+
+.sectorTableWrap td:first-child small {
+  color: rgba(215, 226, 209, 0.38);
+  font-size: 9px;
+}
+
+.selectedSectorRow {
+  background: rgba(217, 164, 65, 0.12);
+  box-shadow: inset 2px 0 #d9a441;
+}
+
+.sectorState {
+  border: 1px solid rgba(215, 226, 209, 0.16);
+  border-radius: 3px;
+  display: inline-flex;
+  font-size: 9px;
+  padding: 2px 4px;
+}
+
+.sectorState.breakout { background: rgba(240, 90, 79, 0.16); border-color: rgba(240, 90, 79, 0.62); color: #ff9a8d; }
+.sectorState.above { background: rgba(141, 240, 178, 0.1); border-color: rgba(141, 240, 178, 0.38); color: #8df0b2; }
+.sectorState.near { color: #d9a441; }
+.sectorState.below,
+.sectorState.missing { color: rgba(215, 226, 209, 0.48); }
+
+.sectorTrackerChart .tvChartWrap {
+  height: calc(100vh - 205px);
+  min-height: 560px;
+}
+
+.sectorAlertList {
+  display: grid;
+  gap: 4px;
+  max-height: calc(100vh - 190px);
+  overflow: auto;
+}
+
+.sectorAlertList a {
+  background: rgba(215, 226, 209, 0.035);
+  border: 1px solid rgba(215, 226, 209, 0.09);
+  color: #d7e2d1;
+  display: grid;
+  gap: 5px;
+  padding: 7px;
+  text-decoration: none;
+}
+
+.sectorAlertList a > div {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+}
+
+.sectorAlertList time,
+.sectorAlertList small {
+  color: rgba(215, 226, 209, 0.46);
+  font-size: 9px;
+}
+
+.sectorEmpty {
+  align-content: center;
+  color: rgba(215, 226, 209, 0.46);
+  display: grid;
+  min-height: 180px;
+  padding: 20px;
+  text-align: center;
+}
+
+.sectorChartEmpty {
+  min-height: 560px;
+}
+
+@media (max-width: 1100px) {
+  .sectorTrackerGrid { grid-template-columns: 300px minmax(0, 1fr); }
+  .sectorTrackerAlerts { grid-column: 1 / -1; }
+  .sectorAlertList { grid-template-columns: repeat(3, minmax(0, 1fr)); max-height: none; }
+}
+
+@media (max-width: 760px) {
+  .sectorTrackerStats,
+  .sectorTrackerGrid { grid-template-columns: 1fr; }
+  .sectorTrackerControls,
+  .sectorTrackerFilter { align-items: stretch; flex-direction: column; }
+  .sectorTrackerFilter input,
+  .sectorTrackerFilter select,
+  .sectorSearchField input { width: 100%; }
+  .sectorRefreshAction { justify-content: space-between; }
+  .sectorTrackerChart .tvChartWrap { height: 520px; min-height: 520px; }
+  .sectorAlertList { grid-template-columns: 1fr; }
+}
+
 .dailyPlanShell {
   background:
     linear-gradient(rgba(6, 16, 11, 0.94), rgba(6, 16, 11, 0.96)),
