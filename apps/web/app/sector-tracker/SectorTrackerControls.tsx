@@ -27,7 +27,7 @@ export function SectorTrackerControls({ kind, longMa, query, shortMa }: SectorTr
           kind,
           max_sectors: 16,
           period: "5m",
-          bar_limit: Math.max(longMa + 60, 180),
+          bar_limit: Math.max(longMa + 500, 600),
         }),
       });
       const payload = await response.json();

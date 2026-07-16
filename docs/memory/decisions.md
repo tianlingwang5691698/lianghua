@@ -1464,3 +1464,10 @@ Date: 2026-07-17
 
 Decision:
 The sector tracker should read industry/concept membership from Guolian local block files, enrich member identity and quotes from Tencent, and treat a sector as prestart only while the board remains below or near MA77/MA99 and at least two member stocks have recent dual-MA breakouts, 1.5x volume, and positive relative strength. This is a research alert only and must not trigger orders or change execution defaults.
+
+## D209: Historical sector leaders use a ten-day 5m lookback
+Status: accepted
+Date: 2026-07-17
+
+Decision:
+After a board has crossed MA77/MA99, historical leader attribution should inspect the 480 original 5m bars before the board breakout, identify member stocks that crossed first, and report lead bars plus stock excess return from the board breakout to the latest bar. Selected board/member caches should request at least 600 bars so MA99 warm-up does not consume the ten-day analysis window. When Tencent returns shorter member history, Sina original 5m bars may fill the cache; when Eastmoney board history is unavailable, an explicitly labeled member-equal-weight board series may be used. This remains research-only.

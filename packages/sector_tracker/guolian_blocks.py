@@ -6,6 +6,11 @@ from pathlib import Path
 import re
 
 
+SECTOR_NAME_ALIASES = {
+    "影视动漫制作": "数字媒体",
+}
+
+
 @dataclass(frozen=True)
 class GuolianBlockConfig:
     root: Path
@@ -82,7 +87,7 @@ def _parse_block_file(path: Path, mtime_ns: int) -> tuple[dict[str, str], dict[s
 
 
 def _best_name_match(target: str, names: list[str]) -> str | None:
-    normalized_target = _normalize_name(target)
+    normalized_target = _normalize_name(SECTOR_NAME_ALIASES.get(target, target))
     exact = [name for name in names if _normalize_name(name) == normalized_target]
     if exact:
         return min(exact, key=len)

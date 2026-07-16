@@ -10,6 +10,7 @@ from packages.sector_tracker.eastmoney import EastmoneySectorConfig, EastmoneySe
 from packages.sector_tracker.guolian_blocks import GuolianBlockConfig, GuolianBlockProvider
 from packages.sector_tracker.store import SectorTrackerStore
 from packages.data.tencent_quote_provider import TencentQuoteConfig, TencentQuoteProvider
+from packages.data.sina_minute_provider import SinaMinuteConfig, SinaMinuteProvider
 
 
 router = APIRouter(prefix="/sector-tracker", tags=["sector-tracker"])
@@ -20,14 +21,14 @@ class RefreshRequest(BaseModel):
     kind: str = "industry"
     max_sectors: int = Field(default=12, ge=1, le=40)
     period: str = "5m"
-    bar_limit: int = Field(default=180, ge=100, le=2000)
+    bar_limit: int = Field(default=600, ge=100, le=2000)
 
 
 class SelectSectorRequest(BaseModel):
     allow_network: bool = False
     code: str
     period: str = "5m"
-    bar_limit: int = Field(default=180, ge=100, le=2000)
+    bar_limit: int = Field(default=600, ge=100, le=2000)
     max_member_bars: int = Field(default=30, ge=1, le=60)
 
 
@@ -41,7 +42,10 @@ def _store(network_enabled: bool = False) -> SectorTrackerStore:
     stock_provider = TencentQuoteProvider(
         TencentQuoteConfig(enabled=network_enabled, timeout=settings.market_data_live_quote_timeout + 4)
     )
-    return SectorTrackerStore(root, provider, guolian, stock_provider)
+    fallback_minute_provider = SinaMinuteProvider(
+        SinaMinuteConfig(enabled=network_enabled, timeout=settings.market_data_live_quote_timeout + 6)
+    )
+    return SectorTrackerStore(root, provider, guolian, stock_provider, fallback_minute_provider)
 
 
 @router.get("/scan")

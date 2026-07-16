@@ -45,8 +45,15 @@ type DetailResponse = {
   bars: Bar[];
   prestart: boolean;
   leading_count: number;
+  historical_leading_count: number;
+  leader_lookback_bars: number;
+  board_status?: SectorRow["status"];
+  board_breakout_at?: string | null;
+  board_return_since_breakout_pct?: number;
+  board_source?: string;
   scanned_members: number;
   leaders: MemberRow[];
+  historical_leaders: MemberRow[];
   members: MemberRow[];
 };
 
@@ -65,6 +72,14 @@ type MemberRow = {
   is_leading: boolean;
   lead_score: number;
   last_breakout_at?: string | null;
+  is_historical_leader: boolean;
+  stock_breakout_at?: string | null;
+  board_breakout_at?: string | null;
+  lead_bars: number;
+  breakout_volume_ratio: number;
+  return_since_board_breakout_pct: number;
+  board_return_since_breakout_pct: number;
+  excess_return_pct: number;
 };
 
 type PageProps = {
@@ -105,22 +120,30 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
         bars: [],
         prestart: false,
         leading_count: 0,
+        historical_leading_count: 0,
+        leader_lookback_bars: 480,
         scanned_members: 0,
         leaders: [],
+        historical_leaders: [],
         members: [],
       })
-    : { code: "", name: "等待板块缓存", kind, bars: [], prestart: false, leading_count: 0, scanned_members: 0, leaders: [], members: [] };
+    : { code: "", name: "等待板块缓存", kind, bars: [], prestart: false, leading_count: 0, historical_leading_count: 0, leader_lookback_bars: 480, scanned_members: 0, leaders: [], historical_leaders: [], members: [] };
   const detail: DetailResponse = {
     ...detailRaw,
     bars: detailRaw.bars ?? [],
     prestart: detailRaw.prestart ?? false,
     leading_count: detailRaw.leading_count ?? 0,
+    historical_leading_count: detailRaw.historical_leading_count ?? 0,
+    leader_lookback_bars: detailRaw.leader_lookback_bars ?? 480,
     scanned_members: detailRaw.scanned_members ?? 0,
     leaders: detailRaw.leaders ?? [],
+    historical_leaders: detailRaw.historical_leaders ?? [],
     members: detailRaw.members ?? [],
   };
   const selectedRow = scan.rows.find((row) => row.code === selectedCode);
   const prestartCount = scan.rows.filter((row) => row.prestart).length;
+  const showHistoricalLeaders = detail.board_status === "above" || detail.board_status === "breakout";
+  const displayedLeaders = showHistoricalLeaders ? detail.historical_leaders : detail.leaders;
   const markers = selectedRow?.last_breakout_at
     ? [{ time: selectedRow.last_breakout_at, side: "buy" as const, text: `突破 MA${shortMa}/${longMa}` }]
     : [];
@@ -179,7 +202,7 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
         <section className="terminalPanel sectorTrackerChart">
           <div className="panelTitle">
             <h2>{detail.name} 5分钟K线</h2>
-            <span>{detail.code || "NO DATA"} · {detail.bars.length} BARS</span>
+            <span>{detail.code || "NO DATA"} · {detail.bars.length} BARS{detail.board_source === "member_equal_weight" ? " · 成分股等权合成" : ""}</span>
           </div>
           {detail.bars.length ? (
             <TradingChart bars={detail.bars} indicators={["ma", "volume"]} maWindows={[shortMa, longMa]} markers={markers} />
@@ -190,17 +213,17 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
 
         <aside className="terminalPanel sectorTrackerAlerts">
           <div className="panelTitle">
-            <h2>领先异动股</h2>
-            <span>{detail.scanned_members}/{detail.members.length} 已扫描</span>
+            <h2>{showHistoricalLeaders ? "突破前历史领先股" : "领先异动股"}</h2>
+            <span>{detail.scanned_members}/{detail.members.length} 已扫描 · 回溯{detail.leader_lookback_bars}根</span>
           </div>
           <div className="sectorAlertList">
-            {detail.leaders.length ? detail.leaders.map((row) => (
+            {displayedLeaders.length ? displayedLeaders.map((row) => (
               <a key={row.symbol} href={`/trading?symbol=${encodeURIComponent(row.symbol)}&period=5m&ma=${shortMa},${longMa}`}>
-                <div><strong>{row.name}</strong><span className="sectorState prestart">领先</span></div>
-                <time>{row.symbol} · {row.last_breakout_at ?? "--"}</time>
-                <small>量比 {row.volume_ratio.toFixed(2)} · 相对板块 {signed(row.relative_strength_pct)}</small>
+                <div><strong>{row.name}</strong><span className="sectorState prestart">{showHistoricalLeaders ? `领先${row.lead_bars}根` : "领先"}</span></div>
+                <time>{row.symbol} · {showHistoricalLeaders ? row.stock_breakout_at : row.last_breakout_at ?? "--"}</time>
+                <small>{showHistoricalLeaders ? `板块突破后超额 ${signed(row.excess_return_pct)}` : `量比 ${row.volume_ratio.toFixed(2)} · 相对板块 ${signed(row.relative_strength_pct)}`}</small>
               </a>
-            )) : <div className="sectorEmpty">暂无同时满足双均线突破、1.5倍量能和相对强度的个股。</div>}
+            )) : <div className="sectorEmpty">{showHistoricalLeaders ? "过去10个交易日内暂无早于板块突破且当前保持超额收益的个股。" : "暂无同时满足双均线突破、1.5倍量能和相对强度的个股。"}</div>}
           </div>
         </aside>
       </section>
@@ -213,18 +236,19 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
         {detail.members.length ? (
           <div className="sectorMembersTable">
             <table>
-              <thead><tr><th>个股</th><th>现价</th><th>涨幅</th><th>5分钟状态</th><th>距双均线</th><th>量比</th><th>相对板块</th><th>信号</th></tr></thead>
+              <thead><tr><th>个股</th><th>现价</th><th>涨幅</th><th>5分钟状态</th><th>距双均线</th><th>量比</th><th>领先K</th><th>突破后超额</th><th>信号</th></tr></thead>
               <tbody>
                 {detail.members.map((row) => (
-                  <tr key={row.symbol} className={row.is_leading ? "leadingMemberRow" : ""}>
+                  <tr key={row.symbol} className={row.is_leading || row.is_historical_leader ? "leadingMemberRow" : ""}>
                     <td><a href={`/trading?symbol=${encodeURIComponent(row.symbol)}&period=5m&ma=${shortMa},${longMa}`}><strong>{row.name}</strong><small>{row.symbol}</small></a></td>
                     <td>{number(row.latest)}</td>
                     <td className={(row.change_pct ?? 0) >= 0 ? "upText" : "downText"}>{signed(row.change_pct)}</td>
                     <td><span className={`sectorState ${row.status}`}>{statusLabel(row.status)}</span></td>
                     <td>{signed(row.distance_pct)}</td>
                     <td>{row.volume_ratio ? row.volume_ratio.toFixed(2) : "--"}</td>
-                    <td className={row.relative_strength_pct >= 0 ? "upText" : "downText"}>{signed(row.relative_strength_pct)}</td>
-                    <td><span className={`sectorState ${row.is_leading ? "prestart" : "missing"}`}>{row.is_leading ? "领先异动" : row.bars ? "观察" : "待K线"}</span></td>
+                    <td>{row.lead_bars ? `${row.lead_bars}根` : "--"}</td>
+                    <td className={row.excess_return_pct >= 0 ? "upText" : "downText"}>{row.board_breakout_at ? signed(row.excess_return_pct) : "--"}</td>
+                    <td><span className={`sectorState ${row.is_leading || row.is_historical_leader ? "prestart" : "missing"}`}>{row.is_leading ? "预启动" : row.is_historical_leader ? "历史龙头" : row.bars ? "观察" : "待K线"}</span></td>
                   </tr>
                 ))}
               </tbody>

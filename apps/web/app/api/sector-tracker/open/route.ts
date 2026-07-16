@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
         allow_network: true,
         code,
         period: "5m",
-        bar_limit: 180,
+        bar_limit: 600,
         max_member_bars: 30,
       }),
       cache: "no-store",

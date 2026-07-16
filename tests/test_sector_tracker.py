@@ -7,6 +7,8 @@ from app.main import app
 from packages.sector_tracker.eastmoney import EastmoneySectorConfig, EastmoneySectorProvider
 from packages.sector_tracker.guolian_blocks import GuolianBlockConfig, GuolianBlockProvider
 from packages.sector_tracker.scanner import moving_average, scan_leading_members, scan_sector
+from packages.sector_tracker.store import SectorTrackerStore
+from packages.data.sina_minute_provider import _parse_payload
 
 
 def _bars(closes: list[float]) -> list[dict[str, object]]:
@@ -22,6 +24,13 @@ def _bars(closes: list[float]) -> list[dict[str, object]]:
         }
         for index, close in enumerate(closes)
     ]
+
+
+def _indexed_bars(closes: list[float]) -> list[dict[str, object]]:
+    rows = _bars(closes)
+    for index, row in enumerate(rows):
+        row["trade_date"] = f"{index:03d}"
+    return rows
 
 
 def test_moving_average_uses_configured_window() -> None:
@@ -67,6 +76,98 @@ def test_sector_selection_requires_explicit_network_permission() -> None:
 
     assert response.status_code == 400
     assert response.json()["detail"] == "sector selection requires allow_network=true"
+
+
+def test_sector_selection_refreshes_board_history_with_requested_limit(tmp_path) -> None:
+    class SectorProvider:
+        def __init__(self) -> None:
+            self.calls: list[tuple[str, str, int]] = []
+
+        def get_bars(self, code: str, period: str, limit: int) -> list[dict[str, object]]:
+            self.calls.append((code, period, limit))
+            return _bars([10.0] * limit)
+
+    class GuolianProvider:
+        @staticmethod
+        def get_constituents(name: str, kind: str) -> list[dict[str, object]]:
+            return []
+
+    class StockProvider:
+        @staticmethod
+        def get_quotes(symbols: list[str]) -> dict[str, dict[str, object]]:
+            return {}
+
+    provider = SectorProvider()
+    store = SectorTrackerStore(tmp_path, provider, GuolianProvider(), StockProvider())  # type: ignore[arg-type]
+
+    result = store.refresh_sector_members(
+        {"code": "BKTEST", "name": "测试板块", "kind": "industry"},
+        limit=600,
+    )
+
+    assert provider.calls == [("BKTEST", "5m", 600)]
+    assert result["board_bars"] == 600
+    assert len(store.read_bars("BKTEST")) == 600
+
+
+def test_sina_minute_payload_parses_original_5m_bars() -> None:
+    payload = 'var _data=([{"day":"2026-07-16 15:00:00","open":"10.1","high":"10.3","low":"10.0","close":"10.2","volume":"1234","amount":"5678.9"}]);'
+
+    rows = _parse_payload(payload, "000001.SZ")
+
+    assert rows == [{
+        "symbol": "000001.SZ",
+        "trade_date": "2026-07-16 15:00:00",
+        "open": 10.1,
+        "high": 10.3,
+        "low": 10.0,
+        "close": 10.2,
+        "volume": 1234,
+        "amount": 5678.9,
+    }]
+
+
+def test_sector_selection_synthesizes_board_when_native_history_fails(tmp_path) -> None:
+    class SectorProvider:
+        @staticmethod
+        def get_bars(code: str, period: str, limit: int) -> list[dict[str, object]]:
+            raise RuntimeError("blocked")
+
+    class GuolianProvider:
+        @staticmethod
+        def get_constituents(name: str, kind: str) -> list[dict[str, object]]:
+            return [{"symbol": "000001.SZ", "code": "000001", "name": "测试股"}]
+
+    class StockProvider:
+        @staticmethod
+        def get_quotes(symbols: list[str]) -> dict[str, dict[str, object]]:
+            return {}
+
+        @staticmethod
+        def get_minute_bars(symbol: str, period: str, limit: int) -> list[dict[str, object]]:
+            return []
+
+    class FallbackProvider:
+        @staticmethod
+        def get_minute_bars(symbol: str, period: str, limit: int) -> list[dict[str, object]]:
+            return _indexed_bars([10.0] * limit)
+
+    store = SectorTrackerStore(  # type: ignore[arg-type]
+        tmp_path,
+        SectorProvider(),
+        GuolianProvider(),
+        StockProvider(),
+        FallbackProvider(),
+    )
+
+    result = store.refresh_sector_members(
+        {"code": "BKTEST", "name": "测试板块", "kind": "industry"},
+        limit=600,
+    )
+
+    assert result["board_source"] == "member_equal_weight"
+    assert result["board_bars"] == 600
+    assert len(store.read_member_bars("000001.SZ")) == 600
 
 
 def test_sector_tracker_scan_reads_cached_catalog(monkeypatch, tmp_path) -> None:
@@ -124,6 +225,18 @@ def test_guolian_block_provider_matches_sector_name_and_members(tmp_path) -> Non
     assert rows[0]["block_name"] == "影视院线Ⅲ"
 
 
+def test_guolian_block_provider_maps_eastmoney_media_alias(tmp_path) -> None:
+    path = tmp_path / "block_industry.ini"
+    path.write_bytes(
+        "[BLOCK_NAME_MAP_TABLE]\nC6CD=数字媒体\n[BLOCK_STOCK_CONTEXT]\nC6CD=33:300133,17:600088,\n".encode("gbk")
+    )
+    provider = GuolianBlockProvider(GuolianBlockConfig(tmp_path))
+
+    rows = provider.get_constituents("影视动漫制作", "industry")
+
+    assert [row["symbol"] for row in rows] == ["300133.SZ", "600088.SH"]
+
+
 def test_leading_members_trigger_sector_prestart() -> None:
     board_bars = _bars([10.0] * 100 + [9.95])
     member_rows = [
@@ -142,3 +255,25 @@ def test_leading_members_trigger_sector_prestart() -> None:
     assert result["prestart"] is True
     assert result["leading_count"] == 2
     assert all(row["is_leading"] for row in result["leaders"])
+
+
+def test_historical_leader_is_attributed_before_board_breakout() -> None:
+    board_bars = _indexed_bars([10.0] * 120 + [10.5] + [10.6] * 10)
+    stock_bars = _indexed_bars([10.0] * 114 + [10.5] * 7 + [11.0] * 10)
+    member_rows = [{"symbol": "000001.SZ", "name": "提前突破股", "change_pct": 8.0}]
+
+    result = scan_leading_members(
+        board_bars,
+        member_rows,
+        {"000001.SZ": stock_bars},
+        short_ma=77,
+        long_ma=99,
+    )
+
+    assert result["leader_lookback_bars"] == 480
+    assert result["historical_leading_count"] == 1
+    leader = result["historical_leaders"][0]
+    assert leader["lead_bars"] == 6
+    assert leader["excess_return_pct"] > 3.0
+    assert leader["stock_breakout_at"] == "114"
+    assert leader["board_breakout_at"] == "120"

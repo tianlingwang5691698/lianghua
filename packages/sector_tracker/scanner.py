@@ -3,6 +3,9 @@ from __future__ import annotations
 from typing import Sequence
 
 
+HISTORICAL_LEADER_LOOKBACK_BARS = 480
+
+
 def moving_average(values: Sequence[float], window: int) -> list[float | None]:
     output: list[float | None] = []
     running = 0.0
@@ -33,11 +36,7 @@ def scan_sector(
     closes = [float(row["close"]) for row in bars]
     short_values = moving_average(closes, short_ma)
     long_values = moving_average(closes, long_ma)
-    breakout_indices = [
-        index
-        for index in range(1, len(bars))
-        if _is_breakout(closes, short_values, long_values, index)
-    ]
+    breakout_indices = _breakout_indices(closes, short_values, long_values)
     latest_index = len(bars) - 1
     latest_short = float(short_values[latest_index] or 0)
     latest_long = float(long_values[latest_index] or 0)
@@ -80,8 +79,17 @@ def scan_leading_members(
 ) -> dict[str, object]:
     board_scan = scan_sector(board_bars, short_ma=short_ma, long_ma=long_ma)
     board_return = _window_return(board_bars, 12)
+    board_breakout_at = str(board_scan.get("last_breakout_at") or "")
+    board_breakout_index = _time_index(board_bars, board_breakout_at)
+    history_start_at = (
+        str(board_bars[max(0, board_breakout_index - HISTORICAL_LEADER_LOOKBACK_BARS)]["trade_date"])
+        if board_breakout_index is not None
+        else ""
+    )
+    board_return_since_breakout = _return_from_time(board_bars, board_breakout_at)
     enriched: list[dict[str, object]] = []
     leaders: list[dict[str, object]] = []
+    historical_leaders: list[dict[str, object]] = []
     for member in members:
         symbol = str(member.get("symbol") or "")
         bars = member_bars.get(symbol, [])
@@ -96,6 +104,20 @@ def scan_leading_members(
         )
         is_leader = bool(recent_breakout and volume_ratio >= 1.5 and relative_strength >= 0.5)
         score = max(0.0, relative_strength) * 12 + min(volume_ratio, 4.0) * 15 + (20 if recent_breakout else 0)
+        stock_breakout_index = _historical_stock_breakout_index(
+            bars,
+            short_ma,
+            long_ma,
+            history_start_at,
+            board_breakout_at,
+        )
+        stock_breakout_at = str(bars[stock_breakout_index]["trade_date"]) if stock_breakout_index is not None else None
+        lead_bars = _lead_bar_count(board_bars, stock_breakout_at, board_breakout_at)
+        stock_return_since_board = _return_from_time(bars, board_breakout_at)
+        excess_return = stock_return_since_board - board_return_since_breakout
+        historical_leader = bool(stock_breakout_index is not None and lead_bars > 0 and excess_return > 0)
+        breakout_volume_ratio = _volume_ratio_at(bars, stock_breakout_index, 20) if stock_breakout_index is not None else 0.0
+        historical_score = max(excess_return, 0) * 15 + lead_bars + min(breakout_volume_ratio, 4.0) * 5
         row = {
             **member,
             "bars": len(bars),
@@ -107,16 +129,33 @@ def scan_leading_members(
             "relative_strength_pct": round(relative_strength, 2),
             "is_leading": is_leader,
             "lead_score": round(score, 2),
+            "is_historical_leader": historical_leader,
+            "stock_breakout_at": stock_breakout_at,
+            "board_breakout_at": board_breakout_at or None,
+            "lead_bars": lead_bars,
+            "breakout_volume_ratio": round(breakout_volume_ratio, 2),
+            "return_since_board_breakout_pct": round(stock_return_since_board, 2),
+            "board_return_since_breakout_pct": round(board_return_since_breakout, 2),
+            "excess_return_pct": round(excess_return, 2),
+            "historical_score": round(historical_score, 2),
         }
         enriched.append(row)
         if is_leader:
             leaders.append(row)
+        if historical_leader:
+            historical_leaders.append(row)
 
     leaders.sort(key=lambda row: float(row["lead_score"]), reverse=True)
+    historical_leaders.sort(
+        key=lambda row: (float(row["excess_return_pct"]), int(row["lead_bars"])),
+        reverse=True,
+    )
     enriched.sort(
         key=lambda row: (
             not bool(row["is_leading"]),
+            not bool(row["is_historical_leader"]),
             -float(row.get("lead_score") or 0),
+            -float(row.get("historical_score") or 0),
             -float(row.get("change_pct") or -999),
         )
     )
@@ -125,8 +164,14 @@ def scan_leading_members(
     return {
         "prestart": bool(board_waiting and board_near and len(leaders) >= 2),
         "leading_count": len(leaders),
+        "historical_leading_count": len(historical_leaders),
+        "leader_lookback_bars": HISTORICAL_LEADER_LOOKBACK_BARS,
+        "board_status": board_scan.get("status"),
+        "board_breakout_at": board_breakout_at or None,
+        "board_return_since_breakout_pct": round(board_return_since_breakout, 2),
         "scanned_members": sum(1 for row in enriched if int(row.get("bars") or 0) >= max(short_ma, long_ma) + 1),
         "leaders": leaders,
+        "historical_leaders": historical_leaders,
         "members": enriched,
     }
 
@@ -145,6 +190,71 @@ def _volume_ratio(bars: list[dict[str, object]], window: int) -> float:
     previous = [float(row.get("volume") or 0) for row in bars[-window - 1 : -1]]
     average = sum(previous) / len(previous) if previous else 0.0
     return float(bars[-1].get("volume") or 0) / average if average else 0.0
+
+
+def _volume_ratio_at(bars: list[dict[str, object]], index: int, window: int) -> float:
+    if index < window:
+        return 0.0
+    previous = [float(row.get("volume") or 0) for row in bars[index - window : index]]
+    average = sum(previous) / len(previous) if previous else 0.0
+    return float(bars[index].get("volume") or 0) / average if average else 0.0
+
+
+def _return_from_time(bars: list[dict[str, object]], start_at: str) -> float:
+    if not bars or not start_at:
+        return 0.0
+    candidates = [row for row in bars if str(row["trade_date"]) <= start_at]
+    if not candidates:
+        return 0.0
+    start = float(candidates[-1]["close"])
+    end = float(bars[-1]["close"])
+    return (end / start - 1) * 100 if start else 0.0
+
+
+def _historical_stock_breakout_index(
+    bars: list[dict[str, object]],
+    short_ma: int,
+    long_ma: int,
+    history_start_at: str,
+    board_breakout_at: str,
+) -> int | None:
+    if len(bars) < max(short_ma, long_ma) + 1 or not history_start_at or not board_breakout_at:
+        return None
+    closes = [float(row["close"]) for row in bars]
+    short_values = moving_average(closes, short_ma)
+    long_values = moving_average(closes, long_ma)
+    eligible = [
+        index
+        for index in _breakout_indices(closes, short_values, long_values)
+        if history_start_at <= str(bars[index]["trade_date"]) < board_breakout_at
+    ]
+    return eligible[-1] if eligible else None
+
+
+def _lead_bar_count(board_bars: list[dict[str, object]], stock_breakout_at: str | None, board_breakout_at: str) -> int:
+    if not stock_breakout_at or not board_breakout_at:
+        return 0
+    return sum(
+        1
+        for row in board_bars
+        if stock_breakout_at < str(row["trade_date"]) <= board_breakout_at
+    )
+
+
+def _time_index(bars: list[dict[str, object]], trade_date: str) -> int | None:
+    return next((index for index, row in enumerate(bars) if str(row["trade_date"]) == trade_date), None)
+
+
+def _breakout_indices(
+    closes: list[float],
+    short_values: list[float | None],
+    long_values: list[float | None],
+) -> list[int]:
+    return [
+        index
+        for index in range(1, len(closes))
+        if _is_breakout(closes, short_values, long_values, index)
+    ]
 
 
 def _is_breakout(
