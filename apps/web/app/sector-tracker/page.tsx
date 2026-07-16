@@ -16,6 +16,8 @@ type SectorRow = {
   short_ma?: number;
   long_ma?: number;
   distance_pct?: number;
+  prestart?: boolean;
+  leading_count?: number;
 };
 
 type ScanResponse = {
@@ -41,6 +43,28 @@ type DetailResponse = {
   name: string;
   kind: string;
   bars: Bar[];
+  prestart: boolean;
+  leading_count: number;
+  scanned_members: number;
+  leaders: MemberRow[];
+  members: MemberRow[];
+};
+
+type MemberRow = {
+  symbol: string;
+  code: string;
+  name: string;
+  latest?: number | null;
+  change_pct?: number | null;
+  volume?: number | null;
+  bars: number;
+  status: SectorRow["status"];
+  distance_pct?: number | null;
+  volume_ratio: number;
+  relative_strength_pct: number;
+  is_leading: boolean;
+  lead_score: number;
+  last_breakout_at?: string | null;
 };
 
 type PageProps = {
@@ -73,16 +97,30 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
   const scanPath = `/sector-tracker/scan?short_ma=${shortMa}&long_ma=${longMa}&kind=${encodeURIComponent(kind)}&q=${encodeURIComponent(query)}&limit=500`;
   const scan = await fetchJson<ScanResponse>(scanPath, { total: 0, cached: 0, signals: 0, rows: [] });
   const selectedCode = params?.code ?? scan.rows.find((row) => row.ready)?.code ?? scan.rows[0]?.code ?? "";
-  const detail = selectedCode
+  const detailRaw = selectedCode
     ? await fetchJson<DetailResponse>(`/sector-tracker/detail/${encodeURIComponent(selectedCode)}?short_ma=${shortMa}&long_ma=${longMa}`, {
         code: selectedCode,
         name: selectedCode,
         kind,
         bars: [],
+        prestart: false,
+        leading_count: 0,
+        scanned_members: 0,
+        leaders: [],
+        members: [],
       })
-    : { code: "", name: "等待板块缓存", kind, bars: [] };
+    : { code: "", name: "等待板块缓存", kind, bars: [], prestart: false, leading_count: 0, scanned_members: 0, leaders: [], members: [] };
+  const detail: DetailResponse = {
+    ...detailRaw,
+    bars: detailRaw.bars ?? [],
+    prestart: detailRaw.prestart ?? false,
+    leading_count: detailRaw.leading_count ?? 0,
+    scanned_members: detailRaw.scanned_members ?? 0,
+    leaders: detailRaw.leaders ?? [],
+    members: detailRaw.members ?? [],
+  };
   const selectedRow = scan.rows.find((row) => row.code === selectedCode);
-  const alertRows = scan.rows.filter((row) => row.last_breakout_at).slice(0, 14);
+  const prestartCount = scan.rows.filter((row) => row.prestart).length;
   const markers = selectedRow?.last_breakout_at
     ? [{ time: selectedRow.last_breakout_at, side: "buy" as const, text: `突破 MA${shortMa}/${longMa}` }]
     : [];
@@ -104,7 +142,7 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
       <section className="accountStrip sectorTrackerStats">
         <article><span>板块总数</span><strong>{scan.total}</strong></article>
         <article><span>已有5分钟缓存</span><strong>{scan.cached}</strong></article>
-        <article><span>当前突破</span><strong className={scan.signals > 0 ? "upText" : ""}>{scan.signals}</strong></article>
+        <article><span>板块预启动</span><strong className={prestartCount > 0 ? "upText" : ""}>{prestartCount}</strong></article>
         <article><span>当前选择</span><strong>{detail.name}</strong></article>
       </section>
 
@@ -121,12 +159,13 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
           {scan.rows.length ? (
             <div className="sectorTableWrap">
               <table>
-                <thead><tr><th>板块</th><th>状态</th><th>距均线</th><th>涨幅</th></tr></thead>
+                <thead><tr><th>板块</th><th>状态</th><th>领先</th><th>距均线</th><th>涨幅</th></tr></thead>
                 <tbody>
                   {scan.rows.map((row) => (
-                    <tr key={`${row.kind}-${row.code}`} className={row.code === selectedCode ? "selectedSectorRow" : ""}>
-                      <td><a href={sectorHref(row.code, kind, shortMa, longMa, query)}><strong>{row.name}</strong><small>{row.code}</small></a></td>
-                      <td><span className={`sectorState ${row.status}`}>{statusLabel(row.status)}</span></td>
+                    <tr key={`${row.kind}-${row.code}`} className={`${row.code === selectedCode ? "selectedSectorRow" : ""} ${row.prestart ? "prestartSectorRow" : ""}`}>
+                      <td><a href={sectorOpenHref(row.code, kind, shortMa, longMa, query)}><strong>{row.name}</strong><small>{row.code}</small></a></td>
+                      <td><span className={`sectorState ${row.prestart ? "prestart" : row.status}`}>{row.prestart ? "预启动" : statusLabel(row.status)}</span></td>
+                      <td>{row.leading_count ? `${row.leading_count}只` : "--"}</td>
                       <td>{row.ready ? signed(row.distance_pct) : `${row.bars}/${Math.max(shortMa, longMa) + 1}`}</td>
                       <td className={(row.change_pct ?? 0) >= 0 ? "upText" : "downText"}>{signed(row.change_pct)}</td>
                     </tr>
@@ -151,19 +190,47 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
 
         <aside className="terminalPanel sectorTrackerAlerts">
           <div className="panelTitle">
-            <h2>最近突破</h2>
-            <span>MA{shortMa} / MA{longMa}</span>
+            <h2>领先异动股</h2>
+            <span>{detail.scanned_members}/{detail.members.length} 已扫描</span>
           </div>
           <div className="sectorAlertList">
-            {alertRows.length ? alertRows.map((row) => (
-              <a key={`${row.kind}-${row.code}`} href={sectorHref(row.code, kind, shortMa, longMa, query)}>
-                <div><strong>{row.name}</strong><span className={`sectorState ${row.status}`}>{statusLabel(row.status)}</span></div>
-                <time>{row.last_breakout_at}</time>
-                <small>现价距离双均线 {signed(row.distance_pct)}</small>
+            {detail.leaders.length ? detail.leaders.map((row) => (
+              <a key={row.symbol} href={`/trading?symbol=${encodeURIComponent(row.symbol)}&period=5m&ma=${shortMa},${longMa}`}>
+                <div><strong>{row.name}</strong><span className="sectorState prestart">领先</span></div>
+                <time>{row.symbol} · {row.last_breakout_at ?? "--"}</time>
+                <small>量比 {row.volume_ratio.toFixed(2)} · 相对板块 {signed(row.relative_strength_pct)}</small>
               </a>
-            )) : <div className="sectorEmpty">当前缓存内暂无双均线突破记录。</div>}
+            )) : <div className="sectorEmpty">暂无同时满足双均线突破、1.5倍量能和相对强度的个股。</div>}
           </div>
         </aside>
+      </section>
+
+      <section className="terminalPanel sectorMembersPanel">
+        <div className="panelTitle">
+          <h2>{detail.name} 全部成分股</h2>
+          <span>国联板块 {detail.members.length} 只 · 5分钟已扫描 {detail.scanned_members} 只</span>
+        </div>
+        {detail.members.length ? (
+          <div className="sectorMembersTable">
+            <table>
+              <thead><tr><th>个股</th><th>现价</th><th>涨幅</th><th>5分钟状态</th><th>距双均线</th><th>量比</th><th>相对板块</th><th>信号</th></tr></thead>
+              <tbody>
+                {detail.members.map((row) => (
+                  <tr key={row.symbol} className={row.is_leading ? "leadingMemberRow" : ""}>
+                    <td><a href={`/trading?symbol=${encodeURIComponent(row.symbol)}&period=5m&ma=${shortMa},${longMa}`}><strong>{row.name}</strong><small>{row.symbol}</small></a></td>
+                    <td>{number(row.latest)}</td>
+                    <td className={(row.change_pct ?? 0) >= 0 ? "upText" : "downText"}>{signed(row.change_pct)}</td>
+                    <td><span className={`sectorState ${row.status}`}>{statusLabel(row.status)}</span></td>
+                    <td>{signed(row.distance_pct)}</td>
+                    <td>{row.volume_ratio ? row.volume_ratio.toFixed(2) : "--"}</td>
+                    <td className={row.relative_strength_pct >= 0 ? "upText" : "downText"}>{signed(row.relative_strength_pct)}</td>
+                    <td><span className={`sectorState ${row.is_leading ? "prestart" : "missing"}`}>{row.is_leading ? "领先异动" : row.bars ? "观察" : "待K线"}</span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : <div className="sectorEmpty">点击左侧板块后，将从国联本地板块文件读取全部成分股。</div>}
       </section>
     </main>
   );
@@ -183,8 +250,18 @@ function signed(value: number | null | undefined): string {
   return `${value >= 0 ? "+" : ""}${value.toFixed(2)}%`;
 }
 
+function number(value: number | null | undefined): string {
+  return value == null ? "--" : value.toFixed(2);
+}
+
 function sectorHref(code: string, kind: string, shortMa: number, longMa: number, query: string): string {
   const params = new URLSearchParams({ code, kind, short_ma: String(shortMa), long_ma: String(longMa) });
   if (query) params.set("q", query);
   return `/sector-tracker?${params.toString()}`;
+}
+
+function sectorOpenHref(code: string, kind: string, shortMa: number, longMa: number, query: string): string {
+  const target = sectorHref(code, kind, shortMa, longMa, query);
+  const params = new URLSearchParams({ code, target });
+  return `/api/sector-tracker/open?${params.toString()}`;
 }

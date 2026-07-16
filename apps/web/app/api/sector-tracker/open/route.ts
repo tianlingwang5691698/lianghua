@@ -1,0 +1,31 @@
+import { NextRequest, NextResponse } from "next/server";
+
+const apiBase = process.env.API_BASE_URL ?? process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:18082";
+
+export async function GET(request: NextRequest) {
+  const code = request.nextUrl.searchParams.get("code") ?? "";
+  const target = request.nextUrl.searchParams.get("target") ?? "/sector-tracker";
+  if (!/^BK\d+$/i.test(code) || !target.startsWith("/sector-tracker")) {
+    return NextResponse.json({ detail: "invalid sector selection" }, { status: 400 });
+  }
+  try {
+    await fetch(`${apiBase}/sector-tracker/select`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        allow_network: true,
+        code,
+        period: "5m",
+        bar_limit: 180,
+        max_member_bars: 30,
+      }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(45000),
+    });
+  } catch {
+    // Navigation still succeeds with the last usable local cache.
+  }
+  const referer = request.headers.get("referer");
+  const origin = referer ? new URL(referer).origin : request.nextUrl.origin;
+  return NextResponse.redirect(new URL(target, origin));
+}
