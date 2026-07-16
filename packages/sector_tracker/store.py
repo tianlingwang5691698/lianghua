@@ -6,14 +6,25 @@ import json
 from pathlib import Path
 
 from packages.sector_tracker.eastmoney import EastmoneySectorProvider
-from packages.sector_tracker.scanner import scan_sector
+from packages.sector_tracker.guolian_blocks import GuolianBlockProvider
+from packages.sector_tracker.scanner import scan_leading_members, scan_sector
+from packages.data.tencent_quote_provider import TencentQuoteProvider
 
 
 class SectorTrackerStore:
-    def __init__(self, root: Path, provider: EastmoneySectorProvider) -> None:
+    def __init__(
+        self,
+        root: Path,
+        provider: EastmoneySectorProvider,
+        guolian_provider: GuolianBlockProvider,
+        stock_provider: TencentQuoteProvider,
+    ) -> None:
         self.root = root
         self.provider = provider
+        self.guolian_provider = guolian_provider
+        self.stock_provider = stock_provider
         self.root.mkdir(parents=True, exist_ok=True)
+        (self.root / "members").mkdir(parents=True, exist_ok=True)
 
     def read_catalog(self) -> list[dict[str, object]]:
         path = self.root / "catalog.json"
@@ -37,6 +48,71 @@ class SectorTrackerStore:
         rows = self.provider.get_bars(code, period=period, limit=limit)
         self._write_json(self.root / f"{code.upper()}_{period}.json", rows)
         return rows
+
+    def read_members(self, code: str) -> list[dict[str, object]]:
+        path = self.root / f"{code.upper()}_members.json"
+        return list(json.loads(path.read_text(encoding="utf-8"))) if path.exists() else []
+
+    def read_member_bars(self, symbol: str, period: str = "5m") -> list[dict[str, object]]:
+        path = self.root / "members" / f"{symbol.replace('.', '_')}_{period}.json"
+        return list(json.loads(path.read_text(encoding="utf-8"))) if path.exists() else []
+
+    def refresh_sector_members(
+        self,
+        sector: dict[str, object],
+        period: str = "5m",
+        limit: int = 180,
+        max_member_bars: int = 30,
+    ) -> dict[str, object]:
+        code = str(sector["code"])
+        members = self.guolian_provider.get_constituents(str(sector["name"]), str(sector.get("kind") or "all"))
+        quote_symbols = [str(row["symbol"]) for row in members if str(row["symbol"]).endswith((".SH", ".SZ"))]
+        quotes: dict[str, dict[str, object]] = {}
+        for index in range(0, len(quote_symbols), 80):
+            quotes.update(self.stock_provider.get_quotes(quote_symbols[index : index + 80]))
+        enriched = [
+            {
+                **row,
+                "name": (quotes.get(str(row["symbol"])) or {}).get("name") or row["name"],
+                "latest": (quotes.get(str(row["symbol"])) or {}).get("latest"),
+                "change_pct": _quote_pct((quotes.get(str(row["symbol"])) or {}).get("change_pct")),
+                "volume": (quotes.get(str(row["symbol"])) or {}).get("volume"),
+            }
+            for row in members
+        ]
+        self._write_json(self.root / f"{code.upper()}_members.json", enriched)
+        ranked = sorted(enriched, key=lambda row: float(row.get("change_pct") or -999), reverse=True)
+        selected = [row for row in ranked if str(row["symbol"]).endswith((".SH", ".SZ"))][:max_member_bars]
+        result = self._refresh_member_bars(selected, period=period, limit=limit)
+        return {"members": len(enriched), "selected": len(selected), **result}
+
+    def _refresh_member_bars(
+        self,
+        members: list[dict[str, object]],
+        period: str,
+        limit: int,
+    ) -> dict[str, object]:
+        completed: list[str] = []
+        failed: list[dict[str, str]] = []
+        with ThreadPoolExecutor(max_workers=4) as executor:
+            futures = {
+                executor.submit(
+                    self.stock_provider.get_minute_bars,
+                    str(row["symbol"]),
+                    period.removesuffix("m"),
+                    limit,
+                ): str(row["symbol"])
+                for row in members
+            }
+            for future in as_completed(futures):
+                symbol = futures[future]
+                try:
+                    bars = future.result()
+                    self._write_json(self.root / "members" / f"{symbol.replace('.', '_')}_{period}.json", bars)
+                    completed.append(symbol)
+                except Exception as exc:
+                    failed.append({"symbol": symbol, "error": str(exc)[:160]})
+        return {"completed": completed, "failed": failed}
 
     def refresh_many(
         self,
@@ -76,17 +152,33 @@ class SectorTrackerStore:
             if query_lower and query_lower not in str(sector.get("name", "")).lower() and query_lower not in str(sector.get("code", "")).lower():
                 continue
             bars = self.read_bars(str(sector["code"]))
-            rows.append({**sector, **scan_sector(bars, short_ma=short_ma, long_ma=long_ma)})
-        priority = {"breakout": 0, "above": 1, "near": 2, "below": 3, "missing": 4}
+            board_scan = scan_sector(bars, short_ma=short_ma, long_ma=long_ma)
+            members = self.read_members(str(sector["code"]))
+            member_bars = {str(row["symbol"]): self.read_member_bars(str(row["symbol"])) for row in members}
+            lead_scan = scan_leading_members(bars, members, member_bars, short_ma=short_ma, long_ma=long_ma)
+            rows.append({**sector, **board_scan, "prestart": lead_scan["prestart"], "leading_count": lead_scan["leading_count"]})
+        priority = {"prestart": -1, "breakout": 0, "above": 1, "near": 2, "below": 3, "missing": 4}
         return sorted(
             rows,
             key=lambda row: (
-                priority.get(str(row.get("status")), 9),
+                priority.get("prestart" if row.get("prestart") else str(row.get("status")), 9),
                 -float(row.get("change_pct") or -999),
                 str(row.get("name")),
             ),
         )
 
+    def detail(self, sector: dict[str, object], short_ma: int, long_ma: int) -> dict[str, object]:
+        code = str(sector["code"])
+        bars = self.read_bars(code)
+        members = self.read_members(code)
+        member_bars = {str(row["symbol"]): self.read_member_bars(str(row["symbol"])) for row in members}
+        lead_scan = scan_leading_members(bars, members, member_bars, short_ma=short_ma, long_ma=long_ma)
+        return {**sector, "bars": bars, **lead_scan}
+
     @staticmethod
     def _write_json(path: Path, value: object) -> None:
         path.write_text(json.dumps(value, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def _quote_pct(value: object) -> float | None:
+    return round(float(value) * 100, 3) if value is not None else None

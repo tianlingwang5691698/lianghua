@@ -7,7 +7,9 @@ from pydantic import BaseModel, Field
 
 from app.core.config import settings
 from packages.sector_tracker.eastmoney import EastmoneySectorConfig, EastmoneySectorProvider
+from packages.sector_tracker.guolian_blocks import GuolianBlockConfig, GuolianBlockProvider
 from packages.sector_tracker.store import SectorTrackerStore
+from packages.data.tencent_quote_provider import TencentQuoteConfig, TencentQuoteProvider
 
 
 router = APIRouter(prefix="/sector-tracker", tags=["sector-tracker"])
@@ -21,13 +23,25 @@ class RefreshRequest(BaseModel):
     bar_limit: int = Field(default=180, ge=100, le=2000)
 
 
+class SelectSectorRequest(BaseModel):
+    allow_network: bool = False
+    code: str
+    period: str = "5m"
+    bar_limit: int = Field(default=180, ge=100, le=2000)
+    max_member_bars: int = Field(default=30, ge=1, le=60)
+
+
 def _store(network_enabled: bool = False) -> SectorTrackerStore:
     market_root = Path(settings.market_data_cache_path)
     root = market_root.parent / "sector_tracker"
     provider = EastmoneySectorProvider(
         EastmoneySectorConfig(enabled=network_enabled, timeout=settings.market_data_live_quote_timeout + 6)
     )
-    return SectorTrackerStore(root, provider)
+    guolian = GuolianBlockProvider(GuolianBlockConfig(root=Path(settings.guolian_block_path).expanduser()))
+    stock_provider = TencentQuoteProvider(
+        TencentQuoteConfig(enabled=network_enabled, timeout=settings.market_data_live_quote_timeout + 4)
+    )
+    return SectorTrackerStore(root, provider, guolian, stock_provider)
 
 
 @router.get("/scan")
@@ -58,8 +72,7 @@ def detail(code: str, short_ma: int = 77, long_ma: int = 99) -> dict[str, object
     sector = next((row for row in store.read_catalog() if row.get("code") == code.upper()), None)
     if sector is None:
         raise HTTPException(status_code=404, detail="sector not found")
-    bars = store.read_bars(code)
-    return {**sector, "bars": bars}
+    return store.detail(sector, short_ma=short_ma, long_ma=long_ma)
 
 
 @router.post("/refresh")
@@ -75,6 +88,24 @@ def refresh(request: RefreshRequest) -> dict[str, object]:
     selected = candidates[: request.max_sectors]
     result = store.refresh_many(selected, period=request.period, limit=request.bar_limit)
     return {"catalog": len(catalog), "requested": len(selected), **result}
+
+
+@router.post("/select")
+def select_sector(request: SelectSectorRequest) -> dict[str, object]:
+    if not request.allow_network:
+        raise HTTPException(status_code=400, detail="sector selection requires allow_network=true")
+    if request.period != "5m":
+        raise HTTPException(status_code=400, detail="sector member tracking only supports original 5m bars")
+    store = _store(network_enabled=True)
+    sector = next((row for row in store.read_catalog() if row.get("code") == request.code.upper()), None)
+    if sector is None:
+        raise HTTPException(status_code=404, detail="sector not found")
+    return store.refresh_sector_members(
+        sector,
+        period=request.period,
+        limit=request.bar_limit,
+        max_member_bars=request.max_member_bars,
+    )
 
 
 def _validate_ma(short_ma: int, long_ma: int) -> None:

@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     market_data_provider: str = "csv"
     market_data_path: str = "data/sample"
     market_data_cache_path: str = "data/cache/market"
+    guolian_block_path: str = "~/Documents/GLZQ/BlockUpdate"
     akshare_enabled: bool = False
     akshare_adjust: str = ""
     eastmoney_enabled: bool = False

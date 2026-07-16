@@ -1457,3 +1457,10 @@ Date: 2026-07-17
 
 Decision:
 The sector tracker may refresh Eastmoney industry/concept catalogs and original 5m board K-lines only through an explicit network action, then scan local cache with configurable moving-average windows such as MA77/MA99. Breakout results are research alerts only and must not create orders, alter strategy defaults, bypass risk checks, or enable QMT/live trading.
+
+## D208: Sector prestart uses Guolian membership and confirmed stock leaders
+Status: accepted
+Date: 2026-07-17
+
+Decision:
+The sector tracker should read industry/concept membership from Guolian local block files, enrich member identity and quotes from Tencent, and treat a sector as prestart only while the board remains below or near MA77/MA99 and at least two member stocks have recent dual-MA breakouts, 1.5x volume, and positive relative strength. This is a research alert only and must not trigger orders or change execution defaults.
