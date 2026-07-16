@@ -1450,3 +1450,10 @@ Date: 2026-05-19
 
 Decision:
 Tuning 60m confirmation after 15m lower-period triggers is directionally useful but insufficient by itself. The best short scan improved average return and kept enough trades, but win rate stayed below target and average return remains far from the 60m promotion threshold. Keep the micro-trigger strategy research-only; future work should analyze and reduce losing paths or tune exits, not only tighten 60m confirmation. Do not change dashboard defaults, daily-plan defaults, Paper execution, QMT, or live trading.
+
+## D207: Sector 5m dual-MA tracking is cache-first and research-only
+Status: accepted
+Date: 2026-07-17
+
+Decision:
+The sector tracker may refresh Eastmoney industry/concept catalogs and original 5m board K-lines only through an explicit network action, then scan local cache with configurable moving-average windows such as MA77/MA99. Breakout results are research alerts only and must not create orders, alter strategy defaults, bypass risk checks, or enable QMT/live trading.

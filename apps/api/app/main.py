@@ -10,6 +10,7 @@ from app.api.qmt import router as qmt_router
 from app.api.research import router as research_router
 from app.api.risk import router as risk_router
 from app.api.signals import router as signals_router
+from app.api.sector_tracker import router as sector_tracker_router
 from app.core.config import settings
 
 app = FastAPI(title="Quant Trading API")
@@ -23,6 +24,7 @@ app.include_router(qmt_router)
 app.include_router(research_router)
 app.include_router(risk_router)
 app.include_router(signals_router)
+app.include_router(sector_tracker_router)
 
 
 @app.get("/")
