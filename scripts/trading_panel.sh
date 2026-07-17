@@ -18,6 +18,12 @@ WEB_LABEL="com.codex.quant.trading-web-${WEB_PORT}"
 API_PLIST="${LAUNCHD_DIR}/${API_LABEL}.plist"
 WEB_PLIST="${LAUNCHD_DIR}/${WEB_LABEL}.plist"
 USE_LAUNCHCTL="${USE_LAUNCHCTL:-auto}"
+PYTHON_BIN="${PYTHON_BIN:-${ROOT_DIR}/.venv/bin/python}"
+NODE_BIN="${NODE_BIN:-$(command -v node)}"
+
+if [[ ! -x "${PYTHON_BIN}" ]]; then
+  PYTHON_BIN="$(command -v python3)"
+fi
 
 mkdir -p "${LOG_DIR}" "${PID_DIR}" "${LAUNCHD_DIR}"
 
@@ -99,7 +105,7 @@ wait_url() {
 start_api() {
   stop_port "${API_PORT}"
   local command
-  command="cd '${ROOT_DIR}' && export PYTHONPATH=apps/api MARKET_DATA_PROVIDER='${MARKET_DATA_PROVIDER:-akshare}' AKSHARE_ENABLED='${AKSHARE_ENABLED:-true}' DATABASE_URL='${DATABASE_URL:-sqlite:///${ROOT_DIR}/local-dev-18082.db}' && exec python3 -m uvicorn app.main:app --host 127.0.0.1 --port '${API_PORT}' --reload --reload-dir apps/api --reload-dir packages"
+  command="cd '${ROOT_DIR}' && export PYTHONPATH=.:apps/api MARKET_DATA_PROVIDER='${MARKET_DATA_PROVIDER:-akshare}' AKSHARE_ENABLED='${AKSHARE_ENABLED:-true}' DATABASE_URL='${DATABASE_URL:-sqlite:///${ROOT_DIR}/local-dev-18082.db}' && exec '${PYTHON_BIN}' -m uvicorn app.main:app --host 127.0.0.1 --port '${API_PORT}' --reload --reload-dir apps/api --reload-dir packages"
   if use_launchctl; then
     bootout_plist "${API_PLIST}"
     write_plist "${API_LABEL}" "${command}" "${API_LOG}" "${API_PLIST}"
@@ -115,7 +121,7 @@ start_web() {
   stop_port "${WEB_PORT}"
   rm -rf "${ROOT_DIR}/apps/web/.next"
   local command
-  command="cd '${ROOT_DIR}/apps/web' && export API_BASE_URL='${API_URL}' NEXT_PUBLIC_API_BASE_URL='${API_URL}' && exec npx next dev --port '${WEB_PORT}'"
+  command="cd '${ROOT_DIR}/apps/web' && export API_BASE_URL='${API_URL}' NEXT_PUBLIC_API_BASE_URL='${API_URL}' && exec '${NODE_BIN}' '${ROOT_DIR}/apps/web/node_modules/next/dist/bin/next' dev --port '${WEB_PORT}'"
   if use_launchctl; then
     bootout_plist "${WEB_PLIST}"
     write_plist "${WEB_LABEL}" "${command}" "${WEB_LOG}" "${WEB_PLIST}"
