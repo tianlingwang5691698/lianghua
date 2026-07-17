@@ -23,6 +23,7 @@ def test_tencent_quote_provider_maps_batch_quotes(monkeypatch) -> None:
     assert quotes["000001.SZ"]["change_pct"] == -0.0026
     assert quotes["000001.SZ"]["volume"] == 1139242
     assert quotes["000001.SZ"]["latest_date"] == "2026-04-30"
+    assert quotes["000001.SZ"]["latest_time"] == "2026-04-30 16:14:18"
     assert quotes["000001.SH"]["latest"] == 4112.16
     assert quotes["000001.SH"]["name"] == "上证指数"
 

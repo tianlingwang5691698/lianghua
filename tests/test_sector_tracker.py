@@ -170,6 +170,38 @@ def test_sector_selection_synthesizes_board_when_native_history_fails(tmp_path) 
     assert len(store.read_member_bars("000001.SZ")) == 600
 
 
+def test_live_snapshot_uses_batch_quotes_and_member_history(tmp_path) -> None:
+    class SectorProvider:
+        pass
+
+    class GuolianProvider:
+        pass
+
+    class StockProvider:
+        @staticmethod
+        def get_quotes(symbols: list[str]) -> dict[str, dict[str, object]]:
+            assert symbols == ["000001.SZ"]
+            return {
+                "000001.SZ": {
+                    "latest": 11.0,
+                    "change_pct": 0.02,
+                    "volume": 1234,
+                    "latest_time": "2026-07-17 10:02:03",
+                }
+            }
+
+    store = SectorTrackerStore(tmp_path, SectorProvider(), GuolianProvider(), StockProvider())  # type: ignore[arg-type]
+    store._write_json(tmp_path / "BKTEST_members.json", [{"symbol": "000001.SZ", "name": "测试股"}])
+    store._write_json(tmp_path / "members" / "000001_SZ_5m.json", _bars([10.0, 10.5]))
+
+    result = store.live_snapshot({"code": "BKTEST", "name": "测试板块"})
+
+    assert result["source"] == "tencent"
+    assert result["quote_time"] == "2026-07-17 10:02:03"
+    assert result["board_latest"] == 110.0
+    assert result["members"][0]["change_pct"] == 2.0  # type: ignore[index]
+
+
 def test_sector_tracker_scan_reads_cached_catalog(monkeypatch, tmp_path) -> None:
     market_root = tmp_path / "market"
     cache_root = tmp_path / "sector_tracker"

@@ -1,0 +1,203 @@
+"use client";
+
+import { createContext, ReactNode, useContext, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { TradingChart } from "../components/TradingChart";
+
+type Bar = {
+  symbol: string;
+  trade_date: string;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  volume: number;
+  amount?: number | null;
+};
+
+type LiveSnapshot = {
+  board_latest: number | null;
+  members: { symbol: string; latest: number | null; change_pct: number | null }[];
+  quote_time: string | null;
+  quoted_members: number;
+  tracked_members: number;
+};
+
+type MemberRow = {
+  symbol: string;
+  name: string;
+  latest?: number | null;
+  change_pct?: number | null;
+  bars: number;
+  status: "breakout" | "above" | "near" | "below" | "missing";
+  distance_pct?: number | null;
+  volume_ratio: number;
+  is_leading: boolean;
+  is_historical_leader: boolean;
+  lead_bars: number;
+  board_breakout_at?: string | null;
+  excess_return_pct: number;
+};
+
+const LiveContext = createContext<{ snapshot: LiveSnapshot | null; failed: boolean }>({ snapshot: null, failed: false });
+
+export function SectorLiveProvider({ children, code }: { children: ReactNode; code: string }) {
+  const router = useRouter();
+  const [snapshot, setSnapshot] = useState<LiveSnapshot | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    if (!code) return;
+    let active = true;
+    async function poll() {
+      if (document.visibilityState !== "visible") return;
+      try {
+        const response = await fetch(`/api/sector-tracker/live?code=${encodeURIComponent(code)}`, { cache: "no-store" });
+        if (!response.ok) throw new Error("实时行情失败");
+        const payload = await response.json() as LiveSnapshot;
+        if (active) {
+          setSnapshot(payload);
+          setFailed(false);
+        }
+      } catch {
+        if (active) setFailed(true);
+      }
+    }
+    void poll();
+    const timer = window.setInterval(() => void poll(), 5000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [code]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => router.refresh(), 30000);
+    return () => window.clearInterval(timer);
+  }, [router]);
+
+  return <LiveContext.Provider value={{ snapshot, failed }}>{children}</LiveContext.Provider>;
+}
+
+export function SectorLiveChart({
+  bars: initialBars,
+  boardSource,
+  code,
+  longMa,
+  markers,
+  name,
+  shortMa,
+}: {
+  bars: Bar[];
+  boardSource?: string;
+  code: string;
+  longMa: number;
+  markers: { time: string; side: "buy" | "sell"; text: string }[];
+  name: string;
+  shortMa: number;
+}) {
+  const { snapshot, failed } = useContext(LiveContext);
+  const [bars, setBars] = useState(initialBars);
+
+  useEffect(() => setBars((current) => mergeHistory(initialBars, current)), [initialBars]);
+  useEffect(() => {
+    if (boardSource !== "member_equal_weight") return;
+    if (!snapshot?.quote_time || snapshot.board_latest == null) return;
+    setBars((current) => upsertLiveBar(current, code, snapshot.quote_time!, snapshot.board_latest!));
+  }, [boardSource, code, snapshot]);
+
+  const liveLabel = failed
+    ? "实时源暂时不可用"
+    : snapshot?.quote_time
+      ? `${boardSource === "member_equal_weight" ? "5秒实时" : "成分股5秒实时"} ${shortTime(snapshot.quote_time)} · ${snapshot.quoted_members}/${snapshot.tracked_members}只`
+      : "5秒实时连接中";
+
+  return (
+    <>
+      <div className="panelTitle">
+        <h2>{name} 5分钟K线</h2>
+        <span>
+          {code || "NO DATA"} · {bars.length} BARS{boardSource === "member_equal_weight" ? " · 成分股等权合成" : ""}
+          <b className={`sectorLiveTick ${failed ? "failed" : ""}`}>{liveLabel}</b>
+        </span>
+      </div>
+      {bars.length ? (
+        <TradingChart bars={bars} indicators={["ma", "volume"]} maWindows={[shortMa, longMa]} markers={markers} />
+      ) : (
+        <div className="sectorEmpty sectorChartEmpty">该板块尚无5分钟缓存，刷新后再查看。</div>
+      )}
+    </>
+  );
+}
+
+export function SectorLiveMemberRows({ members, shortMa, longMa }: { members: MemberRow[]; shortMa: number; longMa: number }) {
+  const { snapshot } = useContext(LiveContext);
+  const liveBySymbol = useMemo(() => new Map((snapshot?.members ?? []).map((row) => [row.symbol, row])), [snapshot]);
+
+  return members.map((row) => {
+    const live = liveBySymbol.get(row.symbol);
+    const latest = live?.latest ?? row.latest;
+    const changePct = live?.change_pct ?? row.change_pct;
+    return (
+      <tr key={row.symbol} className={row.is_leading || row.is_historical_leader ? "leadingMemberRow" : ""}>
+        <td><a href={`/trading?symbol=${encodeURIComponent(row.symbol)}&period=5m&ma=${shortMa},${longMa}`}><strong>{row.name}</strong><small>{row.symbol}</small></a></td>
+        <td>{number(latest)}</td>
+        <td className={(changePct ?? 0) >= 0 ? "upText" : "downText"}>{signed(changePct)}</td>
+        <td><span className={`sectorState ${row.status}`}>{statusLabel(row.status)}</span></td>
+        <td>{signed(row.distance_pct)}</td>
+        <td>{row.volume_ratio ? row.volume_ratio.toFixed(2) : "--"}</td>
+        <td>{row.lead_bars ? `${row.lead_bars}根` : "--"}</td>
+        <td className={row.excess_return_pct >= 0 ? "upText" : "downText"}>{row.board_breakout_at ? signed(row.excess_return_pct) : "--"}</td>
+        <td><span className={`sectorState ${row.is_leading || row.is_historical_leader ? "prestart" : "missing"}`}>{row.is_leading ? "预启动" : row.is_historical_leader ? "历史龙头" : row.bars ? "观察" : "待K线"}</span></td>
+      </tr>
+    );
+  });
+}
+
+function mergeHistory(initial: Bar[], current: Bar[]): Bar[] {
+  const initialLast = initial.at(-1)?.trade_date ?? "";
+  return [...initial, ...current.filter((row) => row.trade_date > initialLast)];
+}
+
+function upsertLiveBar(rows: Bar[], symbol: string, quoteTime: string, latest: number): Bar[] {
+  const tradeDate = fiveMinuteBucket(quoteTime);
+  if (!tradeDate) return rows;
+  const last = rows.at(-1);
+  if (last && tradeDate < last.trade_date) return rows;
+  if (last?.trade_date === tradeDate) {
+    return [...rows.slice(0, -1), { ...last, high: Math.max(last.high, latest), low: Math.min(last.low, latest), close: latest }];
+  }
+  return [...rows, { symbol, trade_date: tradeDate, open: latest, high: latest, low: latest, close: latest, volume: 0, amount: 0 }];
+}
+
+function fiveMinuteBucket(value: string): string | null {
+  const match = value.match(/^(\d{4}-\d{2}-\d{2}) (\d{2}):(\d{2})/);
+  if (!match) return null;
+  const date = match[1];
+  let minutes = Number(match[2]) * 60 + Number(match[3]);
+  if (minutes < 570) return null;
+  if (minutes > 690 && minutes < 780) minutes = 690;
+  if (minutes > 900) minutes = 900;
+  if (minutes === 570 || minutes === 780) minutes += 5;
+  else minutes = Math.ceil(minutes / 5) * 5;
+  const hour = String(Math.floor(minutes / 60)).padStart(2, "0");
+  const minute = String(minutes % 60).padStart(2, "0");
+  return `${date} ${hour}:${minute}:00`;
+}
+
+function shortTime(value: string): string {
+  return value.length >= 19 ? value.slice(5, 19) : value;
+}
+
+function statusLabel(status: MemberRow["status"]): string {
+  return { breakout: "刚突破", above: "双线上", near: "临近", below: "双线下", missing: "待缓存" }[status];
+}
+
+function signed(value: number | null | undefined): string {
+  if (value == null) return "--";
+  return `${value >= 0 ? "+" : ""}${value.toFixed(2)}%`;
+}
+
+function number(value: number | null | undefined): string {
+  return value == null ? "--" : value.toFixed(2);
+}

@@ -61,6 +61,55 @@ class SectorTrackerStore:
         path = self.root / "members" / f"{symbol.replace('.', '_')}_{period}.json"
         return list(json.loads(path.read_text(encoding="utf-8"))) if path.exists() else []
 
+    def live_snapshot(self, sector: dict[str, object], period: str = "5m") -> dict[str, object]:
+        members = self.read_members(str(sector["code"]))
+        tracked = [row for row in members if str(row.get("symbol") or "").endswith((".SH", ".SZ"))]
+        symbols = [str(row["symbol"]) for row in tracked]
+        quotes: dict[str, dict[str, object]] = {}
+        error: str | None = None
+        try:
+            for index in range(0, len(symbols), 80):
+                quotes.update(self.stock_provider.get_quotes(symbols[index : index + 80]))
+        except Exception as exc:
+            error = str(exc)[:160]
+
+        normalized_prices: list[float] = []
+        live_members: list[dict[str, object]] = []
+        quote_times: list[str] = []
+        for member in tracked:
+            symbol = str(member["symbol"])
+            bars = self.read_member_bars(symbol, period)
+            quote = quotes.get(symbol) or {}
+            latest = quote.get("latest")
+            if latest is None and bars:
+                latest = bars[-1].get("close")
+            if latest is not None and bars and float(bars[0].get("close") or 0):
+                normalized_prices.append(float(latest) / float(bars[0]["close"]) * 100)
+            quote_time = str(quote.get("latest_time") or "")
+            if quote_time:
+                quote_times.append(quote_time)
+            live_members.append(
+                {
+                    "symbol": symbol,
+                    "latest": latest,
+                    "change_pct": _quote_pct(quote.get("change_pct")),
+                    "volume": quote.get("volume"),
+                    "quote_time": quote_time or None,
+                }
+            )
+
+        return {
+            "code": sector["code"],
+            "name": sector["name"],
+            "source": "tencent" if quotes else "cache",
+            "quote_time": max(quote_times) if quote_times else None,
+            "board_latest": round(sum(normalized_prices) / len(normalized_prices), 4) if normalized_prices else None,
+            "quoted_members": len(quotes),
+            "tracked_members": len(tracked),
+            "members": live_members,
+            "error": error,
+        }
+
     def refresh_sector_members(
         self,
         sector: dict[str, object],

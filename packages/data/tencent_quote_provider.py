@@ -138,6 +138,7 @@ def _parse_quote(line: str) -> dict[str, object]:
         "volume": _optional_int(values[6]),
         "source": "tencent",
         "latest_date": _format_quote_time(values[30] if len(values) > 30 else ""),
+        "latest_time": _format_quote_timestamp(values[30] if len(values) > 30 else ""),
         "name": values[1] if len(values) > 1 else symbol,
         "open": _optional_float(values[5]),
         "high": _optional_float(values[33] if len(values) > 33 else None),
@@ -186,6 +187,14 @@ def _format_quote_time(value: str) -> str | None:
     if len(value) < 8 or not value[:8].isdigit():
         return None
     return f"{value[:4]}-{value[4:6]}-{value[6:8]}"
+
+
+def _format_quote_timestamp(value: str) -> str | None:
+    if len(value) >= 14 and value[:14].isdigit():
+        return f"{value[:4]}-{value[4:6]}-{value[6:8]} {value[8:10]}:{value[10:12]}:{value[12:14]}"
+    if len(value) >= 12 and value[:12].isdigit():
+        return f"{value[:4]}-{value[4:6]}-{value[6:8]} {value[8:10]}:{value[10:12]}:00"
+    return _format_quote_time(value)
 
 
 def _optional_float(value: Any) -> float | None:

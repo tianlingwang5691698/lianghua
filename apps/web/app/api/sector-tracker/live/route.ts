@@ -1,0 +1,23 @@
+import { NextRequest, NextResponse } from "next/server";
+
+const apiBase = process.env.API_BASE_URL ?? process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:18082";
+
+export async function GET(request: NextRequest) {
+  const code = request.nextUrl.searchParams.get("code") ?? "";
+  if (!/^BK[A-Z0-9]+$/i.test(code)) {
+    return NextResponse.json({ detail: "invalid sector code" }, { status: 400 });
+  }
+  try {
+    const response = await fetch(`${apiBase}/sector-tracker/live/${encodeURIComponent(code)}`, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(4500),
+    });
+    const payload = await response.json().catch(() => ({ detail: "API返回非JSON结果" }));
+    return NextResponse.json(payload, { status: response.status });
+  } catch (error) {
+    return NextResponse.json(
+      { detail: error instanceof Error ? error.message : "实时行情请求失败" },
+      { status: 502 },
+    );
+  }
+}

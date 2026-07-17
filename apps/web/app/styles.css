@@ -3858,6 +3858,29 @@ th {
   min-height: 560px;
 }
 
+.sectorLiveTick {
+  color: #8df0b2;
+  display: inline-block;
+  font-size: 9px;
+  font-weight: 700;
+  margin-left: 8px;
+}
+
+.sectorLiveTick::before {
+  background: currentColor;
+  border-radius: 50%;
+  box-shadow: 0 0 6px currentColor;
+  content: "";
+  display: inline-block;
+  height: 5px;
+  margin-right: 5px;
+  width: 5px;
+}
+
+.sectorLiveTick.failed {
+  color: #ff9a8d;
+}
+
 .sectorAlertList {
   display: grid;
   gap: 4px;

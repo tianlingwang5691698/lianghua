@@ -1,5 +1,5 @@
-import { TradingChart } from "../components/TradingChart";
 import { SectorTrackerControls } from "./SectorTrackerControls";
+import { SectorLiveChart, SectorLiveMemberRows, SectorLiveProvider } from "./SectorLive";
 
 type SectorRow = {
   code: string;
@@ -149,6 +149,7 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
     : [];
 
   return (
+    <SectorLiveProvider code={selectedCode}>
     <main className="terminalShell sectorTrackerShell">
       <section className="terminalTopbar sectorTrackerTopbar">
         <div>
@@ -200,15 +201,15 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
         </aside>
 
         <section className="terminalPanel sectorTrackerChart">
-          <div className="panelTitle">
-            <h2>{detail.name} 5分钟K线</h2>
-            <span>{detail.code || "NO DATA"} · {detail.bars.length} BARS{detail.board_source === "member_equal_weight" ? " · 成分股等权合成" : ""}</span>
-          </div>
-          {detail.bars.length ? (
-            <TradingChart bars={detail.bars} indicators={["ma", "volume"]} maWindows={[shortMa, longMa]} markers={markers} />
-          ) : (
-            <div className="sectorEmpty sectorChartEmpty">该板块尚无原生5分钟缓存，刷新后再查看。</div>
-          )}
+          <SectorLiveChart
+            bars={detail.bars}
+            boardSource={detail.board_source}
+            code={detail.code}
+            longMa={longMa}
+            markers={markers}
+            name={detail.name}
+            shortMa={shortMa}
+          />
         </section>
 
         <aside className="terminalPanel sectorTrackerAlerts">
@@ -238,25 +239,14 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
             <table>
               <thead><tr><th>个股</th><th>现价</th><th>涨幅</th><th>5分钟状态</th><th>距双均线</th><th>量比</th><th>领先K</th><th>突破后超额</th><th>信号</th></tr></thead>
               <tbody>
-                {detail.members.map((row) => (
-                  <tr key={row.symbol} className={row.is_leading || row.is_historical_leader ? "leadingMemberRow" : ""}>
-                    <td><a href={`/trading?symbol=${encodeURIComponent(row.symbol)}&period=5m&ma=${shortMa},${longMa}`}><strong>{row.name}</strong><small>{row.symbol}</small></a></td>
-                    <td>{number(row.latest)}</td>
-                    <td className={(row.change_pct ?? 0) >= 0 ? "upText" : "downText"}>{signed(row.change_pct)}</td>
-                    <td><span className={`sectorState ${row.status}`}>{statusLabel(row.status)}</span></td>
-                    <td>{signed(row.distance_pct)}</td>
-                    <td>{row.volume_ratio ? row.volume_ratio.toFixed(2) : "--"}</td>
-                    <td>{row.lead_bars ? `${row.lead_bars}根` : "--"}</td>
-                    <td className={row.excess_return_pct >= 0 ? "upText" : "downText"}>{row.board_breakout_at ? signed(row.excess_return_pct) : "--"}</td>
-                    <td><span className={`sectorState ${row.is_leading || row.is_historical_leader ? "prestart" : "missing"}`}>{row.is_leading ? "预启动" : row.is_historical_leader ? "历史龙头" : row.bars ? "观察" : "待K线"}</span></td>
-                  </tr>
-                ))}
+                <SectorLiveMemberRows members={detail.members} shortMa={shortMa} longMa={longMa} />
               </tbody>
             </table>
           </div>
         ) : <div className="sectorEmpty">点击左侧板块后，将从国联本地板块文件读取全部成分股。</div>}
       </section>
     </main>
+    </SectorLiveProvider>
   );
 }
 
@@ -272,10 +262,6 @@ function statusLabel(status: SectorRow["status"]): string {
 function signed(value: number | null | undefined): string {
   if (value == null) return "--";
   return `${value >= 0 ? "+" : ""}${value.toFixed(2)}%`;
-}
-
-function number(value: number | null | undefined): string {
-  return value == null ? "--" : value.toFixed(2);
 }
 
 function sectorHref(code: string, kind: string, shortMa: number, longMa: number, query: string): string {

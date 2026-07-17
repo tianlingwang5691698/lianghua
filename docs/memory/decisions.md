@@ -1471,3 +1471,10 @@ Date: 2026-07-17
 
 Decision:
 After a board has crossed MA77/MA99, historical leader attribution should inspect the 480 original 5m bars before the board breakout, identify member stocks that crossed first, and report lead bars plus stock excess return from the board breakout to the latest bar. Selected board/member caches should request at least 600 bars so MA99 warm-up does not consume the ten-day analysis window. When Tencent returns shorter member history, Sina original 5m bars may fill the cache; when Eastmoney board history is unavailable, an explicitly labeled member-equal-weight board series may be used. This remains research-only.
+
+## D210: Active sector uses bounded live quote polling
+Status: accepted
+Date: 2026-07-17
+
+Decision:
+While a user keeps a selected sector page visible, the tracker may fetch that sector's Tencent member quotes in batches every five seconds and update the unfinished member-equal-weight 5m bar plus displayed member prices. The broader sector list remains cache-first and rerenders every 30 seconds; hidden pages pause live polling. This is market-data display only and must not trigger orders, change strategy defaults, bypass risk checks, or enable live trading.

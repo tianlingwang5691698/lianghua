@@ -79,6 +79,15 @@ def detail(code: str, short_ma: int = 77, long_ma: int = 99) -> dict[str, object
     return store.detail(sector, short_ma=short_ma, long_ma=long_ma)
 
 
+@router.get("/live/{code}")
+def live_snapshot(code: str) -> dict[str, object]:
+    store = _store(network_enabled=True)
+    sector = next((row for row in store.read_catalog() if row.get("code") == code.upper()), None)
+    if sector is None:
+        raise HTTPException(status_code=404, detail="sector not found")
+    return store.live_snapshot(sector)
+
+
 @router.post("/refresh")
 def refresh(request: RefreshRequest) -> dict[str, object]:
     if not request.allow_network:
