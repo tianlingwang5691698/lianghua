@@ -18,8 +18,8 @@ router = APIRouter(prefix="/sector-tracker", tags=["sector-tracker"])
 
 class RefreshRequest(BaseModel):
     allow_network: bool = False
-    kind: str = "industry"
-    max_sectors: int = Field(default=12, ge=1, le=40)
+    kind: str = "watchlist"
+    max_sectors: int = Field(default=40, ge=1, le=100)
     period: str = "15m"
     bar_limit: int = Field(default=600, ge=100, le=2000)
 
@@ -29,7 +29,7 @@ class SelectSectorRequest(BaseModel):
     code: str
     period: str = "15m"
     bar_limit: int = Field(default=600, ge=100, le=2000)
-    max_member_bars: int = Field(default=30, ge=1, le=60)
+    max_member_bars: int = Field(default=60, ge=1, le=200)
 
 
 def _store(network_enabled: bool = False) -> SectorTrackerStore:
@@ -38,7 +38,12 @@ def _store(network_enabled: bool = False) -> SectorTrackerStore:
     provider = EastmoneySectorProvider(
         EastmoneySectorConfig(enabled=network_enabled, timeout=settings.market_data_live_quote_timeout + 6)
     )
-    guolian = GuolianBlockProvider(GuolianBlockConfig(root=Path(settings.guolian_block_path).expanduser()))
+    guolian = GuolianBlockProvider(
+        GuolianBlockConfig(
+            root=Path(settings.guolian_block_path).expanduser(),
+            watchlist_root=Path(settings.guolian_watchlist_path).expanduser(),
+        )
+    )
     stock_provider = TencentQuoteProvider(
         TencentQuoteConfig(enabled=network_enabled, timeout=settings.market_data_live_quote_timeout + 4)
     )

@@ -1,4 +1,6 @@
+import base64
 import json
+import plistlib
 
 from fastapi.testclient import TestClient
 
@@ -31,6 +33,22 @@ def _indexed_bars(closes: list[float]) -> list[dict[str, object]]:
     for index, row in enumerate(rows):
         row["trade_date"] = f"{index:03d}"
     return rows
+
+
+def _write_watchlist_group(root, name: str = "我的板块") -> None:
+    public = root / "blockstock_test" / "public"
+    public.mkdir(parents=True)
+    prefix = "blockstock_test__public__"
+    (public / f"{prefix}CAA=.dat").write_bytes(
+        plistlib.dumps({"$objects": ["$null", {}, b"", {"NS.data": b"\x0a\x02" + b"23"}]}, fmt=plistlib.FMT_BINARY)
+    )
+    encoded_name = base64.b64encode(name.encode("gbk")).rstrip(b"=")
+    stock_payload = b"000001|600000|,33|17|"
+    group_payload = b"\x0a" + bytes([len(encoded_name)]) + encoded_name + b"\x12\x00\x1a" + bytes([len(stock_payload)]) + stock_payload
+    group_key = base64.b64encode(bytes([0x08, 0x23])).decode()
+    (public / f"{prefix}{group_key}.dat").write_bytes(
+        plistlib.dumps({"$objects": ["$null", {}, b"", {"NS.data": group_payload}]}, fmt=plistlib.FMT_BINARY)
+    )
 
 
 def test_moving_average_uses_configured_window() -> None:
@@ -209,16 +227,15 @@ def test_live_snapshot_uses_batch_quotes_and_member_history(tmp_path) -> None:
     assert result["members"][0]["change_pct"] == 2.0  # type: ignore[index]
 
 
-def test_sector_tracker_scan_reads_cached_catalog(monkeypatch, tmp_path) -> None:
+def test_sector_tracker_scan_reads_guolian_watchlist_catalog(monkeypatch, tmp_path) -> None:
     market_root = tmp_path / "market"
     cache_root = tmp_path / "sector_tracker"
     cache_root.mkdir()
-    (cache_root / "catalog.json").write_text(
-        json.dumps({"sectors": [{"code": "BKTEST", "name": "测试板块", "kind": "industry", "change_pct": 1.2}]}),
-        encoding="utf-8",
-    )
-    (cache_root / "BKTEST_15m.json").write_text(json.dumps(_bars([10.0] * 100 + [11.0])), encoding="utf-8")
+    _write_watchlist_group(tmp_path / "cloud_store", "测试板块")
+    (cache_root / "GLZQ23_15m.json").write_text(json.dumps(_bars([10.0] * 100 + [11.0])), encoding="utf-8")
     monkeypatch.setattr(sector_tracker.settings, "market_data_cache_path", str(market_root))
+    monkeypatch.setattr(sector_tracker.settings, "guolian_block_path", str(tmp_path / "BlockUpdate"))
+    monkeypatch.setattr(sector_tracker.settings, "guolian_watchlist_path", str(tmp_path / "cloud_store"))
 
     response = TestClient(app).get("/sector-tracker/scan?short_ma=77&long_ma=99")
 
@@ -274,6 +291,16 @@ def test_guolian_block_provider_maps_eastmoney_media_alias(tmp_path) -> None:
     rows = provider.get_constituents("影视动漫制作", "industry")
 
     assert [row["symbol"] for row in rows] == ["300133.SZ", "600088.SH"]
+
+
+def test_guolian_block_provider_reads_all_self_selected_groups(tmp_path) -> None:
+    _write_watchlist_group(tmp_path / "cloud_store")
+    provider = GuolianBlockProvider(GuolianBlockConfig(tmp_path / "BlockUpdate", tmp_path / "cloud_store"))
+
+    rows = provider.get_watchlist_blocks()
+
+    assert [(row["code"], row["name"], row["member_count"]) for row in rows] == [("GLZQ23", "我的板块", 2)]
+    assert [row["symbol"] for row in provider.get_constituents("我的板块", "watchlist")] == ["000001.SZ", "600000.SH"]
 
 
 def test_leading_members_trigger_sector_prestart() -> None:

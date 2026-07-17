@@ -1485,3 +1485,10 @@ Date: 2026-07-17
 
 Decision:
 The sector tracker now uses original 15m board/member bars instead of 5m bars. MA77/MA99, 600-bar selected caches, 30-second list refresh, and five-second active-sector quote updates remain unchanged; the ten-trading-day historical-leader window becomes 160 15m bars. This supersedes the 5m period details in D207, D209, and D210 while remaining research-only.
+
+## D212: Sector tracker universe is Guolian self-selected groups
+Status: accepted
+Date: 2026-07-17
+
+Decision:
+The sector tracker should show only every active user-created stock group in Guolian's local cloud-store index, rather than the full Eastmoney industry/concept catalog. Because these custom groups have no native board instrument, their 15m board series must be explicitly labeled and calculated as an equal-weight index of cached constituent bars. This remains research-only and must not trigger orders or change execution defaults.

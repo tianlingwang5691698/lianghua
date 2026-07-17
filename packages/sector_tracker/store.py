@@ -30,18 +30,21 @@ class SectorTrackerStore:
         (self.root / "members").mkdir(parents=True, exist_ok=True)
 
     def read_catalog(self) -> list[dict[str, object]]:
-        path = self.root / "catalog.json"
-        if not path.exists():
-            return []
-        return list(json.loads(path.read_text(encoding="utf-8")).get("sectors") or [])
+        return self._watchlist_catalog()
 
     def refresh_catalog(self) -> list[dict[str, object]]:
-        sectors = self.provider.get_catalog("all")
+        sectors = self._watchlist_catalog()
         self._write_json(
             self.root / "catalog.json",
             {"updated_at": datetime.now().isoformat(timespec="seconds"), "sectors": sectors},
         )
         return sectors
+
+    def _watchlist_catalog(self) -> list[dict[str, object]]:
+        reader = getattr(self.guolian_provider, "get_watchlist_blocks", None)
+        if reader is None:
+            return []
+        return [{key: value for key, value in row.items() if key != "members"} for row in reader()]
 
     def read_bars(self, code: str, period: str = "15m") -> list[dict[str, object]]:
         path = self.root / f"{code.upper()}_{period}.json"
@@ -120,10 +123,14 @@ class SectorTrackerStore:
         code = str(sector["code"])
         board_bars = self.read_bars(code, period)
         board_failed: str | None = None
-        try:
-            board_bars = self.refresh_bars(code, period=period, limit=limit)
-        except Exception as exc:
-            board_failed = str(exc)[:160]
+        is_watchlist = sector.get("kind") == "watchlist"
+        if is_watchlist:
+            board_bars = []
+        else:
+            try:
+                board_bars = self.refresh_bars(code, period=period, limit=limit)
+            except Exception as exc:
+                board_failed = str(exc)[:160]
         members = self.guolian_provider.get_constituents(str(sector["name"]), str(sector.get("kind") or "all"))
         quote_symbols = [str(row["symbol"]) for row in members if str(row["symbol"]).endswith((".SH", ".SZ"))]
         quotes: dict[str, dict[str, object]] = {}
@@ -143,15 +150,15 @@ class SectorTrackerStore:
         ranked = sorted(enriched, key=lambda row: float(row.get("change_pct") or -999), reverse=True)
         selected = [row for row in ranked if str(row["symbol"]).endswith((".SH", ".SZ"))][:max_member_bars]
         result = self._refresh_member_bars(selected, period=period, limit=limit)
-        board_source = "eastmoney" if board_failed is None and len(board_bars) >= limit else "cache"
-        if len(board_bars) < limit:
+        board_source = "eastmoney" if not is_watchlist and board_failed is None and len(board_bars) >= limit else "cache"
+        if is_watchlist or len(board_bars) < limit:
             synthetic = _equal_weight_board_bars(
                 code,
                 str(sector["name"]),
                 {str(row["symbol"]): self.read_member_bars(str(row["symbol"]), period) for row in selected},
                 limit,
             )
-            if len(synthetic) > len(board_bars):
+            if is_watchlist or len(synthetic) > len(board_bars):
                 board_bars = synthetic
                 board_source = "member_equal_weight"
                 self._write_json(self.root / f"{code.upper()}_{period}.json", board_bars)
@@ -214,7 +221,12 @@ class SectorTrackerStore:
         failed: list[dict[str, str]] = []
         with ThreadPoolExecutor(max_workers=max(1, min(workers, 8))) as executor:
             futures = {
-                executor.submit(self.refresh_bars, str(row["code"]), period, limit): str(row["code"])
+                executor.submit(
+                    self.refresh_sector_members if row.get("kind") == "watchlist" else self.refresh_bars,
+                    row if row.get("kind") == "watchlist" else str(row["code"]),
+                    period,
+                    limit,
+                ): str(row["code"])
                 for row in sectors
             }
             for future in as_completed(futures):

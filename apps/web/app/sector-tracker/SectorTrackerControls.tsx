@@ -4,13 +4,12 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 type SectorTrackerControlsProps = {
-  kind: string;
   longMa: number;
   query: string;
   shortMa: number;
 };
 
-export function SectorTrackerControls({ kind, longMa, query, shortMa }: SectorTrackerControlsProps) {
+export function SectorTrackerControls({ longMa, query, shortMa }: SectorTrackerControlsProps) {
   const router = useRouter();
   const [refreshing, setRefreshing] = useState(false);
   const [message, setMessage] = useState("");
@@ -24,15 +23,15 @@ export function SectorTrackerControls({ kind, longMa, query, shortMa }: SectorTr
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           allow_network: true,
-          kind,
-          max_sectors: 16,
+          kind: "watchlist",
+          max_sectors: 40,
           period: "15m",
           bar_limit: Math.max(longMa + 500, 600),
         }),
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.detail ?? "刷新失败");
-      setMessage(`已刷新 ${payload.completed?.length ?? 0} 个板块`);
+      setMessage(`已同步 ${payload.catalog ?? 0} 个国联自选板块`);
       router.refresh();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "刷新失败");
@@ -44,14 +43,7 @@ export function SectorTrackerControls({ kind, longMa, query, shortMa }: SectorTr
   return (
     <div className="sectorTrackerControls">
       <form className="sectorTrackerFilter" method="get">
-        <label>
-          范围
-          <select name="kind" defaultValue={kind}>
-            <option value="all">全部板块</option>
-            <option value="industry">行业板块</option>
-            <option value="concept">概念板块</option>
-          </select>
-        </label>
+        <input name="kind" type="hidden" value="watchlist" />
         <label>
           短均线
           <input name="short_ma" type="number" min="2" max="500" defaultValue={shortMa} />
@@ -62,15 +54,15 @@ export function SectorTrackerControls({ kind, longMa, query, shortMa }: SectorTr
         </label>
         <label className="sectorSearchField">
           搜索板块
-          <input name="q" type="search" defaultValue={query} placeholder="名称或BK代码" />
+          <input name="q" type="search" defaultValue={query} placeholder="自选板块名称" />
         </label>
         <button type="submit">应用设置</button>
       </form>
       <div className="sectorRefreshAction">
         <button type="button" onClick={refreshMarketData} disabled={refreshing}>
-          {refreshing ? "刷新中" : "刷新行情"}
+          {refreshing ? "同步中" : "同步自选板块"}
         </button>
-        <span>{message || "原生15分钟板块K线"}</span>
+        <span>{message || "国联自选·成分股等权15分钟K线"}</span>
       </div>
     </div>
   );

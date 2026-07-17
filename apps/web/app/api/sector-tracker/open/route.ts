@@ -5,7 +5,7 @@ const apiBase = process.env.API_BASE_URL ?? process.env.NEXT_PUBLIC_API_BASE_URL
 export async function GET(request: NextRequest) {
   const code = request.nextUrl.searchParams.get("code") ?? "";
   const target = request.nextUrl.searchParams.get("target") ?? "/sector-tracker";
-  if (!/^BK\d+$/i.test(code) || !target.startsWith("/sector-tracker")) {
+  if (!/^GLZQ[0-9A-F]+$/i.test(code) || !target.startsWith("/sector-tracker")) {
     return NextResponse.json({ detail: "invalid sector selection" }, { status: 400 });
   }
   try {
@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
         code,
         period: "15m",
         bar_limit: 600,
-        max_member_bars: 30,
+        max_member_bars: 60,
       }),
       cache: "no-store",
       signal: AbortSignal.timeout(45000),

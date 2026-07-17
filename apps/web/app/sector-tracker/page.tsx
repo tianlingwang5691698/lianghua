@@ -109,11 +109,14 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
   const params = await searchParams;
   const shortMa = numberParam(params?.short_ma, 77);
   const longMa = numberParam(params?.long_ma, 99);
-  const kind = ["all", "industry", "concept"].includes(params?.kind ?? "") ? String(params?.kind) : "industry";
+  const kind = "watchlist";
   const query = params?.q?.trim() ?? "";
   const scanPath = `/sector-tracker/scan?short_ma=${shortMa}&long_ma=${longMa}&kind=${encodeURIComponent(kind)}&q=${encodeURIComponent(query)}&limit=500&period=${trackerPeriod}`;
   const scan = await fetchJson<ScanResponse>(scanPath, { total: 0, cached: 0, signals: 0, rows: [] });
-  const selectedCode = params?.code ?? scan.rows.find((row) => row.ready)?.code ?? scan.rows[0]?.code ?? "";
+  const requestedCode = params?.code?.toUpperCase();
+  const selectedCode = scan.rows.some((row) => row.code === requestedCode)
+    ? requestedCode ?? ""
+    : scan.rows.find((row) => row.ready)?.code ?? scan.rows[0]?.code ?? "";
   const detailRaw = selectedCode
     ? await fetchJson<DetailResponse>(`/sector-tracker/detail/${encodeURIComponent(selectedCode)}?short_ma=${shortMa}&long_ma=${longMa}&period=${trackerPeriod}`, {
         code: selectedCode,
@@ -155,8 +158,8 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
     <main className="terminalShell sectorTrackerShell">
       <section className="terminalTopbar sectorTrackerTopbar">
         <div>
-          <p className="terminalEyebrow">A-SHARE SECTOR 15M TRACKER</p>
-          <h1>板块15分钟突破追踪</h1>
+          <p className="terminalEyebrow">GUOLIAN WATCHLIST 15M TRACKER</p>
+          <h1>国联自选板块15分钟追踪</h1>
         </div>
         <div className="modeStack">
           <span className="statusPill safe">MA{shortMa} / MA{longMa}</span>
@@ -166,20 +169,20 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
       </section>
 
       <section className="accountStrip sectorTrackerStats">
-        <article><span>板块总数</span><strong>{scan.total}</strong></article>
+        <article><span>自选板块总数</span><strong>{scan.total}</strong></article>
         <article><span>已有15分钟缓存</span><strong>{scan.cached}</strong></article>
         <article><span>板块预启动</span><strong className={prestartCount > 0 ? "upText" : ""}>{prestartCount}</strong></article>
         <article><span>当前选择</span><strong>{detail.name}</strong></article>
       </section>
 
       <section className="terminalPanel sectorTrackerToolbar">
-        <SectorTrackerControls kind={kind} longMa={longMa} query={query} shortMa={shortMa} />
+        <SectorTrackerControls longMa={longMa} query={query} shortMa={shortMa} />
       </section>
 
       <section className="sectorTrackerGrid">
         <aside className="terminalPanel sectorTrackerList">
           <div className="panelTitle">
-            <h2>板块扫描</h2>
+            <h2>国联自选板块</h2>
             <span>突破优先排序</span>
           </div>
           {scan.rows.length ? (
@@ -199,7 +202,7 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
                 </tbody>
               </table>
             </div>
-          ) : <div className="sectorEmpty">点击“刷新行情”建立全部行业与概念板块目录。</div>}
+          ) : <div className="sectorEmpty">未读取到国联证券自选板块文件。</div>}
         </aside>
 
         <section className="terminalPanel sectorTrackerChart">
@@ -234,7 +237,7 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
       <section className="terminalPanel sectorMembersPanel">
         <div className="panelTitle">
           <h2>{detail.name} 全部成分股</h2>
-          <span>国联板块 {detail.members.length} 只 · 15分钟已扫描 {detail.scanned_members} 只</span>
+          <span>国联自选 {detail.members.length} 只 · 15分钟已扫描 {detail.scanned_members} 只</span>
         </div>
         {detail.members.length ? (
           <div className="sectorMembersTable">
@@ -245,7 +248,7 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
               </tbody>
             </table>
           </div>
-        ) : <div className="sectorEmpty">点击左侧板块后，将从国联本地板块文件读取全部成分股。</div>}
+        ) : <div className="sectorEmpty">点击左侧自选板块后，读取该组全部个股。</div>}
       </section>
     </main>
     </SectorLiveProvider>
