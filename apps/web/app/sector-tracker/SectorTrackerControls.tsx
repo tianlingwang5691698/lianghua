@@ -26,7 +26,7 @@ export function SectorTrackerControls({ kind, longMa, query, shortMa }: SectorTr
           allow_network: true,
           kind,
           max_sectors: 16,
-          period: "5m",
+          period: "15m",
           bar_limit: Math.max(longMa + 500, 600),
         }),
       });
@@ -70,7 +70,7 @@ export function SectorTrackerControls({ kind, longMa, query, shortMa }: SectorTr
         <button type="button" onClick={refreshMarketData} disabled={refreshing}>
           {refreshing ? "刷新中" : "刷新行情"}
         </button>
-        <span>{message || "原生5分钟板块K线"}</span>
+        <span>{message || "原生15分钟板块K线"}</span>
       </div>
     </div>
   );

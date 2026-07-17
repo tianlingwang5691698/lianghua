@@ -93,6 +93,8 @@ type PageProps = {
 };
 
 const apiBase = process.env.API_BASE_URL ?? process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:18082";
+const trackerPeriod = "15m";
+const leaderLookbackBars = 160;
 
 async function fetchJson<T>(path: string, fallback: T): Promise<T> {
   try {
@@ -109,11 +111,11 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
   const longMa = numberParam(params?.long_ma, 99);
   const kind = ["all", "industry", "concept"].includes(params?.kind ?? "") ? String(params?.kind) : "industry";
   const query = params?.q?.trim() ?? "";
-  const scanPath = `/sector-tracker/scan?short_ma=${shortMa}&long_ma=${longMa}&kind=${encodeURIComponent(kind)}&q=${encodeURIComponent(query)}&limit=500`;
+  const scanPath = `/sector-tracker/scan?short_ma=${shortMa}&long_ma=${longMa}&kind=${encodeURIComponent(kind)}&q=${encodeURIComponent(query)}&limit=500&period=${trackerPeriod}`;
   const scan = await fetchJson<ScanResponse>(scanPath, { total: 0, cached: 0, signals: 0, rows: [] });
   const selectedCode = params?.code ?? scan.rows.find((row) => row.ready)?.code ?? scan.rows[0]?.code ?? "";
   const detailRaw = selectedCode
-    ? await fetchJson<DetailResponse>(`/sector-tracker/detail/${encodeURIComponent(selectedCode)}?short_ma=${shortMa}&long_ma=${longMa}`, {
+    ? await fetchJson<DetailResponse>(`/sector-tracker/detail/${encodeURIComponent(selectedCode)}?short_ma=${shortMa}&long_ma=${longMa}&period=${trackerPeriod}`, {
         code: selectedCode,
         name: selectedCode,
         kind,
@@ -121,20 +123,20 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
         prestart: false,
         leading_count: 0,
         historical_leading_count: 0,
-        leader_lookback_bars: 480,
+        leader_lookback_bars: leaderLookbackBars,
         scanned_members: 0,
         leaders: [],
         historical_leaders: [],
         members: [],
       })
-    : { code: "", name: "等待板块缓存", kind, bars: [], prestart: false, leading_count: 0, historical_leading_count: 0, leader_lookback_bars: 480, scanned_members: 0, leaders: [], historical_leaders: [], members: [] };
+    : { code: "", name: "等待板块缓存", kind, bars: [], prestart: false, leading_count: 0, historical_leading_count: 0, leader_lookback_bars: leaderLookbackBars, scanned_members: 0, leaders: [], historical_leaders: [], members: [] };
   const detail: DetailResponse = {
     ...detailRaw,
     bars: detailRaw.bars ?? [],
     prestart: detailRaw.prestart ?? false,
     leading_count: detailRaw.leading_count ?? 0,
     historical_leading_count: detailRaw.historical_leading_count ?? 0,
-    leader_lookback_bars: detailRaw.leader_lookback_bars ?? 480,
+    leader_lookback_bars: detailRaw.leader_lookback_bars ?? leaderLookbackBars,
     scanned_members: detailRaw.scanned_members ?? 0,
     leaders: detailRaw.leaders ?? [],
     historical_leaders: detailRaw.historical_leaders ?? [],
@@ -153,8 +155,8 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
     <main className="terminalShell sectorTrackerShell">
       <section className="terminalTopbar sectorTrackerTopbar">
         <div>
-          <p className="terminalEyebrow">A-SHARE SECTOR 5M TRACKER</p>
-          <h1>板块5分钟突破追踪</h1>
+          <p className="terminalEyebrow">A-SHARE SECTOR 15M TRACKER</p>
+          <h1>板块15分钟突破追踪</h1>
         </div>
         <div className="modeStack">
           <span className="statusPill safe">MA{shortMa} / MA{longMa}</span>
@@ -165,7 +167,7 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
 
       <section className="accountStrip sectorTrackerStats">
         <article><span>板块总数</span><strong>{scan.total}</strong></article>
-        <article><span>已有5分钟缓存</span><strong>{scan.cached}</strong></article>
+        <article><span>已有15分钟缓存</span><strong>{scan.cached}</strong></article>
         <article><span>板块预启动</span><strong className={prestartCount > 0 ? "upText" : ""}>{prestartCount}</strong></article>
         <article><span>当前选择</span><strong>{detail.name}</strong></article>
       </section>
@@ -219,7 +221,7 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
           </div>
           <div className="sectorAlertList">
             {displayedLeaders.length ? displayedLeaders.map((row) => (
-              <a key={row.symbol} href={`/trading?symbol=${encodeURIComponent(row.symbol)}&period=5m&ma=${shortMa},${longMa}`}>
+              <a key={row.symbol} href={`/trading?symbol=${encodeURIComponent(row.symbol)}&period=15m&ma=${shortMa},${longMa}`}>
                 <div><strong>{row.name}</strong><span className="sectorState prestart">{showHistoricalLeaders ? `领先${row.lead_bars}根` : "领先"}</span></div>
                 <time>{row.symbol} · {showHistoricalLeaders ? row.stock_breakout_at : row.last_breakout_at ?? "--"}</time>
                 <small>{showHistoricalLeaders ? `板块突破后超额 ${signed(row.excess_return_pct)}` : `量比 ${row.volume_ratio.toFixed(2)} · 相对板块 ${signed(row.relative_strength_pct)}`}</small>
@@ -232,12 +234,12 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
       <section className="terminalPanel sectorMembersPanel">
         <div className="panelTitle">
           <h2>{detail.name} 全部成分股</h2>
-          <span>国联板块 {detail.members.length} 只 · 5分钟已扫描 {detail.scanned_members} 只</span>
+          <span>国联板块 {detail.members.length} 只 · 15分钟已扫描 {detail.scanned_members} 只</span>
         </div>
         {detail.members.length ? (
           <div className="sectorMembersTable">
             <table>
-              <thead><tr><th>个股</th><th>现价</th><th>涨幅</th><th>5分钟状态</th><th>距双均线</th><th>量比</th><th>领先K</th><th>突破后超额</th><th>信号</th></tr></thead>
+              <thead><tr><th>个股</th><th>现价</th><th>涨幅</th><th>15分钟状态</th><th>距双均线</th><th>量比</th><th>领先K</th><th>突破后超额</th><th>信号</th></tr></thead>
               <tbody>
                 <SectorLiveMemberRows members={detail.members} shortMa={shortMa} longMa={longMa} />
               </tbody>

@@ -1478,3 +1478,10 @@ Date: 2026-07-17
 
 Decision:
 While a user keeps a selected sector page visible, the tracker may fetch that sector's Tencent member quotes in batches every five seconds and update the unfinished member-equal-weight 5m bar plus displayed member prices. The broader sector list remains cache-first and rerenders every 30 seconds; hidden pages pause live polling. This is market-data display only and must not trigger orders, change strategy defaults, bypass risk checks, or enable live trading.
+
+## D211: Sector tracker uses 15m bars
+Status: accepted
+Date: 2026-07-17
+
+Decision:
+The sector tracker now uses original 15m board/member bars instead of 5m bars. MA77/MA99, 600-bar selected caches, 30-second list refresh, and five-second active-sector quote updates remain unchanged; the ten-trading-day historical-leader window becomes 160 15m bars. This supersedes the 5m period details in D207, D209, and D210 while remaining research-only.

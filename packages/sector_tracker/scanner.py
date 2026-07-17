@@ -4,6 +4,12 @@ from typing import Sequence
 
 
 HISTORICAL_LEADER_LOOKBACK_BARS = 480
+TRADING_DAYS_LOOKBACK = 10
+INTRADAY_BARS_PER_DAY = {"5m": 48, "15m": 16}
+
+
+def historical_leader_lookback_bars(period: str) -> int:
+    return INTRADAY_BARS_PER_DAY.get(period, 48) * TRADING_DAYS_LOOKBACK
 
 
 def moving_average(values: Sequence[float], window: int) -> list[float | None]:
@@ -76,13 +82,14 @@ def scan_leading_members(
     member_bars: dict[str, list[dict[str, object]]],
     short_ma: int = 77,
     long_ma: int = 99,
+    leader_lookback_bars: int = HISTORICAL_LEADER_LOOKBACK_BARS,
 ) -> dict[str, object]:
     board_scan = scan_sector(board_bars, short_ma=short_ma, long_ma=long_ma)
     board_return = _window_return(board_bars, 12)
     board_breakout_at = str(board_scan.get("last_breakout_at") or "")
     board_breakout_index = _time_index(board_bars, board_breakout_at)
     history_start_at = (
-        str(board_bars[max(0, board_breakout_index - HISTORICAL_LEADER_LOOKBACK_BARS)]["trade_date"])
+        str(board_bars[max(0, board_breakout_index - leader_lookback_bars)]["trade_date"])
         if board_breakout_index is not None
         else ""
     )
@@ -165,7 +172,7 @@ def scan_leading_members(
         "prestart": bool(board_waiting and board_near and len(leaders) >= 2),
         "leading_count": len(leaders),
         "historical_leading_count": len(historical_leaders),
-        "leader_lookback_bars": HISTORICAL_LEADER_LOOKBACK_BARS,
+        "leader_lookback_bars": leader_lookback_bars,
         "board_status": board_scan.get("status"),
         "board_breakout_at": board_breakout_at or None,
         "board_return_since_breakout_pct": round(board_return_since_breakout, 2),

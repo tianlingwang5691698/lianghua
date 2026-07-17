@@ -7,7 +7,7 @@ from pathlib import Path
 
 from packages.sector_tracker.eastmoney import EastmoneySectorProvider
 from packages.sector_tracker.guolian_blocks import GuolianBlockProvider
-from packages.sector_tracker.scanner import scan_leading_members, scan_sector
+from packages.sector_tracker.scanner import historical_leader_lookback_bars, scan_leading_members, scan_sector
 from packages.data.tencent_quote_provider import TencentQuoteProvider
 from packages.data.hybrid_provider import MinuteProvider
 
@@ -43,25 +43,25 @@ class SectorTrackerStore:
         )
         return sectors
 
-    def read_bars(self, code: str, period: str = "5m") -> list[dict[str, object]]:
+    def read_bars(self, code: str, period: str = "15m") -> list[dict[str, object]]:
         path = self.root / f"{code.upper()}_{period}.json"
         return list(json.loads(path.read_text(encoding="utf-8"))) if path.exists() else []
 
-    def refresh_bars(self, code: str, period: str = "5m", limit: int = 180) -> list[dict[str, object]]:
+    def refresh_bars(self, code: str, period: str = "15m", limit: int = 180) -> list[dict[str, object]]:
         rows = self.provider.get_bars(code, period=period, limit=limit)
         self._write_json(self.root / f"{code.upper()}_{period}.json", rows)
-        self._write_json(self.root / f"{code.upper()}_meta.json", {"board_source": "eastmoney"})
+        self._write_json(self.root / f"{code.upper()}_{period}_meta.json", {"board_source": "eastmoney"})
         return rows
 
     def read_members(self, code: str) -> list[dict[str, object]]:
         path = self.root / f"{code.upper()}_members.json"
         return list(json.loads(path.read_text(encoding="utf-8"))) if path.exists() else []
 
-    def read_member_bars(self, symbol: str, period: str = "5m") -> list[dict[str, object]]:
+    def read_member_bars(self, symbol: str, period: str = "15m") -> list[dict[str, object]]:
         path = self.root / "members" / f"{symbol.replace('.', '_')}_{period}.json"
         return list(json.loads(path.read_text(encoding="utf-8"))) if path.exists() else []
 
-    def live_snapshot(self, sector: dict[str, object], period: str = "5m") -> dict[str, object]:
+    def live_snapshot(self, sector: dict[str, object], period: str = "15m") -> dict[str, object]:
         members = self.read_members(str(sector["code"]))
         tracked = [row for row in members if str(row.get("symbol") or "").endswith((".SH", ".SZ"))]
         symbols = [str(row["symbol"]) for row in tracked]
@@ -113,7 +113,7 @@ class SectorTrackerStore:
     def refresh_sector_members(
         self,
         sector: dict[str, object],
-        period: str = "5m",
+        period: str = "15m",
         limit: int = 180,
         max_member_bars: int = 30,
     ) -> dict[str, object]:
@@ -156,7 +156,7 @@ class SectorTrackerStore:
                 board_source = "member_equal_weight"
                 self._write_json(self.root / f"{code.upper()}_{period}.json", board_bars)
                 self._write_json(
-                    self.root / f"{code.upper()}_meta.json",
+                    self.root / f"{code.upper()}_{period}_meta.json",
                     {"board_source": board_source, "native_error": board_failed},
                 )
         return {
@@ -206,7 +206,7 @@ class SectorTrackerStore:
     def refresh_many(
         self,
         sectors: list[dict[str, object]],
-        period: str = "5m",
+        period: str = "15m",
         limit: int = 180,
         workers: int = 4,
     ) -> dict[str, object]:
@@ -232,6 +232,7 @@ class SectorTrackerStore:
         long_ma: int,
         kind: str = "all",
         query: str = "",
+        period: str = "15m",
     ) -> list[dict[str, object]]:
         rows: list[dict[str, object]] = []
         query_lower = query.strip().lower()
@@ -240,11 +241,18 @@ class SectorTrackerStore:
                 continue
             if query_lower and query_lower not in str(sector.get("name", "")).lower() and query_lower not in str(sector.get("code", "")).lower():
                 continue
-            bars = self.read_bars(str(sector["code"]))
+            bars = self.read_bars(str(sector["code"]), period)
             board_scan = scan_sector(bars, short_ma=short_ma, long_ma=long_ma)
             members = self.read_members(str(sector["code"]))
-            member_bars = {str(row["symbol"]): self.read_member_bars(str(row["symbol"])) for row in members}
-            lead_scan = scan_leading_members(bars, members, member_bars, short_ma=short_ma, long_ma=long_ma)
+            member_bars = {str(row["symbol"]): self.read_member_bars(str(row["symbol"]), period) for row in members}
+            lead_scan = scan_leading_members(
+                bars,
+                members,
+                member_bars,
+                short_ma=short_ma,
+                long_ma=long_ma,
+                leader_lookback_bars=historical_leader_lookback_bars(period),
+            )
             display_leading_count = (
                 lead_scan["leading_count"]
                 if lead_scan["prestart"]
@@ -269,15 +277,22 @@ class SectorTrackerStore:
             ),
         )
 
-    def detail(self, sector: dict[str, object], short_ma: int, long_ma: int) -> dict[str, object]:
+    def detail(self, sector: dict[str, object], short_ma: int, long_ma: int, period: str = "15m") -> dict[str, object]:
         code = str(sector["code"])
-        bars = self.read_bars(code)
+        bars = self.read_bars(code, period)
         members = self.read_members(code)
-        member_bars = {str(row["symbol"]): self.read_member_bars(str(row["symbol"])) for row in members}
-        lead_scan = scan_leading_members(bars, members, member_bars, short_ma=short_ma, long_ma=long_ma)
-        meta_path = self.root / f"{code.upper()}_meta.json"
+        member_bars = {str(row["symbol"]): self.read_member_bars(str(row["symbol"]), period) for row in members}
+        lead_scan = scan_leading_members(
+            bars,
+            members,
+            member_bars,
+            short_ma=short_ma,
+            long_ma=long_ma,
+            leader_lookback_bars=historical_leader_lookback_bars(period),
+        )
+        meta_path = self.root / f"{code.upper()}_{period}_meta.json"
         meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {}
-        return {**sector, **meta, "bars": bars, **lead_scan}
+        return {**sector, **meta, "period": period, "bars": bars, **lead_scan}
 
     @staticmethod
     def _write_json(path: Path, value: object) -> None:

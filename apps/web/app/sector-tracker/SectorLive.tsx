@@ -52,7 +52,7 @@ export function SectorLiveProvider({ children, code }: { children: ReactNode; co
     async function poll() {
       if (document.visibilityState !== "visible") return;
       try {
-        const response = await fetch(`/api/sector-tracker/live?code=${encodeURIComponent(code)}`, { cache: "no-store" });
+        const response = await fetch(`/api/sector-tracker/live?code=${encodeURIComponent(code)}&period=15m`, { cache: "no-store" });
         if (!response.ok) throw new Error("实时行情失败");
         const payload = await response.json() as LiveSnapshot;
         if (active) {
@@ -115,7 +115,7 @@ export function SectorLiveChart({
   return (
     <>
       <div className="panelTitle">
-        <h2>{name} 5分钟K线</h2>
+        <h2>{name} 15分钟K线</h2>
         <span>
           {code || "NO DATA"} · {bars.length} BARS{boardSource === "member_equal_weight" ? " · 成分股等权合成" : ""}
           <b className={`sectorLiveTick ${failed ? "failed" : ""}`}>{liveLabel}</b>
@@ -124,7 +124,7 @@ export function SectorLiveChart({
       {bars.length ? (
         <TradingChart bars={bars} indicators={["ma", "volume"]} maWindows={[shortMa, longMa]} markers={markers} />
       ) : (
-        <div className="sectorEmpty sectorChartEmpty">该板块尚无5分钟缓存，刷新后再查看。</div>
+        <div className="sectorEmpty sectorChartEmpty">该板块尚无15分钟缓存，刷新后再查看。</div>
       )}
     </>
   );
@@ -140,7 +140,7 @@ export function SectorLiveMemberRows({ members, shortMa, longMa }: { members: Me
     const changePct = live?.change_pct ?? row.change_pct;
     return (
       <tr key={row.symbol} className={row.is_leading || row.is_historical_leader ? "leadingMemberRow" : ""}>
-        <td><a href={`/trading?symbol=${encodeURIComponent(row.symbol)}&period=5m&ma=${shortMa},${longMa}`}><strong>{row.name}</strong><small>{row.symbol}</small></a></td>
+        <td><a href={`/trading?symbol=${encodeURIComponent(row.symbol)}&period=15m&ma=${shortMa},${longMa}`}><strong>{row.name}</strong><small>{row.symbol}</small></a></td>
         <td>{number(latest)}</td>
         <td className={(changePct ?? 0) >= 0 ? "upText" : "downText"}>{signed(changePct)}</td>
         <td><span className={`sectorState ${row.status}`}>{statusLabel(row.status)}</span></td>
@@ -160,7 +160,7 @@ function mergeHistory(initial: Bar[], current: Bar[]): Bar[] {
 }
 
 function upsertLiveBar(rows: Bar[], symbol: string, quoteTime: string, latest: number): Bar[] {
-  const tradeDate = fiveMinuteBucket(quoteTime);
+  const tradeDate = fifteenMinuteBucket(quoteTime);
   if (!tradeDate) return rows;
   const last = rows.at(-1);
   if (last && tradeDate < last.trade_date) return rows;
@@ -170,7 +170,7 @@ function upsertLiveBar(rows: Bar[], symbol: string, quoteTime: string, latest: n
   return [...rows, { symbol, trade_date: tradeDate, open: latest, high: latest, low: latest, close: latest, volume: 0, amount: 0 }];
 }
 
-function fiveMinuteBucket(value: string): string | null {
+function fifteenMinuteBucket(value: string): string | null {
   const match = value.match(/^(\d{4}-\d{2}-\d{2}) (\d{2}):(\d{2})/);
   if (!match) return null;
   const date = match[1];
@@ -178,8 +178,8 @@ function fiveMinuteBucket(value: string): string | null {
   if (minutes < 570) return null;
   if (minutes > 690 && minutes < 780) minutes = 690;
   if (minutes > 900) minutes = 900;
-  if (minutes === 570 || minutes === 780) minutes += 5;
-  else minutes = Math.ceil(minutes / 5) * 5;
+  if (minutes === 570 || minutes === 780) minutes += 15;
+  else minutes = Math.ceil(minutes / 15) * 15;
   const hour = String(Math.floor(minutes / 60)).padStart(2, "0");
   const minute = String(minutes % 60).padStart(2, "0");
   return `${date} ${hour}:${minute}:00`;

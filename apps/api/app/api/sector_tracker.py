@@ -20,14 +20,14 @@ class RefreshRequest(BaseModel):
     allow_network: bool = False
     kind: str = "industry"
     max_sectors: int = Field(default=12, ge=1, le=40)
-    period: str = "5m"
+    period: str = "15m"
     bar_limit: int = Field(default=600, ge=100, le=2000)
 
 
 class SelectSectorRequest(BaseModel):
     allow_network: bool = False
     code: str
-    period: str = "5m"
+    period: str = "15m"
     bar_limit: int = Field(default=600, ge=100, le=2000)
     max_member_bars: int = Field(default=30, ge=1, le=60)
 
@@ -55,13 +55,16 @@ def scan(
     kind: str = "all",
     q: str = "",
     limit: int = 200,
+    period: str = "15m",
 ) -> dict[str, object]:
     _validate_ma(short_ma, long_ma)
-    rows = _store().scan(short_ma=short_ma, long_ma=long_ma, kind=kind, query=q)
+    _validate_period(period)
+    rows = _store().scan(short_ma=short_ma, long_ma=long_ma, kind=kind, query=q, period=period)
     return {
         "short_ma": short_ma,
         "long_ma": long_ma,
         "kind": kind,
+        "period": period,
         "total": len(rows),
         "cached": sum(1 for row in rows if row.get("ready")),
         "signals": sum(1 for row in rows if row.get("signal_now")),
@@ -70,30 +73,31 @@ def scan(
 
 
 @router.get("/detail/{code}")
-def detail(code: str, short_ma: int = 77, long_ma: int = 99) -> dict[str, object]:
+def detail(code: str, short_ma: int = 77, long_ma: int = 99, period: str = "15m") -> dict[str, object]:
     _validate_ma(short_ma, long_ma)
+    _validate_period(period)
     store = _store()
     sector = next((row for row in store.read_catalog() if row.get("code") == code.upper()), None)
     if sector is None:
         raise HTTPException(status_code=404, detail="sector not found")
-    return store.detail(sector, short_ma=short_ma, long_ma=long_ma)
+    return store.detail(sector, short_ma=short_ma, long_ma=long_ma, period=period)
 
 
 @router.get("/live/{code}")
-def live_snapshot(code: str) -> dict[str, object]:
+def live_snapshot(code: str, period: str = "15m") -> dict[str, object]:
+    _validate_period(period)
     store = _store(network_enabled=True)
     sector = next((row for row in store.read_catalog() if row.get("code") == code.upper()), None)
     if sector is None:
         raise HTTPException(status_code=404, detail="sector not found")
-    return store.live_snapshot(sector)
+    return store.live_snapshot(sector, period=period)
 
 
 @router.post("/refresh")
 def refresh(request: RefreshRequest) -> dict[str, object]:
     if not request.allow_network:
         raise HTTPException(status_code=400, detail="network refresh requires allow_network=true")
-    if request.period != "5m":
-        raise HTTPException(status_code=400, detail="MVP only supports original 5m sector bars")
+    _validate_period(request.period)
     store = _store(network_enabled=True)
     catalog = store.refresh_catalog()
     candidates = [row for row in catalog if request.kind == "all" or row.get("kind") == request.kind]
@@ -107,8 +111,7 @@ def refresh(request: RefreshRequest) -> dict[str, object]:
 def select_sector(request: SelectSectorRequest) -> dict[str, object]:
     if not request.allow_network:
         raise HTTPException(status_code=400, detail="sector selection requires allow_network=true")
-    if request.period != "5m":
-        raise HTTPException(status_code=400, detail="sector member tracking only supports original 5m bars")
+    _validate_period(request.period)
     store = _store(network_enabled=True)
     sector = next((row for row in store.read_catalog() if row.get("code") == request.code.upper()), None)
     if sector is None:
@@ -126,3 +129,8 @@ def _validate_ma(short_ma: int, long_ma: int) -> None:
         raise HTTPException(status_code=400, detail="MA window must be between 2 and 500")
     if short_ma == long_ma:
         raise HTTPException(status_code=400, detail="MA windows must be different")
+
+
+def _validate_period(period: str) -> None:
+    if period != "15m":
+        raise HTTPException(status_code=400, detail="sector tracker only supports original 15m bars")

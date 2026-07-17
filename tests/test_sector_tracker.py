@@ -6,7 +6,7 @@ from app.api import sector_tracker
 from app.main import app
 from packages.sector_tracker.eastmoney import EastmoneySectorConfig, EastmoneySectorProvider
 from packages.sector_tracker.guolian_blocks import GuolianBlockConfig, GuolianBlockProvider
-from packages.sector_tracker.scanner import moving_average, scan_leading_members, scan_sector
+from packages.sector_tracker.scanner import historical_leader_lookback_bars, moving_average, scan_leading_members, scan_sector
 from packages.sector_tracker.store import SectorTrackerStore
 from packages.data.sina_minute_provider import _parse_payload
 
@@ -78,6 +78,13 @@ def test_sector_selection_requires_explicit_network_permission() -> None:
     assert response.json()["detail"] == "sector selection requires allow_network=true"
 
 
+def test_sector_tracker_rejects_old_5m_period() -> None:
+    response = TestClient(app).get("/sector-tracker/scan?period=5m")
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == "sector tracker only supports original 15m bars"
+
+
 def test_sector_selection_refreshes_board_history_with_requested_limit(tmp_path) -> None:
     class SectorProvider:
         def __init__(self) -> None:
@@ -105,12 +112,12 @@ def test_sector_selection_refreshes_board_history_with_requested_limit(tmp_path)
         limit=600,
     )
 
-    assert provider.calls == [("BKTEST", "5m", 600)]
+    assert provider.calls == [("BKTEST", "15m", 600)]
     assert result["board_bars"] == 600
     assert len(store.read_bars("BKTEST")) == 600
 
 
-def test_sina_minute_payload_parses_original_5m_bars() -> None:
+def test_sina_minute_payload_parses_original_15m_bars() -> None:
     payload = 'var _data=([{"day":"2026-07-16 15:00:00","open":"10.1","high":"10.3","low":"10.0","close":"10.2","volume":"1234","amount":"5678.9"}]);'
 
     rows = _parse_payload(payload, "000001.SZ")
@@ -192,7 +199,7 @@ def test_live_snapshot_uses_batch_quotes_and_member_history(tmp_path) -> None:
 
     store = SectorTrackerStore(tmp_path, SectorProvider(), GuolianProvider(), StockProvider())  # type: ignore[arg-type]
     store._write_json(tmp_path / "BKTEST_members.json", [{"symbol": "000001.SZ", "name": "测试股"}])
-    store._write_json(tmp_path / "members" / "000001_SZ_5m.json", _bars([10.0, 10.5]))
+    store._write_json(tmp_path / "members" / "000001_SZ_15m.json", _bars([10.0, 10.5]))
 
     result = store.live_snapshot({"code": "BKTEST", "name": "测试板块"})
 
@@ -210,7 +217,7 @@ def test_sector_tracker_scan_reads_cached_catalog(monkeypatch, tmp_path) -> None
         json.dumps({"sectors": [{"code": "BKTEST", "name": "测试板块", "kind": "industry", "change_pct": 1.2}]}),
         encoding="utf-8",
     )
-    (cache_root / "BKTEST_5m.json").write_text(json.dumps(_bars([10.0] * 100 + [11.0])), encoding="utf-8")
+    (cache_root / "BKTEST_15m.json").write_text(json.dumps(_bars([10.0] * 100 + [11.0])), encoding="utf-8")
     monkeypatch.setattr(sector_tracker.settings, "market_data_cache_path", str(market_root))
 
     response = TestClient(app).get("/sector-tracker/scan?short_ma=77&long_ma=99")
@@ -309,3 +316,7 @@ def test_historical_leader_is_attributed_before_board_breakout() -> None:
     assert leader["excess_return_pct"] > 3.0
     assert leader["stock_breakout_at"] == "114"
     assert leader["board_breakout_at"] == "120"
+
+
+def test_15m_historical_leader_lookback_keeps_ten_trading_days() -> None:
+    assert historical_leader_lookback_bars("15m") == 160

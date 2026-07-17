@@ -15,7 +15,7 @@ export async function GET(request: NextRequest) {
       body: JSON.stringify({
         allow_network: true,
         code,
-        period: "5m",
+        period: "15m",
         bar_limit: 600,
         max_member_bars: 30,
       }),
