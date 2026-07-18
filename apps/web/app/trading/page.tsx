@@ -418,7 +418,7 @@ const emptyResearchEventScoreTrace: ResearchEventScoreTrace = {
 };
 
 type TradingPageProps = {
-  searchParams?: Promise<{ symbol?: string; name?: string; period?: string; ma?: string; indicators?: string; strategy?: string; breakout_lookback?: string; volume_multiplier?: string; exit_mode?: string; stop_loss_pct?: string; detail?: string; sector?: string; market_sort?: string; core?: string; scan?: string; focus?: string }>;
+  searchParams?: Promise<{ symbol?: string; name?: string; period?: string; ma?: string; indicators?: string; strategy?: string; breakout_lookback?: string; volume_multiplier?: string; exit_mode?: string; stop_loss_pct?: string; detail?: string; sector?: string; market_sort?: string; core?: string; scan?: string; focus?: string; cross_direction?: string; cross_at?: string; cross_price?: string }>;
 };
 
 async function fetchJson<T>(path: string, fallback: T, timeoutMs = 800): Promise<T> {
@@ -605,7 +605,18 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
   const reboundSellCount = reboundSignals.filter((signal) => signal.side === "sell").length;
   const focusedBuySignal = [...strategySignals].reverse().find((signal) => signal.side === "buy");
   const buyChecklist = buildBuyChecklist(focusedBuySignal, referencePrice, account, risk, activePosition);
+  const crossDirection = params?.cross_direction === "breakout" || params?.cross_direction === "breakdown" ? params.cross_direction : null;
+  const crossPrice = Number(params?.cross_price);
+  const crossMarker = crossDirection && params?.cross_at && Number.isFinite(crossPrice)
+    ? {
+        time: params.cross_at,
+        side: crossDirection === "breakout" ? "buy" as const : "sell" as const,
+        kind: "active" as const,
+        text: `${crossDirection === "breakout" ? "向上突破" : "跌破"} MA${maQuery.replace(",", "/")} ${money(crossPrice)}`,
+      }
+    : null;
   const signalMarkers = [
+    ...(crossMarker ? [crossMarker] : []),
     ...(!activeMainWave && activeStrategy !== "ma_reversion_w_macd" ? strategySignals.map((signal) => ({
       time: signal.time,
       side: signal.side,

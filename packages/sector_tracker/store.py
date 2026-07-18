@@ -265,10 +265,10 @@ class SectorTrackerStore:
                 long_ma=long_ma,
                 leader_lookback_bars=historical_leader_lookback_bars(period),
             )
-            display_leading_count = (
-                lead_scan["leading_count"]
-                if lead_scan["prestart"]
-                else lead_scan["historical_leading_count"]
+            display_leading_count = lead_scan["leading_count"] if lead_scan["prestart"] else (
+                lead_scan["historical_leading_count"]
+                if board_scan.get("status") in {"breakout", "above"}
+                else 0
             )
             rows.append(
                 {
@@ -279,7 +279,7 @@ class SectorTrackerStore:
                     "historical_leading_count": lead_scan["historical_leading_count"],
                 }
             )
-        priority = {"prestart": -1, "breakout": 0, "above": 1, "near": 2, "below": 3, "missing": 4}
+        priority = {"prestart": -1, "breakout": 0, "breakdown": 1, "above": 2, "near": 3, "below": 4, "missing": 5}
         return sorted(
             rows,
             key=lambda row: (

@@ -1499,3 +1499,10 @@ Date: 2026-07-18
 
 Decision:
 When a stock is opened from the sector tracker and the general market cache has no matching minute bars, `/data/bars` may read the already verified sector-tracker member cache for that symbol and period. This avoids duplicate downloads and empty stock charts while preserving the cache-first, research-only boundary.
+
+## D214: MA crossing direction has explicit terminology
+Status: accepted
+Date: 2026-07-18
+
+Decision:
+For both boards and stocks, a close crossing from not above both configured moving averages to above both is `向上突破`; a close crossing from not below both averages to below both is `跌破`. A continuing position is only `双线上` or `双线下`, never a new crossing alert. Every crossing alert must expose its 15m bar time and close price and remain research-only.

@@ -36,13 +36,21 @@ def scan_sector(
             "bars": len(bars),
             "required_bars": required,
             "signal_now": False,
+            "breakdown_now": False,
             "last_breakout_at": None,
+            "last_breakout_price": None,
+            "last_breakdown_at": None,
+            "last_breakdown_price": None,
+            "last_cross_direction": None,
+            "last_cross_at": None,
+            "last_cross_price": None,
         }
 
     closes = [float(row["close"]) for row in bars]
     short_values = moving_average(closes, short_ma)
     long_values = moving_average(closes, long_ma)
     breakout_indices = _breakout_indices(closes, short_values, long_values)
+    breakdown_indices = _breakdown_indices(closes, short_values, long_values)
     latest_index = len(bars) - 1
     latest_short = float(short_values[latest_index] or 0)
     latest_long = float(long_values[latest_index] or 0)
@@ -50,8 +58,11 @@ def scan_sector(
     threshold = max(latest_short, latest_long)
     distance_pct = (latest_close / threshold - 1) * 100 if threshold else 0.0
     signal_now = bool(breakout_indices and breakout_indices[-1] == latest_index)
+    breakdown_now = bool(breakdown_indices and breakdown_indices[-1] == latest_index)
     if signal_now:
         status = "breakout"
+    elif breakdown_now:
+        status = "breakdown"
     elif latest_close > latest_short and latest_close > latest_long:
         status = "above"
     elif distance_pct >= -1:
@@ -60,14 +71,32 @@ def scan_sector(
         status = "below"
 
     last_index = breakout_indices[-1] if breakout_indices else None
+    last_breakdown_index = breakdown_indices[-1] if breakdown_indices else None
+    cross_candidates = [
+        (last_index, "breakout"),
+        (last_breakdown_index, "breakdown"),
+    ]
+    last_cross_index, last_cross_direction = max(
+        ((index, direction) for index, direction in cross_candidates if index is not None),
+        default=(None, None),
+        key=lambda row: int(row[0]),
+    )
     return {
         "status": status,
         "ready": True,
         "bars": len(bars),
         "required_bars": required,
         "signal_now": signal_now,
+        "breakdown_now": breakdown_now,
         "last_breakout_at": bars[last_index]["trade_date"] if last_index is not None else None,
+        "last_breakout_price": round(closes[last_index], 4) if last_index is not None else None,
         "bars_since_breakout": latest_index - last_index if last_index is not None else None,
+        "last_breakdown_at": bars[last_breakdown_index]["trade_date"] if last_breakdown_index is not None else None,
+        "last_breakdown_price": round(closes[last_breakdown_index], 4) if last_breakdown_index is not None else None,
+        "bars_since_breakdown": latest_index - last_breakdown_index if last_breakdown_index is not None else None,
+        "last_cross_direction": last_cross_direction,
+        "last_cross_at": bars[last_cross_index]["trade_date"] if last_cross_index is not None else None,
+        "last_cross_price": round(closes[last_cross_index], 4) if last_cross_index is not None else None,
         "latest_at": bars[-1]["trade_date"],
         "latest_close": round(latest_close, 4),
         "short_ma": round(latest_short, 4),
@@ -129,8 +158,20 @@ def scan_leading_members(
             **member,
             "bars": len(bars),
             "status": stock_scan.get("status", "missing"),
+            "signal_now": stock_scan.get("signal_now", False),
             "last_breakout_at": stock_scan.get("last_breakout_at"),
+            "last_breakout_price": stock_scan.get("last_breakout_price"),
             "bars_since_breakout": stock_scan.get("bars_since_breakout"),
+            "breakdown_now": stock_scan.get("breakdown_now", False),
+            "last_breakdown_at": stock_scan.get("last_breakdown_at"),
+            "last_breakdown_price": stock_scan.get("last_breakdown_price"),
+            "bars_since_breakdown": stock_scan.get("bars_since_breakdown"),
+            "last_cross_direction": stock_scan.get("last_cross_direction"),
+            "last_cross_at": stock_scan.get("last_cross_at"),
+            "last_cross_price": stock_scan.get("last_cross_price"),
+            "latest_close": stock_scan.get("latest_close"),
+            "short_ma": stock_scan.get("short_ma"),
+            "long_ma": stock_scan.get("long_ma"),
             "distance_pct": stock_scan.get("distance_pct"),
             "volume_ratio": round(volume_ratio, 2),
             "relative_strength_pct": round(relative_strength, 2),
@@ -138,6 +179,7 @@ def scan_leading_members(
             "lead_score": round(score, 2),
             "is_historical_leader": historical_leader,
             "stock_breakout_at": stock_breakout_at,
+            "stock_breakout_price": round(float(bars[stock_breakout_index]["close"]), 4) if stock_breakout_index is not None else None,
             "board_breakout_at": board_breakout_at or None,
             "lead_bars": lead_bars,
             "breakout_volume_ratio": round(breakout_volume_ratio, 2),
@@ -175,6 +217,9 @@ def scan_leading_members(
         "leader_lookback_bars": leader_lookback_bars,
         "board_status": board_scan.get("status"),
         "board_breakout_at": board_breakout_at or None,
+        "board_breakout_price": board_scan.get("last_breakout_price"),
+        "board_breakdown_at": board_scan.get("last_breakdown_at"),
+        "board_breakdown_price": board_scan.get("last_breakdown_price"),
         "board_return_since_breakout_pct": round(board_return_since_breakout, 2),
         "scanned_members": sum(1 for row in enriched if int(row.get("bars") or 0) >= max(short_ma, long_ma) + 1),
         "leaders": leaders,
@@ -264,6 +309,18 @@ def _breakout_indices(
     ]
 
 
+def _breakdown_indices(
+    closes: list[float],
+    short_values: list[float | None],
+    long_values: list[float | None],
+) -> list[int]:
+    return [
+        index
+        for index in range(1, len(closes))
+        if _is_breakdown(closes, short_values, long_values, index)
+    ]
+
+
 def _is_breakout(
     closes: list[float],
     short_values: list[float | None],
@@ -279,3 +336,20 @@ def _is_breakout(
     previously_above_both = closes[index - 1] > float(previous_short) and closes[index - 1] > float(previous_long)
     currently_above_both = closes[index] > float(current_short) and closes[index] > float(current_long)
     return not previously_above_both and currently_above_both
+
+
+def _is_breakdown(
+    closes: list[float],
+    short_values: list[float | None],
+    long_values: list[float | None],
+    index: int,
+) -> bool:
+    current_short = short_values[index]
+    current_long = long_values[index]
+    previous_short = short_values[index - 1]
+    previous_long = long_values[index - 1]
+    if None in {current_short, current_long, previous_short, previous_long}:
+        return False
+    previously_below_both = closes[index - 1] < float(previous_short) and closes[index - 1] < float(previous_long)
+    currently_below_both = closes[index] < float(current_short) and closes[index] < float(current_long)
+    return not previously_below_both and currently_below_both

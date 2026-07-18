@@ -6,11 +6,18 @@ type SectorRow = {
   name: string;
   kind: string;
   change_pct: number | null;
-  status: "breakout" | "above" | "near" | "below" | "missing";
+  status: "breakout" | "breakdown" | "above" | "near" | "below" | "missing";
   ready: boolean;
   bars: number;
   signal_now: boolean;
+  breakdown_now: boolean;
   last_breakout_at: string | null;
+  last_breakout_price?: number | null;
+  last_breakdown_at?: string | null;
+  last_breakdown_price?: number | null;
+  last_cross_direction?: "breakout" | "breakdown" | null;
+  last_cross_at?: string | null;
+  last_cross_price?: number | null;
   latest_at?: string;
   latest_close?: number;
   short_ma?: number;
@@ -24,6 +31,7 @@ type ScanResponse = {
   total: number;
   cached: number;
   signals: number;
+  breakdowns: number;
   rows: SectorRow[];
 };
 
@@ -72,8 +80,17 @@ type MemberRow = {
   is_leading: boolean;
   lead_score: number;
   last_breakout_at?: string | null;
+  last_breakout_price?: number | null;
+  signal_now: boolean;
+  breakdown_now: boolean;
+  last_breakdown_at?: string | null;
+  last_breakdown_price?: number | null;
+  last_cross_direction?: "breakout" | "breakdown" | null;
+  last_cross_at?: string | null;
+  last_cross_price?: number | null;
   is_historical_leader: boolean;
   stock_breakout_at?: string | null;
+  stock_breakout_price?: number | null;
   board_breakout_at?: string | null;
   lead_bars: number;
   breakout_volume_ratio: number;
@@ -112,7 +129,7 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
   const kind = "watchlist";
   const query = params?.q?.trim() ?? "";
   const scanPath = `/sector-tracker/scan?short_ma=${shortMa}&long_ma=${longMa}&kind=${encodeURIComponent(kind)}&q=${encodeURIComponent(query)}&limit=500&period=${trackerPeriod}`;
-  const scan = await fetchJson<ScanResponse>(scanPath, { total: 0, cached: 0, signals: 0, rows: [] });
+  const scan = await fetchJson<ScanResponse>(scanPath, { total: 0, cached: 0, signals: 0, breakdowns: 0, rows: [] });
   const requestedCode = params?.code?.toUpperCase();
   const selectedCode = scan.rows.some((row) => row.code === requestedCode)
     ? requestedCode ?? ""
@@ -147,10 +164,19 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
   };
   const selectedRow = scan.rows.find((row) => row.code === selectedCode);
   const prestartCount = scan.rows.filter((row) => row.prestart).length;
-  const showHistoricalLeaders = !detail.prestart;
-  const displayedLeaders = showHistoricalLeaders ? detail.historical_leaders : detail.leaders;
-  const markers = selectedRow?.last_breakout_at
-    ? [{ time: selectedRow.last_breakout_at, side: "buy" as const, text: `突破 MA${shortMa}/${longMa}` }]
+  const showHistoricalLeaders = detail.board_status === "breakout" || detail.board_status === "above";
+  const showPrestartLeaders = detail.prestart;
+  const displayedLeaders = showHistoricalLeaders
+    ? detail.historical_leaders
+    : showPrestartLeaders
+      ? detail.leaders
+      : detail.members.filter((row) => row.signal_now || row.breakdown_now);
+  const markers = selectedRow?.last_cross_at && selectedRow.last_cross_direction
+    ? [{
+        time: selectedRow.last_cross_at,
+        side: selectedRow.last_cross_direction === "breakout" ? "buy" as const : "sell" as const,
+        text: `${selectedRow.last_cross_direction === "breakout" ? "向上突破" : "跌破"} MA${shortMa}/${longMa} · ${price(selectedRow.last_cross_price)}`,
+      }]
     : [];
 
   return (
@@ -171,6 +197,8 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
       <section className="accountStrip sectorTrackerStats">
         <article><span>自选板块总数</span><strong>{scan.total}</strong></article>
         <article><span>已有15分钟缓存</span><strong>{scan.cached}</strong></article>
+        <article><span>向上突破提醒</span><strong className={scan.signals > 0 ? "upText" : ""}>{scan.signals}</strong></article>
+        <article><span>跌破提醒</span><strong className={scan.breakdowns > 0 ? "downText" : ""}>{scan.breakdowns}</strong></article>
         <article><span>板块预启动</span><strong className={prestartCount > 0 ? "upText" : ""}>{prestartCount}</strong></article>
         <article><span>当前选择</span><strong>{detail.name}</strong></article>
       </section>
@@ -183,12 +211,12 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
         <aside className="terminalPanel sectorTrackerList">
           <div className="panelTitle">
             <h2>国联自选板块</h2>
-            <span>突破优先排序</span>
+            <span>向上突破优先排序</span>
           </div>
           {scan.rows.length ? (
             <div className="sectorTableWrap">
               <table>
-                <thead><tr><th>板块</th><th>状态</th><th>领先</th><th>距均线</th><th>涨幅</th></tr></thead>
+                <thead><tr><th>板块</th><th>状态</th><th>领先</th><th>距均线</th><th>最近位置/价格</th></tr></thead>
                 <tbody>
                   {scan.rows.map((row) => (
                     <tr key={`${row.kind}-${row.code}`} className={`${row.code === selectedCode ? "selectedSectorRow" : ""} ${row.prestart ? "prestartSectorRow" : ""}`}>
@@ -196,7 +224,7 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
                       <td><span className={`sectorState ${row.prestart ? "prestart" : row.status}`}>{row.prestart ? "预启动" : statusLabel(row.status)}</span></td>
                       <td>{row.leading_count ? `${row.leading_count}只` : "--"}</td>
                       <td>{row.ready ? signed(row.distance_pct) : `${row.bars}/${Math.max(shortMa, longMa) + 1}`}</td>
-                      <td className={(row.change_pct ?? 0) >= 0 ? "upText" : "downText"}>{signed(row.change_pct)}</td>
+                      <td className={row.last_cross_direction === "breakout" ? "upText" : "downText"}>{crossSummary(row)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -219,17 +247,17 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
 
         <aside className="terminalPanel sectorTrackerAlerts">
           <div className="panelTitle">
-            <h2>{showHistoricalLeaders ? "突破前历史领先股" : "领先异动股"}</h2>
+            <h2>{showHistoricalLeaders ? "历史向上突破领先股" : showPrestartLeaders ? "向上突破领先股" : "个股均线提醒"}</h2>
             <span>{detail.scanned_members}/{detail.members.length} 已扫描 · 回溯{detail.leader_lookback_bars}根</span>
           </div>
           <div className="sectorAlertList">
             {displayedLeaders.length ? displayedLeaders.map((row) => (
-              <a key={row.symbol} href={stockDetailHref(row, shortMa, longMa)}>
-                <div><strong>{row.name}</strong><span className="sectorState prestart">{showHistoricalLeaders ? `领先${row.lead_bars}根` : "领先"}</span></div>
-                <time>{row.symbol} · {showHistoricalLeaders ? row.stock_breakout_at : row.last_breakout_at ?? "--"}</time>
+              <a key={row.symbol} href={stockDetailHref(row, shortMa, longMa, showHistoricalLeaders)}>
+                <div><strong>{row.name}</strong><span className={`sectorState ${row.breakdown_now ? "breakdown" : "breakout"}`}>{showHistoricalLeaders ? `历史向上领先${row.lead_bars}根` : row.breakdown_now ? "跌破" : "向上突破"}</span></div>
+                <time>{row.symbol} · {eventTime(row, showHistoricalLeaders)} · {price(eventPrice(row, showHistoricalLeaders))}</time>
                 <small>{showHistoricalLeaders ? `板块突破后超额 ${signed(row.excess_return_pct)}` : `量比 ${row.volume_ratio.toFixed(2)} · 相对板块 ${signed(row.relative_strength_pct)}`}</small>
               </a>
-            )) : <div className="sectorEmpty">{showHistoricalLeaders ? "过去10个交易日内暂无早于板块突破且当前保持超额收益的个股。" : "暂无同时满足双均线突破、1.5倍量能和相对强度的个股。"}</div>}
+            )) : <div className="sectorEmpty">{showHistoricalLeaders ? "过去10个交易日内暂无历史向上突破领先股。" : showPrestartLeaders ? "暂无同时满足向上突破、1.5倍量能和相对强度的个股。" : "当前无个股向上突破或跌破提醒。"}</div>}
           </div>
         </aside>
       </section>
@@ -242,7 +270,7 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
         {detail.members.length ? (
           <div className="sectorMembersTable">
             <table>
-              <thead><tr><th>个股</th><th>现价</th><th>涨幅</th><th>15分钟状态</th><th>距双均线</th><th>量比</th><th>领先K</th><th>突破后超额</th><th>信号</th></tr></thead>
+              <thead><tr><th>个股</th><th>现价</th><th>涨幅</th><th>15分钟状态</th><th>距双均线</th><th>量比</th><th>领先K</th><th>历史向上突破后超额</th><th>信号</th></tr></thead>
               <tbody>
                 <SectorLiveMemberRows members={detail.members} shortMa={shortMa} longMa={longMa} />
               </tbody>
@@ -261,7 +289,7 @@ function numberParam(value: string | undefined, fallback: number): number {
 }
 
 function statusLabel(status: SectorRow["status"]): string {
-  return { breakout: "刚突破", above: "双线上", near: "临近", below: "双线下", missing: "待缓存" }[status];
+  return { breakout: "向上突破", breakdown: "跌破", above: "双线上", near: "临近", below: "双线下", missing: "待缓存" }[status];
 }
 
 function signed(value: number | null | undefined): string {
@@ -269,14 +297,39 @@ function signed(value: number | null | undefined): string {
   return `${value >= 0 ? "+" : ""}${value.toFixed(2)}%`;
 }
 
-function stockDetailHref(row: MemberRow, shortMa: number, longMa: number): string {
+function stockDetailHref(row: MemberRow, shortMa: number, longMa: number, historical = false): string {
+  const direction = historical ? "breakout" : row.last_cross_direction;
+  const crossAt = historical ? row.stock_breakout_at : row.last_cross_at;
+  const crossPrice = historical ? row.stock_breakout_price : row.last_cross_price;
   const params = new URLSearchParams({
     symbol: row.symbol,
     name: row.name,
     period: "15m",
     ma: `${shortMa},${longMa}`,
   });
+  if (direction && crossAt && crossPrice != null) {
+    params.set("cross_direction", direction);
+    params.set("cross_at", crossAt);
+    params.set("cross_price", String(crossPrice));
+  }
   return `/trading?${params.toString()}`;
+}
+
+function eventTime(row: MemberRow, historical: boolean): string {
+  return (historical ? row.stock_breakout_at : row.last_cross_at) ?? "--";
+}
+
+function eventPrice(row: MemberRow, historical: boolean): number | null | undefined {
+  return historical ? row.stock_breakout_price : row.last_cross_price;
+}
+
+function crossSummary(row: SectorRow): string {
+  if (!row.last_cross_direction || !row.last_cross_at) return "--";
+  return `${row.last_cross_direction === "breakout" ? "向上" : "跌破"} ${row.last_cross_at.slice(5, 16)} ${price(row.last_cross_price)}`;
+}
+
+function price(value: number | null | undefined): string {
+  return value == null ? "--" : value.toFixed(2);
 }
 
 function sectorHref(code: string, kind: string, shortMa: number, longMa: number, query: string): string {

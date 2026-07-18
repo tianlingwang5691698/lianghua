@@ -29,9 +29,18 @@ type MemberRow = {
   latest?: number | null;
   change_pct?: number | null;
   bars: number;
-  status: "breakout" | "above" | "near" | "below" | "missing";
+  status: "breakout" | "breakdown" | "above" | "near" | "below" | "missing";
   distance_pct?: number | null;
   volume_ratio: number;
+  signal_now: boolean;
+  breakdown_now: boolean;
+  last_breakout_at?: string | null;
+  last_breakout_price?: number | null;
+  last_breakdown_at?: string | null;
+  last_breakdown_price?: number | null;
+  last_cross_direction?: "breakout" | "breakdown" | null;
+  last_cross_at?: string | null;
+  last_cross_price?: number | null;
   is_leading: boolean;
   is_historical_leader: boolean;
   lead_bars: number;
@@ -140,7 +149,7 @@ export function SectorLiveMemberRows({ members, shortMa, longMa }: { members: Me
     const changePct = live?.change_pct ?? row.change_pct;
     return (
       <tr key={row.symbol} className={row.is_leading || row.is_historical_leader ? "leadingMemberRow" : ""}>
-        <td><a href={`/trading?${new URLSearchParams({ symbol: row.symbol, name: row.name, period: "15m", ma: `${shortMa},${longMa}` }).toString()}`}><strong>{row.name}</strong><small>{row.symbol}</small></a></td>
+        <td><a href={memberDetailHref(row, shortMa, longMa)}><strong>{row.name}</strong><small>{row.symbol}</small></a></td>
         <td>{number(latest)}</td>
         <td className={(changePct ?? 0) >= 0 ? "upText" : "downText"}>{signed(changePct)}</td>
         <td><span className={`sectorState ${row.status}`}>{statusLabel(row.status)}</span></td>
@@ -148,7 +157,7 @@ export function SectorLiveMemberRows({ members, shortMa, longMa }: { members: Me
         <td>{row.volume_ratio ? row.volume_ratio.toFixed(2) : "--"}</td>
         <td>{row.lead_bars ? `${row.lead_bars}根` : "--"}</td>
         <td className={row.excess_return_pct >= 0 ? "upText" : "downText"}>{row.board_breakout_at ? signed(row.excess_return_pct) : "--"}</td>
-        <td><span className={`sectorState ${row.is_leading || row.is_historical_leader ? "prestart" : "missing"}`}>{row.is_leading ? "预启动" : row.is_historical_leader ? "历史龙头" : row.bars ? "观察" : "待K线"}</span></td>
+        <td>{memberSignal(row)}</td>
       </tr>
     );
   });
@@ -190,7 +199,27 @@ function shortTime(value: string): string {
 }
 
 function statusLabel(status: MemberRow["status"]): string {
-  return { breakout: "刚突破", above: "双线上", near: "临近", below: "双线下", missing: "待缓存" }[status];
+  return { breakout: "向上突破", breakdown: "跌破", above: "双线上", near: "临近", below: "双线下", missing: "待缓存" }[status];
+}
+
+function memberSignal(row: MemberRow) {
+  if (row.signal_now) {
+    return <span className="memberCrossSignal"><b className="sectorState breakout">向上突破</b><small>{shortTime(row.last_breakout_at ?? "")} · {number(row.last_breakout_price)}</small></span>;
+  }
+  if (row.breakdown_now) {
+    return <span className="memberCrossSignal"><b className="sectorState breakdown">跌破</b><small>{shortTime(row.last_breakdown_at ?? "")} · {number(row.last_breakdown_price)}</small></span>;
+  }
+  return <span className={`sectorState ${row.is_leading || row.is_historical_leader ? "prestart" : "missing"}`}>{row.is_leading ? "预启动" : row.is_historical_leader ? "历史向上领先" : row.bars ? "观察" : "待K线"}</span>;
+}
+
+function memberDetailHref(row: MemberRow, shortMa: number, longMa: number): string {
+  const params = new URLSearchParams({ symbol: row.symbol, name: row.name, period: "15m", ma: `${shortMa},${longMa}` });
+  if (row.last_cross_direction && row.last_cross_at && row.last_cross_price != null) {
+    params.set("cross_direction", row.last_cross_direction);
+    params.set("cross_at", row.last_cross_at);
+    params.set("cross_price", String(row.last_cross_price));
+  }
+  return `/trading?${params.toString()}`;
 }
 
 function signed(value: number | null | undefined): string {

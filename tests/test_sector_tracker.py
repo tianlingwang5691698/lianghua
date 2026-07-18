@@ -62,8 +62,37 @@ def test_scan_sector_detects_latest_dual_ma_breakout() -> None:
 
     assert result["ready"] is True
     assert result["signal_now"] is True
+    assert result["breakdown_now"] is False
     assert result["status"] == "breakout"
     assert result["last_breakout_at"] == "2026-07-17 10:100:00"
+    assert result["last_breakout_price"] == 11.0
+
+
+def test_scan_sector_calls_downward_cross_a_breakdown() -> None:
+    result = scan_sector(_bars([10.0] * 100 + [9.0]), short_ma=77, long_ma=99)
+
+    assert result["signal_now"] is False
+    assert result["breakdown_now"] is True
+    assert result["status"] == "breakdown"
+    assert result["last_breakdown_at"] == "2026-07-17 10:100:00"
+    assert result["last_breakdown_price"] == 9.0
+    assert result["last_cross_direction"] == "breakdown"
+
+
+def test_member_downward_cross_is_labeled_breakdown() -> None:
+    result = scan_leading_members(
+        _bars([10.0] * 99 + [9.95, 9.94]),
+        [{"symbol": "000001.SZ", "name": "测试股"}],
+        {"000001.SZ": _bars([10.0] * 100 + [9.0])},
+        short_ma=77,
+        long_ma=99,
+    )
+
+    member = result["members"][0]
+    assert member["status"] == "breakdown"
+    assert member["signal_now"] is False
+    assert member["breakdown_now"] is True
+    assert member["last_breakdown_price"] == 9.0
 
 
 def test_scan_sector_reports_missing_history() -> None:
@@ -75,7 +104,14 @@ def test_scan_sector_reports_missing_history() -> None:
         "bars": 80,
         "required_bars": 100,
         "signal_now": False,
+        "breakdown_now": False,
         "last_breakout_at": None,
+        "last_breakout_price": None,
+        "last_breakdown_at": None,
+        "last_breakdown_price": None,
+        "last_cross_direction": None,
+        "last_cross_at": None,
+        "last_cross_price": None,
     }
 
 
@@ -304,7 +340,7 @@ def test_guolian_block_provider_reads_all_self_selected_groups(tmp_path) -> None
 
 
 def test_leading_members_trigger_sector_prestart() -> None:
-    board_bars = _bars([10.0] * 100 + [9.95])
+    board_bars = _bars([10.0] * 99 + [9.95, 9.94])
     member_rows = [
         {"symbol": "000001.SZ", "name": "领先一", "change_pct": 2.0},
         {"symbol": "000002.SZ", "name": "领先二", "change_pct": 1.8},

@@ -73,6 +73,7 @@ def scan(
         "total": len(rows),
         "cached": sum(1 for row in rows if row.get("ready")),
         "signals": sum(1 for row in rows if row.get("signal_now")),
+        "breakdowns": sum(1 for row in rows if row.get("breakdown_now")),
         "rows": rows[: min(max(limit, 1), 1000)],
     }
 
