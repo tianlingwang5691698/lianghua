@@ -1548,3 +1548,10 @@ Date: 2026-07-18
 
 Decision:
 Tracked stock minute history uses Tencent original bars whenever Tencent returns at least 100 rows, sufficient for MA99 calculation. Sina is only a zero/short-history fallback. A sector-tracker stock chart must not merge general and sector provider caches, and the active K-line source must be visible in the chart header. This supersedes the cache-merging clause in D217 and does not claim Guolian-native K-line equivalence.
+
+## D221: Latest MA crossing is retained separately from trend confirmation
+Status: accepted
+Date: 2026-07-18
+
+Decision:
+The latest raw crossing above or below both configured averages is always retained with exact date, minute, and close price. A matching 20-bar price direction classifies it as confirmed `向上突破` or `向下跌破`; otherwise it is a counter-trend `向上穿越·反抽未确认` or `向下穿越·回踩未确认`. This supersedes the filtering rule in D219, which could incorrectly replace a recent event with an older one. Chart crosshair date/OHLC/change/volume/amount/MA readouts are visible by default.

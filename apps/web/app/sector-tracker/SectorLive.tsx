@@ -26,6 +26,12 @@ type LiveSnapshot = {
     status?: MemberRow["status"];
     signal_now?: boolean;
     breakdown_now?: boolean;
+    last_breakout_at?: string | null;
+    last_breakout_price?: number | null;
+    last_breakout_confirmed?: boolean;
+    last_breakdown_at?: string | null;
+    last_breakdown_price?: number | null;
+    last_breakdown_confirmed?: boolean;
     last_cross_at?: string | null;
     last_cross_price?: number | null;
   }[];
@@ -68,8 +74,10 @@ type MemberRow = {
   breakdown_now: boolean;
   last_breakout_at?: string | null;
   last_breakout_price?: number | null;
+  last_breakout_confirmed?: boolean;
   last_breakdown_at?: string | null;
   last_breakdown_price?: number | null;
+  last_breakdown_confirmed?: boolean;
   last_cross_direction?: "breakout" | "breakdown" | null;
   last_cross_at?: string | null;
   last_cross_price?: number | null;
@@ -185,6 +193,12 @@ export function SectorLiveMemberRows({ members, shortMa, longMa, period }: { mem
       status: live.status ?? row.status,
       signal_now: live.signal_now ?? row.signal_now,
       breakdown_now: live.breakdown_now ?? row.breakdown_now,
+      last_breakout_at: live.last_breakout_at ?? row.last_breakout_at,
+      last_breakout_price: live.last_breakout_price ?? row.last_breakout_price,
+      last_breakout_confirmed: live.last_breakout_confirmed ?? row.last_breakout_confirmed,
+      last_breakdown_at: live.last_breakdown_at ?? row.last_breakdown_at,
+      last_breakdown_price: live.last_breakdown_price ?? row.last_breakdown_price,
+      last_breakdown_confirmed: live.last_breakdown_confirmed ?? row.last_breakdown_confirmed,
       last_cross_at: live.last_cross_at ?? row.last_cross_at,
       last_cross_price: live.last_cross_price ?? row.last_cross_price,
     } : row;
@@ -258,7 +272,7 @@ export function SectorRealtimeAlerts({ longMa, period, shortMa }: { longMa: numb
         {rows.map((row) => (
           <a key={row.id} href={alertHref(row, shortMa, longMa)} className={row.direction}>
             <strong>{row.direction === "breakout" ? "向上突破" : "跌破"} · {row.name}</strong>
-            <span>{row.board_name} · {periodLabel(row.period)} · {shortTime(row.time ?? "")} · {number(row.price)}</span>
+            <span>{row.board_name} · {periodLabel(row.period)} · {eventDateTime(row.time)} · {number(row.price)}</span>
             <small className={row.board_context_ok ? "confirmed" : "watch"}>{row.board_context_ok ? "板块趋势已确认" : "个股先动，板块未确认"} · 同向{row.breadth_pct.toFixed(1)}% · 距MA {signed(row.board_distance_pct)}</small>
           </a>
         ))}
@@ -304,6 +318,10 @@ function shortTime(value: string): string {
   return value.length >= 19 ? value.slice(5, 19) : value;
 }
 
+function eventDateTime(value: string | null | undefined): string {
+  return value ? value.slice(0, 16) : "--";
+}
+
 function statusLabel(status: MemberRow["status"]): string {
   return { breakout: "向上突破", breakdown: "跌破", above: "双线上", near: "临近", below: "双线下", missing: "待缓存" }[status];
 }
@@ -312,12 +330,12 @@ function memberSignal(row: MemberRow) {
   return (
     <span className="memberCrossPair">
       <span>
-        <b className={`sectorState ${row.signal_now ? "breakout" : "above"}`}>{row.signal_now ? "本根向上" : "最近向上"}</b>
-        <small>{row.last_breakout_at ? `${shortTime(row.last_breakout_at)} · ${number(row.last_breakout_price)}` : "--"}</small>
+        <b className={`sectorState ${row.signal_now ? "breakout" : "above"}`}>{row.last_breakout_confirmed ? "向上突破" : "向上穿越"}</b>
+        <small>{row.last_breakout_at ? `${eventDateTime(row.last_breakout_at)} · ${number(row.last_breakout_price)}` : "--"}</small>
       </span>
       <span>
-        <b className={`sectorState ${row.breakdown_now ? "breakdown" : "below"}`}>{row.breakdown_now ? "本根跌破" : "最近跌破"}</b>
-        <small>{row.last_breakdown_at ? `${shortTime(row.last_breakdown_at)} · ${number(row.last_breakdown_price)}` : "--"}</small>
+        <b className={`sectorState ${row.breakdown_now ? "breakdown" : "below"}`}>{row.last_breakdown_confirmed ? "向下跌破" : "向下穿越"}</b>
+        <small>{row.last_breakdown_at ? `${eventDateTime(row.last_breakdown_at)} · ${number(row.last_breakdown_price)}` : "--"}</small>
       </span>
     </span>
   );

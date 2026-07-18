@@ -85,8 +85,8 @@ export function TradingChart({ bars, markers, maWindows, indicators, controls }:
   const [hoverMarkers, setHoverMarkers] = useState<SignalMarker[]>([]);
   const [rangeMode, setRangeMode] = useState<RangeMode>("all");
   const [maximized, setMaximized] = useState(false);
-  const [showReadout, setShowReadout] = useState(false);
-  const [showDataWindow, setShowDataWindow] = useState(false);
+  const [showReadout, setShowReadout] = useState(true);
+  const [showDataWindow, setShowDataWindow] = useState(true);
   const [chartMode, setChartMode] = useState<ChartMode>("k-volume-indicator");
   const [wheelZoomActive, setWheelZoomActive] = useState(false);
   const [cursorPrice, setCursorPrice] = useState<CursorPrice | null>(null);
@@ -619,5 +619,12 @@ function valueClass(value: number) {
 }
 
 function formatTimeLabel(value: Time) {
-  return String(value);
+  if (typeof value === "string") return value.length >= 16 ? value.slice(0, 16) : value;
+  if (typeof value !== "number") return `${value.year}-${padTime(value.month)}-${padTime(value.day)}`;
+  const date = new Date(value * 1000);
+  return `${date.getFullYear()}-${padTime(date.getMonth() + 1)}-${padTime(date.getDate())} ${padTime(date.getHours())}:${padTime(date.getMinutes())}`;
+}
+
+function padTime(value: number) {
+  return String(value).padStart(2, "0");
 }

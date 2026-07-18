@@ -613,15 +613,15 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
       time: recentMaCrosses.breakout.time,
       side: "buy" as const,
       kind: "active" as const,
-      text: "向上",
-      detail: `向上突破 MA${recentMaCrosses.maLabel} · 突破价 ${money(recentMaCrosses.breakout.price)}`,
+      text: recentMaCrosses.breakout.confirmed ? "向上突破" : "向上穿越",
+      detail: `${recentMaCrosses.breakout.confirmed ? "向上突破·趋势确认" : "向上穿越·反抽未确认"} MA${recentMaCrosses.maLabel} · 价格 ${money(recentMaCrosses.breakout.price)}`,
     }] : []),
     ...(recentMaCrosses.breakdown ? [{
       time: recentMaCrosses.breakdown.time,
       side: "sell" as const,
       kind: "active" as const,
-      text: "跌破",
-      detail: `向下跌破 MA${recentMaCrosses.maLabel} · 跌破价 ${money(recentMaCrosses.breakdown.price)}`,
+      text: recentMaCrosses.breakdown.confirmed ? "向下跌破" : "向下穿越",
+      detail: `${recentMaCrosses.breakdown.confirmed ? "向下跌破·趋势确认" : "向下穿越·回踩未确认"} MA${recentMaCrosses.maLabel} · 价格 ${money(recentMaCrosses.breakdown.price)}`,
     }] : []),
   ];
   const strategyChartMarkers = [
@@ -761,8 +761,8 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
             )}
             <div className="maCrossSummary">
               <strong className="maCrossHeading">{periodLabel(activePeriod)} · MA{recentMaCrosses.maLabel}</strong>
-              <span className="maCrossCard breakout"><b>最近向上突破</b><em>{crossPointTime(recentMaCrosses.breakout)}</em><strong>{crossPointPrice(recentMaCrosses.breakout)}</strong></span>
-              <span className="maCrossCard breakdown"><b>最近向下跌破</b><em>{crossPointTime(recentMaCrosses.breakdown)}</em><strong>{crossPointPrice(recentMaCrosses.breakdown)}</strong></span>
+              <span className="maCrossCard breakout"><b>{crossPointTitle(recentMaCrosses.breakout, "breakout")}</b><em>{crossPointTime(recentMaCrosses.breakout)}</em><strong>{crossPointPrice(recentMaCrosses.breakout)}</strong></span>
+              <span className="maCrossCard breakdown"><b>{crossPointTitle(recentMaCrosses.breakdown, "breakdown")}</b><em>{crossPointTime(recentMaCrosses.breakdown)}</em><strong>{crossPointPrice(recentMaCrosses.breakdown)}</strong></span>
             </div>
             {bars.length > 0 ? (
               <TradingChart
@@ -1108,7 +1108,7 @@ function periodLabel(value: string): string {
   }[value] ?? "日K";
 }
 
-type MaCrossPoint = { time: string; price: number };
+type MaCrossPoint = { time: string; price: number; confirmed: boolean };
 const crossTrendLookbackBars = 20;
 
 function recentDualMaCrosses(rows: Bar[], maWindows: number[]): { breakout: MaCrossPoint | null; breakdown: MaCrossPoint | null; maLabel: string } {
@@ -1130,13 +1130,11 @@ function recentDualMaCrosses(rows: Bar[], maWindows: number[]): { breakout: MaCr
     const currentlyAbove = closes[index] > currentShort && closes[index] > currentLong;
     const previouslyBelow = closes[index - 1] < previousShort && closes[index - 1] < previousLong;
     const currentlyBelow = closes[index] < currentShort && closes[index] < currentLong;
-    const averagesInUptrend = currentShort > previousShort && currentLong > previousLong && currentShort >= currentLong;
-    const averagesInDowntrend = currentShort < previousShort && currentLong < previousLong && currentShort <= currentLong;
     const trendBase = closes[Math.max(0, index - crossTrendLookbackBars)];
     const priceInUptrend = closes[index] > closes[index - 1] && closes[index] > trendBase;
     const priceInDowntrend = closes[index] < closes[index - 1] && closes[index] < trendBase;
-    if (!previouslyAbove && currentlyAbove && averagesInUptrend && priceInUptrend) breakout = { time: rows[index].trade_date, price: closes[index] };
-    if (!previouslyBelow && currentlyBelow && averagesInDowntrend && priceInDowntrend) breakdown = { time: rows[index].trade_date, price: closes[index] };
+    if (!previouslyAbove && currentlyAbove) breakout = { time: rows[index].trade_date, price: closes[index], confirmed: priceInUptrend };
+    if (!previouslyBelow && currentlyBelow) breakdown = { time: rows[index].trade_date, price: closes[index], confirmed: priceInDowntrend };
   }
   return { breakout, breakdown, maLabel };
 }
@@ -1151,11 +1149,21 @@ function movingAverageValues(values: number[], window: number): Array<number | n
 }
 
 function crossPointTime(point: MaCrossPoint | null): string {
-  return point?.time ?? "--";
+  return point ? formatEventTime(point.time) : "--";
 }
 
 function crossPointPrice(point: MaCrossPoint | null): string {
   return point ? money(point.price) : "--";
+}
+
+function crossPointTitle(point: MaCrossPoint | null, direction: "breakout" | "breakdown"): string {
+  if (!point) return direction === "breakout" ? "最近向上事件" : "最近向下事件";
+  if (direction === "breakout") return point?.confirmed ? "最近向上突破·已确认" : "最近向上穿越·反抽未确认";
+  return point?.confirmed ? "最近向下跌破·已确认" : "最近向下穿越·回踩未确认";
+}
+
+function formatEventTime(value: string): string {
+  return value.length >= 16 ? value.slice(0, 16) : value;
 }
 
 function dateRangeLabel(rows: Bar[]): string {

@@ -66,6 +66,7 @@ def test_scan_sector_detects_latest_dual_ma_breakout() -> None:
     assert result["status"] == "breakout"
     assert result["last_breakout_at"] == "2026-07-17 10:100:00"
     assert result["last_breakout_price"] == 11.0
+    assert result["last_breakout_confirmed"] is True
 
 
 def test_scan_sector_calls_downward_cross_a_breakdown() -> None:
@@ -76,25 +77,32 @@ def test_scan_sector_calls_downward_cross_a_breakdown() -> None:
     assert result["status"] == "breakdown"
     assert result["last_breakdown_at"] == "2026-07-17 10:100:00"
     assert result["last_breakdown_price"] == 9.0
+    assert result["last_breakdown_confirmed"] is True
     assert result["last_cross_direction"] == "breakdown"
 
 
-def test_scan_sector_rejects_rebound_as_breakout_while_mas_fall() -> None:
-    closes = [300.0 - index for index in range(120)] + [240.0]
+def test_scan_sector_keeps_rebound_cross_but_marks_trend_unconfirmed() -> None:
+    closes = [100.0] * 120
+    closes[100] = 200.0
+    closes.append(150.0)
 
     result = scan_sector(_bars(closes), short_ma=77, long_ma=99)
 
-    assert result["signal_now"] is False
-    assert result["last_breakout_at"] is None
+    assert result["signal_now"] is True
+    assert result["last_breakout_at"] == "2026-07-17 10:120:00"
+    assert result["last_breakout_confirmed"] is False
 
 
-def test_scan_sector_rejects_pullback_as_breakdown_while_mas_rise() -> None:
-    closes = [100.0 + index for index in range(120)] + [160.0]
+def test_scan_sector_keeps_pullback_cross_but_marks_trend_unconfirmed() -> None:
+    closes = [200.0] * 120
+    closes[100] = 100.0
+    closes.append(150.0)
 
     result = scan_sector(_bars(closes), short_ma=77, long_ma=99)
 
-    assert result["breakdown_now"] is False
-    assert result["last_breakdown_at"] is None
+    assert result["breakdown_now"] is True
+    assert result["last_breakdown_at"] == "2026-07-17 10:120:00"
+    assert result["last_breakdown_confirmed"] is False
 
 
 def test_scan_sector_reports_symmetric_trend_and_ma_distance() -> None:
@@ -135,8 +143,10 @@ def test_scan_sector_reports_missing_history() -> None:
         "breakdown_now": False,
         "last_breakout_at": None,
         "last_breakout_price": None,
+        "last_breakout_confirmed": False,
         "last_breakdown_at": None,
         "last_breakdown_price": None,
+        "last_breakdown_confirmed": False,
         "last_cross_direction": None,
         "last_cross_at": None,
         "last_cross_price": None,
