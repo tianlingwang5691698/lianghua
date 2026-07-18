@@ -132,11 +132,17 @@ def test_sector_selection_requires_explicit_network_permission() -> None:
     assert response.json()["detail"] == "sector selection requires allow_network=true"
 
 
-def test_sector_tracker_rejects_old_5m_period() -> None:
-    response = TestClient(app).get("/sector-tracker/scan?period=5m")
+def test_sector_tracker_accepts_all_tracking_periods() -> None:
+    client = TestClient(app)
+
+    assert all(client.get(f"/sector-tracker/scan?period={period}").status_code == 200 for period in ["5m", "15m", "30m", "60m", "day"])
+
+
+def test_sector_tracker_rejects_unsupported_period() -> None:
+    response = TestClient(app).get("/sector-tracker/scan?period=1m")
 
     assert response.status_code == 400
-    assert response.json()["detail"] == "sector tracker only supports original 15m bars"
+    assert response.json()["detail"] == "sector tracker supports 5m/15m/30m/60m/day bars"
 
 
 def test_sector_selection_refreshes_board_history_with_requested_limit(tmp_path) -> None:
@@ -383,3 +389,13 @@ def test_historical_leader_is_attributed_before_board_breakout() -> None:
 
 def test_15m_historical_leader_lookback_keeps_ten_trading_days() -> None:
     assert historical_leader_lookback_bars("15m") == 160
+
+
+def test_each_period_keeps_ten_trading_days_of_leader_history() -> None:
+    assert {period: historical_leader_lookback_bars(period) for period in ["5m", "15m", "30m", "60m", "day"]} == {
+        "5m": 480,
+        "15m": 160,
+        "30m": 80,
+        "60m": 40,
+        "day": 10,
+    }

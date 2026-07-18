@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 
 const apiBase = process.env.API_BASE_URL ?? process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:18082";
+const periods = new Set(["5m", "15m", "30m", "60m", "day"]);
 
 export async function GET(request: NextRequest) {
   const code = request.nextUrl.searchParams.get("code") ?? "";
   const period = request.nextUrl.searchParams.get("period") ?? "15m";
-  if (!/^GLZQ[0-9A-F]+$/i.test(code) || period !== "15m") {
+  if (!/^GLZQ[0-9A-F]+$/i.test(code) || !periods.has(period)) {
     return NextResponse.json({ detail: "invalid sector code" }, { status: 400 });
   }
   try {

@@ -104,14 +104,14 @@ type PageProps = {
     code?: string;
     kind?: string;
     long_ma?: string;
+    period?: string;
     q?: string;
     short_ma?: string;
   }>;
 };
 
 const apiBase = process.env.API_BASE_URL ?? process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:18082";
-const trackerPeriod = "15m";
-const leaderLookbackBars = 160;
+const periodLookbackBars: Record<string, number> = { "5m": 480, "15m": 160, "30m": 80, "60m": 40, day: 10 };
 
 async function fetchJson<T>(path: string, fallback: T): Promise<T> {
   try {
@@ -126,16 +126,19 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
   const params = await searchParams;
   const shortMa = numberParam(params?.short_ma, 77);
   const longMa = numberParam(params?.long_ma, 99);
+  const period = periodParam(params?.period);
+  const periodText = periodLabel(period);
+  const leaderLookbackBars = periodLookbackBars[period];
   const kind = "watchlist";
   const query = params?.q?.trim() ?? "";
-  const scanPath = `/sector-tracker/scan?short_ma=${shortMa}&long_ma=${longMa}&kind=${encodeURIComponent(kind)}&q=${encodeURIComponent(query)}&limit=500&period=${trackerPeriod}`;
+  const scanPath = `/sector-tracker/scan?short_ma=${shortMa}&long_ma=${longMa}&kind=${encodeURIComponent(kind)}&q=${encodeURIComponent(query)}&limit=500&period=${period}`;
   const scan = await fetchJson<ScanResponse>(scanPath, { total: 0, cached: 0, signals: 0, breakdowns: 0, rows: [] });
   const requestedCode = params?.code?.toUpperCase();
   const selectedCode = scan.rows.some((row) => row.code === requestedCode)
     ? requestedCode ?? ""
     : scan.rows.find((row) => row.ready)?.code ?? scan.rows[0]?.code ?? "";
   const detailRaw = selectedCode
-    ? await fetchJson<DetailResponse>(`/sector-tracker/detail/${encodeURIComponent(selectedCode)}?short_ma=${shortMa}&long_ma=${longMa}&period=${trackerPeriod}`, {
+    ? await fetchJson<DetailResponse>(`/sector-tracker/detail/${encodeURIComponent(selectedCode)}?short_ma=${shortMa}&long_ma=${longMa}&period=${period}`, {
         code: selectedCode,
         name: selectedCode,
         kind,
@@ -184,12 +187,12 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
     : [];
 
   return (
-    <SectorLiveProvider code={selectedCode}>
+    <SectorLiveProvider code={selectedCode} period={period}>
     <main className="terminalShell sectorTrackerShell">
       <section className="terminalTopbar sectorTrackerTopbar">
         <div>
-          <p className="terminalEyebrow">GUOLIAN WATCHLIST 15M TRACKER</p>
-          <h1>国联自选板块15分钟追踪</h1>
+          <p className="terminalEyebrow">GUOLIAN WATCHLIST MULTI-PERIOD TRACKER</p>
+          <h1>国联自选板块{periodText}追踪</h1>
         </div>
         <div className="modeStack">
           <span className="statusPill safe">MA{shortMa} / MA{longMa}</span>
@@ -200,7 +203,7 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
 
       <section className="accountStrip sectorTrackerStats">
         <article><span>自选板块总数</span><strong>{scan.total}</strong></article>
-        <article><span>已有15分钟缓存</span><strong>{scan.cached}</strong></article>
+        <article><span>已有{periodText}缓存</span><strong>{scan.cached}</strong></article>
         <article><span>向上突破提醒</span><strong className={scan.signals > 0 ? "upText" : ""}>{scan.signals}</strong></article>
         <article><span>跌破提醒</span><strong className={scan.breakdowns > 0 ? "downText" : ""}>{scan.breakdowns}</strong></article>
         <article><span>板块预启动</span><strong className={prestartCount > 0 ? "upText" : ""}>{prestartCount}</strong></article>
@@ -208,7 +211,7 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
       </section>
 
       <section className="terminalPanel sectorTrackerToolbar">
-        <SectorTrackerControls longMa={longMa} query={query} shortMa={shortMa} />
+        <SectorTrackerControls longMa={longMa} period={period} query={query} shortMa={shortMa} />
       </section>
 
       <section className="sectorTrackerGrid">
@@ -224,7 +227,7 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
                 <tbody>
                   {scan.rows.map((row) => (
                     <tr key={`${row.kind}-${row.code}`} className={`${row.code === selectedCode ? "selectedSectorRow" : ""} ${row.prestart ? "prestartSectorRow" : ""}`}>
-                      <td><a href={sectorOpenHref(row.code, kind, shortMa, longMa, query)}><strong>{row.name}</strong><small>{row.code}</small></a></td>
+                      <td><a href={sectorOpenHref(row.code, kind, shortMa, longMa, period, query)}><strong>{row.name}</strong><small>{row.code}</small></a></td>
                       <td><span className={`sectorState ${row.prestart ? "prestart" : row.status}`}>{row.prestart ? "预启动" : statusLabel(row.status)}</span></td>
                       <td>{row.leading_count ? `${row.leading_count}只` : "--"}</td>
                       <td>{row.ready ? signed(row.distance_pct) : `${row.bars}/${Math.max(shortMa, longMa) + 1}`}</td>
@@ -245,6 +248,7 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
             longMa={longMa}
             markers={markers}
             name={detail.name}
+            period={period}
             shortMa={shortMa}
           />
         </section>
@@ -256,7 +260,7 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
           </div>
           <div className="sectorAlertList">
             {displayedLeaders.length ? displayedLeaders.map((row) => (
-              <a key={row.symbol} href={stockDetailHref(row, shortMa, longMa, showHistoricalLeaders)}>
+              <a key={row.symbol} href={stockDetailHref(row, shortMa, longMa, period, showHistoricalLeaders)}>
                 <div><strong>{row.name}</strong><span className={`sectorState ${showAllMembers ? row.status : row.breakdown_now ? "breakdown" : "breakout"}`}>{showHistoricalLeaders ? `历史向上领先${row.lead_bars}根` : showAllMembers ? statusLabel(row.status) : row.breakdown_now ? "跌破" : "向上突破"}</span></div>
                 <time>{showAllMembers ? `${row.symbol} · 现价 ${price(row.latest)}` : `${row.symbol} · ${eventTime(row, showHistoricalLeaders)} · ${price(eventPrice(row, showHistoricalLeaders))}`}</time>
                 <small>{showHistoricalLeaders ? `板块突破后超额 ${signed(row.excess_return_pct)}` : showAllMembers ? `距双均线 ${signed(row.distance_pct)} · 量比 ${row.volume_ratio.toFixed(2)}` : `量比 ${row.volume_ratio.toFixed(2)} · 相对板块 ${signed(row.relative_strength_pct)}`}</small>
@@ -269,14 +273,14 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
       <section className="terminalPanel sectorMembersPanel">
         <div className="panelTitle">
           <h2>{detail.name} 全部成分股</h2>
-          <span>国联自选 {detail.members.length} 只 · 15分钟已扫描 {detail.scanned_members} 只</span>
+          <span>国联自选 {detail.members.length} 只 · {periodText}已扫描 {detail.scanned_members} 只</span>
         </div>
         {detail.members.length ? (
           <div className="sectorMembersTable">
             <table>
-              <thead><tr><th>个股</th><th>现价</th><th>涨幅</th><th>15分钟状态</th><th>距双均线</th><th>量比</th><th>领先K</th><th>历史向上突破后超额</th><th>信号</th></tr></thead>
+              <thead><tr><th>个股</th><th>现价</th><th>涨幅</th><th>{periodText}状态</th><th>距双均线</th><th>量比</th><th>领先K</th><th>历史向上突破后超额</th><th>信号</th></tr></thead>
               <tbody>
-                <SectorLiveMemberRows members={detail.members} shortMa={shortMa} longMa={longMa} />
+                <SectorLiveMemberRows members={detail.members} shortMa={shortMa} longMa={longMa} period={period} />
               </tbody>
             </table>
           </div>
@@ -292,6 +296,14 @@ function numberParam(value: string | undefined, fallback: number): number {
   return Number.isInteger(parsed) && parsed >= 2 && parsed <= 500 ? parsed : fallback;
 }
 
+function periodParam(value: string | undefined): string {
+  return ["5m", "15m", "30m", "60m", "day"].includes(value ?? "") ? value! : "15m";
+}
+
+function periodLabel(period: string): string {
+  return period === "day" ? "日线" : period.replace("m", "分钟");
+}
+
 function statusLabel(status: SectorRow["status"]): string {
   return { breakout: "向上突破", breakdown: "跌破", above: "双线上", near: "临近", below: "双线下", missing: "待缓存" }[status];
 }
@@ -301,14 +313,14 @@ function signed(value: number | null | undefined): string {
   return `${value >= 0 ? "+" : ""}${value.toFixed(2)}%`;
 }
 
-function stockDetailHref(row: MemberRow, shortMa: number, longMa: number, historical = false): string {
+function stockDetailHref(row: MemberRow, shortMa: number, longMa: number, period: string, historical = false): string {
   const direction = historical ? "breakout" : row.last_cross_direction;
   const crossAt = historical ? row.stock_breakout_at : row.last_cross_at;
   const crossPrice = historical ? row.stock_breakout_price : row.last_cross_price;
   const params = new URLSearchParams({
     symbol: row.symbol,
     name: row.name,
-    period: "15m",
+    period,
     ma: `${shortMa},${longMa}`,
   });
   if (direction && crossAt && crossPrice != null) {
@@ -336,14 +348,14 @@ function price(value: number | null | undefined): string {
   return value == null ? "--" : value.toFixed(2);
 }
 
-function sectorHref(code: string, kind: string, shortMa: number, longMa: number, query: string): string {
-  const params = new URLSearchParams({ code, kind, short_ma: String(shortMa), long_ma: String(longMa) });
+function sectorHref(code: string, kind: string, shortMa: number, longMa: number, period: string, query: string): string {
+  const params = new URLSearchParams({ code, kind, short_ma: String(shortMa), long_ma: String(longMa), period });
   if (query) params.set("q", query);
   return `/sector-tracker?${params.toString()}`;
 }
 
-function sectorOpenHref(code: string, kind: string, shortMa: number, longMa: number, query: string): string {
-  const target = sectorHref(code, kind, shortMa, longMa, query);
+function sectorOpenHref(code: string, kind: string, shortMa: number, longMa: number, period: string, query: string): string {
+  const target = sectorHref(code, kind, shortMa, longMa, period, query);
   const params = new URLSearchParams({ code, target });
   return `/api/sector-tracker/open?${params.toString()}`;
 }

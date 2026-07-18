@@ -50,7 +50,7 @@ type MemberRow = {
 
 const LiveContext = createContext<{ snapshot: LiveSnapshot | null; failed: boolean }>({ snapshot: null, failed: false });
 
-export function SectorLiveProvider({ children, code }: { children: ReactNode; code: string }) {
+export function SectorLiveProvider({ children, code, period }: { children: ReactNode; code: string; period: string }) {
   const router = useRouter();
   const [snapshot, setSnapshot] = useState<LiveSnapshot | null>(null);
   const [failed, setFailed] = useState(false);
@@ -61,7 +61,7 @@ export function SectorLiveProvider({ children, code }: { children: ReactNode; co
     async function poll() {
       if (document.visibilityState !== "visible") return;
       try {
-        const response = await fetch(`/api/sector-tracker/live?code=${encodeURIComponent(code)}&period=15m`, { cache: "no-store" });
+        const response = await fetch(`/api/sector-tracker/live?code=${encodeURIComponent(code)}&period=${encodeURIComponent(period)}`, { cache: "no-store" });
         if (!response.ok) throw new Error("实时行情失败");
         const payload = await response.json() as LiveSnapshot;
         if (active) {
@@ -78,7 +78,7 @@ export function SectorLiveProvider({ children, code }: { children: ReactNode; co
       active = false;
       window.clearInterval(timer);
     };
-  }, [code]);
+  }, [code, period]);
 
   useEffect(() => {
     const timer = window.setInterval(() => router.refresh(), 30000);
@@ -95,6 +95,7 @@ export function SectorLiveChart({
   longMa,
   markers,
   name,
+  period,
   shortMa,
 }: {
   bars: Bar[];
@@ -103,6 +104,7 @@ export function SectorLiveChart({
   longMa: number;
   markers: { time: string; side: "buy" | "sell"; text: string }[];
   name: string;
+  period: string;
   shortMa: number;
 }) {
   const { snapshot, failed } = useContext(LiveContext);
@@ -112,8 +114,8 @@ export function SectorLiveChart({
   useEffect(() => {
     if (boardSource !== "member_equal_weight") return;
     if (!snapshot?.quote_time || snapshot.board_latest == null) return;
-    setBars((current) => upsertLiveBar(current, code, snapshot.quote_time!, snapshot.board_latest!));
-  }, [boardSource, code, snapshot]);
+    setBars((current) => upsertLiveBar(current, code, snapshot.quote_time!, snapshot.board_latest!, period));
+  }, [boardSource, code, period, snapshot]);
 
   const liveLabel = failed
     ? "实时源暂时不可用"
@@ -124,7 +126,7 @@ export function SectorLiveChart({
   return (
     <>
       <div className="panelTitle">
-        <h2>{name} 15分钟K线</h2>
+        <h2>{name} {periodLabel(period)}K线</h2>
         <span>
           {code || "NO DATA"} · {bars.length} BARS{boardSource === "member_equal_weight" ? " · 成分股等权合成" : ""}
           <b className={`sectorLiveTick ${failed ? "failed" : ""}`}>{liveLabel}</b>
@@ -133,13 +135,13 @@ export function SectorLiveChart({
       {bars.length ? (
         <TradingChart bars={bars} indicators={["ma", "volume"]} maWindows={[shortMa, longMa]} markers={markers} />
       ) : (
-        <div className="sectorEmpty sectorChartEmpty">该板块尚无15分钟缓存，刷新后再查看。</div>
+        <div className="sectorEmpty sectorChartEmpty">该板块尚无{periodLabel(period)}缓存，同步后再查看。</div>
       )}
     </>
   );
 }
 
-export function SectorLiveMemberRows({ members, shortMa, longMa }: { members: MemberRow[]; shortMa: number; longMa: number }) {
+export function SectorLiveMemberRows({ members, shortMa, longMa, period }: { members: MemberRow[]; shortMa: number; longMa: number; period: string }) {
   const { snapshot } = useContext(LiveContext);
   const liveBySymbol = useMemo(() => new Map((snapshot?.members ?? []).map((row) => [row.symbol, row])), [snapshot]);
 
@@ -149,7 +151,7 @@ export function SectorLiveMemberRows({ members, shortMa, longMa }: { members: Me
     const changePct = live?.change_pct ?? row.change_pct;
     return (
       <tr key={row.symbol} className={row.is_leading || row.is_historical_leader ? "leadingMemberRow" : ""}>
-        <td><a href={memberDetailHref(row, shortMa, longMa)}><strong>{row.name}</strong><small>{row.symbol}</small></a></td>
+        <td><a href={memberDetailHref(row, shortMa, longMa, period)}><strong>{row.name}</strong><small>{row.symbol}</small></a></td>
         <td>{number(latest)}</td>
         <td className={(changePct ?? 0) >= 0 ? "upText" : "downText"}>{signed(changePct)}</td>
         <td><span className={`sectorState ${row.status}`}>{statusLabel(row.status)}</span></td>
@@ -168,8 +170,8 @@ function mergeHistory(initial: Bar[], current: Bar[]): Bar[] {
   return [...initial, ...current.filter((row) => row.trade_date > initialLast)];
 }
 
-function upsertLiveBar(rows: Bar[], symbol: string, quoteTime: string, latest: number): Bar[] {
-  const tradeDate = fifteenMinuteBucket(quoteTime);
+function upsertLiveBar(rows: Bar[], symbol: string, quoteTime: string, latest: number, period: string): Bar[] {
+  const tradeDate = periodBucket(quoteTime, period);
   if (!tradeDate) return rows;
   const last = rows.at(-1);
   if (last && tradeDate < last.trade_date) return rows;
@@ -179,16 +181,18 @@ function upsertLiveBar(rows: Bar[], symbol: string, quoteTime: string, latest: n
   return [...rows, { symbol, trade_date: tradeDate, open: latest, high: latest, low: latest, close: latest, volume: 0, amount: 0 }];
 }
 
-function fifteenMinuteBucket(value: string): string | null {
+function periodBucket(value: string, period: string): string | null {
   const match = value.match(/^(\d{4}-\d{2}-\d{2}) (\d{2}):(\d{2})/);
   if (!match) return null;
   const date = match[1];
-  let minutes = Number(match[2]) * 60 + Number(match[3]);
-  if (minutes < 570) return null;
-  if (minutes > 690 && minutes < 780) minutes = 690;
-  if (minutes > 900) minutes = 900;
-  if (minutes === 570 || minutes === 780) minutes += 15;
-  else minutes = Math.ceil(minutes / 15) * 15;
+  if (period === "day") return date;
+  const size = Number(period.replace("m", ""));
+  const clock = Number(match[2]) * 60 + Number(match[3]);
+  const sessionStart = clock >= 780 ? 780 : 570;
+  const sessionEnd = clock >= 780 ? 900 : 690;
+  if (clock < 570 || (clock > 690 && clock < 780)) return null;
+  const elapsed = Math.max(1, Math.min(clock, sessionEnd) - sessionStart);
+  const minutes = Math.min(sessionEnd, sessionStart + Math.ceil(elapsed / size) * size);
   const hour = String(Math.floor(minutes / 60)).padStart(2, "0");
   const minute = String(minutes % 60).padStart(2, "0");
   return `${date} ${hour}:${minute}:00`;
@@ -212,14 +216,18 @@ function memberSignal(row: MemberRow) {
   return <span className={`sectorState ${row.is_leading || row.is_historical_leader ? "prestart" : "missing"}`}>{row.is_leading ? "预启动" : row.is_historical_leader ? "历史向上领先" : row.bars ? "观察" : "待K线"}</span>;
 }
 
-function memberDetailHref(row: MemberRow, shortMa: number, longMa: number): string {
-  const params = new URLSearchParams({ symbol: row.symbol, name: row.name, period: "15m", ma: `${shortMa},${longMa}` });
+function memberDetailHref(row: MemberRow, shortMa: number, longMa: number, period: string): string {
+  const params = new URLSearchParams({ symbol: row.symbol, name: row.name, period, ma: `${shortMa},${longMa}` });
   if (row.last_cross_direction && row.last_cross_at && row.last_cross_price != null) {
     params.set("cross_direction", row.last_cross_direction);
     params.set("cross_at", row.last_cross_at);
     params.set("cross_price", String(row.last_cross_price));
   }
   return `/trading?${params.toString()}`;
+}
+
+function periodLabel(period: string): string {
+  return period === "day" ? "日线" : period.replace("m", "分钟");
 }
 
 function signed(value: number | null | undefined): string {

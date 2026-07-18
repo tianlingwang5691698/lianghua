@@ -1506,3 +1506,10 @@ Date: 2026-07-18
 
 Decision:
 For both boards and stocks, a close crossing from not above both configured moving averages to above both is `向上突破`; a close crossing from not below both averages to below both is `跌破`. A continuing position is only `双线上` or `双线下`, never a new crossing alert. Every crossing alert must expose its 15m bar time and close price and remain research-only.
+
+## D215: Sector tracker supports five analysis periods
+Status: accepted
+Date: 2026-07-18
+
+Decision:
+The Guolian watchlist tracker supports `5m`, `15m`, `30m`, `60m`, and `day` with the same configurable dual-MA crossing semantics. Each period keeps a ten-trading-day leader window (480/160/80/40/10 bars), stores its cache independently, and builds the custom-board series from equal-weight constituent bars for that period. This supersedes the single-15m restriction in D211 and the 15m-only wording in D214 while remaining research-only.

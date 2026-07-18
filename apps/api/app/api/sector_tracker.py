@@ -14,6 +14,7 @@ from packages.data.sina_minute_provider import SinaMinuteConfig, SinaMinuteProvi
 
 
 router = APIRouter(prefix="/sector-tracker", tags=["sector-tracker"])
+SUPPORTED_PERIODS = {"5m", "15m", "30m", "60m", "day"}
 
 
 class RefreshRequest(BaseModel):
@@ -138,5 +139,5 @@ def _validate_ma(short_ma: int, long_ma: int) -> None:
 
 
 def _validate_period(period: str) -> None:
-    if period != "15m":
-        raise HTTPException(status_code=400, detail="sector tracker only supports original 15m bars")
+    if period not in SUPPORTED_PERIODS:
+        raise HTTPException(status_code=400, detail="sector tracker supports 5m/15m/30m/60m/day bars")

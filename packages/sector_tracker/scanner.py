@@ -5,7 +5,7 @@ from typing import Sequence
 
 HISTORICAL_LEADER_LOOKBACK_BARS = 480
 TRADING_DAYS_LOOKBACK = 10
-INTRADAY_BARS_PER_DAY = {"5m": 48, "15m": 16}
+INTRADAY_BARS_PER_DAY = {"5m": 48, "15m": 16, "30m": 8, "60m": 4, "day": 1}
 
 
 def historical_leader_lookback_bars(period: str) -> int:

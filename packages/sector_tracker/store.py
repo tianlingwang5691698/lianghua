@@ -204,6 +204,20 @@ class SectorTrackerStore:
         return {"completed": completed, "failed": failed}
 
     def _get_member_bars(self, symbol: str, period: str, limit: int) -> list[dict[str, object]]:
+        if period == "day":
+            return [
+                {
+                    "symbol": row.symbol,
+                    "trade_date": row.trade_date.isoformat(),
+                    "open": row.open,
+                    "high": row.high,
+                    "low": row.low,
+                    "close": row.close,
+                    "volume": row.volume,
+                    "amount": row.amount,
+                }
+                for row in self.stock_provider.get_bars(symbol)[-limit:]
+            ]
         rows = self.stock_provider.get_minute_bars(symbol, period.removesuffix("m"), limit)
         if len(rows) >= limit or self.fallback_minute_provider is None:
             return rows
