@@ -166,11 +166,15 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
   const prestartCount = scan.rows.filter((row) => row.prestart).length;
   const showHistoricalLeaders = detail.board_status === "breakout" || detail.board_status === "above";
   const showPrestartLeaders = detail.prestart;
+  const currentMemberAlerts = detail.members.filter((row) => row.signal_now || row.breakdown_now);
+  const showAllMembers = !showHistoricalLeaders && !showPrestartLeaders && currentMemberAlerts.length === 0;
   const displayedLeaders = showHistoricalLeaders
     ? detail.historical_leaders
     : showPrestartLeaders
       ? detail.leaders
-      : detail.members.filter((row) => row.signal_now || row.breakdown_now);
+      : currentMemberAlerts.length
+        ? currentMemberAlerts
+        : detail.members;
   const markers = selectedRow?.last_cross_at && selectedRow.last_cross_direction
     ? [{
         time: selectedRow.last_cross_at,
@@ -247,15 +251,15 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
 
         <aside className="terminalPanel sectorTrackerAlerts">
           <div className="panelTitle">
-            <h2>{showHistoricalLeaders ? "历史向上突破领先股" : showPrestartLeaders ? "向上突破领先股" : "个股均线提醒"}</h2>
+            <h2>{showHistoricalLeaders ? "历史向上突破领先股" : showPrestartLeaders ? "向上突破领先股" : showAllMembers ? "全部板块个股" : "个股均线提醒"}</h2>
             <span>{detail.scanned_members}/{detail.members.length} 已扫描 · 回溯{detail.leader_lookback_bars}根</span>
           </div>
           <div className="sectorAlertList">
             {displayedLeaders.length ? displayedLeaders.map((row) => (
               <a key={row.symbol} href={stockDetailHref(row, shortMa, longMa, showHistoricalLeaders)}>
-                <div><strong>{row.name}</strong><span className={`sectorState ${row.breakdown_now ? "breakdown" : "breakout"}`}>{showHistoricalLeaders ? `历史向上领先${row.lead_bars}根` : row.breakdown_now ? "跌破" : "向上突破"}</span></div>
-                <time>{row.symbol} · {eventTime(row, showHistoricalLeaders)} · {price(eventPrice(row, showHistoricalLeaders))}</time>
-                <small>{showHistoricalLeaders ? `板块突破后超额 ${signed(row.excess_return_pct)}` : `量比 ${row.volume_ratio.toFixed(2)} · 相对板块 ${signed(row.relative_strength_pct)}`}</small>
+                <div><strong>{row.name}</strong><span className={`sectorState ${showAllMembers ? row.status : row.breakdown_now ? "breakdown" : "breakout"}`}>{showHistoricalLeaders ? `历史向上领先${row.lead_bars}根` : showAllMembers ? statusLabel(row.status) : row.breakdown_now ? "跌破" : "向上突破"}</span></div>
+                <time>{showAllMembers ? `${row.symbol} · 现价 ${price(row.latest)}` : `${row.symbol} · ${eventTime(row, showHistoricalLeaders)} · ${price(eventPrice(row, showHistoricalLeaders))}`}</time>
+                <small>{showHistoricalLeaders ? `板块突破后超额 ${signed(row.excess_return_pct)}` : showAllMembers ? `距双均线 ${signed(row.distance_pct)} · 量比 ${row.volume_ratio.toFixed(2)}` : `量比 ${row.volume_ratio.toFixed(2)} · 相对板块 ${signed(row.relative_strength_pct)}`}</small>
               </a>
             )) : <div className="sectorEmpty">{showHistoricalLeaders ? "过去10个交易日内暂无历史向上突破领先股。" : showPrestartLeaders ? "暂无同时满足向上突破、1.5倍量能和相对强度的个股。" : "当前无个股向上突破或跌破提醒。"}</div>}
           </div>
