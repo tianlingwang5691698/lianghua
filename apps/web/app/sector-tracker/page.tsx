@@ -371,18 +371,22 @@ function exactEventTime(time: string | null | undefined): string {
 
 function sectorCrossMarkers(row: SectorRow | undefined, shortMa: number, longMa: number) {
   if (!row) return [];
-  const markers: { time: string; side: "buy" | "sell"; text: string; detail: string }[] = [];
+  const markers: { time: string; side: "buy" | "sell"; text: string; detail: string; kind: "ma_cross"; maWindow?: number }[] = [];
   const levelCrosses = Object.values(row.ma_crosses ?? {}).sort((left, right) => left.window - right.window);
   for (const level of levelCrosses) {
     if (level.last_breakout_at) markers.push({
       time: level.last_breakout_at,
       side: "buy",
+      kind: "ma_cross",
+      maWindow: level.window,
       text: `上穿${level.window}`,
       detail: `板块向上突破 MA${level.window} · 价格 ${price(level.last_breakout_price)}`,
     });
     if (level.last_breakdown_at) markers.push({
       time: level.last_breakdown_at,
       side: "sell",
+      kind: "ma_cross",
+      maWindow: level.window,
       text: `跌破${level.window}`,
       detail: `板块向下跌破 MA${level.window} · 价格 ${price(level.last_breakdown_price)}`,
     });
@@ -392,6 +396,7 @@ function sectorCrossMarkers(row: SectorRow | undefined, shortMa: number, longMa:
     markers.push({
       time: row.last_breakout_at,
       side: "buy",
+      kind: "ma_cross",
       text: "进入双线上",
       detail: `板块进入 MA${shortMa}/${longMa} 双线上 · 价格 ${price(row.last_breakout_price)}`,
     });
@@ -400,6 +405,7 @@ function sectorCrossMarkers(row: SectorRow | undefined, shortMa: number, longMa:
     markers.push({
       time: row.last_breakdown_at,
       side: "sell",
+      kind: "ma_cross",
       text: "进入双线下",
       detail: `板块进入 MA${shortMa}/${longMa} 双线下 · 价格 ${price(row.last_breakdown_price)}`,
     });

@@ -612,14 +612,16 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
     ...(level.breakout ? [{
       time: level.breakout.time,
       side: "buy" as const,
-      kind: "active" as const,
+      kind: "ma_cross" as const,
+      maWindow: level.window,
       text: `上穿${level.window}`,
       detail: `向上突破 MA${level.window} · 价格 ${money(level.breakout.price)}`,
     }] : []),
     ...(level.breakdown ? [{
       time: level.breakdown.time,
       side: "sell" as const,
-      kind: "active" as const,
+      kind: "ma_cross" as const,
+      maWindow: level.window,
       text: `跌破${level.window}`,
       detail: `向下跌破 MA${level.window} · 价格 ${money(level.breakdown.price)}`,
     }] : []),

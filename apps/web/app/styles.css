@@ -2753,6 +2753,13 @@ th {
 .signalHoverCard > div.breakdown { border-left-color: #28b57b; }
 .signalHoverCard strong { color: #eef4db; font-size: 10px; grid-column: 1 / -1; }
 .signalHoverCard span { color: rgba(238, 244, 219, 0.7); font-size: 9px; grid-column: 1 / -1; white-space: nowrap; }
+.signalHoverCard .signalArrowKey {
+  border-bottom: 1px solid currentColor;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  padding-bottom: 3px;
+}
 .signalHoverCard em { font-size: 9px; font-style: normal; white-space: nowrap; }
 
 .cursorPriceMarker {

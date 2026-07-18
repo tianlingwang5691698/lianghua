@@ -1562,3 +1562,10 @@ Date: 2026-07-18
 
 Decision:
 An upward or downward crossing belongs to the specific configured moving average crossed on that bar. MA77 and MA99 retain separate latest upward/downward time and close price and create separate chart markers and real-time alerts. A transition into price above or below both averages is a `双线状态` event, not evidence that both averages were crossed simultaneously; it is labeled trend-confirmed only when the 20-bar price direction agrees. This supersedes the combined-cross terminology in D214, D217, D219, and D221.
+
+## D223: Dense MA chart markers use arrows plus hover details
+Status: accepted
+Date: 2026-07-18
+
+Decision:
+MA crossing markers render only their colored direction arrow on the K-line. Inline event text is omitted because nearby MA77/MA99 events overlap at intraday scales. Arrow and pinned-card colors match the corresponding MA line. The latest event card is visible by default, remains locked after the cursor leaves, and switches when the cursor moves within eight bars of another arrow; it exposes the full direction, MA window, exact date, price, OHLC, and MA values.

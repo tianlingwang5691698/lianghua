@@ -29,7 +29,8 @@ type SignalMarker = {
   side: "buy" | "sell";
   text: string;
   detail?: string;
-  kind?: "main_wave" | "rebound" | "active";
+  kind?: "main_wave" | "rebound" | "ma_cross" | "active";
+  maWindow?: number;
 };
 
 type TradingChartProps = {
@@ -191,19 +192,20 @@ export function TradingChart({ bars, markers, maWindows, indicators, controls }:
         markers.map((marker) => ({
           time: toTime(marker.time),
           position: marker.side === "buy" ? "belowBar" : "aboveBar",
-          color: markerColor(marker),
+          color: markerColor(marker, maWindows),
           shape: marker.side === "buy" ? "arrowUp" : "arrowDown",
-          text: marker.text,
+          text: marker.kind === "ma_cross" ? "" : marker.text,
         })),
       );
     }
 
     const latest = chartData.at(-1);
     setHoverBar(latest ? readoutByTime.get(String(latest.time)) ?? null : null);
+    const latestMarkerIndex = indexedMarkers.reduce((maximum, row) => Math.max(maximum, row.index), -1);
+    setHoverMarkers(latestMarkerIndex >= 0 ? indexedMarkers.filter((row) => row.index === latestMarkerIndex).map((row) => row.marker) : []);
     chart.subscribeCrosshairMove((param) => {
       if (!param.point || !param.time) {
         setCursorPrice(null);
-        setHoverMarkers([]);
         return;
       }
       const price = candleSeries.coordinateToPrice(param.point.y);
@@ -211,15 +213,13 @@ export function TradingChart({ bars, markers, maWindows, indicators, controls }:
       const cachedRow = chartDataByTime.get(String(param.time));
       if (cachedRow) setHoverBar(readoutByTime.get(String(cachedRow.time)) ?? null);
       const hoverIndex = chartIndexByTime.get(String(param.time));
-      if (hoverIndex == null) {
-        setHoverMarkers([]);
-      } else {
+      if (hoverIndex != null) {
         const nearby = indexedMarkers
           .map((row) => ({ ...row, distance: Math.abs(row.index - hoverIndex) }))
           .filter((row) => row.distance <= markerHoverRadiusBars)
           .sort((left, right) => left.distance - right.distance);
         const nearestDistance = nearby[0]?.distance;
-        setHoverMarkers(nearby.filter((row) => row.distance === nearestDistance).map((row) => row.marker));
+        if (nearestDistance != null) setHoverMarkers(nearby.filter((row) => row.distance === nearestDistance).map((row) => row.marker));
       }
     });
 
@@ -332,7 +332,8 @@ export function TradingChart({ bars, markers, maWindows, indicators, controls }:
         {hoverMarkers.length > 0 && signalHoverBar && (
           <div className="signalHoverCard">
             {hoverMarkers.map((marker, index) => (
-              <div key={`${marker.time}-${marker.side}-${index}`} className={marker.side === "buy" ? "breakout" : "breakdown"}>
+              <div key={`${marker.time}-${marker.side}-${index}`} className={marker.side === "buy" ? "breakout" : "breakdown"} style={{ borderLeftColor: markerColor(marker, maWindows) }}>
+                <span className="signalArrowKey" style={{ color: markerColor(marker, maWindows) }}>{marker.side === "buy" ? "↑" : "↓"} {marker.maWindow ? `MA${marker.maWindow}` : "信号"} · 已锁定对应箭头</span>
                 <strong>{marker.detail ?? marker.text}</strong>
                 <span>{formatTimeLabel(signalHoverBar.time)}</span>
                 <span>开 {formatNumber(signalHoverBar.open)}　高 {formatNumber(signalHoverBar.high)}</span>
@@ -352,6 +353,7 @@ export function TradingChart({ bars, markers, maWindows, indicators, controls }:
         {visibleIndicators.has("volume") && <span>成交量</span>}
         {markers.some((marker) => marker.kind === "main_wave") && <span className="mainWaveLegend">主升浪</span>}
         {markers.some((marker) => marker.kind === "rebound") && <span className="reboundLegend">反弹</span>}
+        {markers.some((marker) => marker.kind === "ma_cross") && <span>均线箭头：附近8根K线悬浮查详情</span>}
       </div>
       {showDataWindow && <DataWindow bar={hoverBar} visibleIndicators={visibleIndicators} />}
       {(visibleIndicators.has("volume") || visibleIndicators.has("macd")) && (
@@ -361,7 +363,11 @@ export function TradingChart({ bars, markers, maWindows, indicators, controls }:
   );
 }
 
-function markerColor(marker: SignalMarker): string {
+function markerColor(marker: SignalMarker, maWindows: number[] = []): string {
+  if (marker.kind === "ma_cross" && marker.maWindow != null) {
+    const index = maWindows.indexOf(marker.maWindow);
+    if (index >= 0) return maColors[index % maColors.length];
+  }
   if (marker.kind === "main_wave") return marker.side === "buy" ? "#ffcc4d" : "#ff8f8f";
   if (marker.kind === "rebound") return marker.side === "buy" ? "#5aa9ff" : "#9f7aea";
   return marker.side === "buy" ? "#f05a4f" : "#28b57b";

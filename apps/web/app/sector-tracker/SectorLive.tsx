@@ -146,7 +146,7 @@ export function SectorLiveChart({
   boardSource?: string;
   code: string;
   longMa: number;
-  markers: { time: string; side: "buy" | "sell"; text: string; detail?: string }[];
+  markers: { time: string; side: "buy" | "sell"; text: string; detail?: string; kind?: "ma_cross"; maWindow?: number }[];
   name: string;
   period: string;
   shortMa: number;
