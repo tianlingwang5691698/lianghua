@@ -611,17 +611,18 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
       time: recentMaCrosses.breakout.time,
       side: "buy" as const,
       kind: "active" as const,
-      text: `最近向上突破 MA${recentMaCrosses.maLabel} ${money(recentMaCrosses.breakout.price)}`,
+      text: "向上",
+      detail: `向上突破 MA${recentMaCrosses.maLabel} · 突破价 ${money(recentMaCrosses.breakout.price)}`,
     }] : []),
     ...(recentMaCrosses.breakdown ? [{
       time: recentMaCrosses.breakdown.time,
       side: "sell" as const,
       kind: "active" as const,
-      text: `最近跌破 MA${recentMaCrosses.maLabel} ${money(recentMaCrosses.breakdown.price)}`,
+      text: "跌破",
+      detail: `向下跌破 MA${recentMaCrosses.maLabel} · 跌破价 ${money(recentMaCrosses.breakdown.price)}`,
     }] : []),
   ];
-  const signalMarkers = [
-    ...maCrossMarkers,
+  const strategyChartMarkers = [
     ...(!activeMainWave && activeStrategy !== "ma_reversion_w_macd" ? strategySignals.map((signal) => ({
       time: signal.time,
       side: signal.side,
@@ -640,6 +641,10 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
       kind: "rebound" as const,
       text: `反${signal.side === "buy" ? "买" : "卖"} ${money(signal.price)}`,
     })),
+  ];
+  const signalMarkers = [
+    ...maCrossMarkers,
+    ...(params?.cross_direction ? [] : strategyChartMarkers),
   ].sort((left, right) => left.time.localeCompare(right.time));
   const bidAskRows = [
     ["卖五", referencePrice + 0.05, 1200],
@@ -752,9 +757,9 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
               </div>
             )}
             <div className="maCrossSummary">
-              <strong>{periodLabel(activePeriod)} · MA{recentMaCrosses.maLabel}</strong>
-              <span className="upText">最近向上突破 {crossPointLabel(recentMaCrosses.breakout)}</span>
-              <span className="downText">最近跌破 {crossPointLabel(recentMaCrosses.breakdown)}</span>
+              <strong className="maCrossHeading">{periodLabel(activePeriod)} · MA{recentMaCrosses.maLabel}</strong>
+              <span className="maCrossCard breakout"><b>最近向上突破</b><em>{crossPointTime(recentMaCrosses.breakout)}</em><strong>{crossPointPrice(recentMaCrosses.breakout)}</strong></span>
+              <span className="maCrossCard breakdown"><b>最近向下跌破</b><em>{crossPointTime(recentMaCrosses.breakdown)}</em><strong>{crossPointPrice(recentMaCrosses.breakdown)}</strong></span>
             </div>
             {bars.length > 0 ? (
               <TradingChart
@@ -1136,8 +1141,12 @@ function movingAverageValues(values: number[], window: number): Array<number | n
   });
 }
 
-function crossPointLabel(point: MaCrossPoint | null): string {
-  return point ? `${point.time} · ${money(point.price)}` : "--";
+function crossPointTime(point: MaCrossPoint | null): string {
+  return point?.time ?? "--";
+}
+
+function crossPointPrice(point: MaCrossPoint | null): string {
+  return point ? money(point.price) : "--";
 }
 
 function dateRangeLabel(rows: Bar[]): string {

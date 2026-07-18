@@ -1527,3 +1527,10 @@ Date: 2026-07-18
 
 Decision:
 Board and constituent displays must retain the most recent `向上突破` and the most recent `跌破` independently instead of collapsing them into only the later direction. Stock drill-down provides one-click `5m`/`15m`/`30m`/`60m`/`day` switching and recomputes both latest crossing markers from that period's bars using the two longest configured MA windows. Sector-tracker member caches may be merged with general market caches so a stale general cache cannot hide newer tracked bars. This remains research-only.
+
+## D218: Crossing views prioritize readable event attribution
+Status: accepted
+Date: 2026-07-18
+
+Decision:
+Upward-breakout and downward-breakdown data must be shown as separate direction/time/price blocks rather than compressed inline text. Chart marker labels stay short, while crosshair hover exposes the full direction, configured MA pair, event price, OHLC, and MA values. Stock pages opened from sector crossing links hide unrelated strategy markers so the two MA events remain clear. Chart input must keep only the latest bar for duplicate timestamps, and the local launcher must apply database migrations before starting the API.

@@ -338,31 +338,33 @@ function eventPrice(row: MemberRow, historical: boolean): number | null | undefi
 function crossSummary(row: SectorRow) {
   return (
     <span className="crossPairSummary">
-      <small className="upText">向上 {crossText(row.last_breakout_at, row.last_breakout_price)}</small>
-      <small className="downText">跌破 {crossText(row.last_breakdown_at, row.last_breakdown_price)}</small>
+      <small className="breakout"><b>向上</b><time>{crossTime(row.last_breakout_at)}</time><em>{price(row.last_breakout_price)}</em></small>
+      <small className="breakdown"><b>跌破</b><time>{crossTime(row.last_breakdown_at)}</time><em>{price(row.last_breakdown_price)}</em></small>
     </span>
   );
 }
 
-function crossText(time: string | null | undefined, value: number | null | undefined): string {
-  return time ? `${time.slice(5, 16)} ${price(value)}` : "--";
+function crossTime(time: string | null | undefined): string {
+  return time ? time.slice(5, 16) : "--";
 }
 
 function sectorCrossMarkers(row: SectorRow | undefined, shortMa: number, longMa: number) {
   if (!row) return [];
-  const markers: { time: string; side: "buy" | "sell"; text: string }[] = [];
+  const markers: { time: string; side: "buy" | "sell"; text: string; detail: string }[] = [];
   if (row.last_breakout_at) {
     markers.push({
       time: row.last_breakout_at,
       side: "buy",
-      text: `最近向上突破 MA${shortMa}/${longMa} · ${price(row.last_breakout_price)}`,
+      text: "向上",
+      detail: `板块向上突破 MA${shortMa}/${longMa} · 突破价 ${price(row.last_breakout_price)}`,
     });
   }
   if (row.last_breakdown_at) {
     markers.push({
       time: row.last_breakdown_at,
       side: "sell",
-      text: `最近跌破 MA${shortMa}/${longMa} · ${price(row.last_breakdown_price)}`,
+      text: "跌破",
+      detail: `板块向下跌破 MA${shortMa}/${longMa} · 跌破价 ${price(row.last_breakdown_price)}`,
     });
   }
   return markers;

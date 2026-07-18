@@ -27,6 +27,7 @@ type SignalMarker = {
   time: string;
   side: "buy" | "sell";
   text: string;
+  detail?: string;
   kind?: "main_wave" | "rebound" | "active";
 };
 
@@ -69,11 +70,20 @@ type CursorPrice = { x: number; y: number; price: number };
 export function TradingChart({ bars, markers, maWindows, indicators, controls }: TradingChartProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<IChartApi | null>(null);
-  const chartData = useMemo(() => bars.map(toChartBar), [bars]);
+  const chartData = useMemo(() => normalizeChartData(bars.map(toChartBar)), [bars]);
   const candleData = useMemo(() => visibleCandleData(chartData), [chartData]);
   const chartDataByTime = useMemo(() => new Map(chartData.map((bar) => [String(bar.time), bar])), [chartData]);
+  const markersByTime = useMemo(() => {
+    const rows = new Map<string, SignalMarker[]>();
+    for (const marker of markers) {
+      const key = String(toTime(marker.time));
+      rows.set(key, [...(rows.get(key) ?? []), marker]);
+    }
+    return rows;
+  }, [markers]);
   const readoutByTime = useMemo(() => buildReadoutByTime(chartData, maWindows), [chartData, maWindows]);
   const [hoverBar, setHoverBar] = useState<HoverReadout | null>(null);
+  const [hoverMarkers, setHoverMarkers] = useState<SignalMarker[]>([]);
   const [rangeMode, setRangeMode] = useState<RangeMode>("all");
   const [maximized, setMaximized] = useState(false);
   const [showReadout, setShowReadout] = useState(false);
@@ -191,12 +201,14 @@ export function TradingChart({ bars, markers, maWindows, indicators, controls }:
     chart.subscribeCrosshairMove((param) => {
       if (!param.point || !param.time) {
         setCursorPrice(null);
+        setHoverMarkers([]);
         return;
       }
       const price = candleSeries.coordinateToPrice(param.point.y);
       setCursorPrice(typeof price === "number" ? { x: param.point.x, y: param.point.y, price } : null);
       const cachedRow = chartDataByTime.get(String(param.time));
       if (cachedRow) setHoverBar(readoutByTime.get(String(cachedRow.time)) ?? null);
+      setHoverMarkers(markersByTime.get(String(param.time)) ?? []);
     });
 
     applyVisibleRange(chart, chartData, rangeMode);
@@ -205,7 +217,7 @@ export function TradingChart({ bars, markers, maWindows, indicators, controls }:
       chartRef.current = null;
       chart.remove();
     };
-  }, [candleData, chartData, chartDataByTime, chartMode, maLines, markers, maximized, rangeMode, readoutByTime, showDataWindow, showReadout, visibleIndicators]);
+  }, [candleData, chartData, chartDataByTime, chartMode, maLines, markers, markersByTime, maximized, rangeMode, readoutByTime, showDataWindow, showReadout, visibleIndicators]);
 
   useEffect(() => {
     chartRef.current?.applyOptions({
@@ -303,6 +315,21 @@ export function TradingChart({ bars, markers, maWindows, indicators, controls }:
                 ))}
               </span>
             ) : null}
+          </div>
+        )}
+        {hoverMarkers.length > 0 && hoverBar && (
+          <div className="signalHoverCard">
+            {hoverMarkers.map((marker, index) => (
+              <div key={`${marker.time}-${marker.side}-${index}`} className={marker.side === "buy" ? "breakout" : "breakdown"}>
+                <strong>{marker.detail ?? marker.text}</strong>
+                <span>{formatTimeLabel(hoverBar.time)}</span>
+                <span>开 {formatNumber(hoverBar.open)}　高 {formatNumber(hoverBar.high)}</span>
+                <span>低 {formatNumber(hoverBar.low)}　收 {formatNumber(hoverBar.close)}</span>
+                {hoverBar.maValues.map((row, maIndex) => (
+                  <em key={`${row.windowSize}-${maIndex}`} style={{ color: row.color }}>MA{row.windowSize} {formatNumber(row.value)}</em>
+                ))}
+              </div>
+            ))}
           </div>
         )}
       </div>
@@ -421,6 +448,17 @@ function toChartBar(bar: Bar) {
     volume: bar.volume,
     amount: bar.amount,
   };
+}
+
+function normalizeChartData(data: ChartBar[]): ChartBar[] {
+  const latestByTime = new Map<string, ChartBar>();
+  for (const bar of data) latestByTime.set(String(bar.time), bar);
+  return [...latestByTime.values()].sort((left, right) => timeSortValue(left.time) - timeSortValue(right.time));
+}
+
+function timeSortValue(value: Time): number {
+  if (typeof value === "number") return value;
+  return Date.parse(String(value));
 }
 
 function visibleCandleData(data: ChartBar[]) {

@@ -20,6 +20,7 @@ WEB_PLIST="${LAUNCHD_DIR}/${WEB_LABEL}.plist"
 USE_LAUNCHCTL="${USE_LAUNCHCTL:-auto}"
 PYTHON_BIN="${PYTHON_BIN:-${ROOT_DIR}/.venv/bin/python}"
 NODE_BIN="${NODE_BIN:-$(command -v node)}"
+DATABASE_URL_VALUE="${DATABASE_URL:-sqlite:///${ROOT_DIR}/local-dev-18082.db}"
 
 if [[ ! -x "${PYTHON_BIN}" ]]; then
   PYTHON_BIN="$(command -v python3)"
@@ -104,8 +105,13 @@ wait_url() {
 
 start_api() {
   stop_port "${API_PORT}"
+  (
+    cd "${ROOT_DIR}/apps/api"
+    PYTHONPATH="${ROOT_DIR}:${ROOT_DIR}/apps/api" DATABASE_URL="${DATABASE_URL_VALUE}" \
+      "${PYTHON_BIN}" -m alembic -c alembic.ini upgrade head
+  )
   local command
-  command="cd '${ROOT_DIR}' && export PYTHONPATH=.:apps/api MARKET_DATA_PROVIDER='${MARKET_DATA_PROVIDER:-akshare}' AKSHARE_ENABLED='${AKSHARE_ENABLED:-true}' DATABASE_URL='${DATABASE_URL:-sqlite:///${ROOT_DIR}/local-dev-18082.db}' && exec '${PYTHON_BIN}' -m uvicorn app.main:app --host 127.0.0.1 --port '${API_PORT}' --reload --reload-dir apps/api --reload-dir packages"
+  command="cd '${ROOT_DIR}' && export PYTHONPATH=.:apps/api MARKET_DATA_PROVIDER='${MARKET_DATA_PROVIDER:-akshare}' AKSHARE_ENABLED='${AKSHARE_ENABLED:-true}' DATABASE_URL='${DATABASE_URL_VALUE}' && exec '${PYTHON_BIN}' -m uvicorn app.main:app --host 127.0.0.1 --port '${API_PORT}' --reload --reload-dir apps/api --reload-dir packages"
   if use_launchctl; then
     bootout_plist "${API_PLIST}"
     write_plist "${API_LABEL}" "${command}" "${API_LOG}" "${API_PLIST}"
