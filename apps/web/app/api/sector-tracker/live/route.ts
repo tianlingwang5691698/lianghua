@@ -6,11 +6,13 @@ const periods = new Set(["5m", "15m", "30m", "60m", "day"]);
 export async function GET(request: NextRequest) {
   const code = request.nextUrl.searchParams.get("code") ?? "";
   const period = request.nextUrl.searchParams.get("period") ?? "15m";
+  const shortMa = request.nextUrl.searchParams.get("short_ma") ?? "77";
+  const longMa = request.nextUrl.searchParams.get("long_ma") ?? "99";
   if (!/^GLZQ[0-9A-F]+$/i.test(code) || !periods.has(period)) {
     return NextResponse.json({ detail: "invalid sector code" }, { status: 400 });
   }
   try {
-    const response = await fetch(`${apiBase}/sector-tracker/live/${encodeURIComponent(code)}?period=${period}`, {
+    const response = await fetch(`${apiBase}/sector-tracker/live/${encodeURIComponent(code)}?period=${period}&short_ma=${encodeURIComponent(shortMa)}&long_ma=${encodeURIComponent(longMa)}`, {
       cache: "no-store",
       signal: AbortSignal.timeout(4500),
     });

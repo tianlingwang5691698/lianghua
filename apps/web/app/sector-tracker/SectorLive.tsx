@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, ReactNode, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, ReactNode, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { TradingChart } from "../components/TradingChart";
 
@@ -17,10 +17,41 @@ type Bar = {
 
 type LiveSnapshot = {
   board_latest: number | null;
-  members: { symbol: string; latest: number | null; change_pct: number | null }[];
+  breadth?: { up_pct: number; down_pct: number; total: number };
+  members: {
+    symbol: string;
+    latest: number | null;
+    change_pct: number | null;
+    status?: MemberRow["status"];
+    signal_now?: boolean;
+    breakdown_now?: boolean;
+    last_cross_at?: string | null;
+    last_cross_price?: number | null;
+  }[];
   quote_time: string | null;
   quoted_members: number;
   tracked_members: number;
+  tracked_groups?: number;
+  universe_quoted_members?: number;
+  universe_tracked_members?: number;
+  alerts?: RealtimeAlert[];
+};
+
+type RealtimeAlert = {
+  id: string;
+  board_code: string;
+  board_name: string;
+  symbol: string;
+  name: string;
+  period: string;
+  direction: "breakout" | "breakdown";
+  time: string | null;
+  price: number | null;
+  board_context_ok: boolean;
+  board_trend: "up" | "down" | "mixed";
+  board_near_ma: boolean;
+  breadth_pct: number;
+  board_distance_pct: number;
 };
 
 type MemberRow = {
@@ -50,7 +81,7 @@ type MemberRow = {
 
 const LiveContext = createContext<{ snapshot: LiveSnapshot | null; failed: boolean }>({ snapshot: null, failed: false });
 
-export function SectorLiveProvider({ children, code, period }: { children: ReactNode; code: string; period: string }) {
+export function SectorLiveProvider({ children, code, longMa, period, shortMa }: { children: ReactNode; code: string; longMa: number; period: string; shortMa: number }) {
   const router = useRouter();
   const [snapshot, setSnapshot] = useState<LiveSnapshot | null>(null);
   const [failed, setFailed] = useState(false);
@@ -59,9 +90,8 @@ export function SectorLiveProvider({ children, code, period }: { children: React
     if (!code) return;
     let active = true;
     async function poll() {
-      if (document.visibilityState !== "visible") return;
       try {
-        const response = await fetch(`/api/sector-tracker/live?code=${encodeURIComponent(code)}&period=${encodeURIComponent(period)}`, { cache: "no-store" });
+        const response = await fetch(`/api/sector-tracker/live?code=${encodeURIComponent(code)}&period=${encodeURIComponent(period)}&short_ma=${shortMa}&long_ma=${longMa}`, { cache: "no-store" });
         if (!response.ok) throw new Error("实时行情失败");
         const payload = await response.json() as LiveSnapshot;
         if (active) {
@@ -78,7 +108,7 @@ export function SectorLiveProvider({ children, code, period }: { children: React
       active = false;
       window.clearInterval(timer);
     };
-  }, [code, period]);
+  }, [code, longMa, period, shortMa]);
 
   useEffect(() => {
     const timer = window.setInterval(() => router.refresh(), 30000);
@@ -149,20 +179,91 @@ export function SectorLiveMemberRows({ members, shortMa, longMa, period }: { mem
     const live = liveBySymbol.get(row.symbol);
     const latest = live?.latest ?? row.latest;
     const changePct = live?.change_pct ?? row.change_pct;
+    const liveRow: MemberRow = live ? {
+      ...row,
+      status: live.status ?? row.status,
+      signal_now: live.signal_now ?? row.signal_now,
+      breakdown_now: live.breakdown_now ?? row.breakdown_now,
+      last_cross_at: live.last_cross_at ?? row.last_cross_at,
+      last_cross_price: live.last_cross_price ?? row.last_cross_price,
+    } : row;
     return (
       <tr key={row.symbol} className={row.is_leading || row.is_historical_leader ? "leadingMemberRow" : ""}>
         <td><a href={memberDetailHref(row, shortMa, longMa, period)}><strong>{row.name}</strong><small>{row.symbol}</small></a></td>
         <td>{number(latest)}</td>
         <td className={(changePct ?? 0) >= 0 ? "upText" : "downText"}>{signed(changePct)}</td>
-        <td><span className={`sectorState ${row.status}`}>{statusLabel(row.status)}</span></td>
+        <td><span className={`sectorState ${liveRow.status}`}>{statusLabel(liveRow.status)}</span></td>
         <td>{signed(row.distance_pct)}</td>
         <td>{row.volume_ratio ? row.volume_ratio.toFixed(2) : "--"}</td>
         <td>{row.lead_bars ? `${row.lead_bars}根` : "--"}</td>
         <td className={row.excess_return_pct >= 0 ? "upText" : "downText"}>{row.board_breakout_at ? signed(row.excess_return_pct) : "--"}</td>
-        <td>{memberSignal(row)}</td>
+        <td>{memberSignal(liveRow)}</td>
       </tr>
     );
   });
+}
+
+export function SectorRealtimeAlerts({ longMa, period, shortMa }: { longMa: number; period: string; shortMa: number }) {
+  const { snapshot, failed } = useContext(LiveContext);
+  const [history, setHistory] = useState<RealtimeAlert[]>([]);
+  const [notificationsEnabled, setNotificationsEnabled] = useState(false);
+  const seenAlertIds = useRef(new Set<string>());
+
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(window.localStorage.getItem("sector-realtime-alerts") ?? "[]") as RealtimeAlert[];
+      seenAlertIds.current = new Set(saved.map((row) => row.id));
+      setHistory(saved.slice(0, 100));
+      setNotificationsEnabled(window.localStorage.getItem("sector-alert-notifications") === "on");
+    } catch {
+      setHistory([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    const incoming = snapshot?.alerts ?? [];
+    if (!incoming.length) return;
+    const fresh = incoming.filter((row) => !seenAlertIds.current.has(row.id));
+    if (!fresh.length) return;
+    fresh.forEach((row) => seenAlertIds.current.add(row.id));
+    setHistory((current) => {
+      const merged = [...fresh, ...current].filter((row, index, rows) => rows.findIndex((item) => item.id === row.id) === index).slice(0, 100);
+      window.localStorage.setItem("sector-realtime-alerts", JSON.stringify(merged));
+      return merged;
+    });
+    if (notificationsEnabled) notify(fresh[0], shortMa, longMa);
+  }, [longMa, notificationsEnabled, shortMa, snapshot?.alerts]);
+
+  async function enableNotifications() {
+    setNotificationsEnabled(true);
+    window.localStorage.setItem("sector-alert-notifications", "on");
+    if ("Notification" in window && Notification.permission === "default") {
+      await Notification.requestPermission();
+    }
+    playAlertSound("breakout");
+  }
+
+  const rows = history.filter((row) => row.period === period).slice(0, 12);
+  return (
+    <section className="terminalPanel sectorRealtimeAlerts">
+      <div className="panelTitle">
+        <h2>全部国联自选板块·5秒准实时提醒</h2>
+        <span>
+          {failed ? "行情源暂时不可用" : `${snapshot?.tracked_groups ?? 0}个板块 · ${snapshot?.universe_quoted_members ?? 0}/${snapshot?.universe_tracked_members ?? 0}只个股`}
+          <button type="button" onClick={enableNotifications}>{notificationsEnabled ? "声音/桌面提醒已开" : "开启声音/桌面提醒"}</button>
+        </span>
+      </div>
+      {rows.length ? <div className="sectorRealtimeAlertGrid">
+        {rows.map((row) => (
+          <a key={row.id} href={alertHref(row, shortMa, longMa)} className={row.direction}>
+            <strong>{row.direction === "breakout" ? "向上突破" : "跌破"} · {row.name}</strong>
+            <span>{row.board_name} · {periodLabel(row.period)} · {shortTime(row.time ?? "")} · {number(row.price)}</span>
+            <small className={row.board_context_ok ? "confirmed" : "watch"}>{row.board_context_ok ? "板块趋势已确认" : "个股先动，板块未确认"} · 同向{row.breadth_pct.toFixed(1)}% · 距MA {signed(row.board_distance_pct)}</small>
+          </a>
+        ))}
+      </div> : <div className="sectorRealtimeEmpty">等待{periodLabel(period)}个股向上突破/跌破信号。板块确认需要：同向趋势、距均线±1.5%、同向个股≥60%。</div>}
+    </section>
+  );
 }
 
 function mergeHistory(initial: Bar[], current: Bar[]): Bar[] {
@@ -224,6 +325,47 @@ function memberDetailHref(row: MemberRow, shortMa: number, longMa: number, perio
     params.set("cross_price", String(row.last_cross_price));
   }
   return `/trading?${params.toString()}`;
+}
+
+function alertHref(row: RealtimeAlert, shortMa: number, longMa: number): string {
+  const params = new URLSearchParams({
+    symbol: row.symbol,
+    name: row.name,
+    period: row.period,
+    ma: `${shortMa},${longMa}`,
+    cross_direction: row.direction,
+    cross_at: row.time ?? "",
+    cross_price: String(row.price ?? ""),
+  });
+  return `/trading?${params.toString()}`;
+}
+
+function notify(row: RealtimeAlert, shortMa: number, longMa: number) {
+  playAlertSound(row.direction);
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
+  const direction = row.direction === "breakout" ? "向上突破" : "跌破";
+  new Notification(`${direction} MA${shortMa}/${longMa} · ${row.name}`, {
+    body: `${row.board_name} ${periodLabel(row.period)} · ${number(row.price)} · 同向${row.breadth_pct.toFixed(1)}%`,
+    tag: row.id,
+  });
+}
+
+function playAlertSound(direction: RealtimeAlert["direction"]) {
+  try {
+    const audio = new AudioContext();
+    const oscillator = audio.createOscillator();
+    const gain = audio.createGain();
+    oscillator.frequency.value = direction === "breakout" ? 880 : 440;
+    gain.gain.setValueAtTime(0.08, audio.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + 0.28);
+    oscillator.connect(gain);
+    gain.connect(audio.destination);
+    oscillator.start();
+    oscillator.stop(audio.currentTime + 0.28);
+    window.setTimeout(() => void audio.close(), 400);
+  } catch {
+    // Browser audio permission may still be unavailable.
+  }
 }
 
 function periodLabel(period: string): string {

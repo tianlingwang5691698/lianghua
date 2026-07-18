@@ -54,9 +54,23 @@ def scan_sector(
     latest_index = len(bars) - 1
     latest_short = float(short_values[latest_index] or 0)
     latest_long = float(long_values[latest_index] or 0)
+    previous_short = float(short_values[latest_index - 1] or latest_short)
+    previous_long = float(long_values[latest_index - 1] or latest_long)
     latest_close = closes[latest_index]
-    threshold = max(latest_short, latest_long)
-    distance_pct = (latest_close / threshold - 1) * 100 if threshold else 0.0
+    previous_close = closes[latest_index - 1]
+    upper_threshold = max(latest_short, latest_long)
+    lower_threshold = min(latest_short, latest_long)
+    distance_pct = (latest_close / upper_threshold - 1) * 100 if upper_threshold else 0.0
+    down_distance_pct = (latest_close / lower_threshold - 1) * 100 if lower_threshold else 0.0
+    bar_change_pct = (latest_close / previous_close - 1) * 100 if previous_close else 0.0
+    short_ma_slope_pct = (latest_short / previous_short - 1) * 100 if previous_short else 0.0
+    long_ma_slope_pct = (latest_long / previous_long - 1) * 100 if previous_long else 0.0
+    if bar_change_pct > 0 and short_ma_slope_pct >= 0 and long_ma_slope_pct >= 0:
+        trend_direction = "up"
+    elif bar_change_pct < 0 and short_ma_slope_pct <= 0 and long_ma_slope_pct <= 0:
+        trend_direction = "down"
+    else:
+        trend_direction = "mixed"
     signal_now = bool(breakout_indices and breakout_indices[-1] == latest_index)
     breakdown_now = bool(breakdown_indices and breakdown_indices[-1] == latest_index)
     if signal_now:
@@ -102,6 +116,12 @@ def scan_sector(
         "short_ma": round(latest_short, 4),
         "long_ma": round(latest_long, 4),
         "distance_pct": round(distance_pct, 3),
+        "up_distance_pct": round(distance_pct, 3),
+        "down_distance_pct": round(down_distance_pct, 3),
+        "bar_change_pct": round(bar_change_pct, 3),
+        "short_ma_slope_pct": round(short_ma_slope_pct, 4),
+        "long_ma_slope_pct": round(long_ma_slope_pct, 4),
+        "trend_direction": trend_direction,
     }
 
 

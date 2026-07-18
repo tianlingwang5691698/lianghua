@@ -91,13 +91,14 @@ def detail(code: str, short_ma: int = 77, long_ma: int = 99, period: str = "15m"
 
 
 @router.get("/live/{code}")
-def live_snapshot(code: str, period: str = "15m") -> dict[str, object]:
+def live_snapshot(code: str, period: str = "15m", short_ma: int = 77, long_ma: int = 99) -> dict[str, object]:
+    _validate_ma(short_ma, long_ma)
     _validate_period(period)
     store = _store(network_enabled=True)
     sector = next((row for row in store.read_catalog() if row.get("code") == code.upper()), None)
     if sector is None:
         raise HTTPException(status_code=404, detail="sector not found")
-    return store.live_snapshot(sector, period=period)
+    return store.live_snapshot(sector, period=period, short_ma=short_ma, long_ma=long_ma)
 
 
 @router.post("/refresh")

@@ -64,10 +64,25 @@ class SectorTrackerStore:
         path = self.root / "members" / f"{symbol.replace('.', '_')}_{period}.json"
         return list(json.loads(path.read_text(encoding="utf-8"))) if path.exists() else []
 
-    def live_snapshot(self, sector: dict[str, object], period: str = "15m") -> dict[str, object]:
-        members = self.read_members(str(sector["code"]))
-        tracked = [row for row in members if str(row.get("symbol") or "").endswith((".SH", ".SZ"))]
-        symbols = [str(row["symbol"]) for row in tracked]
+    def live_snapshot(
+        self,
+        sector: dict[str, object],
+        period: str = "15m",
+        short_ma: int = 77,
+        long_ma: int = 99,
+    ) -> dict[str, object]:
+        sectors = self.read_catalog()
+        if not any(str(row.get("code")) == str(sector["code"]) for row in sectors):
+            sectors.append(sector)
+        members_by_code = {str(row["code"]): self.read_members(str(row["code"])) for row in sectors}
+        symbols = sorted(
+            {
+                str(member["symbol"])
+                for members in members_by_code.values()
+                for member in members
+                if str(member.get("symbol") or "").endswith((".SH", ".SZ"))
+            }
+        )
         quotes: dict[str, dict[str, object]] = {}
         error: str | None = None
         try:
@@ -75,10 +90,47 @@ class SectorTrackerStore:
                 quotes.update(self.stock_provider.get_quotes(symbols[index : index + 80]))
         except Exception as exc:
             error = str(exc)[:160]
+        snapshots = [
+            self._live_sector_snapshot(
+                row,
+                members_by_code.get(str(row["code"]), []),
+                quotes,
+                period,
+                short_ma,
+                long_ma,
+            )
+            for row in sectors
+        ]
+        selected = next(
+            (row for row in snapshots if str(row.get("code")) == str(sector["code"])),
+            self._live_sector_snapshot(sector, [], quotes, period, short_ma, long_ma),
+        )
+        alerts = [alert for row in snapshots for alert in list(row.get("alerts") or [])]
+        alerts.sort(key=lambda row: (bool(row.get("board_context_ok")), str(row.get("time") or "")), reverse=True)
+        return {
+            **selected,
+            "source": "tencent" if quotes else "cache",
+            "error": error,
+            "alerts": alerts,
+            "tracked_groups": len(snapshots),
+            "universe_tracked_members": len(symbols),
+            "universe_quoted_members": len(quotes),
+        }
 
+    def _live_sector_snapshot(
+        self,
+        sector: dict[str, object],
+        members: list[dict[str, object]],
+        quotes: dict[str, dict[str, object]],
+        period: str,
+        short_ma: int,
+        long_ma: int,
+    ) -> dict[str, object]:
+        tracked = [row for row in members if str(row.get("symbol") or "").endswith((".SH", ".SZ"))]
         normalized_prices: list[float] = []
         live_members: list[dict[str, object]] = []
         quote_times: list[str] = []
+        trend_counts = {"up": 0, "down": 0, "mixed": 0}
         for member in tracked:
             symbol = str(member["symbol"])
             bars = self.read_member_bars(symbol, period)
@@ -91,26 +143,89 @@ class SectorTrackerStore:
             quote_time = str(quote.get("latest_time") or "")
             if quote_time:
                 quote_times.append(quote_time)
+            live_bars = _upsert_live_quote(bars, symbol, quote, period)
+            member_scan = scan_sector(live_bars, short_ma=short_ma, long_ma=long_ma)
+            trend = str(member_scan.get("trend_direction") or "mixed")
+            trend_counts[trend if trend in trend_counts else "mixed"] += 1
             live_members.append(
                 {
                     "symbol": symbol,
+                    "name": member.get("name") or symbol,
                     "latest": latest,
                     "change_pct": _quote_pct(quote.get("change_pct")),
                     "volume": quote.get("volume"),
                     "quote_time": quote_time or None,
+                    "status": member_scan.get("status"),
+                    "signal_now": member_scan.get("signal_now", False),
+                    "breakdown_now": member_scan.get("breakdown_now", False),
+                    "last_cross_at": member_scan.get("last_cross_at"),
+                    "last_cross_price": member_scan.get("last_cross_price"),
+                    "trend_direction": trend,
                 }
             )
-
+        quote_time = max(quote_times) if quote_times else None
+        board_latest = round(sum(normalized_prices) / len(normalized_prices), 4) if normalized_prices else None
+        board_bars = self.read_bars(str(sector["code"]), period)
+        board_quote = {"latest": board_latest, "latest_time": quote_time} if board_latest is not None else {}
+        board_scan = scan_sector(
+            _upsert_live_quote(board_bars, str(sector["code"]), board_quote, period),
+            short_ma=short_ma,
+            long_ma=long_ma,
+        )
+        scanned = sum(trend_counts.values())
+        up_breadth = trend_counts["up"] / scanned * 100 if scanned else 0.0
+        down_breadth = trend_counts["down"] / scanned * 100 if scanned else 0.0
+        up_distance = float(board_scan.get("up_distance_pct") or 0)
+        down_distance = float(board_scan.get("down_distance_pct") or 0)
+        board_trend = str(board_scan.get("trend_direction") or "mixed")
+        up_near = -1.5 <= up_distance <= 1.5
+        down_near = -1.5 <= down_distance <= 1.5
+        up_context_ok = board_trend == "up" and up_near and up_breadth >= 60
+        down_context_ok = board_trend == "down" and down_near and down_breadth >= 60
+        alerts: list[dict[str, object]] = []
+        for row in live_members:
+            direction = "breakout" if row.get("signal_now") else "breakdown" if row.get("breakdown_now") else None
+            if direction is None:
+                continue
+            context_ok = up_context_ok if direction == "breakout" else down_context_ok
+            breadth = up_breadth if direction == "breakout" else down_breadth
+            distance = up_distance if direction == "breakout" else down_distance
+            cross_at = str(row.get("last_cross_at") or quote_time or "")
+            alerts.append(
+                {
+                    "id": f"{sector['code']}|{row['symbol']}|{period}|{direction}|{cross_at}",
+                    "board_code": sector["code"],
+                    "board_name": sector["name"],
+                    "symbol": row["symbol"],
+                    "name": row["name"],
+                    "period": period,
+                    "direction": direction,
+                    "time": cross_at or None,
+                    "price": row.get("last_cross_price") or row.get("latest"),
+                    "board_context_ok": context_ok,
+                    "board_trend": board_trend,
+                    "board_near_ma": up_near if direction == "breakout" else down_near,
+                    "breadth_pct": round(breadth, 1),
+                    "board_distance_pct": round(distance, 2),
+                }
+            )
         return {
             "code": sector["code"],
             "name": sector["name"],
-            "source": "tencent" if quotes else "cache",
-            "quote_time": max(quote_times) if quote_times else None,
-            "board_latest": round(sum(normalized_prices) / len(normalized_prices), 4) if normalized_prices else None,
-            "quoted_members": len(quotes),
+            "quote_time": quote_time,
+            "board_latest": board_latest,
+            "board": board_scan,
+            "breadth": {
+                "up_pct": round(up_breadth, 1),
+                "down_pct": round(down_breadth, 1),
+                "up_count": trend_counts["up"],
+                "down_count": trend_counts["down"],
+                "total": scanned,
+            },
+            "quoted_members": sum(1 for row in tracked if str(row["symbol"]) in quotes),
             "tracked_members": len(tracked),
             "members": live_members,
-            "error": error,
+            "alerts": alerts,
         }
 
     def refresh_sector_members(
@@ -231,6 +346,8 @@ class SectorTrackerStore:
         limit: int = 180,
         workers: int = 4,
     ) -> dict[str, object]:
+        if sectors and all(row.get("kind") == "watchlist" for row in sectors):
+            return self._refresh_watchlist_many(sectors, period=period, limit=limit)
         completed: list[str] = []
         failed: list[dict[str, str]] = []
         with ThreadPoolExecutor(max_workers=max(1, min(workers, 8))) as executor:
@@ -251,6 +368,72 @@ class SectorTrackerStore:
                 except Exception as exc:
                     failed.append({"code": code, "error": str(exc)[:160]})
         return {"completed": completed, "failed": failed}
+
+    def _refresh_watchlist_many(
+        self,
+        sectors: list[dict[str, object]],
+        period: str,
+        limit: int,
+    ) -> dict[str, object]:
+        members_by_code = {
+            str(sector["code"]): self.guolian_provider.get_constituents(
+                str(sector["name"]),
+                str(sector.get("kind") or "watchlist"),
+            )
+            for sector in sectors
+        }
+        unique_members = {
+            str(member["symbol"]): member
+            for members in members_by_code.values()
+            for member in members
+            if str(member.get("symbol") or "").endswith((".SH", ".SZ"))
+        }
+        quotes: dict[str, dict[str, object]] = {}
+        symbols = sorted(unique_members)
+        try:
+            for index in range(0, len(symbols), 80):
+                quotes.update(self.stock_provider.get_quotes(symbols[index : index + 80]))
+        except Exception:
+            quotes = {}
+        for sector in sectors:
+            enriched = [
+                {
+                    **member,
+                    "name": (quotes.get(str(member["symbol"])) or {}).get("name") or member["name"],
+                    "latest": (quotes.get(str(member["symbol"])) or {}).get("latest"),
+                    "change_pct": _quote_pct((quotes.get(str(member["symbol"])) or {}).get("change_pct")),
+                    "volume": (quotes.get(str(member["symbol"])) or {}).get("volume"),
+                }
+                for member in members_by_code[str(sector["code"])]
+            ]
+            self._write_json(self.root / f"{str(sector['code']).upper()}_members.json", enriched)
+        bar_result = self._refresh_member_bars(list(unique_members.values()), period=period, limit=limit)
+        completed: list[str] = []
+        failed: list[dict[str, str]] = []
+        for sector in sectors:
+            code = str(sector["code"])
+            synthetic = _equal_weight_board_bars(
+                code,
+                str(sector["name"]),
+                {
+                    str(member["symbol"]): self.read_member_bars(str(member["symbol"]), period)
+                    for member in members_by_code[code]
+                },
+                limit,
+            )
+            if synthetic:
+                self._write_json(self.root / f"{code.upper()}_{period}.json", synthetic)
+                self._write_json(self.root / f"{code.upper()}_{period}_meta.json", {"board_source": "member_equal_weight"})
+                completed.append(code)
+            else:
+                failed.append({"code": code, "error": "no constituent bars"})
+        return {
+            "completed": completed,
+            "failed": failed,
+            "unique_members": len(unique_members),
+            "member_completed": bar_result["completed"],
+            "member_failed": bar_result["failed"],
+        }
 
     def scan(
         self,
@@ -327,6 +510,74 @@ class SectorTrackerStore:
 
 def _quote_pct(value: object) -> float | None:
     return round(float(value) * 100, 3) if value is not None else None
+
+
+def _upsert_live_quote(
+    bars: list[dict[str, object]],
+    symbol: str,
+    quote: dict[str, object],
+    period: str,
+) -> list[dict[str, object]]:
+    latest = quote.get("latest")
+    quote_time = str(quote.get("latest_time") or "")
+    trade_date = _period_bucket(quote_time, period)
+    if latest is None or not trade_date:
+        return bars
+    price = float(latest)
+    if bars and trade_date < str(bars[-1]["trade_date"]):
+        return bars
+    if bars and trade_date == str(bars[-1]["trade_date"]):
+        last = bars[-1]
+        high = max(float(last["high"]), price)
+        low = min(float(last["low"]), price)
+        if period == "day":
+            high = float(quote.get("high") or high)
+            low = float(quote.get("low") or low)
+        updated = {
+            **last,
+            "high": high,
+            "low": low,
+            "close": price,
+            "volume": quote.get("volume") if period == "day" and quote.get("volume") is not None else last.get("volume", 0),
+            "amount": quote.get("amount") if period == "day" and quote.get("amount") is not None else last.get("amount"),
+        }
+        return [*bars[:-1], updated]
+    open_price = float(quote.get("open") or price) if period == "day" else price
+    high = float(quote.get("high") or price) if period == "day" else price
+    low = float(quote.get("low") or price) if period == "day" else price
+    return [
+        *bars,
+        {
+            "symbol": symbol,
+            "trade_date": trade_date,
+            "open": open_price,
+            "high": high,
+            "low": low,
+            "close": price,
+            "volume": int(float(quote.get("volume") or 0)) if period == "day" else 0,
+            "amount": quote.get("amount") if period == "day" else 0,
+        },
+    ]
+
+
+def _period_bucket(value: str, period: str) -> str | None:
+    if len(value) < 16:
+        return None
+    trade_date = value[:10]
+    if period == "day":
+        return trade_date
+    try:
+        size = int(period.removesuffix("m"))
+        clock = int(value[11:13]) * 60 + int(value[14:16])
+    except ValueError:
+        return None
+    if clock < 570 or (690 < clock < 780):
+        return None
+    session_start = 780 if clock >= 780 else 570
+    session_end = 900 if clock >= 780 else 690
+    elapsed = max(1, min(clock, session_end) - session_start)
+    minutes = min(session_end, session_start + ((elapsed + size - 1) // size) * size)
+    return f"{trade_date} {minutes // 60:02d}:{minutes % 60:02d}:00"
 
 
 def _equal_weight_board_bars(

@@ -1,5 +1,5 @@
 import { SectorTrackerControls } from "./SectorTrackerControls";
-import { SectorLiveChart, SectorLiveMemberRows, SectorLiveProvider } from "./SectorLive";
+import { SectorLiveChart, SectorLiveMemberRows, SectorLiveProvider, SectorRealtimeAlerts } from "./SectorLive";
 
 type SectorRow = {
   code: string;
@@ -187,7 +187,7 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
     : [];
 
   return (
-    <SectorLiveProvider code={selectedCode} period={period}>
+    <SectorLiveProvider code={selectedCode} longMa={longMa} period={period} shortMa={shortMa}>
     <main className="terminalShell sectorTrackerShell">
       <section className="terminalTopbar sectorTrackerTopbar">
         <div>
@@ -213,6 +213,8 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
       <section className="terminalPanel sectorTrackerToolbar">
         <SectorTrackerControls longMa={longMa} period={period} query={query} shortMa={shortMa} />
       </section>
+
+      <SectorRealtimeAlerts longMa={longMa} period={period} shortMa={shortMa} />
 
       <section className="sectorTrackerGrid">
         <aside className="terminalPanel sectorTrackerList">

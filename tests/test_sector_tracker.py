@@ -79,6 +79,16 @@ def test_scan_sector_calls_downward_cross_a_breakdown() -> None:
     assert result["last_cross_direction"] == "breakdown"
 
 
+def test_scan_sector_reports_symmetric_trend_and_ma_distance() -> None:
+    upward = scan_sector(_bars([10.0] * 100 + [10.1]), short_ma=77, long_ma=99)
+    downward = scan_sector(_bars([10.0] * 100 + [9.9]), short_ma=77, long_ma=99)
+
+    assert upward["trend_direction"] == "up"
+    assert upward["up_distance_pct"] > 0
+    assert downward["trend_direction"] == "down"
+    assert downward["down_distance_pct"] < 0
+
+
 def test_member_downward_cross_is_labeled_breakdown() -> None:
     result = scan_leading_members(
         _bars([10.0] * 99 + [9.95, 9.94]),
@@ -237,6 +247,42 @@ def test_sector_selection_synthesizes_board_when_native_history_fails(tmp_path) 
     assert len(store.read_member_bars("000001.SZ")) == 600
 
 
+def test_watchlist_refresh_downloads_shared_member_once_per_period(tmp_path) -> None:
+    class SectorProvider:
+        pass
+
+    class GuolianProvider:
+        @staticmethod
+        def get_constituents(name: str, kind: str) -> list[dict[str, object]]:
+            return [{"symbol": "000001.SZ", "code": "000001", "name": "共享股"}]
+
+    class StockProvider:
+        calls = 0
+
+        @staticmethod
+        def get_quotes(symbols: list[str]) -> dict[str, dict[str, object]]:
+            return {}
+
+        @classmethod
+        def get_minute_bars(cls, symbol: str, period: str, limit: int) -> list[dict[str, object]]:
+            cls.calls += 1
+            return _indexed_bars([10.0] * limit)
+
+    store = SectorTrackerStore(tmp_path, SectorProvider(), GuolianProvider(), StockProvider())  # type: ignore[arg-type]
+    result = store.refresh_many(
+        [
+            {"code": "GLZQ01", "name": "板块一", "kind": "watchlist"},
+            {"code": "GLZQ02", "name": "板块二", "kind": "watchlist"},
+        ],
+        period="15m",
+        limit=100,
+    )
+
+    assert StockProvider.calls == 1
+    assert result["completed"] == ["GLZQ01", "GLZQ02"]
+    assert result["unique_members"] == 1
+
+
 def test_live_snapshot_uses_batch_quotes_and_member_history(tmp_path) -> None:
     class SectorProvider:
         pass
@@ -267,6 +313,45 @@ def test_live_snapshot_uses_batch_quotes_and_member_history(tmp_path) -> None:
     assert result["quote_time"] == "2026-07-17 10:02:03"
     assert result["board_latest"] == 110.0
     assert result["members"][0]["change_pct"] == 2.0  # type: ignore[index]
+
+
+def test_live_snapshot_alert_confirms_board_trend_nearness_and_breadth(tmp_path) -> None:
+    class SectorProvider:
+        pass
+
+    class GuolianProvider:
+        @staticmethod
+        def get_watchlist_blocks() -> list[dict[str, object]]:
+            return [{"code": "GLZQ23", "name": "测试板块", "kind": "watchlist"}]
+
+    class StockProvider:
+        @staticmethod
+        def get_quotes(symbols: list[str]) -> dict[str, dict[str, object]]:
+            return {
+                "000001.SZ": {
+                    "latest": 10.1,
+                    "change_pct": 0.01,
+                    "volume": 1234,
+                    "latest_time": "2026-07-17 15:00:00",
+                }
+            }
+
+    store = SectorTrackerStore(tmp_path, SectorProvider(), GuolianProvider(), StockProvider())  # type: ignore[arg-type]
+    store._write_json(tmp_path / "GLZQ23_members.json", [{"symbol": "000001.SZ", "name": "领先股"}])
+    store._write_json(tmp_path / "members" / "000001_SZ_15m.json", _bars([10.0] * 100))
+    store._write_json(tmp_path / "GLZQ23_15m.json", _bars([100.0] * 100))
+
+    result = store.live_snapshot(
+        {"code": "GLZQ23", "name": "测试板块", "kind": "watchlist"},
+        short_ma=77,
+        long_ma=99,
+    )
+
+    alert = result["alerts"][0]
+    assert alert["direction"] == "breakout"
+    assert alert["board_context_ok"] is True
+    assert alert["breadth_pct"] == 100.0
+    assert alert["board_near_ma"] is True
 
 
 def test_sector_tracker_scan_reads_guolian_watchlist_catalog(monkeypatch, tmp_path) -> None:
