@@ -334,10 +334,10 @@ class SectorTrackerStore:
                 for row in self.stock_provider.get_bars(symbol)[-limit:]
             ]
         rows = self.stock_provider.get_minute_bars(symbol, period.removesuffix("m"), limit)
-        if len(rows) >= limit or self.fallback_minute_provider is None:
+        if len(rows) >= min(limit, 100) or self.fallback_minute_provider is None:
             return rows
         fallback = self.fallback_minute_provider.get_minute_bars(symbol, period.removesuffix("m"), limit)
-        return fallback if len(fallback) > len(rows) else rows
+        return fallback if len(fallback) >= min(limit, 100) else rows
 
     def refresh_many(
         self,

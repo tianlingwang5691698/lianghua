@@ -96,6 +96,7 @@ type Bar = {
   close: number;
   volume: number;
   amount?: number | null;
+  source?: string;
 };
 
 type DataSymbol = {
@@ -597,6 +598,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
   const previousClose = previousBar?.close ?? referencePrice;
   const quoteAmount = latestBar?.amount ?? referencePrice * dayVolume;
   const quoteAmountLabel = latestBar?.amount === null || latestBar?.amount === undefined ? "成交额估" : "成交额";
+  const barSource = marketDataSourceLabel(latestBar?.source ?? dataStatus.provider);
   const sectorContext = findSectorContext(marketMonitor, activeSymbol, params?.sector);
   const activePosition = positions.find((row) => row.symbol === activeSymbol);
   const buySignalCount = mainWaveSignals.filter((signal) => signal.side === "buy").length;
@@ -741,6 +743,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
             <div className="panelTitle klinePanelTitle">
               <h3>{periodLabel(activePeriod)} K线</h3>
               <span>{bars.length} BARS</span>
+              <span>数据 {barSource}</span>
               <span>{dateRangeLabel(bars)}</span>
               {signalsEnabledForPeriod ? <span>主买{buySignalCount} 主卖{sellSignalCount}</span> : <span>当前周期不标买卖点</span>}
               {signalsEnabledForPeriod ? <span>反买{reboundBuyCount} 反卖{reboundSellCount}</span> : <span>仅15/30/60/日</span>}
@@ -1106,6 +1109,7 @@ function periodLabel(value: string): string {
 }
 
 type MaCrossPoint = { time: string; price: number };
+const crossTrendLookbackBars = 20;
 
 function recentDualMaCrosses(rows: Bar[], maWindows: number[]): { breakout: MaCrossPoint | null; breakdown: MaCrossPoint | null; maLabel: string } {
   const windows = [...maWindows].sort((left, right) => left - right).slice(-2);
@@ -1126,8 +1130,13 @@ function recentDualMaCrosses(rows: Bar[], maWindows: number[]): { breakout: MaCr
     const currentlyAbove = closes[index] > currentShort && closes[index] > currentLong;
     const previouslyBelow = closes[index - 1] < previousShort && closes[index - 1] < previousLong;
     const currentlyBelow = closes[index] < currentShort && closes[index] < currentLong;
-    if (!previouslyAbove && currentlyAbove) breakout = { time: rows[index].trade_date, price: closes[index] };
-    if (!previouslyBelow && currentlyBelow) breakdown = { time: rows[index].trade_date, price: closes[index] };
+    const averagesInUptrend = currentShort > previousShort && currentLong > previousLong && currentShort >= currentLong;
+    const averagesInDowntrend = currentShort < previousShort && currentLong < previousLong && currentShort <= currentLong;
+    const trendBase = closes[Math.max(0, index - crossTrendLookbackBars)];
+    const priceInUptrend = closes[index] > closes[index - 1] && closes[index] > trendBase;
+    const priceInDowntrend = closes[index] < closes[index - 1] && closes[index] < trendBase;
+    if (!previouslyAbove && currentlyAbove && averagesInUptrend && priceInUptrend) breakout = { time: rows[index].trade_date, price: closes[index] };
+    if (!previouslyBelow && currentlyBelow && averagesInDowntrend && priceInDowntrend) breakdown = { time: rows[index].trade_date, price: closes[index] };
   }
   return { breakout, breakdown, maLabel };
 }
@@ -1181,6 +1190,10 @@ function symbolName(symbol: string, symbols: DataSymbol[], positions: Position[]
 function providerRecommendation(provider: string, providers: DataProviderOption[]): string {
   if (provider === "akshare") return "验证/备用；生产建议 Tushare/QMT";
   return providers.find((row) => row.id === provider)?.role ?? "未配置";
+}
+
+function marketDataSourceLabel(source: string): string {
+  return { tencent: "腾讯原生", sina: "新浪兜底", akshare: "AkShare", eastmoney: "东方财富", hybrid: "混合源" }[source] ?? source;
 }
 
 function ProviderStatusMatrix({ dataStatus, providers, qmt }: { dataStatus: DataStatus; providers: DataProviderOption[]; qmt: QmtStatus }) {

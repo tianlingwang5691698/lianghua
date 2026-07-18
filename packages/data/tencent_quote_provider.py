@@ -66,6 +66,7 @@ class TencentQuoteProvider:
                 "close": float(row[2]),
                 "volume": int(float(row[5])),
                 "amount": _optional_float(row[7]) if len(row) > 7 else None,
+                "source": "tencent",
             }
             for row in rows
         ]

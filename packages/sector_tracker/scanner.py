@@ -6,6 +6,7 @@ from typing import Sequence
 HISTORICAL_LEADER_LOOKBACK_BARS = 480
 TRADING_DAYS_LOOKBACK = 10
 INTRADAY_BARS_PER_DAY = {"5m": 48, "15m": 16, "30m": 8, "60m": 4, "day": 1}
+CROSS_TREND_LOOKBACK_BARS = 20
 
 
 def historical_leader_lookback_bars(period: str) -> int:
@@ -355,7 +356,14 @@ def _is_breakout(
         return False
     previously_above_both = closes[index - 1] > float(previous_short) and closes[index - 1] > float(previous_long)
     currently_above_both = closes[index] > float(current_short) and closes[index] > float(current_long)
-    return not previously_above_both and currently_above_both
+    averages_in_uptrend = (
+        float(current_short) > float(previous_short)
+        and float(current_long) > float(previous_long)
+        and float(current_short) >= float(current_long)
+    )
+    trend_base = closes[max(0, index - CROSS_TREND_LOOKBACK_BARS)]
+    price_in_uptrend = closes[index] > closes[index - 1] and closes[index] > trend_base
+    return not previously_above_both and currently_above_both and averages_in_uptrend and price_in_uptrend
 
 
 def _is_breakdown(
@@ -372,4 +380,11 @@ def _is_breakdown(
         return False
     previously_below_both = closes[index - 1] < float(previous_short) and closes[index - 1] < float(previous_long)
     currently_below_both = closes[index] < float(current_short) and closes[index] < float(current_long)
-    return not previously_below_both and currently_below_both
+    averages_in_downtrend = (
+        float(current_short) < float(previous_short)
+        and float(current_long) < float(previous_long)
+        and float(current_short) <= float(current_long)
+    )
+    trend_base = closes[max(0, index - CROSS_TREND_LOOKBACK_BARS)]
+    price_in_downtrend = closes[index] < closes[index - 1] and closes[index] < trend_base
+    return not previously_below_both and currently_below_both and averages_in_downtrend and price_in_downtrend

@@ -79,6 +79,24 @@ def test_scan_sector_calls_downward_cross_a_breakdown() -> None:
     assert result["last_cross_direction"] == "breakdown"
 
 
+def test_scan_sector_rejects_rebound_as_breakout_while_mas_fall() -> None:
+    closes = [300.0 - index for index in range(120)] + [240.0]
+
+    result = scan_sector(_bars(closes), short_ma=77, long_ma=99)
+
+    assert result["signal_now"] is False
+    assert result["last_breakout_at"] is None
+
+
+def test_scan_sector_rejects_pullback_as_breakdown_while_mas_rise() -> None:
+    closes = [100.0 + index for index in range(120)] + [160.0]
+
+    result = scan_sector(_bars(closes), short_ma=77, long_ma=99)
+
+    assert result["breakdown_now"] is False
+    assert result["last_breakdown_at"] is None
+
+
 def test_scan_sector_reports_symmetric_trend_and_ma_distance() -> None:
     upward = scan_sector(_bars([10.0] * 100 + [10.1]), short_ma=77, long_ma=99)
     downward = scan_sector(_bars([10.0] * 100 + [9.9]), short_ma=77, long_ma=99)
@@ -187,6 +205,29 @@ def test_sector_selection_refreshes_board_history_with_requested_limit(tmp_path)
     assert len(store.read_bars("BKTEST")) == 600
 
 
+def test_member_history_keeps_tencent_when_ma_history_is_sufficient(tmp_path) -> None:
+    class StockProvider:
+        @staticmethod
+        def get_minute_bars(symbol: str, period: str, limit: int) -> list[dict[str, object]]:
+            return [{**row, "source": "tencent"} for row in _indexed_bars([10.0] * 100)]
+
+    class FallbackProvider:
+        called = False
+
+        @classmethod
+        def get_minute_bars(cls, symbol: str, period: str, limit: int) -> list[dict[str, object]]:
+            cls.called = True
+            return [{**row, "source": "sina"} for row in _indexed_bars([10.0] * 600)]
+
+    store = SectorTrackerStore(tmp_path, object(), object(), StockProvider(), FallbackProvider())  # type: ignore[arg-type]
+
+    rows = store._get_member_bars("000001.SZ", "5m", 600)
+
+    assert len(rows) == 100
+    assert rows[-1]["source"] == "tencent"
+    assert FallbackProvider.called is False
+
+
 def test_sina_minute_payload_parses_original_15m_bars() -> None:
     payload = 'var _data=([{"day":"2026-07-16 15:00:00","open":"10.1","high":"10.3","low":"10.0","close":"10.2","volume":"1234","amount":"5678.9"}]);'
 
@@ -201,6 +242,7 @@ def test_sina_minute_payload_parses_original_15m_bars() -> None:
         "close": 10.2,
         "volume": 1234,
         "amount": 5678.9,
+        "source": "sina",
     }]
 
 

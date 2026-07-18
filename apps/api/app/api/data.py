@@ -346,7 +346,7 @@ def bars(
     cached_rows = _read_usable_cache(symbol, normalized_period, safe_limit)
     sector_rows = _read_sector_tracker_cache(symbol, normalized_period, safe_limit)
     if sector_rows:
-        return _merge_cached_rows(cached_rows, sector_rows, safe_limit)
+        return sector_rows
     if settings.market_data_provider == "hybrid" and cached_rows and not _minute_cache_too_short(normalized_period, cached_rows):
         return cached_rows
     if settings.market_data_provider == "hybrid" and normalized_period in {"week", "month", "year"}:

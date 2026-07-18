@@ -21,6 +21,7 @@ type Bar = {
   close: number;
   volume: number;
   amount?: number | null;
+  source?: string;
 };
 
 type SignalMarker = {
@@ -40,6 +41,7 @@ type TradingChartProps = {
 };
 
 const maColors = ["#d9a441", "#5aa9ff", "#d975ff", "#8df0b2", "#ff9a8d"];
+const markerHoverRadiusBars = 8;
 const rangeOptions = [
   { id: "all", label: "全部" },
   { id: "1y", label: "近一年" },
@@ -73,14 +75,11 @@ export function TradingChart({ bars, markers, maWindows, indicators, controls }:
   const chartData = useMemo(() => normalizeChartData(bars.map(toChartBar)), [bars]);
   const candleData = useMemo(() => visibleCandleData(chartData), [chartData]);
   const chartDataByTime = useMemo(() => new Map(chartData.map((bar) => [String(bar.time), bar])), [chartData]);
-  const markersByTime = useMemo(() => {
-    const rows = new Map<string, SignalMarker[]>();
-    for (const marker of markers) {
-      const key = String(toTime(marker.time));
-      rows.set(key, [...(rows.get(key) ?? []), marker]);
-    }
-    return rows;
-  }, [markers]);
+  const chartIndexByTime = useMemo(() => new Map(chartData.map((bar, index) => [String(bar.time), index])), [chartData]);
+  const indexedMarkers = useMemo(() => markers.flatMap((marker) => {
+    const index = chartIndexByTime.get(String(toTime(marker.time)));
+    return index == null ? [] : [{ index, marker }];
+  }), [chartIndexByTime, markers]);
   const readoutByTime = useMemo(() => buildReadoutByTime(chartData, maWindows), [chartData, maWindows]);
   const [hoverBar, setHoverBar] = useState<HoverReadout | null>(null);
   const [hoverMarkers, setHoverMarkers] = useState<SignalMarker[]>([]);
@@ -104,6 +103,9 @@ export function TradingChart({ bars, markers, maWindows, indicators, controls }:
     })),
     [chartData, maWindows],
   );
+  const signalHoverBar = hoverMarkers[0]
+    ? readoutByTime.get(String(toTime(hoverMarkers[0].time))) ?? null
+    : null;
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -208,7 +210,17 @@ export function TradingChart({ bars, markers, maWindows, indicators, controls }:
       setCursorPrice(typeof price === "number" ? { x: param.point.x, y: param.point.y, price } : null);
       const cachedRow = chartDataByTime.get(String(param.time));
       if (cachedRow) setHoverBar(readoutByTime.get(String(cachedRow.time)) ?? null);
-      setHoverMarkers(markersByTime.get(String(param.time)) ?? []);
+      const hoverIndex = chartIndexByTime.get(String(param.time));
+      if (hoverIndex == null) {
+        setHoverMarkers([]);
+      } else {
+        const nearby = indexedMarkers
+          .map((row) => ({ ...row, distance: Math.abs(row.index - hoverIndex) }))
+          .filter((row) => row.distance <= markerHoverRadiusBars)
+          .sort((left, right) => left.distance - right.distance);
+        const nearestDistance = nearby[0]?.distance;
+        setHoverMarkers(nearby.filter((row) => row.distance === nearestDistance).map((row) => row.marker));
+      }
     });
 
     applyVisibleRange(chart, chartData, rangeMode);
@@ -217,7 +229,7 @@ export function TradingChart({ bars, markers, maWindows, indicators, controls }:
       chartRef.current = null;
       chart.remove();
     };
-  }, [candleData, chartData, chartDataByTime, chartMode, maLines, markers, markersByTime, maximized, rangeMode, readoutByTime, showDataWindow, showReadout, visibleIndicators]);
+  }, [candleData, chartData, chartDataByTime, chartIndexByTime, chartMode, indexedMarkers, maLines, markers, maximized, rangeMode, readoutByTime, showDataWindow, showReadout, visibleIndicators]);
 
   useEffect(() => {
     chartRef.current?.applyOptions({
@@ -317,15 +329,15 @@ export function TradingChart({ bars, markers, maWindows, indicators, controls }:
             ) : null}
           </div>
         )}
-        {hoverMarkers.length > 0 && hoverBar && (
+        {hoverMarkers.length > 0 && signalHoverBar && (
           <div className="signalHoverCard">
             {hoverMarkers.map((marker, index) => (
               <div key={`${marker.time}-${marker.side}-${index}`} className={marker.side === "buy" ? "breakout" : "breakdown"}>
                 <strong>{marker.detail ?? marker.text}</strong>
-                <span>{formatTimeLabel(hoverBar.time)}</span>
-                <span>开 {formatNumber(hoverBar.open)}　高 {formatNumber(hoverBar.high)}</span>
-                <span>低 {formatNumber(hoverBar.low)}　收 {formatNumber(hoverBar.close)}</span>
-                {hoverBar.maValues.map((row, maIndex) => (
+                <span>{formatTimeLabel(signalHoverBar.time)}</span>
+                <span>开 {formatNumber(signalHoverBar.open)}　高 {formatNumber(signalHoverBar.high)}</span>
+                <span>低 {formatNumber(signalHoverBar.low)}　收 {formatNumber(signalHoverBar.close)}</span>
+                {signalHoverBar.maValues.map((row, maIndex) => (
                   <em key={`${row.windowSize}-${maIndex}`} style={{ color: row.color }}>MA{row.windowSize} {formatNumber(row.value)}</em>
                 ))}
               </div>
@@ -343,7 +355,7 @@ export function TradingChart({ bars, markers, maWindows, indicators, controls }:
       </div>
       {showDataWindow && <DataWindow bar={hoverBar} visibleIndicators={visibleIndicators} />}
       {(visibleIndicators.has("volume") || visibleIndicators.has("macd")) && (
-        <div className="chartPaneHint">{wheelZoomActive ? "滚轮缩放 ON；再点图表关闭" : "滚轮滚动页面；点图表切到缩放"}</div>
+        <div className="chartPaneHint">{wheelZoomActive ? "滚轮缩放 ON；再点图表关闭" : "标记前后8根K线均可显示详情；点图表切到缩放"}</div>
       )}
     </div>
   );

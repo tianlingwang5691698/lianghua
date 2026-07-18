@@ -13,6 +13,7 @@ type Bar = {
   close: number;
   volume: number;
   amount?: number | null;
+  source?: string;
 };
 
 type LiveSnapshot = {

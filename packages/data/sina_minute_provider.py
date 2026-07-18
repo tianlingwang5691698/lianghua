@@ -52,6 +52,7 @@ def _parse_payload(payload: str, symbol: str) -> list[dict[str, object]]:
             "close": float(row["close"]),
             "volume": int(float(row["volume"])),
             "amount": float(row["amount"]) if row.get("amount") not in (None, "") else None,
+            "source": "sina",
         }
         for row in rows
     ]

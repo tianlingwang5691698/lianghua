@@ -142,7 +142,7 @@ def test_data_bars_reuses_sector_tracker_daily_member_cache(monkeypatch, tmp_pat
     assert response.json() == rows
 
 
-def test_data_bars_merges_newer_sector_tracker_cache(monkeypatch, tmp_path) -> None:
+def test_data_bars_keeps_sector_tracker_source_consistent(monkeypatch, tmp_path) -> None:
     market_cache = tmp_path / "market"
     member_cache = tmp_path / "sector_tracker" / "members"
     market_cache.mkdir(parents=True)
@@ -156,7 +156,7 @@ def test_data_bars_merges_newer_sector_tracker_cache(monkeypatch, tmp_path) -> N
     response = TestClient(app).get("/data/bars?symbol=301217.SZ&period=day&limit=600")
 
     assert response.status_code == 200
-    assert [row["trade_date"] for row in response.json()] == ["2026-07-16", "2026-07-17"]
+    assert [row["trade_date"] for row in response.json()] == ["2026-07-17"]
 
 
 def test_data_bars_endpoint_aggregates_weekly_csv() -> None:

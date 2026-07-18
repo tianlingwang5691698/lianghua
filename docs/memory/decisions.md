@@ -1534,3 +1534,17 @@ Date: 2026-07-18
 
 Decision:
 Upward-breakout and downward-breakdown data must be shown as separate direction/time/price blocks rather than compressed inline text. Chart marker labels stay short, while crosshair hover exposes the full direction, configured MA pair, event price, OHLC, and MA values. Stock pages opened from sector crossing links hide unrelated strategy markers so the two MA events remain clear. Chart input must keep only the latest bar for duplicate timestamps, and the local launcher must apply database migrations before starting the API.
+
+## D219: MA crosses require matching trend direction
+Status: accepted
+Date: 2026-07-18
+
+Decision:
+An upward MA77/MA99 event requires the current close to cross above both averages on an up bar, exceed the close 20 bars earlier, both averages to rise, and the shorter configured average to be at or above the longer one. A downward event uses the exact inverse. This prevents a falling-trend rebound from being labeled an upward breakout. Hovering within eight bars of the nearest event must show that event's time, OHLC, price, and MA values.
+
+## D220: Sector stock minute charts keep one explicit source
+Status: accepted
+Date: 2026-07-18
+
+Decision:
+Tracked stock minute history uses Tencent original bars whenever Tencent returns at least 100 rows, sufficient for MA99 calculation. Sina is only a zero/short-history fallback. A sector-tracker stock chart must not merge general and sector provider caches, and the active K-line source must be visible in the chart header. This supersedes the cache-merging clause in D217 and does not claim Guolian-native K-line equivalence.
