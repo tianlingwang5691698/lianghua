@@ -308,13 +308,18 @@ function statusLabel(status: MemberRow["status"]): string {
 }
 
 function memberSignal(row: MemberRow) {
-  if (row.signal_now) {
-    return <span className="memberCrossSignal"><b className="sectorState breakout">向上突破</b><small>{shortTime(row.last_breakout_at ?? "")} · {number(row.last_breakout_price)}</small></span>;
-  }
-  if (row.breakdown_now) {
-    return <span className="memberCrossSignal"><b className="sectorState breakdown">跌破</b><small>{shortTime(row.last_breakdown_at ?? "")} · {number(row.last_breakdown_price)}</small></span>;
-  }
-  return <span className={`sectorState ${row.is_leading || row.is_historical_leader ? "prestart" : "missing"}`}>{row.is_leading ? "预启动" : row.is_historical_leader ? "历史向上领先" : row.bars ? "观察" : "待K线"}</span>;
+  return (
+    <span className="memberCrossPair">
+      <span>
+        <b className={`sectorState ${row.signal_now ? "breakout" : "above"}`}>{row.signal_now ? "本根向上" : "最近向上"}</b>
+        <small>{row.last_breakout_at ? `${shortTime(row.last_breakout_at)} · ${number(row.last_breakout_price)}` : "--"}</small>
+      </span>
+      <span>
+        <b className={`sectorState ${row.breakdown_now ? "breakdown" : "below"}`}>{row.breakdown_now ? "本根跌破" : "最近跌破"}</b>
+        <small>{row.last_breakdown_at ? `${shortTime(row.last_breakdown_at)} · ${number(row.last_breakdown_price)}` : "--"}</small>
+      </span>
+    </span>
+  );
 }
 
 function memberDetailHref(row: MemberRow, shortMa: number, longMa: number, period: string): string {

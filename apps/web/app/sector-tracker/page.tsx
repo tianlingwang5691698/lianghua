@@ -178,13 +178,7 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
       : currentMemberAlerts.length
         ? currentMemberAlerts
         : detail.members;
-  const markers = selectedRow?.last_cross_at && selectedRow.last_cross_direction
-    ? [{
-        time: selectedRow.last_cross_at,
-        side: selectedRow.last_cross_direction === "breakout" ? "buy" as const : "sell" as const,
-        text: `${selectedRow.last_cross_direction === "breakout" ? "向上突破" : "跌破"} MA${shortMa}/${longMa} · ${price(selectedRow.last_cross_price)}`,
-      }]
-    : [];
+  const markers = sectorCrossMarkers(selectedRow, shortMa, longMa);
 
   return (
     <SectorLiveProvider code={selectedCode} longMa={longMa} period={period} shortMa={shortMa}>
@@ -225,7 +219,7 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
           {scan.rows.length ? (
             <div className="sectorTableWrap">
               <table>
-                <thead><tr><th>板块</th><th>状态</th><th>领先</th><th>距均线</th><th>最近位置/价格</th></tr></thead>
+                <thead><tr><th>板块</th><th>状态</th><th>领先</th><th>距均线</th><th>最近向上/跌破</th></tr></thead>
                 <tbody>
                   {scan.rows.map((row) => (
                     <tr key={`${row.kind}-${row.code}`} className={`${row.code === selectedCode ? "selectedSectorRow" : ""} ${row.prestart ? "prestartSectorRow" : ""}`}>
@@ -233,7 +227,7 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
                       <td><span className={`sectorState ${row.prestart ? "prestart" : row.status}`}>{row.prestart ? "预启动" : statusLabel(row.status)}</span></td>
                       <td>{row.leading_count ? `${row.leading_count}只` : "--"}</td>
                       <td>{row.ready ? signed(row.distance_pct) : `${row.bars}/${Math.max(shortMa, longMa) + 1}`}</td>
-                      <td className={row.last_cross_direction === "breakout" ? "upText" : "downText"}>{crossSummary(row)}</td>
+                      <td>{crossSummary(row)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -341,9 +335,37 @@ function eventPrice(row: MemberRow, historical: boolean): number | null | undefi
   return historical ? row.stock_breakout_price : row.last_cross_price;
 }
 
-function crossSummary(row: SectorRow): string {
-  if (!row.last_cross_direction || !row.last_cross_at) return "--";
-  return `${row.last_cross_direction === "breakout" ? "向上" : "跌破"} ${row.last_cross_at.slice(5, 16)} ${price(row.last_cross_price)}`;
+function crossSummary(row: SectorRow) {
+  return (
+    <span className="crossPairSummary">
+      <small className="upText">向上 {crossText(row.last_breakout_at, row.last_breakout_price)}</small>
+      <small className="downText">跌破 {crossText(row.last_breakdown_at, row.last_breakdown_price)}</small>
+    </span>
+  );
+}
+
+function crossText(time: string | null | undefined, value: number | null | undefined): string {
+  return time ? `${time.slice(5, 16)} ${price(value)}` : "--";
+}
+
+function sectorCrossMarkers(row: SectorRow | undefined, shortMa: number, longMa: number) {
+  if (!row) return [];
+  const markers: { time: string; side: "buy" | "sell"; text: string }[] = [];
+  if (row.last_breakout_at) {
+    markers.push({
+      time: row.last_breakout_at,
+      side: "buy",
+      text: `最近向上突破 MA${shortMa}/${longMa} · ${price(row.last_breakout_price)}`,
+    });
+  }
+  if (row.last_breakdown_at) {
+    markers.push({
+      time: row.last_breakdown_at,
+      side: "sell",
+      text: `最近跌破 MA${shortMa}/${longMa} · ${price(row.last_breakdown_price)}`,
+    });
+  }
+  return markers;
 }
 
 function price(value: number | null | undefined): string {

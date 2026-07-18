@@ -118,6 +118,47 @@ def test_data_bars_reuses_sector_tracker_member_cache(monkeypatch, tmp_path) -> 
     assert response.json() == rows
 
 
+def test_data_bars_reuses_sector_tracker_daily_member_cache(monkeypatch, tmp_path) -> None:
+    market_cache = tmp_path / "market"
+    member_cache = tmp_path / "sector_tracker" / "members"
+    member_cache.mkdir(parents=True)
+    rows = [
+        {
+            "symbol": "301217.SZ",
+            "trade_date": "2026-07-17",
+            "open": 10.0,
+            "high": 10.5,
+            "low": 9.9,
+            "close": 10.3,
+            "volume": 1000,
+        }
+    ]
+    (member_cache / "301217_SZ_day.json").write_text(json.dumps(rows), encoding="utf-8")
+    monkeypatch.setattr(data.settings, "market_data_cache_path", str(market_cache))
+
+    response = TestClient(app).get("/data/bars?symbol=301217.SZ&period=day&limit=600")
+
+    assert response.status_code == 200
+    assert response.json() == rows
+
+
+def test_data_bars_merges_newer_sector_tracker_cache(monkeypatch, tmp_path) -> None:
+    market_cache = tmp_path / "market"
+    member_cache = tmp_path / "sector_tracker" / "members"
+    market_cache.mkdir(parents=True)
+    member_cache.mkdir(parents=True)
+    older = [{"symbol": "301217.SZ", "trade_date": "2026-07-16", "open": 10.0, "high": 10.0, "low": 10.0, "close": 10.0, "volume": 1000}]
+    newer = [{"symbol": "301217.SZ", "trade_date": "2026-07-17", "open": 10.0, "high": 10.5, "low": 9.9, "close": 10.3, "volume": 1200}]
+    (market_cache / "301217_SZ_day.json").write_text(json.dumps(older), encoding="utf-8")
+    (member_cache / "301217_SZ_day.json").write_text(json.dumps(newer), encoding="utf-8")
+    monkeypatch.setattr(data.settings, "market_data_cache_path", str(market_cache))
+
+    response = TestClient(app).get("/data/bars?symbol=301217.SZ&period=day&limit=600")
+
+    assert response.status_code == 200
+    assert [row["trade_date"] for row in response.json()] == ["2026-07-16", "2026-07-17"]
+
+
 def test_data_bars_endpoint_aggregates_weekly_csv() -> None:
     response = TestClient(app).get("/data/bars?symbol=000001.SZ&period=week&limit=2")
 

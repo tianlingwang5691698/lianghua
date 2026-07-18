@@ -1520,3 +1520,10 @@ Date: 2026-07-18
 
 Decision:
 While the tracker page is open, one five-second Tencent quote pass may cover every unique stock in all active Guolian watchlist groups for the selected period. Every fresh stock dual-MA cross is retained as an alert, but it is labeled `板块趋势已确认` only when the equal-weight board moves in the same direction, is within ±1.5% of the relevant configured MA boundary, and at least 60% of scanned constituents have the same trend direction. Upward and downward rules are exact mirrors. Alerts are deduplicated locally and may use user-enabled sound/desktop notifications. Tencent polling is five-second quasi-real-time, not broker or exchange tick data, and remains research-only. This supersedes the selected-sector-only scope and hidden-page pause in D210.
+
+## D217: Both latest crossing directions remain visible at every tracked level
+Status: accepted
+Date: 2026-07-18
+
+Decision:
+Board and constituent displays must retain the most recent `向上突破` and the most recent `跌破` independently instead of collapsing them into only the later direction. Stock drill-down provides one-click `5m`/`15m`/`30m`/`60m`/`day` switching and recomputes both latest crossing markers from that period's bars using the two longest configured MA windows. Sector-tracker member caches may be merged with general market caches so a stale general cache cannot hide newer tracked bars. This remains research-only.

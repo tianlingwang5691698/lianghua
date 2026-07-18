@@ -605,18 +605,23 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
   const reboundSellCount = reboundSignals.filter((signal) => signal.side === "sell").length;
   const focusedBuySignal = [...strategySignals].reverse().find((signal) => signal.side === "buy");
   const buyChecklist = buildBuyChecklist(focusedBuySignal, referencePrice, account, risk, activePosition);
-  const crossDirection = params?.cross_direction === "breakout" || params?.cross_direction === "breakdown" ? params.cross_direction : null;
-  const crossPrice = Number(params?.cross_price);
-  const crossMarker = crossDirection && params?.cross_at && Number.isFinite(crossPrice)
-    ? {
-        time: params.cross_at,
-        side: crossDirection === "breakout" ? "buy" as const : "sell" as const,
-        kind: "active" as const,
-        text: `${crossDirection === "breakout" ? "向上突破" : "跌破"} MA${maQuery.replace(",", "/")} ${money(crossPrice)}`,
-      }
-    : null;
+  const recentMaCrosses = recentDualMaCrosses(bars, maWindows);
+  const maCrossMarkers = [
+    ...(recentMaCrosses.breakout ? [{
+      time: recentMaCrosses.breakout.time,
+      side: "buy" as const,
+      kind: "active" as const,
+      text: `最近向上突破 MA${recentMaCrosses.maLabel} ${money(recentMaCrosses.breakout.price)}`,
+    }] : []),
+    ...(recentMaCrosses.breakdown ? [{
+      time: recentMaCrosses.breakdown.time,
+      side: "sell" as const,
+      kind: "active" as const,
+      text: `最近跌破 MA${recentMaCrosses.maLabel} ${money(recentMaCrosses.breakdown.price)}`,
+    }] : []),
+  ];
   const signalMarkers = [
-    ...(crossMarker ? [crossMarker] : []),
+    ...maCrossMarkers,
     ...(!activeMainWave && activeStrategy !== "ma_reversion_w_macd" ? strategySignals.map((signal) => ({
       time: signal.time,
       side: signal.side,
@@ -746,6 +751,11 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
                 )}
               </div>
             )}
+            <div className="maCrossSummary">
+              <strong>{periodLabel(activePeriod)} · MA{recentMaCrosses.maLabel}</strong>
+              <span className="upText">最近向上突破 {crossPointLabel(recentMaCrosses.breakout)}</span>
+              <span className="downText">最近跌破 {crossPointLabel(recentMaCrosses.breakdown)}</span>
+            </div>
             {bars.length > 0 ? (
               <TradingChart
                 bars={bars}
@@ -1088,6 +1098,46 @@ function periodLabel(value: string): string {
     month: "月K",
     year: "年K",
   }[value] ?? "日K";
+}
+
+type MaCrossPoint = { time: string; price: number };
+
+function recentDualMaCrosses(rows: Bar[], maWindows: number[]): { breakout: MaCrossPoint | null; breakdown: MaCrossPoint | null; maLabel: string } {
+  const windows = [...maWindows].sort((left, right) => left - right).slice(-2);
+  const maLabel = windows.length === 2 ? windows.join("/") : windows.join("/") || "--";
+  if (windows.length < 2 || rows.length < windows[1] + 1) return { breakout: null, breakdown: null, maLabel };
+  const closes = rows.map((row) => row.close);
+  const shortValues = movingAverageValues(closes, windows[0]);
+  const longValues = movingAverageValues(closes, windows[1]);
+  let breakout: MaCrossPoint | null = null;
+  let breakdown: MaCrossPoint | null = null;
+  for (let index = 1; index < rows.length; index += 1) {
+    const currentShort = shortValues[index];
+    const currentLong = longValues[index];
+    const previousShort = shortValues[index - 1];
+    const previousLong = longValues[index - 1];
+    if (currentShort == null || currentLong == null || previousShort == null || previousLong == null) continue;
+    const previouslyAbove = closes[index - 1] > previousShort && closes[index - 1] > previousLong;
+    const currentlyAbove = closes[index] > currentShort && closes[index] > currentLong;
+    const previouslyBelow = closes[index - 1] < previousShort && closes[index - 1] < previousLong;
+    const currentlyBelow = closes[index] < currentShort && closes[index] < currentLong;
+    if (!previouslyAbove && currentlyAbove) breakout = { time: rows[index].trade_date, price: closes[index] };
+    if (!previouslyBelow && currentlyBelow) breakdown = { time: rows[index].trade_date, price: closes[index] };
+  }
+  return { breakout, breakdown, maLabel };
+}
+
+function movingAverageValues(values: number[], window: number): Array<number | null> {
+  let running = 0;
+  return values.map((value, index) => {
+    running += value;
+    if (index >= window) running -= values[index - window];
+    return index + 1 >= window ? running / window : null;
+  });
+}
+
+function crossPointLabel(point: MaCrossPoint | null): string {
+  return point ? `${point.time} · ${money(point.price)}` : "--";
 }
 
 function dateRangeLabel(rows: Bar[]): string {

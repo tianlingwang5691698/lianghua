@@ -345,8 +345,8 @@ def bars(
     cache_key = _cache_key(symbol, normalized_period)
     cached_rows = _read_usable_cache(symbol, normalized_period, safe_limit)
     sector_rows = _read_sector_tracker_cache(symbol, normalized_period, safe_limit)
-    if not cached_rows and sector_rows:
-        return sector_rows
+    if sector_rows:
+        return _merge_cached_rows(cached_rows, sector_rows, safe_limit)
     if settings.market_data_provider == "hybrid" and cached_rows and not _minute_cache_too_short(normalized_period, cached_rows):
         return cached_rows
     if settings.market_data_provider == "hybrid" and normalized_period in {"week", "month", "year"}:
@@ -723,7 +723,7 @@ def _read_usable_cache(symbol: str, period: str, safe_limit: int) -> list[dict[s
 
 
 def _read_sector_tracker_cache(symbol: str, period: str, safe_limit: int) -> list[dict[str, object]]:
-    if period not in {"1m", "5m", "15m", "30m", "60m"}:
+    if period not in {"1m", "5m", "15m", "30m", "60m", "day"}:
         return []
     market_cache = Path(settings.market_data_cache_path)
     path = market_cache.parent / "sector_tracker" / "members" / _cache_key(symbol, period)
@@ -734,6 +734,16 @@ def _read_sector_tracker_cache(symbol: str, period: str, safe_limit: int) -> lis
     except (OSError, json.JSONDecodeError):
         return []
     return rows[-safe_limit:] if isinstance(rows, list) else []
+
+
+def _merge_cached_rows(
+    general_rows: list[dict[str, object]],
+    sector_rows: list[dict[str, object]],
+    safe_limit: int,
+) -> list[dict[str, object]]:
+    by_time = {str(row.get("trade_date") or ""): row for row in general_rows}
+    by_time.update({str(row.get("trade_date") or ""): row for row in sector_rows})
+    return [by_time[key] for key in sorted(key for key in by_time if key)][-safe_limit:]
 
 
 def _is_invalid_real_market_cache(symbol: str, period: str, rows: list[dict[str, object]]) -> bool:

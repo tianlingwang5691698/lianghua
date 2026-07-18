@@ -11,7 +11,8 @@ type KlineControlsProps = {
   activeStrategy: string;
 };
 
-const periods = ["1m", "5m", "15m", "30m", "60m", "day", "week", "month", "year"];
+const breakoutPeriods = ["5m", "15m", "30m", "60m", "day"];
+const otherPeriods = ["1m", "week", "month", "year"];
 const indicatorOptions = ["ma", "boll", "macd", "volume"];
 const strategyOptions = [
   { value: "short_swing_1_2d", label: "短线" },
@@ -85,11 +86,19 @@ export function KlineControls({ activeSymbol, activePeriod, maQuery, indicators,
   return (
     <div className="klineControls">
       <div className="periodTabs">
-        {periods.map((period) => (
+        <b>突破级别</b>
+        {breakoutPeriods.map((period) => (
           <button key={period} type="button" className={period === activePeriod ? "active" : ""} onClick={() => update({ period })}>
             {periodLabel(period)}
           </button>
         ))}
+        <span className="otherPeriodTabs">
+          {otherPeriods.map((period) => (
+            <button key={period} type="button" className={period === activePeriod ? "active" : ""} onClick={() => update({ period })}>
+              {periodLabel(period)}
+            </button>
+          ))}
+        </span>
       </div>
       <div className="indicatorControls">
         <label>均线<input value={maValue} onChange={(event) => setMaValue(event.target.value)} onBlur={() => update({ ma: maValue })} /></label>

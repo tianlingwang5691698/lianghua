@@ -2373,10 +2373,42 @@ th {
 }
 
 .periodTabs {
+  align-items: center;
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
   margin-bottom: 0;
+}
+
+.periodTabs > b {
+  color: #f0c76b;
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  margin-right: 2px;
+}
+
+.otherPeriodTabs {
+  border-left: 1px solid rgba(238, 244, 219, 0.14);
+  display: flex;
+  gap: 4px;
+  margin-left: 3px;
+  padding-left: 6px;
+}
+
+.maCrossSummary {
+  align-items: center;
+  background: rgba(215, 226, 209, 0.035);
+  border: 1px solid rgba(215, 226, 209, 0.1);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 5px;
+  padding: 5px 7px;
+}
+
+.maCrossSummary strong,
+.maCrossSummary span {
+  font-size: 9px;
 }
 
 .periodTabs a,
@@ -3856,11 +3888,11 @@ th {
   table-layout: fixed;
 }
 
-.sectorTableWrap th:first-child { width: 34%; }
-.sectorTableWrap th:nth-child(2) { width: 18%; }
-.sectorTableWrap th:nth-child(3) { width: 12%; }
-.sectorTableWrap th:nth-child(4) { width: 20%; }
-.sectorTableWrap th:nth-child(5) { width: 16%; }
+.sectorTableWrap th:first-child { width: 30%; }
+.sectorTableWrap th:nth-child(2) { width: 16%; }
+.sectorTableWrap th:nth-child(3) { width: 10%; }
+.sectorTableWrap th:nth-child(4) { width: 16%; }
+.sectorTableWrap th:nth-child(5) { width: 28%; }
 
 .sectorTableWrap td {
   overflow: hidden;
@@ -3995,6 +4027,23 @@ th {
 
 .memberCrossSignal { display: grid; gap: 3px; }
 .memberCrossSignal small { color: rgba(215, 226, 209, 0.55); font-size: 9px; white-space: nowrap; }
+
+.crossPairSummary,
+.memberCrossPair,
+.memberCrossPair > span {
+  display: grid;
+  gap: 3px;
+}
+
+.crossPairSummary small,
+.memberCrossPair small {
+  font-size: 9px;
+  white-space: nowrap;
+}
+
+.memberCrossPair {
+  gap: 5px;
+}
 
 .leadingMemberRow {
   background: rgba(217, 164, 65, 0.1);
