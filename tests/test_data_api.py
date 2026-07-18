@@ -1,3 +1,5 @@
+import json
+
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
@@ -90,6 +92,30 @@ def test_data_bars_endpoint_reads_csv() -> None:
     assert rows[0]["trade_date"] == "2026-01-04"
     assert "amount" in rows[0]
     assert rows[1]["close"] == 13.0
+
+
+def test_data_bars_reuses_sector_tracker_member_cache(monkeypatch, tmp_path) -> None:
+    market_cache = tmp_path / "market"
+    member_cache = tmp_path / "sector_tracker" / "members"
+    member_cache.mkdir(parents=True)
+    rows = [
+        {
+            "symbol": "301217.SZ",
+            "trade_date": "2026-07-17 14:45:00",
+            "open": 10.0,
+            "high": 10.5,
+            "low": 9.9,
+            "close": 10.3,
+            "volume": 1000,
+        }
+    ]
+    (member_cache / "301217_SZ_15m.json").write_text(json.dumps(rows), encoding="utf-8")
+    monkeypatch.setattr(data.settings, "market_data_cache_path", str(market_cache))
+
+    response = TestClient(app).get("/data/bars?symbol=301217.SZ&period=15m&limit=600")
+
+    assert response.status_code == 200
+    assert response.json() == rows
 
 
 def test_data_bars_endpoint_aggregates_weekly_csv() -> None:

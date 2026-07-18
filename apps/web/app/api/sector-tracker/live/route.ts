@@ -5,7 +5,7 @@ const apiBase = process.env.API_BASE_URL ?? process.env.NEXT_PUBLIC_API_BASE_URL
 export async function GET(request: NextRequest) {
   const code = request.nextUrl.searchParams.get("code") ?? "";
   const period = request.nextUrl.searchParams.get("period") ?? "15m";
-  if (!/^BK[A-Z0-9]+$/i.test(code) || period !== "15m") {
+  if (!/^GLZQ[0-9A-F]+$/i.test(code) || period !== "15m") {
     return NextResponse.json({ detail: "invalid sector code" }, { status: 400 });
   }
   try {

@@ -1492,3 +1492,10 @@ Date: 2026-07-17
 
 Decision:
 The sector tracker should show only every active user-created stock group in Guolian's local cloud-store index, rather than the full Eastmoney industry/concept catalog. Because these custom groups have no native board instrument, their 15m board series must be explicitly labeled and calculated as an equal-weight index of cached constituent bars. This remains research-only and must not trigger orders or change execution defaults.
+
+## D213: Sector member cache supports stock drill-down
+Status: accepted
+Date: 2026-07-18
+
+Decision:
+When a stock is opened from the sector tracker and the general market cache has no matching minute bars, `/data/bars` may read the already verified sector-tracker member cache for that symbol and period. This avoids duplicate downloads and empty stock charts while preserving the cache-first, research-only boundary.

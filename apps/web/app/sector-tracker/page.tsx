@@ -147,7 +147,7 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
   };
   const selectedRow = scan.rows.find((row) => row.code === selectedCode);
   const prestartCount = scan.rows.filter((row) => row.prestart).length;
-  const showHistoricalLeaders = detail.board_status === "above" || detail.board_status === "breakout";
+  const showHistoricalLeaders = !detail.prestart;
   const displayedLeaders = showHistoricalLeaders ? detail.historical_leaders : detail.leaders;
   const markers = selectedRow?.last_breakout_at
     ? [{ time: selectedRow.last_breakout_at, side: "buy" as const, text: `突破 MA${shortMa}/${longMa}` }]
@@ -224,7 +224,7 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
           </div>
           <div className="sectorAlertList">
             {displayedLeaders.length ? displayedLeaders.map((row) => (
-              <a key={row.symbol} href={`/trading?symbol=${encodeURIComponent(row.symbol)}&period=15m&ma=${shortMa},${longMa}`}>
+              <a key={row.symbol} href={stockDetailHref(row, shortMa, longMa)}>
                 <div><strong>{row.name}</strong><span className="sectorState prestart">{showHistoricalLeaders ? `领先${row.lead_bars}根` : "领先"}</span></div>
                 <time>{row.symbol} · {showHistoricalLeaders ? row.stock_breakout_at : row.last_breakout_at ?? "--"}</time>
                 <small>{showHistoricalLeaders ? `板块突破后超额 ${signed(row.excess_return_pct)}` : `量比 ${row.volume_ratio.toFixed(2)} · 相对板块 ${signed(row.relative_strength_pct)}`}</small>
@@ -267,6 +267,16 @@ function statusLabel(status: SectorRow["status"]): string {
 function signed(value: number | null | undefined): string {
   if (value == null) return "--";
   return `${value >= 0 ? "+" : ""}${value.toFixed(2)}%`;
+}
+
+function stockDetailHref(row: MemberRow, shortMa: number, longMa: number): string {
+  const params = new URLSearchParams({
+    symbol: row.symbol,
+    name: row.name,
+    period: "15m",
+    ma: `${shortMa},${longMa}`,
+  });
+  return `/trading?${params.toString()}`;
 }
 
 function sectorHref(code: string, kind: string, shortMa: number, longMa: number, query: string): string {

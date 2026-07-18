@@ -344,6 +344,9 @@ def bars(
     normalized_period = period.lower()
     cache_key = _cache_key(symbol, normalized_period)
     cached_rows = _read_usable_cache(symbol, normalized_period, safe_limit)
+    sector_rows = _read_sector_tracker_cache(symbol, normalized_period, safe_limit)
+    if not cached_rows and sector_rows:
+        return sector_rows
     if settings.market_data_provider == "hybrid" and cached_rows and not _minute_cache_too_short(normalized_period, cached_rows):
         return cached_rows
     if settings.market_data_provider == "hybrid" and normalized_period in {"week", "month", "year"}:
@@ -717,6 +720,20 @@ def _read_usable_cache(symbol: str, period: str, safe_limit: int) -> list[dict[s
     if _is_invalid_real_market_cache(symbol, period, full_rows):
         return []
     return rows
+
+
+def _read_sector_tracker_cache(symbol: str, period: str, safe_limit: int) -> list[dict[str, object]]:
+    if period not in {"1m", "5m", "15m", "30m", "60m"}:
+        return []
+    market_cache = Path(settings.market_data_cache_path)
+    path = market_cache.parent / "sector_tracker" / "members" / _cache_key(symbol, period)
+    if not path.exists():
+        return []
+    try:
+        rows = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return []
+    return rows[-safe_limit:] if isinstance(rows, list) else []
 
 
 def _is_invalid_real_market_cache(symbol: str, period: str, rows: list[dict[str, object]]) -> bool:

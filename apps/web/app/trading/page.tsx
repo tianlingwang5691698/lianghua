@@ -418,7 +418,7 @@ const emptyResearchEventScoreTrace: ResearchEventScoreTrace = {
 };
 
 type TradingPageProps = {
-  searchParams?: Promise<{ symbol?: string; period?: string; ma?: string; indicators?: string; strategy?: string; breakout_lookback?: string; volume_multiplier?: string; exit_mode?: string; stop_loss_pct?: string; detail?: string; sector?: string; market_sort?: string; core?: string; scan?: string; focus?: string }>;
+  searchParams?: Promise<{ symbol?: string; name?: string; period?: string; ma?: string; indicators?: string; strategy?: string; breakout_lookback?: string; volume_multiplier?: string; exit_mode?: string; stop_loss_pct?: string; detail?: string; sector?: string; market_sort?: string; core?: string; scan?: string; focus?: string }>;
 };
 
 async function fetchJson<T>(path: string, fallback: T, timeoutMs = 800): Promise<T> {
@@ -511,7 +511,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
   ]);
   const latestRun = runs[0];
   const activeSymbol = normalizeSymbol(params?.symbol ?? latestRun?.symbol ?? positions[0]?.symbol) ?? "000001.SZ";
-  const activeName = symbolName(activeSymbol, symbols, positions);
+  const activeName = params?.name?.trim() || symbolName(activeSymbol, symbols, positions);
   const activePeriod = normalizePeriod(params?.period);
   const activeStrategy = normalizeStrategy(params?.strategy);
   const focusBuy = params?.focus === "buy";
@@ -651,7 +651,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
           </span>
           <span className="statusPill muted">非实时 / 非Level2</span>
           <span className="statusPill muted">API {apiBase.replace("http://", "")}</span>
-          <a className="statusPill action" href="/sector-tracker">板块5分钟</a>
+          <a className="statusPill action" href="/sector-tracker">板块15分钟</a>
           <a className="statusPill action" href={`/strategy-compare?symbol=${activeSymbol}&period=${activePeriod}`}>策略对比</a>
           <span className={risk.manual_stop ? "statusPill danger" : "statusPill safe"}>
             {risk.manual_stop ? "手动停止 ON" : "模拟交易 ON"}

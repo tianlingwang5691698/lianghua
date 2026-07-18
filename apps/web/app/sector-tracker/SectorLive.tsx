@@ -140,7 +140,7 @@ export function SectorLiveMemberRows({ members, shortMa, longMa }: { members: Me
     const changePct = live?.change_pct ?? row.change_pct;
     return (
       <tr key={row.symbol} className={row.is_leading || row.is_historical_leader ? "leadingMemberRow" : ""}>
-        <td><a href={`/trading?symbol=${encodeURIComponent(row.symbol)}&period=15m&ma=${shortMa},${longMa}`}><strong>{row.name}</strong><small>{row.symbol}</small></a></td>
+        <td><a href={`/trading?${new URLSearchParams({ symbol: row.symbol, name: row.name, period: "15m", ma: `${shortMa},${longMa}` }).toString()}`}><strong>{row.name}</strong><small>{row.symbol}</small></a></td>
         <td>{number(latest)}</td>
         <td className={(changePct ?? 0) >= 0 ? "upText" : "downText"}>{signed(changePct)}</td>
         <td><span className={`sectorState ${row.status}`}>{statusLabel(row.status)}</span></td>
