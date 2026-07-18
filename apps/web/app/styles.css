@@ -2400,7 +2400,7 @@ th {
   border: 1px solid rgba(215, 226, 209, 0.1);
   display: grid;
   gap: 5px;
-  grid-template-columns: auto minmax(210px, 1fr) minmax(210px, 1fr);
+  grid-template-columns: 1fr;
   margin-bottom: 5px;
   padding: 6px;
 }
@@ -2411,6 +2411,65 @@ th {
   padding: 0 4px;
   white-space: nowrap;
 }
+
+.maCrossHeading b {
+  border: 1px solid rgba(238, 244, 219, 0.16);
+  display: inline-block;
+  margin-left: 4px;
+  padding: 3px 6px;
+}
+
+.maCrossHeading b.above_both { color: #ff9a8d; }
+.maCrossHeading b.below_both { color: #69d5a8; }
+.maCrossHeading b.mixed,
+.maCrossHeading b.missing { color: #d9a441; }
+
+.maLevelCard,
+.maDualConfirmation {
+  align-items: stretch;
+  border: 1px solid rgba(238, 244, 219, 0.12);
+  display: grid;
+  gap: 5px;
+  grid-template-columns: auto minmax(160px, 1fr) minmax(160px, 1fr);
+  padding: 5px 7px;
+}
+
+.maLevelCard > b,
+.maDualConfirmation > b {
+  align-self: center;
+  color: #eef4db;
+  font-size: 10px;
+  min-width: 48px;
+}
+
+.maLevelCard > span,
+.maDualConfirmation > span {
+  border-left: 3px solid rgba(238, 244, 219, 0.18);
+  display: grid;
+  gap: 2px 7px;
+  grid-template-columns: auto 1fr auto;
+  padding: 3px 6px;
+}
+
+.maLevelCard span.breakout,
+.maDualConfirmation span.breakout { border-left-color: #f05a4f; }
+.maLevelCard span.breakdown,
+.maDualConfirmation span.breakdown { border-left-color: #28b57b; }
+.maLevelCard i,
+.maDualConfirmation i { font-size: 9px; font-style: normal; white-space: nowrap; }
+.maLevelCard .breakout i,
+.maLevelCard .breakout strong,
+.maDualConfirmation .breakout i,
+.maDualConfirmation .breakout strong { color: #ff9a8d; }
+.maLevelCard .breakdown i,
+.maLevelCard .breakdown strong,
+.maDualConfirmation .breakdown i,
+.maDualConfirmation .breakdown strong { color: #69d5a8; }
+.maLevelCard em,
+.maDualConfirmation em { color: rgba(238, 244, 219, 0.62); font-size: 9px; font-style: normal; white-space: nowrap; }
+.maLevelCard strong,
+.maDualConfirmation strong { font-size: 10px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.maDualConfirmation { grid-column: auto; }
 
 .maCrossCard {
   align-items: center;
@@ -2434,6 +2493,9 @@ th {
 
 @media (max-width: 980px) {
   .maCrossSummary { grid-template-columns: 1fr; }
+  .maDualConfirmation { grid-column: auto; }
+  .maLevelCard,
+  .maDualConfirmation { grid-template-columns: 1fr; }
 }
 
 .periodTabs a,

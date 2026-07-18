@@ -105,6 +105,16 @@ def test_scan_sector_keeps_pullback_cross_but_marks_trend_unconfirmed() -> None:
     assert result["last_breakdown_confirmed"] is False
 
 
+def test_scan_sector_separates_each_ma_cross_from_dual_state() -> None:
+    result = scan_sector(_bars([8.0, 8.0, 8.0, 8.0, 12.0, 10.0, 12.0]), short_ma=3, long_ma=5)
+
+    assert result["signal_now"] is True
+    assert result["ma_state"] == "above_both"
+    assert result["last_breakout_mas"] == [3]
+    assert result["ma_crosses"]["3"]["breakout_now"] is True
+    assert result["ma_crosses"]["5"]["breakout_now"] is False
+
+
 def test_scan_sector_reports_symmetric_trend_and_ma_distance() -> None:
     upward = scan_sector(_bars([10.0] * 100 + [10.1]), short_ma=77, long_ma=99)
     downward = scan_sector(_bars([10.0] * 100 + [9.9]), short_ma=77, long_ma=99)
@@ -150,6 +160,13 @@ def test_scan_sector_reports_missing_history() -> None:
         "last_cross_direction": None,
         "last_cross_at": None,
         "last_cross_price": None,
+        "last_breakout_mas": [],
+        "last_breakdown_mas": [],
+        "ma_crosses": {
+            "77": {"window": 77, "last_breakout_at": None, "last_breakout_price": None, "breakout_now": False, "last_breakdown_at": None, "last_breakdown_price": None, "breakdown_now": False},
+            "99": {"window": 99, "last_breakout_at": None, "last_breakout_price": None, "breakout_now": False, "last_breakdown_at": None, "last_breakdown_price": None, "breakdown_now": False},
+        },
+        "ma_state": "missing",
     }
 
 
@@ -401,6 +418,8 @@ def test_live_snapshot_alert_confirms_board_trend_nearness_and_breadth(tmp_path)
 
     alert = result["alerts"][0]
     assert alert["direction"] == "breakout"
+    assert alert["ma_window"] == 77
+    assert len(result["alerts"]) == 2
     assert alert["board_context_ok"] is True
     assert alert["breadth_pct"] == 100.0
     assert alert["board_near_ma"] is True

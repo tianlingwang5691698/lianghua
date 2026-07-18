@@ -608,22 +608,22 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
   const focusedBuySignal = [...strategySignals].reverse().find((signal) => signal.side === "buy");
   const buyChecklist = buildBuyChecklist(focusedBuySignal, referencePrice, account, risk, activePosition);
   const recentMaCrosses = recentDualMaCrosses(bars, maWindows);
-  const maCrossMarkers = [
-    ...(recentMaCrosses.breakout ? [{
-      time: recentMaCrosses.breakout.time,
+  const maCrossMarkers = recentMaCrosses.levels.flatMap((level) => [
+    ...(level.breakout ? [{
+      time: level.breakout.time,
       side: "buy" as const,
       kind: "active" as const,
-      text: recentMaCrosses.breakout.confirmed ? "向上突破" : "向上穿越",
-      detail: `${recentMaCrosses.breakout.confirmed ? "向上突破·趋势确认" : "向上穿越·反抽未确认"} MA${recentMaCrosses.maLabel} · 价格 ${money(recentMaCrosses.breakout.price)}`,
+      text: `上穿${level.window}`,
+      detail: `向上突破 MA${level.window} · 价格 ${money(level.breakout.price)}`,
     }] : []),
-    ...(recentMaCrosses.breakdown ? [{
-      time: recentMaCrosses.breakdown.time,
+    ...(level.breakdown ? [{
+      time: level.breakdown.time,
       side: "sell" as const,
       kind: "active" as const,
-      text: recentMaCrosses.breakdown.confirmed ? "向下跌破" : "向下穿越",
-      detail: `${recentMaCrosses.breakdown.confirmed ? "向下跌破·趋势确认" : "向下穿越·回踩未确认"} MA${recentMaCrosses.maLabel} · 价格 ${money(recentMaCrosses.breakdown.price)}`,
+      text: `跌破${level.window}`,
+      detail: `向下跌破 MA${level.window} · 价格 ${money(level.breakdown.price)}`,
     }] : []),
-  ];
+  ]);
   const strategyChartMarkers = [
     ...(!activeMainWave && activeStrategy !== "ma_reversion_w_macd" ? strategySignals.map((signal) => ({
       time: signal.time,
@@ -760,9 +760,19 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
               </div>
             )}
             <div className="maCrossSummary">
-              <strong className="maCrossHeading">{periodLabel(activePeriod)} · MA{recentMaCrosses.maLabel}</strong>
-              <span className="maCrossCard breakout"><b>{crossPointTitle(recentMaCrosses.breakout, "breakout")}</b><em>{crossPointTime(recentMaCrosses.breakout)}</em><strong>{crossPointPrice(recentMaCrosses.breakout)}</strong></span>
-              <span className="maCrossCard breakdown"><b>{crossPointTitle(recentMaCrosses.breakdown, "breakdown")}</b><em>{crossPointTime(recentMaCrosses.breakdown)}</em><strong>{crossPointPrice(recentMaCrosses.breakdown)}</strong></span>
+              <strong className="maCrossHeading">{periodLabel(activePeriod)} · 当前 <b className={recentMaCrosses.state}>{maStateLabel(recentMaCrosses.state)}</b></strong>
+              {recentMaCrosses.levels.map((level) => (
+                <span className="maLevelCard" key={level.window}>
+                  <b>MA{level.window}</b>
+                  <span className="breakout"><i>最近上穿</i><em>{crossPointTime(level.breakout)}</em><strong>{crossPointPrice(level.breakout)}</strong></span>
+                  <span className="breakdown"><i>最近跌破</i><em>{crossPointTime(level.breakdown)}</em><strong>{crossPointPrice(level.breakdown)}</strong></span>
+                </span>
+              ))}
+              <span className="maDualConfirmation">
+                <b>MA{recentMaCrosses.maLabel} 双线状态</b>
+                <span className="breakout"><i>{dualPointTitle(recentMaCrosses.breakout, "breakout")}</i><em>{crossPointTime(recentMaCrosses.breakout)}</em><strong>{crossPointPrice(recentMaCrosses.breakout)}</strong></span>
+                <span className="breakdown"><i>{dualPointTitle(recentMaCrosses.breakdown, "breakdown")}</i><em>{crossPointTime(recentMaCrosses.breakdown)}</em><strong>{crossPointPrice(recentMaCrosses.breakdown)}</strong></span>
+              </span>
             </div>
             {bars.length > 0 ? (
               <TradingChart
@@ -1109,18 +1119,31 @@ function periodLabel(value: string): string {
 }
 
 type MaCrossPoint = { time: string; price: number; confirmed: boolean };
+type MaLevelCross = { window: number; breakout: MaCrossPoint | null; breakdown: MaCrossPoint | null };
+type MaState = "above_both" | "below_both" | "mixed" | "missing";
 const crossTrendLookbackBars = 20;
 
-function recentDualMaCrosses(rows: Bar[], maWindows: number[]): { breakout: MaCrossPoint | null; breakdown: MaCrossPoint | null; maLabel: string } {
+function recentDualMaCrosses(rows: Bar[], maWindows: number[]): { breakout: MaCrossPoint | null; breakdown: MaCrossPoint | null; levels: MaLevelCross[]; maLabel: string; state: MaState } {
   const windows = [...maWindows].sort((left, right) => left - right).slice(-2);
   const maLabel = windows.length === 2 ? windows.join("/") : windows.join("/") || "--";
-  if (windows.length < 2 || rows.length < windows[1] + 1) return { breakout: null, breakdown: null, maLabel };
+  const emptyLevels = windows.map((window) => ({ window, breakout: null, breakdown: null }));
+  if (windows.length < 2 || rows.length < windows[1] + 1) return { breakout: null, breakdown: null, levels: emptyLevels, maLabel, state: "missing" };
   const closes = rows.map((row) => row.close);
-  const shortValues = movingAverageValues(closes, windows[0]);
-  const longValues = movingAverageValues(closes, windows[1]);
+  const valuesByWindow = new Map(windows.map((window) => [window, movingAverageValues(closes, window)]));
+  const shortValues = valuesByWindow.get(windows[0])!;
+  const longValues = valuesByWindow.get(windows[1])!;
+  const levels: MaLevelCross[] = windows.map((window) => ({ window, breakout: null, breakdown: null }));
   let breakout: MaCrossPoint | null = null;
   let breakdown: MaCrossPoint | null = null;
   for (let index = 1; index < rows.length; index += 1) {
+    for (const level of levels) {
+      const values = valuesByWindow.get(level.window)!;
+      const current = values[index];
+      const previous = values[index - 1];
+      if (current == null || previous == null) continue;
+      if (closes[index - 1] <= previous && closes[index] > current) level.breakout = { time: rows[index].trade_date, price: closes[index], confirmed: true };
+      if (closes[index - 1] >= previous && closes[index] < current) level.breakdown = { time: rows[index].trade_date, price: closes[index], confirmed: true };
+    }
     const currentShort = shortValues[index];
     const currentLong = longValues[index];
     const previousShort = shortValues[index - 1];
@@ -1136,7 +1159,17 @@ function recentDualMaCrosses(rows: Bar[], maWindows: number[]): { breakout: MaCr
     if (!previouslyAbove && currentlyAbove) breakout = { time: rows[index].trade_date, price: closes[index], confirmed: priceInUptrend };
     if (!previouslyBelow && currentlyBelow) breakdown = { time: rows[index].trade_date, price: closes[index], confirmed: priceInDowntrend };
   }
-  return { breakout, breakdown, maLabel };
+  const latestIndex = rows.length - 1;
+  const latestShort = shortValues[latestIndex];
+  const latestLong = longValues[latestIndex];
+  const state: MaState = latestShort == null || latestLong == null
+    ? "missing"
+    : closes[latestIndex] > latestShort && closes[latestIndex] > latestLong
+      ? "above_both"
+      : closes[latestIndex] < latestShort && closes[latestIndex] < latestLong
+        ? "below_both"
+        : "mixed";
+  return { breakout, breakdown, levels, maLabel, state };
 }
 
 function movingAverageValues(values: number[], window: number): Array<number | null> {
@@ -1156,10 +1189,14 @@ function crossPointPrice(point: MaCrossPoint | null): string {
   return point ? money(point.price) : "--";
 }
 
-function crossPointTitle(point: MaCrossPoint | null, direction: "breakout" | "breakdown"): string {
-  if (!point) return direction === "breakout" ? "最近向上事件" : "最近向下事件";
-  if (direction === "breakout") return point?.confirmed ? "最近向上突破·已确认" : "最近向上穿越·反抽未确认";
-  return point?.confirmed ? "最近向下跌破·已确认" : "最近向下穿越·回踩未确认";
+function dualPointTitle(point: MaCrossPoint | null, direction: "breakout" | "breakdown"): string {
+  if (!point) return direction === "breakout" ? "暂无双线站上" : "暂无双线跌破";
+  if (direction === "breakout") return point.confirmed ? "双线站上·趋势确认" : "进入双线上·反抽未确认";
+  return point.confirmed ? "双线跌破·趋势确认" : "进入双线下·回踩未确认";
+}
+
+function maStateLabel(state: MaState): string {
+  return { above_both: "双线上", below_both: "双线下", mixed: "双线之间", missing: "数据不足" }[state];
 }
 
 function formatEventTime(value: string): string {

@@ -1,6 +1,14 @@
 import { SectorTrackerControls } from "./SectorTrackerControls";
 import { SectorLiveChart, SectorLiveMemberRows, SectorLiveProvider, SectorRealtimeAlerts } from "./SectorLive";
 
+type MaCrossDetail = {
+  window: number;
+  last_breakout_at?: string | null;
+  last_breakout_price?: number | null;
+  last_breakdown_at?: string | null;
+  last_breakdown_price?: number | null;
+};
+
 type SectorRow = {
   code: string;
   name: string;
@@ -20,6 +28,10 @@ type SectorRow = {
   last_cross_direction?: "breakout" | "breakdown" | null;
   last_cross_at?: string | null;
   last_cross_price?: number | null;
+  last_breakout_mas?: number[];
+  last_breakdown_mas?: number[];
+  ma_crosses?: Record<string, MaCrossDetail>;
+  ma_state?: "above_both" | "below_both" | "mixed" | "missing";
   latest_at?: string;
   latest_close?: number;
   short_ma?: number;
@@ -92,6 +104,10 @@ type MemberRow = {
   last_cross_direction?: "breakout" | "breakdown" | null;
   last_cross_at?: string | null;
   last_cross_price?: number | null;
+  last_breakout_mas?: number[];
+  last_breakdown_mas?: number[];
+  ma_crosses?: Record<string, MaCrossDetail>;
+  ma_state?: "above_both" | "below_both" | "mixed" | "missing";
   is_historical_leader: boolean;
   stock_breakout_at?: string | null;
   stock_breakout_price?: number | null;
@@ -202,7 +218,7 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
       <section className="accountStrip sectorTrackerStats">
         <article><span>自选板块总数</span><strong>{scan.total}</strong></article>
         <article><span>已有{periodText}缓存</span><strong>{scan.cached}</strong></article>
-        <article><span>向上突破提醒</span><strong className={scan.signals > 0 ? "upText" : ""}>{scan.signals}</strong></article>
+        <article><span>双线站上确认</span><strong className={scan.signals > 0 ? "upText" : ""}>{scan.signals}</strong></article>
         <article><span>跌破提醒</span><strong className={scan.breakdowns > 0 ? "downText" : ""}>{scan.breakdowns}</strong></article>
         <article><span>板块预启动</span><strong className={prestartCount > 0 ? "upText" : ""}>{prestartCount}</strong></article>
         <article><span>当前选择</span><strong>{detail.name}</strong></article>
@@ -218,7 +234,7 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
         <aside className="terminalPanel sectorTrackerList">
           <div className="panelTitle">
             <h2>国联自选板块</h2>
-            <span>向上突破优先排序</span>
+            <span>双线状态优先排序</span>
           </div>
           {scan.rows.length ? (
             <div className="sectorTableWrap">
@@ -305,7 +321,7 @@ function periodLabel(period: string): string {
 }
 
 function statusLabel(status: SectorRow["status"]): string {
-  return { breakout: "向上突破", breakdown: "跌破", above: "双线上", near: "临近", below: "双线下", missing: "待缓存" }[status];
+  return { breakout: "双线上确认", breakdown: "双线下确认", above: "双线上", near: "临近", below: "双线下", missing: "待缓存" }[status];
 }
 
 function signed(value: number | null | undefined): string {
@@ -343,8 +359,8 @@ function eventPrice(row: MemberRow, historical: boolean): number | null | undefi
 function crossSummary(row: SectorRow) {
   return (
     <span className="crossPairSummary">
-      <small className="breakout"><b>{row.last_breakout_confirmed ? "突破" : "上穿"}</b><time>{exactEventTime(row.last_breakout_at)}</time><em>{price(row.last_breakout_price)}</em></small>
-      <small className="breakdown"><b>{row.last_breakdown_confirmed ? "跌破" : "下穿"}</b><time>{exactEventTime(row.last_breakdown_at)}</time><em>{price(row.last_breakdown_price)}</em></small>
+      <small className="breakout"><b>{row.last_breakout_confirmed ? "双线上确认" : "进入双线上"}</b><time>{exactEventTime(row.last_breakout_at)}</time><em>{price(row.last_breakout_price)}</em></small>
+      <small className="breakdown"><b>{row.last_breakdown_confirmed ? "双线下确认" : "进入双线下"}</b><time>{exactEventTime(row.last_breakdown_at)}</time><em>{price(row.last_breakdown_price)}</em></small>
     </span>
   );
 }
@@ -356,20 +372,36 @@ function exactEventTime(time: string | null | undefined): string {
 function sectorCrossMarkers(row: SectorRow | undefined, shortMa: number, longMa: number) {
   if (!row) return [];
   const markers: { time: string; side: "buy" | "sell"; text: string; detail: string }[] = [];
+  const levelCrosses = Object.values(row.ma_crosses ?? {}).sort((left, right) => left.window - right.window);
+  for (const level of levelCrosses) {
+    if (level.last_breakout_at) markers.push({
+      time: level.last_breakout_at,
+      side: "buy",
+      text: `上穿${level.window}`,
+      detail: `板块向上突破 MA${level.window} · 价格 ${price(level.last_breakout_price)}`,
+    });
+    if (level.last_breakdown_at) markers.push({
+      time: level.last_breakdown_at,
+      side: "sell",
+      text: `跌破${level.window}`,
+      detail: `板块向下跌破 MA${level.window} · 价格 ${price(level.last_breakdown_price)}`,
+    });
+  }
+  if (levelCrosses.length > 0) return markers;
   if (row.last_breakout_at) {
     markers.push({
       time: row.last_breakout_at,
       side: "buy",
-      text: row.last_breakout_confirmed ? "向上突破" : "向上穿越",
-      detail: `板块${row.last_breakout_confirmed ? "向上突破·趋势确认" : "向上穿越·反抽未确认"} MA${shortMa}/${longMa} · 价格 ${price(row.last_breakout_price)}`,
+      text: "进入双线上",
+      detail: `板块进入 MA${shortMa}/${longMa} 双线上 · 价格 ${price(row.last_breakout_price)}`,
     });
   }
   if (row.last_breakdown_at) {
     markers.push({
       time: row.last_breakdown_at,
       side: "sell",
-      text: row.last_breakdown_confirmed ? "向下跌破" : "向下穿越",
-      detail: `板块${row.last_breakdown_confirmed ? "向下跌破·趋势确认" : "向下穿越·回踩未确认"} MA${shortMa}/${longMa} · 价格 ${price(row.last_breakdown_price)}`,
+      text: "进入双线下",
+      detail: `板块进入 MA${shortMa}/${longMa} 双线下 · 价格 ${price(row.last_breakdown_price)}`,
     });
   }
   return markers;

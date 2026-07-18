@@ -1555,3 +1555,10 @@ Date: 2026-07-18
 
 Decision:
 The latest raw crossing above or below both configured averages is always retained with exact date, minute, and close price. A matching 20-bar price direction classifies it as confirmed `向上突破` or `向下跌破`; otherwise it is a counter-trend `向上穿越·反抽未确认` or `向下穿越·回踩未确认`. This supersedes the filtering rule in D219, which could incorrectly replace a recent event with an older one. Chart crosshair date/OHLC/change/volume/amount/MA readouts are visible by default.
+
+## D222: Each configured MA has independent crossing events
+Status: accepted
+Date: 2026-07-18
+
+Decision:
+An upward or downward crossing belongs to the specific configured moving average crossed on that bar. MA77 and MA99 retain separate latest upward/downward time and close price and create separate chart markers and real-time alerts. A transition into price above or below both averages is a `双线状态` event, not evidence that both averages were crossed simultaneously; it is labeled trend-confirmed only when the 20-bar price direction agrees. This supersedes the combined-cross terminology in D214, D217, D219, and D221.
