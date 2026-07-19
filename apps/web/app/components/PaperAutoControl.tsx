@@ -28,6 +28,9 @@ type AutoStatus = {
   last_poll_at: string | null;
   last_market_time: string | null;
   last_error: string | null;
+  mobile_notify_enabled: boolean;
+  mobile_notify_configured: boolean;
+  last_mobile_status: string | null;
   events: AutoEvent[];
 };
 
@@ -42,6 +45,9 @@ const EMPTY_STATUS: AutoStatus = {
   last_poll_at: null,
   last_market_time: null,
   last_error: null,
+  mobile_notify_enabled: false,
+  mobile_notify_configured: false,
+  last_mobile_status: null,
   events: [],
 };
 
@@ -114,7 +120,10 @@ export function PaperAutoControl() {
         </span>
       </div>
       <div className="paperAutoRule">
-        MA{status.short_ma}/{status.long_ma} · 板块同向且接近均线 · 广度≥60% · 每{status.poll_seconds}秒检查
+        MA{status.short_ma}/{status.long_ma} · 广度≥60% · 每{status.poll_seconds}秒检查
+        <b className={status.mobile_notify_enabled && status.mobile_notify_configured ? "upText" : "mutedText"}>
+          {status.mobile_notify_enabled && status.mobile_notify_configured ? "微信提醒已开启" : "微信提醒未开启"}
+        </b>
       </div>
       <div className="paperAutoLatest">
         {latest ? (
@@ -126,7 +135,7 @@ export function PaperAutoControl() {
       </div>
       <div className="paperAutoActions">
         <button type="button" onClick={toggleAuto} disabled={pending}>{pending ? "处理中" : status.enabled ? "关闭自动交易" : "开启自动交易"}</button>
-        <button type="button" onClick={enableNotifications}>{notificationsEnabled ? "交易提醒已开" : "开启交易提醒"}</button>
+        <button type="button" onClick={enableNotifications}>{notificationsEnabled ? "桌面提醒已开" : "开启桌面提醒"}</button>
       </div>
     </section>
   );

@@ -158,6 +158,7 @@ export function SectorLiveChart({
   name,
   period,
   shortMa,
+  stockSymbol,
 }: {
   bars: Bar[];
   boardSource?: string;
@@ -167,16 +168,20 @@ export function SectorLiveChart({
   name: string;
   period: string;
   shortMa: number;
+  stockSymbol?: string;
 }) {
   const { snapshot, failed } = useContext(LiveContext);
   const [bars, setBars] = useState(initialBars);
 
   useEffect(() => setBars((current) => mergeHistory(initialBars, current)), [initialBars]);
   useEffect(() => {
-    if (boardSource !== "member_equal_weight") return;
-    if (!snapshot?.quote_time || snapshot.board_latest == null) return;
-    setBars((current) => upsertLiveBar(current, code, snapshot.quote_time!, snapshot.board_latest!, period));
-  }, [boardSource, code, period, snapshot]);
+    if (!snapshot?.quote_time) return;
+    const latest = stockSymbol
+      ? snapshot.members.find((row) => row.symbol === stockSymbol)?.latest
+      : boardSource === "member_equal_weight" ? snapshot.board_latest : null;
+    if (latest == null) return;
+    setBars((current) => upsertLiveBar(current, code, snapshot.quote_time!, latest, period));
+  }, [boardSource, code, period, snapshot, stockSymbol]);
 
   const liveLabel = liveFeedLabel(snapshot, failed, `${snapshot?.quoted_members ?? 0}/${snapshot?.tracked_members ?? 0}只`);
 
@@ -198,9 +203,28 @@ export function SectorLiveChart({
   );
 }
 
-export function SectorLiveMemberRows({ members, shortMa, longMa, period }: { members: MemberRow[]; shortMa: number; longMa: number; period: string }) {
+export function SectorLiveMemberRows({
+  code,
+  members,
+  positions,
+  query,
+  selectedSymbol,
+  shortMa,
+  longMa,
+  period,
+}: {
+  code: string;
+  members: MemberRow[];
+  positions: { symbol: string; quantity: number }[];
+  query: string;
+  selectedSymbol: string;
+  shortMa: number;
+  longMa: number;
+  period: string;
+}) {
   const { snapshot } = useContext(LiveContext);
   const liveBySymbol = useMemo(() => new Map((snapshot?.members ?? []).map((row) => [row.symbol, row])), [snapshot]);
+  const positionBySymbol = useMemo(() => new Map(positions.map((row) => [row.symbol, row.quantity])), [positions]);
 
   return members.map((row) => {
     const live = liveBySymbol.get(row.symbol);
@@ -227,16 +251,12 @@ export function SectorLiveMemberRows({ members, shortMa, longMa, period }: { mem
       last_cross_price: live.last_cross_price ?? row.last_cross_price,
     } : row;
     return (
-      <tr key={row.symbol} className={row.is_leading || row.is_historical_leader ? "leadingMemberRow" : ""}>
-        <td><a href={memberDetailHref(row, shortMa, longMa, period)}><strong>{row.name}</strong><small>{row.symbol}</small></a></td>
-        <td>{number(latest)}</td>
-        <td className={(changePct ?? 0) >= 0 ? "upText" : "downText"}>{signed(changePct)}</td>
-        <td><span className={`sectorState ${liveRow.status}`}>{statusLabel(liveRow.status)}</span></td>
+      <tr key={row.symbol} className={`${row.symbol === selectedSymbol ? "selectedMemberRow" : ""} ${row.is_leading || row.is_historical_leader ? "leadingMemberRow" : ""}`}>
+        <td><a href={memberDetailHref(row, code, query, shortMa, longMa, period)}><strong>{row.name}</strong><small>{row.symbol} · {number(latest)}</small></a></td>
+        <td>{memberSignalCompact(liveRow)}</td>
         <td>{signed(row.distance_pct)}</td>
-        <td>{row.volume_ratio ? row.volume_ratio.toFixed(2) : "--"}</td>
-        <td>{row.lead_bars ? `${row.lead_bars}根` : "--"}</td>
-        <td className={row.excess_return_pct >= 0 ? "upText" : "downText"}>{row.board_breakout_at ? signed(row.excess_return_pct) : "--"}</td>
-        <td>{memberSignal(liveRow)}</td>
+        <td className={(changePct ?? 0) >= 0 ? "upText" : "downText"}>{signed(changePct)}</td>
+        <td>{positionBySymbol.get(row.symbol) ? `${positionBySymbol.get(row.symbol)}股` : "--"}</td>
       </tr>
     );
   });
@@ -351,29 +371,18 @@ function statusLabel(status: MemberRow["status"]): string {
   return { breakout: "双线上确认", breakdown: "双线下确认", above: "双线上", near: "临近", below: "双线下", missing: "待缓存" }[status];
 }
 
-function memberSignal(row: MemberRow) {
-  return (
-    <span className="memberCrossPair">
-      <span>
-        <b className="sectorState breakout">最近确认突破</b>
-        <small>{row.last_confirmed_breakout_at ? `${eventDateTime(row.last_confirmed_breakout_at)} · ${number(row.last_confirmed_breakout_price)}` : "--"}</small>
-      </span>
-      <span>
-        <b className="sectorState breakdown">最近确认跌破</b>
-        <small>{row.last_confirmed_breakdown_at ? `${eventDateTime(row.last_confirmed_breakdown_at)} · ${number(row.last_confirmed_breakdown_price)}` : "--"}</small>
-      </span>
-    </span>
-  );
+function memberSignalCompact(row: MemberRow) {
+  if (row.signal_now) return <span className="memberSignalCell breakout"><b>向上突破</b><small>{eventDateTime(row.last_breakout_at)}</small></span>;
+  if (row.breakdown_now) return <span className="memberSignalCell breakdown"><b>向下跌破</b><small>{eventDateTime(row.last_breakdown_at)}</small></span>;
+  if (row.last_cross_direction === "breakout") return <span className="memberSignalCell breakout"><b>最近向上</b><small>{eventDateTime(row.last_cross_at)}</small></span>;
+  if (row.last_cross_direction === "breakdown") return <span className="memberSignalCell breakdown"><b>最近向下</b><small>{eventDateTime(row.last_cross_at)}</small></span>;
+  return <span className={`sectorState ${row.status}`}>{statusLabel(row.status)}</span>;
 }
 
-function memberDetailHref(row: MemberRow, shortMa: number, longMa: number, period: string): string {
-  const params = new URLSearchParams({ symbol: row.symbol, name: row.name, period, ma: `${shortMa},${longMa}` });
-  if (row.last_cross_direction && row.last_cross_at && row.last_cross_price != null) {
-    params.set("cross_direction", row.last_cross_direction);
-    params.set("cross_at", row.last_cross_at);
-    params.set("cross_price", String(row.last_cross_price));
-  }
-  return `/trading?${params.toString()}`;
+function memberDetailHref(row: MemberRow, code: string, query: string, shortMa: number, longMa: number, period: string): string {
+  const params = new URLSearchParams({ code, symbol: row.symbol, name: row.name, period, short_ma: String(shortMa), long_ma: String(longMa) });
+  if (query) params.set("q", query);
+  return `/sector-tracker?${params.toString()}`;
 }
 
 function alertHref(row: RealtimeAlert, shortMa: number, longMa: number): string {
@@ -382,15 +391,14 @@ function alertHref(row: RealtimeAlert, shortMa: number, longMa: number): string 
     return `/sector-tracker?${params.toString()}`;
   }
   const params = new URLSearchParams({
+    code: row.board_code,
     symbol: row.symbol,
     name: row.name,
     period: row.period,
-    ma: `${shortMa},${longMa}`,
-    cross_direction: row.direction,
-    cross_at: row.time ?? "",
-    cross_price: String(row.price ?? ""),
+    short_ma: String(shortMa),
+    long_ma: String(longMa),
   });
-  return `/trading?${params.toString()}`;
+  return `/sector-tracker?${params.toString()}`;
 }
 
 function notify(row: RealtimeAlert, shortMa: number, longMa: number) {

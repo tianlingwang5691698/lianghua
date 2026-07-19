@@ -1,5 +1,7 @@
 import { SectorTrackerControls } from "./SectorTrackerControls";
 import { SectorLiveChart, SectorLiveMemberRows, SectorLiveProvider, SectorRealtimeAlerts } from "./SectorLive";
+import { ManualStopButton } from "../components/ManualStopButton";
+import { PaperAutoControl } from "../components/PaperAutoControl";
 
 type CrossConfirmation = "trend" | "rebound" | "pullback" | "pending" | "failed";
 
@@ -121,11 +123,15 @@ type MemberRow = {
   last_breakout_at?: string | null;
   last_breakout_price?: number | null;
   last_breakout_confirmed?: boolean;
+  last_confirmed_breakout_at?: string | null;
+  last_confirmed_breakout_price?: number | null;
   signal_now: boolean;
   breakdown_now: boolean;
   last_breakdown_at?: string | null;
   last_breakdown_price?: number | null;
   last_breakdown_confirmed?: boolean;
+  last_confirmed_breakdown_at?: string | null;
+  last_confirmed_breakdown_price?: number | null;
   last_cross_direction?: "breakout" | "breakdown" | null;
   last_cross_at?: string | null;
   last_cross_price?: number | null;
@@ -149,10 +155,41 @@ type PageProps = {
     code?: string;
     kind?: string;
     long_ma?: string;
+    name?: string;
     period?: string;
     q?: string;
     short_ma?: string;
+    symbol?: string;
   }>;
+};
+
+type Account = {
+  cash: number;
+  market_value: number;
+  total_assets: number;
+  unrealized_pnl: number;
+};
+
+type Position = {
+  symbol: string;
+  name: string;
+  quantity: number;
+  latest_price: number;
+  market_value: number;
+  unrealized_pnl: number;
+};
+
+type Fill = {
+  id: number;
+  symbol: string;
+  side: string;
+  quantity: number;
+  price: number;
+  created_at: string | null;
+};
+
+type RiskStatus = {
+  manual_stop: boolean;
 };
 
 const apiBase = process.env.API_BASE_URL ?? process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:18082";
@@ -182,8 +219,9 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
   const selectedCode = scan.rows.some((row) => row.code === requestedCode)
     ? requestedCode ?? ""
     : scan.rows.find((row) => row.ready)?.code ?? scan.rows[0]?.code ?? "";
-  const detailRaw = selectedCode
-    ? await fetchJson<DetailResponse>(`/sector-tracker/detail/${encodeURIComponent(selectedCode)}?short_ma=${shortMa}&long_ma=${longMa}&period=${period}`, {
+  const [detailRaw, account, positions, fills, risk] = await Promise.all([
+    selectedCode
+      ? fetchJson<DetailResponse>(`/sector-tracker/detail/${encodeURIComponent(selectedCode)}?short_ma=${shortMa}&long_ma=${longMa}&period=${period}`, {
         code: selectedCode,
         name: selectedCode,
         kind,
@@ -197,7 +235,12 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
         historical_leaders: [],
         members: [],
       })
-    : { code: "", name: "等待板块缓存", kind, bars: [], prestart: false, leading_count: 0, historical_leading_count: 0, leader_lookback_bars: leaderLookbackBars, scanned_members: 0, leaders: [], historical_leaders: [], members: [] };
+      : Promise.resolve({ code: "", name: "等待板块缓存", kind, bars: [], prestart: false, leading_count: 0, historical_leading_count: 0, leader_lookback_bars: leaderLookbackBars, scanned_members: 0, leaders: [], historical_leaders: [], members: [] }),
+    fetchJson<Account>("/paper/account", { cash: 100000, market_value: 0, total_assets: 100000, unrealized_pnl: 0 }),
+    fetchJson<Position[]>("/paper/positions", []),
+    fetchJson<Fill[]>("/paper/fills", []),
+    fetchJson<RiskStatus>("/risk/status", { manual_stop: false }),
+  ]);
   const detail: DetailResponse = {
     ...detailRaw,
     bars: detailRaw.bars ?? [],
@@ -211,122 +254,117 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
     members: detailRaw.members ?? [],
   };
   const selectedRow = scan.rows.find((row) => row.code === selectedCode);
-  const prestartCount = scan.rows.filter((row) => row.prestart).length;
-  const showHistoricalLeaders = detail.board_status === "breakout" || detail.board_status === "above";
-  const showPrestartLeaders = detail.prestart;
-  const currentMemberAlerts = detail.members.filter((row) => row.signal_now || row.breakdown_now);
-  const showAllMembers = !showHistoricalLeaders && !showPrestartLeaders && currentMemberAlerts.length === 0;
-  const displayedLeaders = showHistoricalLeaders
-    ? detail.historical_leaders
-    : showPrestartLeaders
-      ? detail.leaders
-      : currentMemberAlerts.length
-        ? currentMemberAlerts
-        : detail.members;
-  const markers = sectorCrossMarkers(selectedRow, shortMa, longMa);
+  const requestedSymbol = params?.symbol?.toUpperCase();
+  const selectedMember = detail.members.find((row) => row.symbol === requestedSymbol);
+  const stockBars = selectedMember
+    ? await fetchJson<Bar[]>(`/data/bars?symbol=${encodeURIComponent(selectedMember.symbol)}&period=${period}&limit=600`, [])
+    : [];
+  const chartSource = selectedMember ?? selectedRow;
+  const chartBars = selectedMember ? stockBars : detail.bars;
+  const chartCode = selectedMember?.symbol ?? detail.code;
+  const chartName = selectedMember?.name ?? detail.name;
+  const markers = sectorCrossMarkers(chartSource, shortMa, longMa);
+  const positionBySymbol = new Map(positions.map((row) => [row.symbol, row]));
 
   return (
     <SectorLiveProvider code={selectedCode} longMa={longMa} period={period} shortMa={shortMa}>
-    <main className="terminalShell sectorTrackerShell">
-      <section className="terminalTopbar sectorTrackerTopbar">
-        <div>
-          <p className="terminalEyebrow">GUOLIAN WATCHLIST MULTI-PERIOD TRACKER</p>
-          <h1>国联自选板块{periodText}追踪</h1>
+    <main className="sectorWorkspaceShell">
+      <header className="sectorWorkspaceHeader">
+        <div className="sectorWorkspaceBrand">
+          <h1>板块异动追踪</h1>
+          <span>国联自选 · MA{shortMa}/{longMa} · 腾讯5秒轮询</span>
         </div>
-        <div className="modeStack">
-          <span className="statusPill safe">MA{shortMa} / MA{longMa}</span>
-          <span className="statusPill muted">研究信号</span>
-          <a className="statusPill action" href="/trading">返回交易盘</a>
+        <div className="sectorWorkspaceCounters">
+          <span>{scan.total} 个板块</span>
+          <span className="upText">{scan.signals} 个向上</span>
+          <span className="downText">{scan.breakdowns} 个向下</span>
+          <span>{scan.cached}/{scan.total} 已缓存</span>
         </div>
+      </header>
+
+      <section className="sectorWorkspaceAutomation">
+        <PaperAutoControl />
+        <ManualStopButton enabled={risk.manual_stop} />
       </section>
 
-      <section className="accountStrip sectorTrackerStats">
-        <article><span>自选板块总数</span><strong>{scan.total}</strong></article>
-        <article><span>已有{periodText}缓存</span><strong>{scan.cached}</strong></article>
-        <article><span>双线站上确认</span><strong className={scan.signals > 0 ? "upText" : ""}>{scan.signals}</strong></article>
-        <article><span>跌破提醒</span><strong className={scan.breakdowns > 0 ? "downText" : ""}>{scan.breakdowns}</strong></article>
-        <article><span>板块预启动</span><strong className={prestartCount > 0 ? "upText" : ""}>{prestartCount}</strong></article>
-        <article><span>当前选择</span><strong>{detail.name}</strong></article>
-      </section>
-
-      <section className="terminalPanel sectorTrackerToolbar">
-        <SectorTrackerControls longMa={longMa} period={period} query={query} shortMa={shortMa} />
-      </section>
-
-      <SectorRealtimeAlerts longMa={longMa} period={period} shortMa={shortMa} />
+      <SectorTrackerControls code={selectedCode} longMa={longMa} name={selectedMember?.name ?? ""} period={period} query={query} shortMa={shortMa} symbol={selectedMember?.symbol ?? ""} />
 
       <section className="sectorTrackerGrid">
-        <aside className="terminalPanel sectorTrackerList">
+        <aside className="sectorWorkspacePanel sectorTrackerList">
           <div className="panelTitle">
-            <h2>国联自选板块</h2>
-            <span>双线状态优先排序</span>
+            <h2>关注板块</h2>
+            <span>{scan.total} 个</span>
           </div>
           {scan.rows.length ? (
-            <div className="sectorTableWrap">
-              <table>
-                <thead><tr><th>板块</th><th>状态</th><th>领先</th><th>距均线</th><th>最近向上/跌破</th></tr></thead>
-                <tbody>
-                  {scan.rows.map((row) => (
-                    <tr key={`${row.kind}-${row.code}`} className={`${row.code === selectedCode ? "selectedSectorRow" : ""} ${row.prestart ? "prestartSectorRow" : ""}`}>
-                      <td><a href={sectorOpenHref(row.code, kind, shortMa, longMa, period, query)}><strong>{row.name}</strong><small>{row.code}</small></a></td>
-                      <td><span className={`sectorState ${row.prestart ? "prestart" : row.status}`}>{row.prestart ? "预启动" : statusLabel(row.status)}</span></td>
-                      <td>{row.leading_count ? `${row.leading_count}只` : "--"}</td>
-                      <td>{row.ready ? signed(row.distance_pct) : `${row.bars}/${Math.max(shortMa, longMa) + 1}`}</td>
-                      <td>{crossSummary(row)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="sectorBoardRows">
+              {scan.rows.map((row) => (
+                <a key={`${row.kind}-${row.code}`} href={sectorOpenHref(row.code, kind, shortMa, longMa, period, query)} className={`${row.code === selectedCode ? "selected" : ""} ${row.prestart ? "prestart" : ""}`}>
+                  <span><strong>{row.name}</strong><small>{row.leading_count ? `${row.leading_count}只领先` : row.code}</small></span>
+                  <span><b className={`sectorState ${row.prestart ? "prestart" : row.status}`}>{row.prestart ? "预启动" : statusLabel(row.status)}</b><small>{row.ready ? signed(row.distance_pct) : "待缓存"}</small></span>
+                </a>
+              ))}
             </div>
           ) : <div className="sectorEmpty">未读取到国联证券自选板块文件。</div>}
         </aside>
 
-        <section className="terminalPanel sectorTrackerChart">
+        <section className="sectorWorkspacePanel sectorTrackerChart">
+          <div className="sectorChartContext">
+            <div>
+              <span>{selectedMember ? detail.name : "板块"}</span>
+              <strong>{chartName}</strong>
+              {selectedMember ? <a href={sectorHref(selectedCode, kind, shortMa, longMa, period, query)}>返回板块图</a> : null}
+            </div>
+            <div className="chartSignalSummary">
+              {crossSummary(chartSource)}
+            </div>
+          </div>
           <SectorLiveChart
-            bars={detail.bars}
-            boardSource={detail.board_source}
-            code={detail.code}
+            bars={chartBars}
+            boardSource={selectedMember ? undefined : detail.board_source}
+            code={chartCode}
             longMa={longMa}
             markers={markers}
-            name={detail.name}
+            name={chartName}
             period={period}
             shortMa={shortMa}
+            stockSymbol={selectedMember?.symbol}
           />
         </section>
 
-        <aside className="terminalPanel sectorTrackerAlerts">
+        <aside className="sectorWorkspacePanel sectorMembersRail">
           <div className="panelTitle">
-            <h2>{showHistoricalLeaders ? "历史向上突破领先股" : showPrestartLeaders ? "向上突破领先股" : showAllMembers ? "全部板块个股" : "个股均线提醒"}</h2>
-            <span>{detail.scanned_members}/{detail.members.length} 已扫描 · 回溯{detail.leader_lookback_bars}根</span>
+            <h2>成分股状态</h2>
+            <span>{detail.scanned_members}/{detail.members.length} 已扫描</span>
           </div>
-          <div className="sectorAlertList">
-            {displayedLeaders.length ? displayedLeaders.map((row) => (
-              <a key={row.symbol} href={stockDetailHref(row, shortMa, longMa, period, showHistoricalLeaders)}>
-                <div><strong>{row.name}</strong><span className={`sectorState ${showAllMembers ? row.status : row.breakdown_now ? "breakdown" : "breakout"}`}>{showHistoricalLeaders ? `历史向上领先${row.lead_bars}根` : showAllMembers ? statusLabel(row.status) : row.breakdown_now ? "跌破" : "向上突破"}</span></div>
-                <time>{showAllMembers ? `${row.symbol} · 现价 ${price(row.latest)}` : `${row.symbol} · ${eventTime(row, showHistoricalLeaders)} · ${price(eventPrice(row, showHistoricalLeaders))}`}</time>
-                <small>{showHistoricalLeaders ? `板块突破后超额 ${signed(row.excess_return_pct)}` : showAllMembers ? `距双均线 ${signed(row.distance_pct)} · 量比 ${row.volume_ratio.toFixed(2)}` : `量比 ${row.volume_ratio.toFixed(2)} · 相对板块 ${signed(row.relative_strength_pct)}`}</small>
-              </a>
-            )) : <div className="sectorEmpty">{showHistoricalLeaders ? "过去10个交易日内暂无历史向上突破领先股。" : showPrestartLeaders ? "暂无同时满足向上突破、1.5倍量能和相对强度的个股。" : "当前无个股向上突破或跌破提醒。"}</div>}
+          <div className="sectorMembersTable compactMembersTable">
+            <table>
+              <thead><tr><th>股票</th><th>信号</th><th>距均线</th><th>涨跌</th><th>持仓</th></tr></thead>
+              <tbody>
+                <SectorLiveMemberRows code={selectedCode} members={detail.members} positions={positions} query={query} selectedSymbol={selectedMember?.symbol ?? ""} shortMa={shortMa} longMa={longMa} period={period} />
+              </tbody>
+            </table>
           </div>
         </aside>
       </section>
 
-      <section className="terminalPanel sectorMembersPanel">
-        <div className="panelTitle">
-          <h2>{detail.name} 全部成分股</h2>
-          <span>国联自选 {detail.members.length} 只 · {periodText}已扫描 {detail.scanned_members} 只</span>
+      <section className="sectorPaperDesk">
+        <div className="sectorPaperMetrics">
+          <span><small>总资产</small><strong>{money(account.total_assets)}</strong></span>
+          <span><small>可用资金</small><strong>{money(account.cash)}</strong></span>
+          <span><small>持仓市值</small><strong>{money(account.market_value)}</strong></span>
+          <span><small>浮动盈亏</small><strong className={account.unrealized_pnl >= 0 ? "upText" : "downText"}>{money(account.unrealized_pnl)}</strong></span>
         </div>
-        {detail.members.length ? (
-          <div className="sectorMembersTable">
-            <table>
-              <thead><tr><th>个股</th><th>现价</th><th>涨幅</th><th>{periodText}状态</th><th>距双均线</th><th>量比</th><th>领先K</th><th>历史向上突破后超额</th><th>信号</th></tr></thead>
-              <tbody>
-                <SectorLiveMemberRows members={detail.members} shortMa={shortMa} longMa={longMa} period={period} />
-              </tbody>
-            </table>
-          </div>
-        ) : <div className="sectorEmpty">点击左侧自选板块后，读取该组全部个股。</div>}
+        <div className="sectorPaperPositions">
+          <strong>当前持仓</strong>
+          {positions.length ? positions.slice(0, 4).map((row) => <span key={row.symbol}><b>{row.name}</b><em>{row.quantity}股</em><i className={row.unrealized_pnl >= 0 ? "upText" : "downText"}>{money(row.unrealized_pnl)}</i></span>) : <small>暂无持仓</small>}
+        </div>
+        <div className="sectorPaperFills">
+          <strong>最近自动成交</strong>
+          {fills.length ? fills.slice(0, 3).map((row) => <span key={row.id}><b className={row.side === "buy" ? "upText" : "downText"}>{row.side === "buy" ? "买" : "卖"}</b><em>{positionBySymbol.get(row.symbol)?.name ?? row.symbol}</em><i>{row.quantity}股 @ {price(row.price)}</i><small>{exactEventTime(row.created_at)}</small></span>) : <small>等待自动交易成交</small>}
+        </div>
       </section>
+
+      <SectorRealtimeAlerts longMa={longMa} period={period} shortMa={shortMa} />
     </main>
     </SectorLiveProvider>
   );
@@ -354,38 +392,11 @@ function signed(value: number | null | undefined): string {
   return `${value >= 0 ? "+" : ""}${value.toFixed(2)}%`;
 }
 
-function stockDetailHref(row: MemberRow, shortMa: number, longMa: number, period: string, historical = false): string {
-  const direction = historical ? "breakout" : row.last_cross_direction;
-  const crossAt = historical ? row.stock_breakout_at : row.last_cross_at;
-  const crossPrice = historical ? row.stock_breakout_price : row.last_cross_price;
-  const params = new URLSearchParams({
-    symbol: row.symbol,
-    name: row.name,
-    period,
-    ma: `${shortMa},${longMa}`,
-  });
-  if (direction && crossAt && crossPrice != null) {
-    params.set("cross_direction", direction);
-    params.set("cross_at", crossAt);
-    params.set("cross_price", String(crossPrice));
-  }
-  return `/trading?${params.toString()}`;
-}
-
-function eventTime(row: MemberRow, historical: boolean): string {
-  const value = historical ? row.stock_breakout_at : row.last_cross_at;
-  return exactEventTime(value);
-}
-
-function eventPrice(row: MemberRow, historical: boolean): number | null | undefined {
-  return historical ? row.stock_breakout_price : row.last_cross_price;
-}
-
-function crossSummary(row: SectorRow) {
+function crossSummary(row: SectorRow | MemberRow | undefined) {
   return (
     <span className="crossPairSummary">
-      <small className="breakout"><b>最近确认突破</b><time>{exactEventTime(row.last_confirmed_breakout_at)}</time><em>{price(row.last_confirmed_breakout_price)}</em></small>
-      <small className="breakdown"><b>最近确认跌破</b><time>{exactEventTime(row.last_confirmed_breakdown_at)}</time><em>{price(row.last_confirmed_breakdown_price)}</em></small>
+      <small className="breakout"><b>最近确认突破</b><time>{exactEventTime(row?.last_confirmed_breakout_at)}</time><em>{price(row?.last_confirmed_breakout_price)}</em></small>
+      <small className="breakdown"><b>最近确认跌破</b><time>{exactEventTime(row?.last_confirmed_breakdown_at)}</time><em>{price(row?.last_confirmed_breakdown_price)}</em></small>
     </span>
   );
 }
@@ -394,7 +405,7 @@ function exactEventTime(time: string | null | undefined): string {
   return time ? time.slice(0, 16) : "--";
 }
 
-function sectorCrossMarkers(row: SectorRow | undefined, shortMa: number, longMa: number) {
+function sectorCrossMarkers(row: SectorRow | MemberRow | undefined, shortMa: number, longMa: number) {
   if (!row) return [];
   const markers: { time: string; side: "buy" | "sell"; text: string; detail: string; kind: "ma_cross"; maWindow?: number }[] = [];
   const levelCrosses = Object.values(row.ma_crosses ?? {}).sort((left, right) => left.window - right.window);
@@ -474,6 +485,10 @@ function sectorCrossMarkers(row: SectorRow | undefined, shortMa: number, longMa:
     });
   }
   return latestSectorMarkers(markers);
+}
+
+function money(value: number): string {
+  return value.toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 function latestSectorMarkers(markers: { time: string; side: "buy" | "sell"; text: string; detail: string; kind: "ma_cross"; maWindow?: number }[]) {

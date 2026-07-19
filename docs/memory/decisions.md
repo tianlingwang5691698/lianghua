@@ -1632,3 +1632,10 @@ Date: 2026-07-19
 
 Decision:
 When explicitly enabled, filled or rejected automatic Paper Broker orders and distinct automatic-runner errors are pushed server-side through ServerChan to the user's configured personal-WeChat channel. Skipped signals do not notify. Delivery is independent of the browser and is recorded in the audit log. The ServerChan SendKey must remain in the macOS Keychain and be loaded by the persistent launcher at runtime; it must not be committed, returned by status APIs, or written to application logs. Mobile delivery does not broaden execution beyond paper trading and still depends on the local Mac being powered, awake, and online during market hours.
+
+## D233: Sector tracker is the primary operating workspace
+Status: accepted
+Date: 2026-07-19
+
+Decision:
+`/sector-tracker` is the main operating page for sector monitoring and paper automation. It keeps the watchlist, selected board or constituent K-line, all constituent states, MA warnings, paper account summary, positions, recent fills, automatic-trading state, personal-WeChat state, and manual stop in one workspace. Constituent clicks and period changes remain inside this page; the research-heavy `/trading` page stays available but is no longer the primary sector workflow.
