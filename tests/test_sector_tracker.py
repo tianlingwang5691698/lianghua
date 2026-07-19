@@ -115,6 +115,15 @@ def test_scan_sector_separates_each_ma_cross_from_dual_state() -> None:
     assert result["ma_crosses"]["5"]["breakout_now"] is False
 
 
+def test_scan_sector_keeps_two_latest_crosses_per_direction_for_each_ma() -> None:
+    result = scan_sector(_indexed_bars([10, 10, 10, 10, 10, 8, 12, 8, 12, 8, 12]), short_ma=3, long_ma=5)
+
+    assert [row["at"] for row in result["ma_crosses"]["3"]["recent_breakouts"]] == ["010", "008"]
+    assert [row["at"] for row in result["ma_crosses"]["3"]["recent_breakdowns"]] == ["009", "007"]
+    assert [row["at"] for row in result["ma_crosses"]["5"]["recent_breakouts"]] == ["010", "008"]
+    assert [row["at"] for row in result["ma_crosses"]["5"]["recent_breakdowns"]] == ["009", "007"]
+
+
 def test_scan_sector_warns_only_when_price_approaches_ma() -> None:
     upward = scan_sector(_bars([10.0] * 99 + [9.8, 9.9]), short_ma=77, long_ma=99)
     downward = scan_sector(_bars([10.0] * 99 + [10.2, 10.1]), short_ma=77, long_ma=99)

@@ -1604,3 +1604,10 @@ Date: 2026-07-19
 
 Decision:
 MA tracking charts and their summary strip display only the most recent upward crossing and the most recent downward crossing for the active period. MA77 and MA99 events on the same K-line are merged into one signal labeled with both averages. Historical crossings remain available internally only to determine the latest event and confirmation state; they do not create additional chart arrows. When an explicit MA query is active, unrelated historical strategy markers are hidden.
+
+## D229: MA tracking charts show the latest two signals in each direction
+Status: accepted
+Date: 2026-07-19
+
+Decision:
+MA tracking charts and summaries display the two most recent upward crossings and the two most recent downward crossings for the active period, for at most four MA arrows. MA77 and MA99 events on the same K-line count as one merged event. Older crossings remain internal only for calculation and do not render. Explicit MA tracking views continue to hide unrelated strategy markers. This supersedes the one-event limit in D228.

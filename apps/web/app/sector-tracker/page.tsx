@@ -1,6 +1,8 @@
 import { SectorTrackerControls } from "./SectorTrackerControls";
 import { SectorLiveChart, SectorLiveMemberRows, SectorLiveProvider, SectorRealtimeAlerts } from "./SectorLive";
 
+type CrossConfirmation = "trend" | "rebound" | "pullback" | "pending" | "failed";
+
 type MaCrossDetail = {
   window: number;
   last_breakout_at?: string | null;
@@ -17,6 +19,15 @@ type MaCrossDetail = {
   last_confirmed_breakdown_at?: string | null;
   last_confirmed_breakdown_price?: number | null;
   last_confirmed_breakdown_confirmation?: "trend" | "pullback" | null;
+  recent_breakouts?: MaCrossEventDetail[];
+  recent_breakdowns?: MaCrossEventDetail[];
+};
+
+type MaCrossEventDetail = {
+  at: string;
+  price: number;
+  confirmed: boolean;
+  confirmation: CrossConfirmation;
 };
 
 type SectorRow = {
@@ -387,6 +398,28 @@ function sectorCrossMarkers(row: SectorRow | undefined, shortMa: number, longMa:
   if (!row) return [];
   const markers: { time: string; side: "buy" | "sell"; text: string; detail: string; kind: "ma_cross"; maWindow?: number }[] = [];
   const levelCrosses = Object.values(row.ma_crosses ?? {}).sort((left, right) => left.window - right.window);
+  const hasRecentHistory = levelCrosses.some((level) => level.recent_breakouts?.length || level.recent_breakdowns?.length);
+  if (hasRecentHistory) {
+    for (const level of levelCrosses) {
+      for (const event of level.recent_breakouts ?? []) markers.push({
+        time: event.at,
+        side: "buy",
+        kind: "ma_cross",
+        maWindow: level.window,
+        text: "向上",
+        detail: `板块${upConfirmationLabel(event.confirmation)} MA${level.window} · 价格 ${price(event.price)}`,
+      });
+      for (const event of level.recent_breakdowns ?? []) markers.push({
+        time: event.at,
+        side: "sell",
+        kind: "ma_cross",
+        maWindow: level.window,
+        text: "向下",
+        detail: `板块${downConfirmationLabel(event.confirmation)} MA${level.window} · 价格 ${price(event.price)}`,
+      });
+    }
+    return latestSectorMarkers(markers);
+  }
   for (const level of levelCrosses) {
     if (level.last_confirmed_breakout_at) markers.push({
       time: level.last_confirmed_breakout_at,
@@ -447,22 +480,24 @@ function latestSectorMarkers(markers: { time: string; side: "buy" | "sell"; text
   return (["buy", "sell"] as const).flatMap((side) => {
     const candidates = markers.filter((marker) => marker.side === side);
     if (!candidates.length) return [];
-    const latestTime = candidates.reduce((latest, marker) => marker.time > latest ? marker.time : latest, "");
-    const matches = candidates.filter((marker) => marker.time === latestTime);
-    return [{
-      ...matches[0],
-      maWindow: matches.length === 1 ? matches[0].maWindow : undefined,
-      text: side === "buy" ? "最近向上" : "最近向下",
-      detail: matches.map((marker) => marker.detail).join("；"),
-    }];
+    const times = [...new Set(candidates.map((marker) => marker.time))].sort((left, right) => right.localeCompare(left)).slice(0, 2);
+    return times.map((time, index) => {
+      const matches = candidates.filter((marker) => marker.time === time);
+      return {
+        ...matches[0],
+        maWindow: matches.length === 1 ? matches[0].maWindow : undefined,
+        text: `${side === "buy" ? "向上" : "向下"}${index + 1}`,
+        detail: matches.map((marker) => marker.detail).join("；"),
+      };
+    });
   });
 }
 
-function upConfirmationLabel(value: MaCrossDetail["last_breakout_confirmation"]): string {
+function upConfirmationLabel(value: CrossConfirmation | null | undefined): string {
   return value === "rebound" ? "反抽确认·站上" : value === "failed" ? "反抽失败·后续跌破" : value === "pending" ? "向上穿越·反抽未确认" : "向上突破";
 }
 
-function downConfirmationLabel(value: MaCrossDetail["last_breakdown_confirmation"]): string {
+function downConfirmationLabel(value: CrossConfirmation | null | undefined): string {
   return value === "pullback" ? "跌破确认·站到线下" : value === "failed" ? "回踩失败·后续重回线上" : value === "pending" ? "向下穿越·回踩未确认" : "向下跌破";
 }
 

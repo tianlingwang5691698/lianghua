@@ -41,6 +41,7 @@ def _empty_ma_crosses(short_ma: int, long_ma: int) -> dict[str, dict[str, object
             "last_confirmed_breakout_price": None,
             "last_confirmed_breakout_confirmation": None,
             "breakout_now": False,
+            "recent_breakouts": [],
             "last_breakdown_at": None,
             "last_breakdown_price": None,
             "last_breakdown_confirmed": False,
@@ -52,6 +53,7 @@ def _empty_ma_crosses(short_ma: int, long_ma: int) -> dict[str, dict[str, object
             "last_confirmed_breakdown_price": None,
             "last_confirmed_breakdown_confirmation": None,
             "breakdown_now": False,
+            "recent_breakdowns": [],
             "current_ma": None,
             "distance_pct": None,
             "near_now": False,
@@ -121,6 +123,15 @@ def _ma_cross_summary(
         "last_confirmed_breakout_price": round(closes[last_confirmed_breakout_index], 4) if last_confirmed_breakout_index is not None else None,
         "last_confirmed_breakout_confirmation": breakout_states.get(last_confirmed_breakout_index) if last_confirmed_breakout_index is not None else None,
         "breakout_now": last_breakout_index == len(bars) - 1,
+        "recent_breakouts": [
+            {
+                "at": bars[index]["trade_date"],
+                "price": round(closes[index], 4),
+                "confirmed": breakout_states[index] in {"trend", "rebound"},
+                "confirmation": breakout_states[index],
+            }
+            for index in reversed(breakout_indices[-2:])
+        ],
         "last_breakdown_at": bars[last_breakdown_index]["trade_date"] if last_breakdown_index is not None else None,
         "last_breakdown_price": round(closes[last_breakdown_index], 4) if last_breakdown_index is not None else None,
         "last_breakdown_confirmed": last_breakdown_confirmed,
@@ -132,6 +143,15 @@ def _ma_cross_summary(
         "last_confirmed_breakdown_price": round(closes[last_confirmed_breakdown_index], 4) if last_confirmed_breakdown_index is not None else None,
         "last_confirmed_breakdown_confirmation": breakdown_states.get(last_confirmed_breakdown_index) if last_confirmed_breakdown_index is not None else None,
         "breakdown_now": last_breakdown_index == len(bars) - 1,
+        "recent_breakdowns": [
+            {
+                "at": bars[index]["trade_date"],
+                "price": round(closes[index], 4),
+                "confirmed": breakdown_states[index] in {"trend", "pullback"},
+                "confirmation": breakdown_states[index],
+            }
+            for index in reversed(breakdown_indices[-2:])
+        ],
         "current_ma": round(float(latest_value), 4) if latest_value is not None else None,
         "distance_pct": round(distance_pct, 3) if distance_pct is not None else None,
         "near_now": near_now,

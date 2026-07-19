@@ -608,25 +608,25 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
   const focusedBuySignal = [...strategySignals].reverse().find((signal) => signal.side === "buy");
   const buyChecklist = buildBuyChecklist(focusedBuySignal, referencePrice, account, risk, activePosition);
   const recentMaCrosses = recentDualMaCrosses(bars, maWindows);
-  const latestUpMaCross = latestDirectionalMaCross(recentMaCrosses.levels, "breakout");
-  const latestDownMaCross = latestDirectionalMaCross(recentMaCrosses.levels, "breakdown");
+  const recentUpMaCrosses = recentMaCrosses.recentUpCrosses;
+  const recentDownMaCrosses = recentMaCrosses.recentDownCrosses;
   const maCrossMarkers = [
-    ...(latestUpMaCross ? [{
-      time: latestUpMaCross.point.time,
+    ...recentUpMaCrosses.map((cross, index) => ({
+      time: cross.point.time,
       side: "buy" as const,
       kind: "ma_cross" as const,
-      maWindow: latestUpMaCross.windows.length === 1 ? latestUpMaCross.windows[0] : undefined,
-      text: "最近向上",
-      detail: `${upCrossLabel(latestUpMaCross.point.confirmation)} MA${latestUpMaCross.windows.join("/")} · 价格 ${money(latestUpMaCross.point.price)}`,
-    }] : []),
-    ...(latestDownMaCross ? [{
-      time: latestDownMaCross.point.time,
+      maWindow: cross.windows.length === 1 ? cross.windows[0] : undefined,
+      text: `向上${index + 1}`,
+      detail: `${upCrossLabel(cross.point.confirmation)} MA${cross.windows.join("/")} · 价格 ${money(cross.point.price)}`,
+    })),
+    ...recentDownMaCrosses.map((cross, index) => ({
+      time: cross.point.time,
       side: "sell" as const,
       kind: "ma_cross" as const,
-      maWindow: latestDownMaCross.windows.length === 1 ? latestDownMaCross.windows[0] : undefined,
-      text: "最近向下",
-      detail: `${downCrossLabel(latestDownMaCross.point.confirmation)} MA${latestDownMaCross.windows.join("/")} · 价格 ${money(latestDownMaCross.point.price)}`,
-    }] : []),
+      maWindow: cross.windows.length === 1 ? cross.windows[0] : undefined,
+      text: `向下${index + 1}`,
+      detail: `${downCrossLabel(cross.point.confirmation)} MA${cross.windows.join("/")} · 价格 ${money(cross.point.price)}`,
+    })),
   ];
   const strategyChartMarkers = [
     ...(!activeMainWave && activeStrategy !== "ma_reversion_w_macd" ? strategySignals.map((signal) => ({
@@ -766,9 +766,13 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
             <div className="maCrossSummary">
               <strong className="maCrossHeading">{periodLabel(activePeriod)} · 当前 <b className={recentMaCrosses.state}>{maStateLabel(recentMaCrosses.state)}</b></strong>
               <span className="maDualConfirmation">
-                <b>MA{recentMaCrosses.maLabel} 最近信号</b>
-                <span className="breakout"><i>{latestUpMaCross ? `${upCrossLabel(latestUpMaCross.point.confirmation)} MA${latestUpMaCross.windows.join("/")}` : "暂无向上信号"}</i><em>{crossPointTime(latestUpMaCross?.point ?? null)}</em><strong>{crossPointPrice(latestUpMaCross?.point ?? null)}</strong></span>
-                <span className="breakdown"><i>{latestDownMaCross ? `${downCrossLabel(latestDownMaCross.point.confirmation)} MA${latestDownMaCross.windows.join("/")}` : "暂无向下信号"}</i><em>{crossPointTime(latestDownMaCross?.point ?? null)}</em><strong>{crossPointPrice(latestDownMaCross?.point ?? null)}</strong></span>
+                <b>MA{recentMaCrosses.maLabel} 最近两次信号</b>
+                {recentUpMaCrosses.length ? recentUpMaCrosses.map((cross, index) => (
+                  <span className={`breakout signalRow${index + 1}`} key={`up-${cross.point.time}`}><i>向上{index + 1} · {upCrossLabel(cross.point.confirmation)} MA{cross.windows.join("/")}</i><em>{crossPointTime(cross.point)}</em><strong>{crossPointPrice(cross.point)}</strong></span>
+                )) : <span className="breakout"><i>暂无向上信号</i><em>--</em><strong>--</strong></span>}
+                {recentDownMaCrosses.length ? recentDownMaCrosses.map((cross, index) => (
+                  <span className={`breakdown signalRow${index + 1}`} key={`down-${cross.point.time}`}><i>向下{index + 1} · {downCrossLabel(cross.point.confirmation)} MA{cross.windows.join("/")}</i><em>{crossPointTime(cross.point)}</em><strong>{crossPointPrice(cross.point)}</strong></span>
+                )) : <span className="breakdown"><i>暂无向下信号</i><em>--</em><strong>--</strong></span>}
               </span>
             </div>
             {bars.length > 0 ? (
@@ -1125,20 +1129,23 @@ type MaLevelCross = {
   latestDownCross: MaCrossPoint | null;
 };
 type LatestDirectionalMaCross = { windows: number[]; point: MaCrossPoint };
+type MaCrossEvent = { window: number; point: MaCrossPoint };
 type MaState = "above_both" | "below_both" | "mixed" | "missing";
 const crossTrendLookbackBars = 20;
 const crossHoldConfirmBars = 2;
 
-function recentDualMaCrosses(rows: Bar[], maWindows: number[]): { breakout: MaCrossPoint | null; breakdown: MaCrossPoint | null; levels: MaLevelCross[]; maLabel: string; state: MaState } {
+function recentDualMaCrosses(rows: Bar[], maWindows: number[]): { breakout: MaCrossPoint | null; breakdown: MaCrossPoint | null; levels: MaLevelCross[]; recentUpCrosses: LatestDirectionalMaCross[]; recentDownCrosses: LatestDirectionalMaCross[]; maLabel: string; state: MaState } {
   const windows = [...maWindows].sort((left, right) => left - right).slice(-2);
   const maLabel = windows.length === 2 ? windows.join("/") : windows.join("/") || "--";
   const emptyLevels = windows.map((window) => ({ window, breakout: null, breakdown: null, latestUpCross: null, latestDownCross: null }));
-  if (windows.length < 2 || rows.length < windows[1] + 1) return { breakout: null, breakdown: null, levels: emptyLevels, maLabel, state: "missing" };
+  if (windows.length < 2 || rows.length < windows[1] + 1) return { breakout: null, breakdown: null, levels: emptyLevels, recentUpCrosses: [], recentDownCrosses: [], maLabel, state: "missing" };
   const closes = rows.map((row) => row.close);
   const valuesByWindow = new Map(windows.map((window) => [window, movingAverageValues(closes, window)]));
   const shortValues = valuesByWindow.get(windows[0])!;
   const longValues = valuesByWindow.get(windows[1])!;
   const levels: MaLevelCross[] = windows.map((window) => ({ window, breakout: null, breakdown: null, latestUpCross: null, latestDownCross: null }));
+  const upEvents: MaCrossEvent[] = [];
+  const downEvents: MaCrossEvent[] = [];
   let breakout: MaCrossPoint | null = null;
   let breakdown: MaCrossPoint | null = null;
   for (let index = 1; index < rows.length; index += 1) {
@@ -1150,12 +1157,14 @@ function recentDualMaCrosses(rows: Bar[], maWindows: number[]): { breakout: MaCr
       if (closes[index - 1] <= previous && closes[index] > current) {
         const confirmation = crossConfirmation(closes, [values], index, "breakout");
         const point = { time: rows[index].trade_date, price: closes[index], confirmed: ["trend", "rebound"].includes(confirmation), confirmation };
+        upEvents.push({ window: level.window, point });
         level.latestUpCross = point;
         if (point.confirmed) level.breakout = point;
       }
       if (closes[index - 1] >= previous && closes[index] < current) {
         const confirmation = crossConfirmation(closes, [values], index, "breakdown");
         const point = { time: rows[index].trade_date, price: closes[index], confirmed: ["trend", "pullback"].includes(confirmation), confirmation };
+        downEvents.push({ window: level.window, point });
         level.latestDownCross = point;
         if (point.confirmed) level.breakdown = point;
       }
@@ -1184,18 +1193,38 @@ function recentDualMaCrosses(rows: Bar[], maWindows: number[]): { breakout: MaCr
       : closes[latestIndex] < latestShort && closes[latestIndex] < latestLong
         ? "below_both"
         : "mixed";
-  return { breakout, breakdown, levels, maLabel, state };
+  return {
+    breakout,
+    breakdown,
+    levels,
+    recentUpCrosses: recentDirectionalMaCrosses(upEvents),
+    recentDownCrosses: recentDirectionalMaCrosses(downEvents),
+    maLabel,
+    state,
+  };
 }
 
-function latestDirectionalMaCross(levels: MaLevelCross[], direction: "breakout" | "breakdown"): LatestDirectionalMaCross | null {
-  const candidates = levels.flatMap((level) => {
-    const point = direction === "breakout" ? level.latestUpCross : level.latestDownCross;
-    return point ? [{ window: level.window, point }] : [];
-  });
-  if (!candidates.length) return null;
-  const latestTime = candidates.reduce((latest, row) => row.point.time > latest ? row.point.time : latest, "");
-  const matches = candidates.filter((row) => row.point.time === latestTime);
-  return { windows: matches.map((row) => row.window).sort((left, right) => left - right), point: matches[0].point };
+function recentDirectionalMaCrosses(events: MaCrossEvent[]): LatestDirectionalMaCross[] {
+  const byTime = new Map<string, LatestDirectionalMaCross>();
+  for (const event of events) {
+    const existing = byTime.get(event.point.time);
+    if (existing) {
+      existing.windows.push(event.window);
+      const confirmation = mergeCrossConfirmation(existing.point.confirmation, event.point.confirmation);
+      existing.point = { ...existing.point, confirmation, confirmed: !["pending", "failed"].includes(confirmation) };
+    } else {
+      byTime.set(event.point.time, { windows: [event.window], point: event.point });
+    }
+  }
+  return [...byTime.values()]
+    .sort((left, right) => right.point.time.localeCompare(left.point.time))
+    .slice(0, 2)
+    .map((cross) => ({ ...cross, windows: [...new Set(cross.windows)].sort((left, right) => left - right) }));
+}
+
+function mergeCrossConfirmation(left: CrossConfirmation, right: CrossConfirmation): CrossConfirmation {
+  const priority: Record<CrossConfirmation, number> = { trend: 1, rebound: 2, pullback: 2, pending: 3, failed: 4 };
+  return priority[right] > priority[left] ? right : left;
 }
 
 function trendConfirmsCross(closes: number[], index: number, direction: "breakout" | "breakdown"): boolean {
