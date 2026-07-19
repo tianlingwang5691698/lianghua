@@ -11,14 +11,14 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.database import SessionLocal
-from app.models import AuditLogRecord
+from app.models import AuditLogRecord, OrderRecord
 from app.services.audit_logger import record_audit_event
 from app.services.paper_persistence import save_paper_order_result, sync_paper_positions
-from app.services.paper_signal_executor import _load_broker, _risk_config, _risk_context
+from app.services.paper_signal_executor import _load_broker, _risk_context
 from app.services.risk_state import get_manual_stop
 from packages.broker.paper import PaperBroker
 from packages.core.entities import BrokerOrderResult, Order, OrderStatus, Side
-from packages.risk.basic import BasicRiskManager
+from packages.risk.basic import BasicRiskManager, RiskConfig
 from packages.research.notification import BotSendResult, send_markdown_to_bot
 
 
@@ -61,7 +61,10 @@ class PaperAutoTrader:
                 "short_ma": 77,
                 "long_ma": 99,
                 "poll_seconds": settings.paper_auto_poll_seconds,
-                "order_quantity": settings.paper_auto_order_quantity,
+                "initial_cash": settings.paper_initial_cash,
+                "order_amount": settings.paper_auto_order_amount,
+                "max_positions": settings.paper_auto_max_positions,
+                "max_positions_per_board": settings.paper_auto_max_positions_per_board,
                 "last_poll_at": self._last_poll_at,
                 "last_market_time": self._last_market_time,
                 "last_error": self._last_error,
@@ -96,10 +99,15 @@ class PaperAutoTrader:
                 list(snapshot.get("alerts") or []),
                 current,
                 max_age_minutes=settings.paper_auto_signal_max_age_minutes,
-                max_buys=settings.paper_auto_max_buys_per_cycle,
             )
             with SessionLocal() as session:
-                events = execute_auto_alerts(session, alerts, quantity=settings.paper_auto_order_quantity)
+                events = execute_auto_alerts(
+                    session,
+                    alerts,
+                    order_amount=settings.paper_auto_order_amount,
+                    max_positions=settings.paper_auto_max_positions,
+                    max_positions_per_board=settings.paper_auto_max_positions_per_board,
+                )
             self._notify_trade_events(events)
             self._set_runtime(
                 state="watching",
@@ -208,21 +216,40 @@ def execute_auto_alerts(
     session: Session,
     alerts: list[dict[str, object]],
     *,
-    quantity: int = 100,
+    order_amount: float = 100_000.0,
+    max_positions: int = 100,
+    max_positions_per_board: int = 3,
 ) -> list[dict[str, object]]:
     if not alerts:
         return []
     broker = _load_broker(session)
-    risk = BasicRiskManager(config=_risk_config())
+    risk = BasicRiskManager(config=_auto_risk_config())
     processed = _processed_signal_ids(session, alerts)
+    board_by_symbol = _active_board_by_symbol(session, broker)
     events: list[dict[str, object]] = []
     for alert in alerts:
         signal_id = _signal_id(alert)
         if signal_id in processed:
             continue
-        event = _execute_alert(session, broker, risk, alert, signal_id, quantity)
+        event = _execute_alert(
+            session,
+            broker,
+            risk,
+            alert,
+            signal_id,
+            order_amount,
+            max_positions,
+            max_positions_per_board,
+            board_by_symbol,
+        )
         processed.add(signal_id)
         events.append(event)
+        if event.get("status") == "filled":
+            symbol = str(event.get("symbol"))
+            if event.get("side") == "buy":
+                board_by_symbol[symbol] = str(alert.get("board_code") or "")
+            else:
+                board_by_symbol.pop(symbol, None)
     sync_paper_positions(session, broker)
     session.commit()
     return events
@@ -234,17 +261,29 @@ def _execute_alert(
     risk: BasicRiskManager,
     alert: dict[str, object],
     signal_id: str,
-    quantity: int,
+    order_amount: float,
+    max_positions: int,
+    max_positions_per_board: int,
+    board_by_symbol: dict[str, str],
 ) -> dict[str, object]:
     symbol = str(alert["symbol"])
     direction = str(alert["direction"])
     side = Side.BUY if direction == "breakout" else Side.SELL
     position = broker.positions.get(symbol)
     current_quantity = position.quantity if position is not None else 0
-    order_quantity = quantity if side == Side.BUY else current_quantity
+    order_quantity = _target_order_quantity(float(alert["price"]), order_amount) if side == Side.BUY else current_quantity
+    board_code = str(alert.get("board_code") or "")
+    active_positions = sum(1 for row in broker.positions.values() if row.quantity > 0)
+    board_positions = sum(1 for active_board in board_by_symbol.values() if active_board == board_code)
     skip_reason = None
     if side == Side.BUY and current_quantity > 0:
         skip_reason = "already_holding"
+    elif side == Side.BUY and active_positions >= max_positions:
+        skip_reason = "max_positions_reached"
+    elif side == Side.BUY and board_positions >= max_positions_per_board:
+        skip_reason = "max_board_positions_reached"
+    elif side == Side.BUY and order_quantity <= 0:
+        skip_reason = "invalid_order_amount"
     elif side == Side.SELL and current_quantity <= 0:
         skip_reason = "no_position"
 
@@ -298,7 +337,6 @@ def _eligible_alerts(
     now: datetime,
     *,
     max_age_minutes: int,
-    max_buys: int,
 ) -> list[dict[str, object]]:
     unique: dict[tuple[str, str, str], dict[str, object]] = {}
     for alert in alerts:
@@ -330,24 +368,60 @@ def _eligible_alerts(
     ordered = sorted(
         latest_by_symbol.values(),
         key=lambda row: (
+            str(row.get("direction")) == "breakout",
             str(row.get("time")),
             str(row.get("board_code")),
             -float(row.get("change_pct") or 0),
             str(row.get("symbol")),
         ),
     )
-    selected: list[dict[str, object]] = []
-    buy_groups: set[tuple[str, str]] = set()
-    buy_count = 0
-    for alert in ordered:
-        if alert["direction"] == "breakout":
-            group = (str(alert.get("board_code")), str(alert.get("time")))
-            if group in buy_groups or buy_count >= max_buys:
-                continue
-            buy_groups.add(group)
-            buy_count += 1
-        selected.append(alert)
-    return selected
+    return ordered
+
+
+def _target_order_quantity(price: float, order_amount: float) -> int:
+    if price <= 0 or order_amount <= 0:
+        return 0
+    return max(1, int(order_amount // price))
+
+
+def _auto_risk_config() -> RiskConfig:
+    return RiskConfig(
+        max_order_quantity=settings.paper_auto_max_order_quantity,
+        live_trading_enabled=False,
+        manual_stop=get_manual_stop(),
+        trading_mode="paper",
+        max_single_position_ratio=1.0,
+        max_total_position_ratio=1.0,
+        daily_loss_limit=settings.daily_loss_limit,
+    )
+
+
+def _active_board_by_symbol(session: Session, broker: PaperBroker) -> dict[str, str]:
+    board_by_symbol: dict[str, str] = {}
+    for symbol, position in broker.positions.items():
+        if position.quantity <= 0:
+            continue
+        row = (
+            session.query(OrderRecord)
+            .filter(
+                OrderRecord.symbol == symbol,
+                OrderRecord.side == "buy",
+                OrderRecord.status == "filled",
+                OrderRecord.source == "paper_auto_5m",
+            )
+            .order_by(OrderRecord.id.desc())
+            .first()
+        )
+        board_by_symbol[symbol] = _detail_value(row.reason if row is not None else None, "board_code")
+    return board_by_symbol
+
+
+def _detail_value(detail: str | None, key: str) -> str:
+    prefix = f"{key}="
+    for item in (detail or "").split(";"):
+        if item.startswith(prefix):
+            return item.removeprefix(prefix)
+    return ""
 
 
 def _processed_signal_ids(session: Session, alerts: list[dict[str, object]]) -> set[str]:
@@ -379,12 +453,15 @@ def _event_detail(alert: dict[str, object], side: Side, quantity: int) -> str:
     return ";".join(
         [
             f"board={alert.get('board_name')}",
+            f"board_code={alert.get('board_code')}",
             f"symbol={alert.get('symbol')}",
             f"side={side.value}",
             f"quantity={quantity}",
             f"signal_time={alert.get('time')}",
             f"price={alert.get('price')}",
             f"breadth={alert.get('breadth_pct')}",
+            f"board_atr14_pct={alert.get('board_atr14_pct')}",
+            f"board_near_threshold_pct={alert.get('board_near_threshold_pct')}",
         ]
     )
 

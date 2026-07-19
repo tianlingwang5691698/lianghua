@@ -24,7 +24,10 @@ type AutoStatus = {
   short_ma: number;
   long_ma: number;
   poll_seconds: number;
-  order_quantity: number;
+  initial_cash: number;
+  order_amount: number;
+  max_positions: number;
+  max_positions_per_board: number;
   last_poll_at: string | null;
   last_market_time: string | null;
   last_error: string | null;
@@ -41,7 +44,10 @@ const EMPTY_STATUS: AutoStatus = {
   short_ma: 77,
   long_ma: 99,
   poll_seconds: 5,
-  order_quantity: 100,
+  initial_cash: 10_000_000,
+  order_amount: 100_000,
+  max_positions: 100,
+  max_positions_per_board: 3,
   last_poll_at: null,
   last_market_time: null,
   last_error: null,
@@ -120,7 +126,7 @@ export function PaperAutoControl() {
         </span>
       </div>
       <div className="paperAutoRule">
-        MA{status.short_ma}/{status.long_ma} · 广度≥60% · 每{status.poll_seconds}秒检查
+        MA{status.short_ma}/{status.long_ma} · ATR接近1.5%–3.5% · 广度≥55% · 单板块≤{status.max_positions_per_board}只
         <b className={status.mobile_notify_enabled && status.mobile_notify_configured ? "upText" : "mutedText"}>
           {status.mobile_notify_enabled && status.mobile_notify_configured ? "微信提醒已开启" : "微信提醒未开启"}
         </b>

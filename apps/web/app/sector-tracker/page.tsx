@@ -70,6 +70,10 @@ type SectorRow = {
   leading_count?: number;
   editable?: boolean;
   source?: string;
+  strength_rank?: number | null;
+  strength_score?: number;
+  near_threshold_pct?: number;
+  closest_ma_distance_pct?: number | null;
 };
 
 type ScanResponse = {
@@ -163,6 +167,8 @@ type MemberRow = {
   return_since_board_breakout_pct: number;
   board_return_since_breakout_pct: number;
   excess_return_pct: number;
+  strength_rank?: number | null;
+  strength_score?: number;
 };
 
 type PageProps = {
@@ -207,6 +213,15 @@ type RiskStatus = {
   manual_stop: boolean;
 };
 
+type PaperPerformance = {
+  closed_trades: number;
+  wins: number;
+  losses: number;
+  win_rate: number;
+  average_return: number;
+  realized_pnl: number;
+};
+
 const apiBase = process.env.API_BASE_URL ?? process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:18082";
 const periodLookbackBars: Record<string, number> = { "5m": 480, "15m": 160, "30m": 80, "60m": 40, day: 10 };
 
@@ -240,7 +255,7 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
   const selectedCode = scan.rows.some((row) => row.code === requestedCode)
     ? requestedCode ?? ""
     : scan.rows.find((row) => row.ready)?.code ?? scan.rows[0]?.code ?? "";
-  const [detailRaw, account, positions, fills, risk] = await Promise.all([
+  const [detailRaw, account, positions, fills, risk, performance] = await Promise.all([
     selectedCode
       ? fetchJson<DetailResponse>(`/sector-tracker/detail/${encodeURIComponent(selectedCode)}?short_ma=${shortMa}&long_ma=${longMa}&period=${period}`, {
         code: selectedCode,
@@ -257,10 +272,11 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
         members: [],
       })
       : Promise.resolve({ code: "", name: "等待板块缓存", kind, bars: [], prestart: false, leading_count: 0, historical_leading_count: 0, leader_lookback_bars: leaderLookbackBars, scanned_members: 0, leaders: [], historical_leaders: [], members: [] }),
-    fetchJson<Account>("/paper/account", { cash: 100000, market_value: 0, total_assets: 100000, unrealized_pnl: 0 }),
+    fetchJson<Account>("/paper/account", { cash: 10000000, market_value: 0, total_assets: 10000000, unrealized_pnl: 0 }),
     fetchJson<Position[]>("/paper/positions", []),
     fetchJson<Fill[]>("/paper/fills", []),
     fetchJson<RiskStatus>("/risk/status", { manual_stop: false }),
+    fetchJson<PaperPerformance>("/paper/auto/performance", { closed_trades: 0, wins: 0, losses: 0, win_rate: 0, average_return: 0, realized_pnl: 0 }),
   ]);
   const detail: DetailResponse = {
     ...detailRaw,
@@ -322,8 +338,8 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
               {scan.rows.map((row) => (
                 <div key={`${row.kind}-${row.code}`} className={`sectorBoardRow ${row.code === selectedCode ? "selected" : ""} ${row.prestart ? "prestart" : ""}`}>
                   <a href={sectorOpenHref(row.code, kind, shortMa, longMa, period, query)}>
-                    <span><strong>{row.name}</strong><small>{row.leading_count ? `${row.leading_count}只领先` : row.code}</small></span>
-                    <span><b className={`sectorState ${row.prestart ? "prestart" : row.status}`}>{row.prestart ? "预启动" : statusLabel(row.status)}</b><small>{row.ready ? signed(row.distance_pct) : "待缓存"}</small></span>
+                    <span><strong>{row.name}</strong><small>{row.strength_rank ? `#${row.strength_rank} · 强度${row.strength_score?.toFixed(1) ?? "--"}` : row.code}</small></span>
+                    <span><b className={`sectorState ${row.prestart ? "prestart" : row.status}`}>{row.prestart ? "预启动" : statusLabel(row.status)}</b><small>{row.ready ? `距MA ${signed(row.closest_ma_distance_pct)} · 阈${row.near_threshold_pct?.toFixed(2) ?? "--"}%` : "待缓存"}</small></span>
                   </a>
                   {row.editable ? <RemoveCustomSectorButton code={row.code} fallbackHref={sectorHref("", kind, shortMa, longMa, period, query)} name={row.name} /> : null}
                 </div>
@@ -363,7 +379,7 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
           </div>
           <div className="sectorMembersTable compactMembersTable">
             <table>
-              <thead><tr><th>股票</th><th>信号</th><th>距均线</th><th>涨跌</th><th>持仓</th></tr></thead>
+              <thead><tr><th>排名 / 股票</th><th>信号</th><th>距均线</th><th>涨跌</th><th>持仓</th></tr></thead>
               <tbody>
                 <SectorLiveMemberRows code={selectedCode} members={detail.members} positions={positions} query={query} selectedSymbol={selectedMember?.symbol ?? ""} shortMa={shortMa} longMa={longMa} period={period} />
               </tbody>
@@ -378,6 +394,8 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
           <span><small>可用资金</small><strong>{money(account.cash)}</strong></span>
           <span><small>持仓市值</small><strong>{money(account.market_value)}</strong></span>
           <span><small>浮动盈亏</small><strong className={account.unrealized_pnl >= 0 ? "upText" : "downText"}>{money(account.unrealized_pnl)}</strong></span>
+          <span><small>交易胜率</small><strong>{(performance.win_rate * 100).toFixed(1)}% · {performance.closed_trades}笔</strong></span>
+          <span><small>已实现盈亏</small><strong className={performance.realized_pnl >= 0 ? "upText" : "downText"}>{money(performance.realized_pnl)}</strong></span>
         </div>
         <div className="sectorPaperPositions">
           <strong>当前持仓</strong>

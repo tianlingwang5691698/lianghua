@@ -1660,3 +1660,10 @@ Date: 2026-07-20
 
 Decision:
 Sector-tracker searches may explicitly query the Eastmoney industry/concept catalog and import a selected board plus its constituents into a local custom catalog. Imported boards use Tencent live quotes and the existing cache/MA workflow. Removing an imported board only removes it from the local catalog; cached history remains and the same board can be searched and added again. Guolian self-selected groups remain read-only.
+
+## D238: Paper validation uses broad signal coverage with board caps
+Status: accepted
+Date: 2026-07-20
+
+Decision:
+Automatic 5m paper validation scans every Guolian and locally imported board and keeps every unique qualified stock signal. The account starts with 10,000,000 CNY, targets approximately 100,000 CNY per new stock, permits at most 100 active stocks globally and three active stocks attributed to one board, and does not apply the former 20%/80% paper exposure ratios. Board context uses a volatility-adaptive MA proximity threshold of `1.5% + 0.5 * ATR14%`, clamped to 1.5%-3.5%, at least 55% same-direction breadth, and recent directional consistency. Ready boards and their scanned constituents rank by visible 0-100 strength scores combining price/MA momentum, proximity to the nearest configured MA, and leadership or relative-strength activity. Closed automatic trades expose win rate, average return, and realized PnL for strategy validation. This supersedes the fixed 1.5%, 60% breadth, one-stock-per-board-bar, and three-buys-per-cycle clauses in D231.

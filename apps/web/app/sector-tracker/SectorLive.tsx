@@ -109,6 +109,8 @@ type MemberRow = {
   lead_bars: number;
   board_breakout_at?: string | null;
   excess_return_pct: number;
+  strength_rank?: number | null;
+  strength_score?: number;
 };
 
 const LiveContext = createContext<{ snapshot: LiveSnapshot | null; failed: boolean }>({ snapshot: null, failed: false });
@@ -259,7 +261,7 @@ export function SectorLiveMemberRows({
     } : row;
     return (
       <tr key={row.symbol} className={`${row.symbol === selectedSymbol ? "selectedMemberRow" : ""} ${row.is_leading || row.is_historical_leader ? "leadingMemberRow" : ""}`}>
-        <td><a href={memberDetailHref(row, code, query, shortMa, longMa, period)}><strong>{row.name}</strong><small>{row.symbol} · {number(latest)}</small></a></td>
+        <td><a href={memberDetailHref(row, code, query, shortMa, longMa, period)}><strong>{row.strength_rank ? `#${row.strength_rank} ${row.name}` : row.name}</strong><small>{row.symbol} · 强度{row.strength_score?.toFixed(1) ?? "--"} · {number(latest)}</small></a></td>
         <td>{memberSignalCompact(liveRow)}</td>
         <td>{signed(row.distance_pct)}</td>
         <td className={(changePct ?? 0) >= 0 ? "upText" : "downText"}>{signed(changePct)}</td>

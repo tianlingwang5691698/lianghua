@@ -50,7 +50,7 @@ def alert(
     }
 
 
-def test_eligible_alerts_keep_first_stock_per_board_bar() -> None:
+def test_eligible_alerts_keep_all_valid_stocks() -> None:
     now = datetime(2026, 7, 20, 10, 7, tzinfo=SHANGHAI)
     rows = _eligible_alerts(
         [
@@ -61,10 +61,9 @@ def test_eligible_alerts_keep_first_stock_per_board_bar() -> None:
         ],
         now,
         max_age_minutes=10,
-        max_buys=3,
     )
 
-    assert [row["symbol"] for row in rows] == ["600001.SH"]
+    assert [row["symbol"] for row in rows] == ["600001.SH", "600002.SH"]
 
 
 def test_eligible_alerts_keep_latest_direction_per_stock() -> None:
@@ -76,7 +75,6 @@ def test_eligible_alerts_keep_latest_direction_per_stock() -> None:
         ],
         now,
         max_age_minutes=10,
-        max_buys=3,
     )
 
     assert len(rows) == 1
@@ -87,21 +85,21 @@ def test_auto_alert_execution_is_deduplicated_and_sells_existing_position() -> N
     session = make_session()
     buy = alert("600001.SH", "breakout", "2026-07-20 10:05")
 
-    first = execute_auto_alerts(session, [buy], quantity=100)
-    duplicate = execute_auto_alerts(session, [buy], quantity=100)
+    first = execute_auto_alerts(session, [buy], order_amount=100_000)
+    duplicate = execute_auto_alerts(session, [buy], order_amount=100_000)
 
     assert first[0]["status"] == "filled"
     assert duplicate == []
     assert session.query(OrderRecord).count() == 1
     assert session.query(FillRecord).count() == 1
-    assert session.query(PositionRecord).one().quantity == 100
+    assert session.query(PositionRecord).one().quantity == 10_000
     assert session.query(OrderRecord).one().source == "paper_auto_5m"
 
     sell = alert("600001.SH", "breakdown", "2026-07-20 10:10")
-    sold = execute_auto_alerts(session, [sell], quantity=100)
+    sold = execute_auto_alerts(session, [sell], order_amount=100_000)
 
     assert sold[0]["status"] == "filled"
-    assert sold[0]["quantity"] == 100
+    assert sold[0]["quantity"] == 10_000
     assert session.query(OrderRecord).count() == 2
     assert session.query(PositionRecord).one().quantity == 0
     assert session.query(AuditLogRecord).filter(AuditLogRecord.action == "paper_auto_trade_executed").count() == 2
@@ -116,13 +114,51 @@ def test_auto_alert_skips_buy_when_position_exists() -> None:
     events = execute_auto_alerts(
         session,
         [alert("600001.SH", "breakout", "2026-07-20 10:05")],
-        quantity=100,
+        order_amount=100_000,
     )
 
     assert events[0]["status"] == "skipped"
     assert events[0]["message"] == "already_holding"
     assert session.query(OrderRecord).count() == 0
     assert session.query(AuditLogRecord).one().action == "paper_auto_signal_skipped"
+    session.close()
+
+
+def test_auto_alert_limits_active_positions_per_board() -> None:
+    session = make_session()
+    first_three = [
+        alert(f"60000{index}.SH", "breakout", "2026-07-20 10:05", board="BOARD-A")
+        for index in range(1, 4)
+    ]
+    first_events = execute_auto_alerts(session, first_three, order_amount=100_000, max_positions_per_board=3)
+    fourth = execute_auto_alerts(
+        session,
+        [alert("600004.SH", "breakout", "2026-07-20 10:10", board="BOARD-A")],
+        order_amount=100_000,
+        max_positions_per_board=3,
+    )
+
+    assert all(row["status"] == "filled" for row in first_events)
+    assert fourth[0]["status"] == "skipped"
+    assert fourth[0]["message"] == "max_board_positions_reached"
+    assert session.query(PositionRecord).filter(PositionRecord.quantity > 0).count() == 3
+    session.close()
+
+
+def test_auto_alert_limits_total_active_positions() -> None:
+    session = make_session()
+    session.add(PositionRecord(symbol="600001.SH", quantity=100, available_quantity=100, avg_cost=Decimal("10")))
+    session.commit()
+
+    events = execute_auto_alerts(
+        session,
+        [alert("600002.SH", "breakout", "2026-07-20 10:05", board="BOARD-B")],
+        order_amount=100_000,
+        max_positions=1,
+    )
+
+    assert events[0]["status"] == "skipped"
+    assert events[0]["message"] == "max_positions_reached"
     session.close()
 
 

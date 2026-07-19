@@ -4688,7 +4688,7 @@ th {
   grid-template-columns: minmax(480px, 1fr) minmax(260px, 0.65fr) minmax(360px, 0.95fr);
   margin-top: 6px;
 }
-.sectorPaperMetrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.sectorPaperMetrics { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .sectorPaperMetrics > span,
 .sectorPaperPositions,
 .sectorPaperFills { border-right: 1px solid #e7ebe8; min-height: 82px; padding: 9px; }

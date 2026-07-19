@@ -8,7 +8,15 @@ import time
 
 from packages.sector_tracker.eastmoney import EastmoneySectorProvider
 from packages.sector_tracker.guolian_blocks import GuolianBlockProvider
-from packages.sector_tracker.scanner import NEAR_MA_THRESHOLD_PCT, historical_leader_lookback_bars, scan_leading_members, scan_sector
+from packages.sector_tracker.scanner import (
+    BOARD_DIRECTION_BREADTH_PCT,
+    NEAR_MA_THRESHOLD_PCT,
+    adaptive_board_near_threshold_pct,
+    atr_percent,
+    historical_leader_lookback_bars,
+    scan_leading_members,
+    scan_sector,
+)
 from packages.data.tencent_quote_provider import TencentQuoteProvider
 from packages.data.hybrid_provider import MinuteProvider
 
@@ -217,6 +225,7 @@ class SectorTrackerStore:
             "universe_tracked_members": len(symbols),
             "universe_quoted_members": len(quotes),
             "near_threshold_pct": NEAR_MA_THRESHOLD_PCT,
+            "board_near_threshold_pct": selected.get("board_near_threshold_pct"),
         }
 
     def _live_sector_snapshot(
@@ -296,11 +305,14 @@ class SectorTrackerStore:
             long_ma=long_ma,
             completed_bars=len(live_board_bars) - 1 if board_quote.get("latest") is not None else len(live_board_bars),
         )
+        completed_board_bars = live_board_bars[:-1] if board_quote.get("latest") is not None else live_board_bars
         scanned = sum(trend_counts.values())
         up_breadth = trend_counts["up"] / scanned * 100 if scanned else 0.0
         down_breadth = trend_counts["down"] / scanned * 100 if scanned else 0.0
-        board_trend = str(board_scan.get("trend_direction") or "mixed")
+        board_trend = _consistent_board_trend(live_board_bars, board_scan)
         board_ma_crosses = board_scan.get("ma_crosses") or {}
+        board_atr_pct = atr_percent(completed_board_bars)
+        board_near_threshold_pct = adaptive_board_near_threshold_pct(completed_board_bars)
         alerts: list[dict[str, object]] = []
 
         def add_alert(
@@ -317,9 +329,13 @@ class SectorTrackerStore:
             ma_window = int(level.get("window") or 0)
             board_level = board_ma_crosses.get(str(ma_window)) or {}
             board_distance = float(board_level.get("distance_pct") or 0)
-            board_near = abs(board_distance) <= NEAR_MA_THRESHOLD_PCT
+            board_near = abs(board_distance) <= board_near_threshold_pct
             breadth = up_breadth if direction == "breakout" else down_breadth
-            context_ok = board_trend == ("up" if direction == "breakout" else "down") and board_near and breadth >= 60
+            context_ok = (
+                board_trend == ("up" if direction == "breakout" else "down")
+                and board_near
+                and breadth >= BOARD_DIRECTION_BREADTH_PCT
+            )
             alerts.append(
                 {
                     "id": f"{sector['code']}|{row['symbol']}|{period}|{entity_type}|{alert_type}|{direction}|MA{ma_window}|{event_time}",
@@ -343,6 +359,8 @@ class SectorTrackerStore:
                     "board_near_ma": board_near,
                     "breadth_pct": round(breadth, 1),
                     "board_distance_pct": round(board_distance, 2),
+                    "board_atr14_pct": round(board_atr_pct, 3),
+                    "board_near_threshold_pct": board_near_threshold_pct,
                     "change_pct": row.get("change_pct"),
                 }
             )
@@ -413,6 +431,8 @@ class SectorTrackerStore:
                 "down_count": trend_counts["down"],
                 "total": scanned,
             },
+            "board_atr14_pct": round(board_atr_pct, 3),
+            "board_near_threshold_pct": board_near_threshold_pct,
             "quoted_members": sum(1 for row in tracked if str(row["symbol"]) in quotes),
             "tracked_members": len(tracked),
             "members": live_members,
@@ -669,17 +689,21 @@ class SectorTrackerStore:
                     "prestart": lead_scan["prestart"],
                     "leading_count": display_leading_count,
                     "historical_leading_count": lead_scan["historical_leading_count"],
+                    **_sector_strength(board_scan, bars, display_leading_count),
                 }
             )
-        priority = {"prestart": -1, "breakout": 0, "breakdown": 1, "above": 2, "near": 3, "below": 4, "missing": 5}
-        return sorted(
+        ranked = sorted(
             rows,
             key=lambda row: (
-                priority.get("prestart" if row.get("prestart") else str(row.get("status")), 9),
-                -float(row.get("change_pct") or -999),
+                not bool(row.get("ready")),
+                -float(row.get("strength_score") or 0),
+                abs(float(row.get("closest_ma_distance_pct") or 999)),
                 str(row.get("name")),
             ),
         )
+        for index, row in enumerate(ranked, start=1):
+            row["strength_rank"] = index if row.get("ready") else None
+        return ranked
 
     def detail(self, sector: dict[str, object], short_ma: int, long_ma: int, period: str = "15m") -> dict[str, object]:
         code = str(sector["code"])
@@ -705,6 +729,55 @@ class SectorTrackerStore:
 
 def _quote_pct(value: object) -> float | None:
     return round(float(value) * 100, 3) if value is not None else None
+
+
+def _consistent_board_trend(bars: list[dict[str, object]], scan: dict[str, object]) -> str:
+    closes = [float(row["close"]) for row in bars[-4:]]
+    if len(closes) < 4:
+        return str(scan.get("trend_direction") or "mixed")
+    changes = [current - previous for previous, current in zip(closes, closes[1:])]
+    up_count = sum(1 for value in changes if value > 0)
+    down_count = sum(1 for value in changes if value < 0)
+    short_slope = float(scan.get("short_ma_slope_pct") or 0)
+    long_slope = float(scan.get("long_ma_slope_pct") or 0)
+    if up_count >= 2 and not (short_slope < 0 and long_slope < 0):
+        return "up"
+    if down_count >= 2 and not (short_slope > 0 and long_slope > 0):
+        return "down"
+    return str(scan.get("trend_direction") or "mixed")
+
+
+def _sector_strength(scan: dict[str, object], bars: list[dict[str, object]], leading_count: int) -> dict[str, object]:
+    if not scan.get("ready"):
+        return {
+            "atr14_pct": 0.0,
+            "near_threshold_pct": NEAR_MA_THRESHOLD_PCT,
+            "closest_ma_distance_pct": None,
+            "strength_score": 0.0,
+        }
+    distances = [
+        abs(float(level.get("distance_pct")))
+        for level in (scan.get("ma_crosses") or {}).values()
+        if level.get("distance_pct") is not None
+    ]
+    closest_distance = min(distances) if distances else 999.0
+    near_threshold = adaptive_board_near_threshold_pct(bars)
+    proximity_score = max(0.0, 1 - closest_distance / near_threshold) * 100
+    momentum_score = 50.0
+    momentum_score += float(scan.get("bar_change_pct") or 0) * 8
+    momentum_score += float(scan.get("short_ma_slope_pct") or 0) * 40
+    momentum_score += float(scan.get("long_ma_slope_pct") or 0) * 40
+    trend = str(scan.get("trend_direction") or "mixed")
+    momentum_score += 12 if trend == "up" else -12 if trend == "down" else 0
+    momentum_score = min(100.0, max(0.0, momentum_score))
+    leader_score = min(100.0, max(0, leading_count) * 12.5)
+    strength_score = momentum_score * 0.5 + proximity_score * 0.3 + leader_score * 0.2
+    return {
+        "atr14_pct": round(atr_percent(bars), 3),
+        "near_threshold_pct": near_threshold,
+        "closest_ma_distance_pct": round(closest_distance, 3) if distances else None,
+        "strength_score": round(min(100.0, max(0.0, strength_score)), 1),
+    }
 
 
 def _upsert_live_quote(

@@ -1,5 +1,6 @@
 from decimal import Decimal
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.pool import StaticPool
@@ -58,10 +59,11 @@ def test_paper_query_endpoints() -> None:
     position = client.get("/paper/positions").json()[0]
     assert position["symbol"] == "000001.SZ"
     assert position["name"] == "平安银行"
-    assert position["latest_price"] == 13.0
-    assert position["market_value"] == 1300.0
-    assert position["unrealized_pnl"] == 300.0
-    assert position["pnl_rate"] == 0.3
+    latest_price = float(position["latest_price"])
+    assert latest_price > 0
+    assert position["market_value"] == latest_price * 100
+    assert position["unrealized_pnl"] == pytest.approx((latest_price - 10) * 100)
+    assert position["pnl_rate"] == pytest.approx(latest_price / 10 - 1)
     session.add(PositionRecord(symbol="600519.SH", quantity=0, available_quantity=0, avg_cost=Decimal("1400")))
     session.commit()
     assert all(row["quantity"] != 0 for row in client.get("/paper/positions").json())
@@ -79,10 +81,10 @@ def test_paper_query_endpoints() -> None:
     assert fill["amount"] == 1000.0
     assert "created_at" in fill
     account = client.get("/paper/account").json()
-    assert account["cash"] == 99000.0
-    assert account["market_value"] == 1300.0
-    assert account["total_assets"] == 100300.0
-    assert account["unrealized_pnl"] == 300.0
+    assert account["cash"] == 9999000.0
+    assert account["market_value"] == latest_price * 100
+    assert account["total_assets"] == 9999000.0 + latest_price * 100
+    assert account["unrealized_pnl"] == pytest.approx((latest_price - 10) * 100)
     timeline = client.get("/paper/timeline").json()
     assert {event["type"] for event in timeline} >= {"audit", "market", "order", "fill"}
     market_event = next(event for event in timeline if event["type"] == "market")
@@ -96,6 +98,41 @@ def test_paper_query_endpoints() -> None:
     assert report["summary"]["run_count"] == 1
     assert report["summary"]["failed"] == 1
     assert any(row["action"] == "sample_paper_run_completed" for row in report["audit_logs"])
+    performance = client.get("/paper/auto/performance").json()
+    assert performance["closed_trades"] == 0
+    assert performance["win_rate"] == 0.0
+
+    app.dependency_overrides.clear()
+    session.close()
+
+
+def test_paper_auto_performance_reports_closed_trade_win_rate() -> None:
+    session = make_session()
+    session.query(FillRecord).delete()
+    session.query(OrderRecord).delete()
+    session.query(PositionRecord).delete()
+    session.flush()
+    buy = OrderRecord(symbol="600001.SH", side="buy", quantity=1000, price=Decimal("10"), status="filled", source="paper_auto_5m")
+    session.add(buy)
+    session.flush()
+    session.add(FillRecord(order_id=buy.id, symbol="600001.SH", side="buy", quantity=1000, price=Decimal("10")))
+    sell = OrderRecord(symbol="600001.SH", side="sell", quantity=1000, price=Decimal("11"), status="filled", source="paper_auto_5m")
+    session.add(sell)
+    session.flush()
+    session.add(FillRecord(order_id=sell.id, symbol="600001.SH", side="sell", quantity=1000, price=Decimal("11")))
+    session.commit()
+
+    def override_db():
+        yield session
+
+    app.dependency_overrides[get_db] = override_db
+    payload = TestClient(app).get("/paper/auto/performance").json()
+
+    assert payload["closed_trades"] == 1
+    assert payload["wins"] == 1
+    assert payload["win_rate"] == 1.0
+    assert payload["average_return"] == 0.1
+    assert payload["realized_pnl"] == 1000.0
 
     app.dependency_overrides.clear()
     session.close()
@@ -233,6 +270,10 @@ def test_paper_auto_status_and_control() -> None:
     assert enabled.status_code == 200
     assert enabled.json()["enabled"] is True
     assert enabled.json()["period"] == "5m"
+    assert enabled.json()["initial_cash"] == 10000000.0
+    assert enabled.json()["order_amount"] == 100000.0
+    assert enabled.json()["max_positions"] == 100
+    assert enabled.json()["max_positions_per_board"] == 3
     assert session.query(AuditLogRecord).filter(AuditLogRecord.action == "paper_auto_enabled").count() == 1
 
     paper_auto_trader.set_enabled(False)

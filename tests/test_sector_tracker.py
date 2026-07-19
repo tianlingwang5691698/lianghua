@@ -8,7 +8,7 @@ from app.api import sector_tracker
 from app.main import app
 from packages.sector_tracker.eastmoney import EastmoneySectorConfig, EastmoneySectorProvider
 from packages.sector_tracker.guolian_blocks import GuolianBlockConfig, GuolianBlockProvider
-from packages.sector_tracker.scanner import historical_leader_lookback_bars, moving_average, scan_leading_members, scan_sector
+from packages.sector_tracker.scanner import adaptive_board_near_threshold_pct, historical_leader_lookback_bars, moving_average, scan_leading_members, scan_sector
 from packages.sector_tracker.store import SectorTrackerStore
 from packages.data.sina_minute_provider import _parse_payload
 
@@ -33,6 +33,62 @@ def _indexed_bars(closes: list[float]) -> list[dict[str, object]]:
     for index, row in enumerate(rows):
         row["trade_date"] = f"{index:03d}"
     return rows
+
+
+def test_adaptive_board_near_threshold_uses_atr_and_caps_range() -> None:
+    flat = _bars([100.0] * 16)
+    volatile = _bars([100.0] * 16)
+    for row in volatile:
+        row["high"] = 104.0
+        row["low"] = 96.0
+
+    assert adaptive_board_near_threshold_pct(flat) == 1.5
+    assert adaptive_board_near_threshold_pct(volatile) == 3.5
+
+
+def test_member_scan_ranks_strongest_stock_first() -> None:
+    board = _indexed_bars([10.0] * 8)
+    strong = _indexed_bars([9.8, 9.9, 10.0, 10.1, 10.2, 10.3, 10.5, 10.8])
+    weak = _indexed_bars([10.2, 10.15, 10.1, 10.05, 10.0, 9.98, 9.96, 9.95])
+    members = [
+        {"symbol": "STRONG", "name": "强股", "change_pct": 3.0},
+        {"symbol": "WEAK", "name": "弱股", "change_pct": -0.1},
+    ]
+
+    payload = scan_leading_members(
+        board,
+        members,
+        {"STRONG": strong, "WEAK": weak},
+        short_ma=3,
+        long_ma=5,
+    )
+
+    assert [row["name"] for row in payload["members"]] == ["强股", "弱股"]
+    assert [row["strength_rank"] for row in payload["members"]] == [1, 2]
+    assert payload["members"][0]["strength_score"] > payload["members"][1]["strength_score"]
+
+
+def test_sector_scan_ranks_strongest_board_first(tmp_path) -> None:
+    class EmptyProvider:
+        pass
+
+    class CatalogProvider:
+        @staticmethod
+        def get_watchlist_blocks() -> list[dict[str, object]]:
+            return [
+                {"code": "STRONG", "name": "强板块", "kind": "watchlist"},
+                {"code": "WEAK", "name": "弱板块", "kind": "watchlist"},
+            ]
+
+    store = SectorTrackerStore(tmp_path, EmptyProvider(), CatalogProvider(), EmptyProvider())  # type: ignore[arg-type]
+    store._write_json(tmp_path / "STRONG_15m.json", _indexed_bars([10, 10.1, 10.2, 10.3, 10.4, 10.5, 10.6, 10.7]))
+    store._write_json(tmp_path / "WEAK_15m.json", _indexed_bars([10.7, 10.6, 10.5, 10.4, 10.3, 10.2, 10.1, 10.0]))
+
+    rows = store.scan(short_ma=3, long_ma=5, period="15m")
+
+    assert [row["name"] for row in rows] == ["强板块", "弱板块"]
+    assert [row["strength_rank"] for row in rows] == [1, 2]
+    assert float(rows[0]["strength_score"]) > float(rows[1]["strength_score"])
 
 
 def _write_watchlist_group(root, name: str = "我的板块") -> None:
@@ -470,6 +526,8 @@ def test_live_snapshot_alert_confirms_board_trend_nearness_and_breadth(tmp_path)
     assert alert["board_context_ok"] is True
     assert alert["breadth_pct"] == 100.0
     assert alert["board_near_ma"] is True
+    assert alert["board_near_threshold_pct"] == 1.5
+    assert alert["board_atr14_pct"] == 0.0
 
 
 def test_live_snapshot_alerts_when_stock_and_board_approach_ma(tmp_path) -> None:

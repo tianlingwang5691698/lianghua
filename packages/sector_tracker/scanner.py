@@ -9,6 +9,28 @@ INTRADAY_BARS_PER_DAY = {"5m": 48, "15m": 16, "30m": 8, "60m": 4, "day": 1}
 CROSS_TREND_LOOKBACK_BARS = 20
 CROSS_HOLD_CONFIRM_BARS = 2
 NEAR_MA_THRESHOLD_PCT = 1.5
+BOARD_NEAR_MA_MAX_THRESHOLD_PCT = 3.5
+BOARD_NEAR_MA_ATR_MULTIPLIER = 0.5
+BOARD_DIRECTION_BREADTH_PCT = 55.0
+
+
+def atr_percent(bars: list[dict[str, object]], window: int = 14) -> float:
+    if len(bars) < 2:
+        return 0.0
+    rows = bars[-(window + 1):]
+    true_ranges: list[float] = []
+    for index in range(1, len(rows)):
+        high = float(rows[index]["high"])
+        low = float(rows[index]["low"])
+        previous_close = float(rows[index - 1]["close"])
+        true_ranges.append(max(high - low, abs(high - previous_close), abs(low - previous_close)))
+    latest_close = float(rows[-1]["close"])
+    return (sum(true_ranges) / len(true_ranges) / latest_close * 100) if true_ranges and latest_close else 0.0
+
+
+def adaptive_board_near_threshold_pct(bars: list[dict[str, object]]) -> float:
+    threshold = NEAR_MA_THRESHOLD_PCT + BOARD_NEAR_MA_ATR_MULTIPLIER * atr_percent(bars)
+    return round(min(BOARD_NEAR_MA_MAX_THRESHOLD_PCT, max(NEAR_MA_THRESHOLD_PCT, threshold)), 3)
 
 
 def historical_leader_lookback_bars(period: str) -> int:
@@ -384,6 +406,20 @@ def scan_leading_members(
         historical_leader = bool(stock_breakout_index is not None and lead_bars > 0 and excess_return > 0)
         breakout_volume_ratio = _volume_ratio_at(bars, stock_breakout_index, 20) if stock_breakout_index is not None else 0.0
         historical_score = max(excess_return, 0) * 15 + lead_bars + min(breakout_volume_ratio, 4.0) * 5
+        closest_ma_distance = min(
+            (
+                abs(float(level["distance_pct"]))
+                for level in (stock_scan.get("ma_crosses") or {}).values()
+                if level.get("distance_pct") is not None
+            ),
+            default=None,
+        )
+        strength_score = _member_strength_score(
+            stock_scan,
+            relative_strength=relative_strength,
+            volume_ratio=volume_ratio,
+            closest_ma_distance=closest_ma_distance,
+        )
         row = {
             **member,
             "bars": len(bars),
@@ -427,6 +463,8 @@ def scan_leading_members(
             "board_return_since_breakout_pct": round(board_return_since_breakout, 2),
             "excess_return_pct": round(excess_return, 2),
             "historical_score": round(historical_score, 2),
+            "closest_ma_distance_pct": round(closest_ma_distance, 3) if closest_ma_distance is not None else None,
+            "strength_score": strength_score,
         }
         enriched.append(row)
         if is_leader:
@@ -441,13 +479,19 @@ def scan_leading_members(
     )
     enriched.sort(
         key=lambda row: (
-            not bool(row["is_leading"]),
-            not bool(row["is_historical_leader"]),
-            -float(row.get("lead_score") or 0),
-            -float(row.get("historical_score") or 0),
-            -float(row.get("change_pct") or -999),
+            int(row.get("bars") or 0) < max(short_ma, long_ma) + 1,
+            -float(row.get("strength_score") or 0),
+            float(row.get("closest_ma_distance_pct")) if row.get("closest_ma_distance_pct") is not None else 999.0,
+            str(row.get("name") or row.get("symbol") or ""),
         )
     )
+    rank = 0
+    for row in enriched:
+        if int(row.get("bars") or 0) < max(short_ma, long_ma) + 1:
+            row["strength_rank"] = None
+            continue
+        rank += 1
+        row["strength_rank"] = rank
     board_waiting = board_scan.get("status") in {"near", "below"}
     board_near = float(board_scan.get("distance_pct") or -999) >= -2.0
     return {
@@ -466,6 +510,31 @@ def scan_leading_members(
         "historical_leaders": historical_leaders,
         "members": enriched,
     }
+
+
+def _member_strength_score(
+    scan: dict[str, object],
+    *,
+    relative_strength: float,
+    volume_ratio: float,
+    closest_ma_distance: float | None,
+) -> float:
+    momentum = 50.0
+    momentum += float(scan.get("bar_change_pct") or 0) * 10
+    momentum += float(scan.get("short_ma_slope_pct") or 0) * 50
+    momentum += float(scan.get("long_ma_slope_pct") or 0) * 50
+    trend = str(scan.get("trend_direction") or "mixed")
+    momentum += 12 if trend == "up" else -12 if trend == "down" else 0
+    momentum = min(100.0, max(0.0, momentum))
+    relative = min(100.0, max(0.0, 50 + relative_strength * 10))
+    volume = min(100.0, max(0.0, volume_ratio / 3 * 100))
+    proximity = 0.0 if closest_ma_distance is None else max(0.0, 1 - closest_ma_distance / 3.5) * 100
+    score = momentum * 0.4 + relative * 0.25 + volume * 0.2 + proximity * 0.15
+    if scan.get("signal_now"):
+        score += 8
+    if scan.get("breakdown_now"):
+        score -= 8
+    return round(min(100.0, max(0.0, score)), 1)
 
 
 def _window_return(bars: list[dict[str, object]], window: int) -> float:

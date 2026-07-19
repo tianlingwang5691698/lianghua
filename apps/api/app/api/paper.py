@@ -3,6 +3,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.api.data import bars as market_bars, symbol_name
+from app.core.config import settings
 from app.core.database import get_db
 from app.models import AuditLogRecord, FillRecord, OrderRecord, PaperRunResultRecord, PositionRecord
 from app.services.paper_signal_executor import execute_latest_signal
@@ -11,7 +12,6 @@ from app.services.paper_runner import run_sample_paper_trading
 from app.services.audit_logger import record_audit_event
 
 router = APIRouter(prefix="/paper", tags=["paper"])
-PAPER_INITIAL_CASH = 100000.0
 
 
 class PaperAutoControlRequest(BaseModel):
@@ -26,7 +26,7 @@ def account(db: Session = Depends(get_db)) -> dict[str, float]:
     sell_amount = sum(float(row.price) * row.quantity for row in fills if row.side == "sell")
     cost_value = sum(float(row.avg_cost) * row.quantity for row in positions)
     market_value = sum(_latest_price(row.symbol, float(row.avg_cost)) * row.quantity for row in positions)
-    cash = PAPER_INITIAL_CASH - buy_amount + sell_amount
+    cash = settings.paper_initial_cash - buy_amount + sell_amount
     return {
         "cash": cash,
         "market_value": market_value,
@@ -219,6 +219,48 @@ def report(limit: int = 20, db: Session = Depends(get_db)) -> dict[str, object]:
 @router.get("/auto/status")
 def auto_status() -> dict[str, object]:
     return paper_auto_trader.status()
+
+
+@router.get("/auto/performance")
+def auto_performance(db: Session = Depends(get_db)) -> dict[str, object]:
+    rows = (
+        db.query(FillRecord, OrderRecord)
+        .join(OrderRecord, FillRecord.order_id == OrderRecord.id)
+        .filter(OrderRecord.source == "paper_auto_5m")
+        .order_by(FillRecord.id)
+        .all()
+    )
+    holdings: dict[str, tuple[int, float]] = {}
+    closed_returns: list[float] = []
+    realized_pnl = 0.0
+    for fill, _order in rows:
+        price = float(fill.price)
+        quantity = int(fill.quantity)
+        current_quantity, current_cost = holdings.get(fill.symbol, (0, 0.0))
+        if fill.side == "buy":
+            next_quantity = current_quantity + quantity
+            next_cost = ((current_quantity * current_cost) + (quantity * price)) / next_quantity
+            holdings[fill.symbol] = (next_quantity, next_cost)
+            continue
+        matched = min(quantity, current_quantity)
+        if matched <= 0 or current_cost <= 0:
+            continue
+        pnl = (price - current_cost) * matched
+        realized_pnl += pnl
+        closed_returns.append(pnl / (current_cost * matched))
+        remaining = current_quantity - matched
+        holdings[fill.symbol] = (remaining, current_cost if remaining else 0.0)
+    wins = sum(1 for value in closed_returns if value > 0)
+    losses = sum(1 for value in closed_returns if value < 0)
+    closed = len(closed_returns)
+    return {
+        "closed_trades": closed,
+        "wins": wins,
+        "losses": losses,
+        "win_rate": wins / closed if closed else 0.0,
+        "average_return": sum(closed_returns) / closed if closed else 0.0,
+        "realized_pnl": realized_pnl,
+    }
 
 
 @router.post("/auto/control")
