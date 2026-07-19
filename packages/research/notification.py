@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import urllib.request
+from urllib.parse import urlencode
 from dataclasses import dataclass
 from typing import Any
 
@@ -31,11 +32,17 @@ def send_markdown_to_bot(
             status="not_configured",
             message="REPORT_BOT_WEBHOOK_URL is empty",
         )
+    normalized = provider.lower().strip()
     payload = _payload(provider, title, markdown)
+    is_serverchan = normalized in {"serverchan", "server_chan", "server酱"}
     request = urllib.request.Request(
         webhook_url,
-        data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
+        data=(
+            urlencode({"title": title, "desp": markdown}).encode("utf-8")
+            if is_serverchan
+            else json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        ),
+        headers={"Content-Type": "application/x-www-form-urlencoded" if is_serverchan else "application/json"},
         method="POST",
     )
     try:

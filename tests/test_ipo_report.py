@@ -1,5 +1,6 @@
 from packages.research.ipo_report import IpoReportInput, build_ipo_report
 from packages.research.notification import send_markdown_to_bot
+from urllib.parse import parse_qs
 
 
 def _ipo_payload() -> dict[str, object]:
@@ -83,6 +84,42 @@ def test_bot_sender_is_safe_when_webhook_not_configured() -> None:
     assert result.configured is False
     assert result.ok is False
     assert result.status == "not_configured"
+
+
+def test_bot_sender_uses_serverchan_form_payload(monkeypatch) -> None:
+    captured = {}
+
+    class FakeResponse:
+        status = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return None
+
+        def read(self):
+            return b'{"code":0,"message":"SUCCESS"}'
+
+    def fake_urlopen(request, timeout: float):
+        captured["content_type"] = request.headers["Content-type"]
+        captured["payload"] = parse_qs(request.data.decode("utf-8"))
+        captured["timeout"] = timeout
+        return FakeResponse()
+
+    monkeypatch.setattr("packages.research.notification.urllib.request.urlopen", fake_urlopen)
+    result = send_markdown_to_bot(
+        title="交易提醒",
+        markdown="已成交",
+        webhook_url="https://sctapi.ftqq.com/example.send",
+        provider="serverchan",
+        timeout=2.0,
+    )
+
+    assert result.ok is True
+    assert captured["content_type"] == "application/x-www-form-urlencoded"
+    assert captured["payload"] == {"title": ["交易提醒"], "desp": ["已成交"]}
+    assert captured["timeout"] == 2.0
 
 
 def test_ipo_report_api_returns_full_markdown_without_bot_config() -> None:

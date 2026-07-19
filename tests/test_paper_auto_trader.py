@@ -7,7 +7,8 @@ from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
 from app.models import AuditLogRecord, Base, FillRecord, OrderRecord, PositionRecord
-from app.services.paper_auto_trader import _eligible_alerts, execute_auto_alerts
+from app.services.paper_auto_trader import _bot_result_payload, _eligible_alerts, execute_auto_alerts
+from packages.research.notification import BotSendResult
 
 
 SHANGHAI = ZoneInfo("Asia/Shanghai")
@@ -123,3 +124,17 @@ def test_auto_alert_skips_buy_when_position_exists() -> None:
     assert session.query(OrderRecord).count() == 0
     assert session.query(AuditLogRecord).one().action == "paper_auto_signal_skipped"
     session.close()
+
+
+def test_mobile_success_payload_does_not_expose_provider_response() -> None:
+    payload = _bot_result_payload(
+        BotSendResult(
+            configured=True,
+            ok=True,
+            provider="serverchan",
+            status="200",
+            message='{"readkey":"secret-message-key"}',
+        )
+    )
+
+    assert payload["message"] == "sent"

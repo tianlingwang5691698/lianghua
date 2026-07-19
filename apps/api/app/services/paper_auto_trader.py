@@ -19,6 +19,7 @@ from app.services.risk_state import get_manual_stop
 from packages.broker.paper import PaperBroker
 from packages.core.entities import BrokerOrderResult, Order, OrderStatus, Side
 from packages.risk.basic import BasicRiskManager
+from packages.research.notification import BotSendResult, send_markdown_to_bot
 
 
 SHANGHAI = ZoneInfo("Asia/Shanghai")
@@ -35,6 +36,8 @@ class PaperAutoTrader:
         self._last_poll_at: str | None = None
         self._last_market_time: str | None = None
         self._last_error: str | None = None
+        self._last_mobile_status: str | None = None
+        self._last_notified_error: str | None = None
         self._events: list[dict[str, object]] = []
 
     @property
@@ -62,6 +65,9 @@ class PaperAutoTrader:
                 "last_poll_at": self._last_poll_at,
                 "last_market_time": self._last_market_time,
                 "last_error": self._last_error,
+                "mobile_notify_enabled": settings.paper_mobile_notify_enabled,
+                "mobile_notify_configured": bool(settings.serverchan_sendkey),
+                "last_mobile_status": self._last_mobile_status,
                 "events": list(self._events),
             }
 
@@ -94,14 +100,26 @@ class PaperAutoTrader:
             )
             with SessionLocal() as session:
                 events = execute_auto_alerts(session, alerts, quantity=settings.paper_auto_order_quantity)
+            self._notify_trade_events(events)
             self._set_runtime(
                 state="watching",
                 last_market_time=str(snapshot.get("quote_time") or "") or None,
                 events=events,
             )
         except Exception as exc:
-            self._set_runtime(state="error", last_error=str(exc)[:240])
+            error = str(exc)[:240]
+            self._set_runtime(state="error", last_error=error)
+            self._notify_runtime_error(error)
         return self.status()
+
+    def send_test_notification(self) -> dict[str, object]:
+        result = self._send_mobile(
+            title="量化交易手机提醒测试",
+            markdown="自动虚拟交易的个人微信提醒已经连接。",
+            target_id=f"test-{datetime.now(SHANGHAI).strftime('%Y%m%d%H%M%S')}",
+        )
+        self._set_runtime(last_mobile_status=result.status)
+        return _bot_result_payload(result)
 
     def _snapshot(self) -> dict[str, object]:
         if self._snapshot_provider is not None:
@@ -122,6 +140,68 @@ class PaperAutoTrader:
                     self._events = (fresh + self._events)[:20]
                 else:
                     setattr(self, f"_{key}", value)
+
+    def _notify_trade_events(self, events: list[dict[str, object]]) -> None:
+        for event in events:
+            if event.get("status") == "skipped":
+                continue
+            side = "买入" if event.get("side") == "buy" else "卖出"
+            status = "已成交" if event.get("status") == "filled" else "已拒单"
+            result = self._send_mobile(
+                title=f"虚拟盘{side} · {event.get('name') or event.get('symbol')}",
+                markdown="\n".join(
+                    [
+                        f"### {status}",
+                        f"- 板块：{event.get('board_name')}",
+                        f"- 股票：{event.get('name') or event.get('symbol')}（{event.get('symbol')}）",
+                        f"- 方向：{side}",
+                        f"- 信号时间：{event.get('signal_time')}",
+                        f"- 价格：{event.get('price')}",
+                        f"- 数量：{event.get('quantity')}股",
+                        f"- 订单：{event.get('order_id') or '--'}",
+                    ]
+                ),
+                target_id=str(event.get("id") or "paper-auto"),
+            )
+            self._set_runtime(last_mobile_status=result.status)
+
+    def _notify_runtime_error(self, error: str) -> None:
+        if error == self._last_notified_error:
+            return
+        self._last_notified_error = error
+        result = self._send_mobile(
+            title="自动虚拟交易运行异常",
+            markdown=f"### 自动交易已记录异常\n- 时间：{datetime.now(SHANGHAI).isoformat(timespec='seconds')}\n- 原因：{error}",
+            target_id=sha256(error.encode("utf-8")).hexdigest(),
+        )
+        self._set_runtime(last_mobile_status=result.status)
+
+    def _send_mobile(self, *, title: str, markdown: str, target_id: str) -> BotSendResult:
+        webhook_url = (
+            f"https://sctapi.ftqq.com/{settings.serverchan_sendkey}.send"
+            if settings.serverchan_sendkey
+            else ""
+        )
+        result = send_markdown_to_bot(
+            title=title,
+            markdown=markdown,
+            webhook_url=webhook_url if settings.paper_mobile_notify_enabled else "",
+            provider="serverchan",
+            timeout=settings.report_bot_timeout,
+        )
+        try:
+            with SessionLocal() as session:
+                record_audit_event(
+                    session,
+                    action="paper_mobile_notification_sent" if result.ok else "paper_mobile_notification_failed",
+                    target_type="paper_mobile_notification",
+                    target_id=target_id[:64],
+                    detail=f"provider=serverchan;status={result.status};configured={result.configured}",
+                )
+                session.commit()
+        except Exception:
+            pass
+        return result
 
 
 def execute_auto_alerts(
@@ -350,6 +430,16 @@ def _is_market_window(current: datetime) -> bool:
         return False
     clock = current.time()
     return time(9, 25) <= clock <= time(11, 35) or time(12, 55) <= clock <= time(15, 5)
+
+
+def _bot_result_payload(result: BotSendResult) -> dict[str, object]:
+    return {
+        "configured": result.configured,
+        "ok": result.ok,
+        "provider": result.provider,
+        "status": result.status,
+        "message": "sent" if result.ok else result.message[:160],
+    }
 
 
 paper_auto_trader = PaperAutoTrader()

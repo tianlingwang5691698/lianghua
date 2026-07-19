@@ -234,6 +234,11 @@ def auto_control(request: PaperAutoControlRequest, db: Session = Depends(get_db)
     return status
 
 
+@router.post("/auto/test-notification")
+def auto_test_notification() -> dict[str, object]:
+    return paper_auto_trader.send_test_notification()
+
+
 def _audit_event_type(action: str) -> str:
     if action.startswith("market_cache_"):
         return "market"
@@ -257,6 +262,8 @@ def _audit_event_title(action: str) -> str:
         "paper_auto_signal_skipped": "5分钟自动信号跳过",
         "paper_auto_enabled": "自动虚拟交易开启",
         "paper_auto_disabled": "自动虚拟交易关闭",
+        "paper_mobile_notification_sent": "个人微信提醒已发送",
+        "paper_mobile_notification_failed": "个人微信提醒发送失败",
         "market_cache_warm_completed": "行情缓存刷新完成",
         "market_cache_warm_failed": "行情缓存刷新失败",
     }.get(action, action)

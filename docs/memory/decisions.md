@@ -1625,3 +1625,10 @@ Date: 2026-07-19
 
 Decision:
 The user-approved automatic runner may convert completed 5m constituent MA77/MA99 signals into Paper Broker orders only. An upward order requires a confirmed stock crossing plus same-direction board trend, the board within ±1.5% of the crossed average, and at least 60% same-direction member breadth; downward exits use the symmetric rule and sell only an existing paper position. At most one leading buy per board and completed bar, and at most three buys per cycle, may execute. A durable signal hash prevents duplicate execution, every order passes existing risk controls and audit logging, and the service does not process stale or non-current-day signals. The runner is disabled by default in code and enabled explicitly by environment or UI. This narrowly supersedes the no-paper-order clauses in D207, D208, D210, D212, D214, D215, and D216; sector research signals still cannot create QMT or live orders.
+
+## D232: Automatic paper events use server-side personal-WeChat delivery
+Status: accepted
+Date: 2026-07-19
+
+Decision:
+When explicitly enabled, filled or rejected automatic Paper Broker orders and distinct automatic-runner errors are pushed server-side through ServerChan to the user's configured personal-WeChat channel. Skipped signals do not notify. Delivery is independent of the browser and is recorded in the audit log. The ServerChan SendKey must remain in the macOS Keychain and be loaded by the persistent launcher at runtime; it must not be committed, returned by status APIs, or written to application logs. Mobile delivery does not broaden execution beyond paper trading and still depends on the local Mac being powered, awake, and online during market hours.

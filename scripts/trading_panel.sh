@@ -21,6 +21,7 @@ USE_LAUNCHCTL="${USE_LAUNCHCTL:-auto}"
 PYTHON_BIN="${PYTHON_BIN:-${ROOT_DIR}/.venv/bin/python}"
 NODE_BIN="${NODE_BIN:-$(command -v node)}"
 DATABASE_URL_VALUE="${DATABASE_URL:-sqlite:///${ROOT_DIR}/local-dev-18082.db}"
+SERVERCHAN_KEYCHAIN_SERVICE="${SERVERCHAN_KEYCHAIN_SERVICE:-com.codex.quant.serverchan}"
 
 if [[ ! -x "${PYTHON_BIN}" ]]; then
   PYTHON_BIN="$(command -v python3)"
@@ -111,7 +112,7 @@ start_api() {
       "${PYTHON_BIN}" -m alembic -c alembic.ini upgrade head
   )
   local command
-  command="cd '${ROOT_DIR}' && export PYTHONPATH=.:apps/api MARKET_DATA_PROVIDER='${MARKET_DATA_PROVIDER:-akshare}' AKSHARE_ENABLED='${AKSHARE_ENABLED:-true}' DATABASE_URL='${DATABASE_URL_VALUE}' PAPER_AUTO_TRADING_ENABLED='${PAPER_AUTO_TRADING_ENABLED:-false}' && exec '${PYTHON_BIN}' -m uvicorn app.main:app --host 127.0.0.1 --port '${API_PORT}' --reload --reload-dir apps/api --reload-dir packages"
+  command="cd '${ROOT_DIR}' && export PYTHONPATH=.:apps/api MARKET_DATA_PROVIDER='${MARKET_DATA_PROVIDER:-akshare}' AKSHARE_ENABLED='${AKSHARE_ENABLED:-true}' DATABASE_URL='${DATABASE_URL_VALUE}' PAPER_AUTO_TRADING_ENABLED='${PAPER_AUTO_TRADING_ENABLED:-false}' PAPER_MOBILE_NOTIFY_ENABLED='${PAPER_MOBILE_NOTIFY_ENABLED:-false}' SERVERCHAN_SENDKEY=\"\$(security find-generic-password -a '${USER}' -s '${SERVERCHAN_KEYCHAIN_SERVICE}' -w 2>/dev/null || true)\" && exec '${PYTHON_BIN}' -m uvicorn app.main:app --host 127.0.0.1 --port '${API_PORT}' --reload --reload-dir apps/api --reload-dir packages"
   if use_launchctl; then
     bootout_plist "${API_PLIST}"
     write_plist "${API_LABEL}" "${command}" "${API_LOG}" "${API_PLIST}"

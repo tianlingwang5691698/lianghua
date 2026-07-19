@@ -43,6 +43,8 @@ class Settings(BaseSettings):
     paper_auto_order_quantity: int = 100
     paper_auto_max_buys_per_cycle: int = 3
     paper_auto_signal_max_age_minutes: int = 10
+    paper_mobile_notify_enabled: bool = False
+    serverchan_sendkey: str = ""
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
