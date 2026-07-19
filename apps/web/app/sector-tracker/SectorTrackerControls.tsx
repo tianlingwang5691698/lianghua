@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { syncBarLimit } from "./syncBudget";
 
 type SectorTrackerControlsProps = {
   code: string;
@@ -25,6 +26,7 @@ export function SectorTrackerControls({ code, longMa, name, period, query, short
   const router = useRouter();
   const [refreshing, setRefreshing] = useState(false);
   const [message, setMessage] = useState("");
+  const barLimit = syncBarLimit(period, longMa);
 
   async function refreshMarketData() {
     setRefreshing(true);
@@ -38,12 +40,12 @@ export function SectorTrackerControls({ code, longMa, name, period, query, short
           kind: "watchlist",
           max_sectors: 40,
           period,
-          bar_limit: Math.max(longMa + 500, 600),
+          bar_limit: barLimit,
         }),
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.detail ?? "刷新失败");
-      setMessage(`已同步 ${payload.catalog ?? 0} 个板块`);
+      setMessage(`已同步 ${payload.catalog ?? 0} 个板块 · 每个最多${barLimit}根`);
       router.refresh();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "刷新失败");
@@ -87,7 +89,7 @@ export function SectorTrackerControls({ code, longMa, name, period, query, short
             <button type="submit">应用</button>
           </form>
         </details>
-        <span>{message}</span>
+        <span>{message || `同步上限${barLimit}根`}</span>
       </div>
     </section>
   );

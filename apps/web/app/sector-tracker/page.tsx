@@ -2,6 +2,7 @@ import { SectorTrackerControls } from "./SectorTrackerControls";
 import { SectorLiveChart, SectorLiveMemberRows, SectorLiveProvider, SectorRealtimeAlerts } from "./SectorLive";
 import { ManualStopButton } from "../components/ManualStopButton";
 import { PaperAutoControl } from "../components/PaperAutoControl";
+import { syncBarLimit } from "./syncBudget";
 
 type CrossConfirmation = "trend" | "rebound" | "pullback" | "pending" | "failed";
 
@@ -210,6 +211,7 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
   const longMa = numberParam(params?.long_ma, 99);
   const period = periodParam(params?.period);
   const periodText = periodLabel(period);
+  const chartBarLimit = syncBarLimit(period, longMa);
   const leaderLookbackBars = periodLookbackBars[period];
   const kind = "watchlist";
   const query = params?.q?.trim() ?? "";
@@ -257,10 +259,10 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
   const requestedSymbol = params?.symbol?.toUpperCase();
   const selectedMember = detail.members.find((row) => row.symbol === requestedSymbol);
   const stockBars = selectedMember
-    ? await fetchJson<Bar[]>(`/data/bars?symbol=${encodeURIComponent(selectedMember.symbol)}&period=${period}&limit=600`, [])
+    ? await fetchJson<Bar[]>(`/data/bars?symbol=${encodeURIComponent(selectedMember.symbol)}&period=${period}&limit=${chartBarLimit}`, [])
     : [];
   const chartSource = selectedMember ?? selectedRow;
-  const chartBars = selectedMember ? stockBars : detail.bars;
+  const chartBars = (selectedMember ? stockBars : detail.bars).slice(-chartBarLimit);
   const chartCode = selectedMember?.symbol ?? detail.code;
   const chartName = selectedMember?.name ?? detail.name;
   const markers = sectorCrossMarkers(chartSource, shortMa, longMa);

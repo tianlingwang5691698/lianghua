@@ -1639,3 +1639,10 @@ Date: 2026-07-19
 
 Decision:
 `/sector-tracker` is the main operating page for sector monitoring and paper automation. It keeps the watchlist, selected board or constituent K-line, all constituent states, MA warnings, paper account summary, positions, recent fills, automatic-trading state, personal-WeChat state, and manual stop in one workspace. Constituent clicks and period changes remain inside this page; the research-heavy `/trading` page stays available but is no longer the primary sector workflow.
+
+## D234: Sector synchronization uses period-specific history budgets
+Status: accepted
+Date: 2026-07-20
+
+Decision:
+Sector synchronization and chart display use at most 600 bars for 5m, 480 for 15m, 360 for 30m, 300 for 60m, and 250 for day data. A custom long MA raises the limit when needed so at least 100 additional bars remain beyond the longest configured average. Desktop sector charts use 70% of viewport height with a 680px minimum and 820px maximum; mobile retains its smaller fixed height.

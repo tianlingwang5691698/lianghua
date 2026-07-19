@@ -4588,8 +4588,8 @@ th {
 .chartSignalSummary .crossPairSummary time { color: #566158; font-size: 9px; }
 
 .sectorTrackerChart > .panelTitle { border-bottom: 0; }
-.sectorTrackerChart .tvChartWrap { border: 0; border-radius: 0; height: 620px; min-height: 620px; }
-.sectorTrackerChart .tvChart { height: 528px; }
+.sectorTrackerChart .tvChartWrap { border: 0; border-radius: 0; height: clamp(680px, 70vh, 820px); min-height: 680px; }
+.sectorTrackerChart .tvChart { height: calc(clamp(680px, 70vh, 820px) - 92px); }
 
 .sectorMembersRail { overflow: hidden; }
 .compactMembersTable { max-height: 690px; overflow: auto; }
