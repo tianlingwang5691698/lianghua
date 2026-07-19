@@ -39,14 +39,16 @@ type TradingChartProps = {
   maWindows: number[];
   indicators: string[];
   controls?: ReactNode;
+  initialVisibleBars?: number;
 };
 
 const maColors = ["#d9a441", "#5aa9ff", "#d975ff", "#8df0b2", "#ff9a8d"];
 const markerHoverRadiusBars = 8;
 const rangeOptions = [
+  { id: "recent", label: "最近" },
   { id: "all", label: "全部" },
-  { id: "1y", label: "近一年" },
   { id: "3m", label: "近三月" },
+  { id: "1y", label: "近一年" },
 ] as const;
 const chartModeOptions = [
   { id: "k", label: "纯K" },
@@ -70,7 +72,7 @@ type HoverReadout = ChartBar & {
 };
 type CursorPrice = { x: number; y: number; price: number };
 
-export function TradingChart({ bars, markers, maWindows, indicators, controls }: TradingChartProps) {
+export function TradingChart({ bars, markers, maWindows, indicators, controls, initialVisibleBars }: TradingChartProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const chartData = useMemo(() => normalizeChartData(bars.map(toChartBar)), [bars]);
@@ -84,7 +86,7 @@ export function TradingChart({ bars, markers, maWindows, indicators, controls }:
   const readoutByTime = useMemo(() => buildReadoutByTime(chartData, maWindows), [chartData, maWindows]);
   const [hoverBar, setHoverBar] = useState<HoverReadout | null>(null);
   const [hoverMarkers, setHoverMarkers] = useState<SignalMarker[]>([]);
-  const [rangeMode, setRangeMode] = useState<RangeMode>("all");
+  const [rangeMode, setRangeMode] = useState<RangeMode>(initialVisibleBars ? "recent" : "all");
   const [maximized, setMaximized] = useState(false);
   const [showReadout, setShowReadout] = useState(true);
   const [showDataWindow, setShowDataWindow] = useState(true);
@@ -223,13 +225,13 @@ export function TradingChart({ bars, markers, maWindows, indicators, controls }:
       } else setHoverMarkers([]);
     });
 
-    applyVisibleRange(chart, chartData, rangeMode);
+    applyVisibleRange(chart, chartData, rangeMode, initialVisibleBars);
     window.requestAnimationFrame(() => resizePanes(chart, visibleIndicators, maximized, showReadout, showDataWindow, chartMode));
     return () => {
       chartRef.current = null;
       chart.remove();
     };
-  }, [candleData, chartData, chartDataByTime, chartIndexByTime, chartMode, indexedMarkers, maLines, markers, maximized, rangeMode, readoutByTime, showDataWindow, showReadout, visibleIndicators]);
+  }, [candleData, chartData, chartDataByTime, chartIndexByTime, chartMode, indexedMarkers, initialVisibleBars, maLines, markers, maximized, rangeMode, readoutByTime, showDataWindow, showReadout, visibleIndicators]);
 
   useEffect(() => {
     chartRef.current?.applyOptions({
@@ -257,7 +259,7 @@ export function TradingChart({ bars, markers, maWindows, indicators, controls }:
 
   function changeRange(nextRange: RangeMode) {
     setRangeMode(nextRange);
-    if (chartRef.current) applyVisibleRange(chartRef.current, chartData, nextRange);
+    if (chartRef.current) applyVisibleRange(chartRef.current, chartData, nextRange, initialVisibleBars);
   }
 
   function handleChartDoubleClick(event: MouseEvent<HTMLDivElement>) {
@@ -426,8 +428,19 @@ function paneFromDoubleClick(event: MouseEvent<HTMLDivElement>, visibleIndicator
   return panes[paneIndex] ?? null;
 }
 
-function applyVisibleRange(chart: IChartApi, data: ChartBar[], mode: RangeMode) {
-  if (data.length === 0 || mode === "all") {
+function applyVisibleRange(chart: IChartApi, data: ChartBar[], mode: RangeMode, initialVisibleBars?: number) {
+  if (data.length === 0) return;
+  if (mode === "recent") {
+    const configuredBars = Math.max(20, initialVisibleBars ?? 80);
+    const visibleBars = window.innerWidth <= 640 ? Math.min(48, configuredBars) : configuredBars;
+    const lastIndex = data.length - 1;
+    chart.timeScale().setVisibleLogicalRange({
+      from: Math.max(0, data.length - visibleBars),
+      to: lastIndex + Math.min(4, Math.max(1, Math.round(visibleBars * 0.04))),
+    });
+    return;
+  }
+  if (mode === "all") {
     chart.timeScale().fitContent();
     return;
   }

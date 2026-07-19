@@ -1646,3 +1646,10 @@ Date: 2026-07-20
 
 Decision:
 Sector synchronization and chart display use at most 600 bars for 5m, 480 for 15m, 360 for 30m, 300 for 60m, and 250 for day data. A custom long MA raises the limit when needed so at least 100 additional bars remain beyond the longest configured average. Desktop sector charts use 70% of viewport height with a 680px minimum and 820px maximum; mobile retains its smaller fixed height.
+
+## D235: Sector charts open on an enlarged recent-K-line window
+Status: accepted
+Date: 2026-07-20
+
+Decision:
+Every 5m/15m/30m/60m/day sector or constituent chart opens on a period-aware recent window instead of fitting the full synchronized history. Desktop shows 96/80/72/64/80 bars respectively, mobile caps the initial window at 48 bars, and the full cached history remains available through horizontal drag or the explicit range controls.

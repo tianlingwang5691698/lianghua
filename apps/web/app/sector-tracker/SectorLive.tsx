@@ -3,6 +3,7 @@
 import { createContext, ReactNode, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { TradingChart } from "../components/TradingChart";
+import { chartVisibleBarCount } from "./syncBudget";
 
 type Bar = {
   symbol: string;
@@ -195,7 +196,13 @@ export function SectorLiveChart({
         </span>
       </div>
       {bars.length ? (
-        <TradingChart bars={bars} indicators={["ma", "volume"]} maWindows={[shortMa, longMa]} markers={markers} />
+        <TradingChart
+          bars={bars}
+          indicators={["ma", "volume"]}
+          initialVisibleBars={chartVisibleBarCount(period)}
+          maWindows={[shortMa, longMa]}
+          markers={markers}
+        />
       ) : (
         <div className="sectorEmpty sectorChartEmpty">该板块尚无{periodLabel(period)}缓存，同步后再查看。</div>
       )}
