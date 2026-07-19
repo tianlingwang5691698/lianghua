@@ -6,13 +6,17 @@ type MaCrossDetail = {
   last_breakout_at?: string | null;
   last_breakout_price?: number | null;
   last_breakout_confirmed?: boolean;
+  last_breakout_confirmation?: "trend" | "rebound" | "pending" | "failed" | null;
   last_confirmed_breakout_at?: string | null;
   last_confirmed_breakout_price?: number | null;
+  last_confirmed_breakout_confirmation?: "trend" | "rebound" | null;
   last_breakdown_at?: string | null;
   last_breakdown_price?: number | null;
   last_breakdown_confirmed?: boolean;
+  last_breakdown_confirmation?: "trend" | "pullback" | "pending" | "failed" | null;
   last_confirmed_breakdown_at?: string | null;
   last_confirmed_breakdown_price?: number | null;
+  last_confirmed_breakdown_confirmation?: "trend" | "pullback" | null;
 };
 
 type SectorRow = {
@@ -390,7 +394,7 @@ function sectorCrossMarkers(row: SectorRow | undefined, shortMa: number, longMa:
       kind: "ma_cross",
       maWindow: level.window,
       text: `突破${level.window}`,
-      detail: `板块向上突破 MA${level.window} · 价格 ${price(level.last_confirmed_breakout_price)}`,
+      detail: `板块${upConfirmationLabel(level.last_confirmed_breakout_confirmation)} MA${level.window} · 价格 ${price(level.last_confirmed_breakout_price)}`,
     });
     if (level.last_confirmed_breakdown_at) markers.push({
       time: level.last_confirmed_breakdown_at,
@@ -398,17 +402,15 @@ function sectorCrossMarkers(row: SectorRow | undefined, shortMa: number, longMa:
       kind: "ma_cross",
       maWindow: level.window,
       text: `跌破${level.window}`,
-      detail: `板块向下跌破 MA${level.window} · 价格 ${price(level.last_confirmed_breakdown_price)}`,
+      detail: `板块${downConfirmationLabel(level.last_confirmed_breakdown_confirmation)} MA${level.window} · 价格 ${price(level.last_confirmed_breakdown_price)}`,
     });
     if (level.last_breakout_at && level.last_breakout_confirmed === false) markers.push({
       time: level.last_breakout_at,
       side: "buy",
       kind: "ma_cross",
       maWindow: level.window,
-      text: `上穿${level.window}`,
-      detail: level.last_breakout_confirmed === false
-        ? `板块向上穿越 MA${level.window} · 反抽未确认 · 价格 ${price(level.last_breakout_price)}`
-        : `板块向上突破 MA${level.window} · 价格 ${price(level.last_breakout_price)}`,
+      text: `${level.last_breakout_confirmation === "failed" ? "反抽失败" : "上穿"}${level.window}`,
+      detail: `板块${upConfirmationLabel(level.last_breakout_confirmation)} MA${level.window} · 价格 ${price(level.last_breakout_price)}`,
     });
     if (level.last_breakdown_at && level.last_breakdown_confirmed === false) markers.push({
       time: level.last_breakdown_at,
@@ -416,9 +418,7 @@ function sectorCrossMarkers(row: SectorRow | undefined, shortMa: number, longMa:
       kind: "ma_cross",
       maWindow: level.window,
       text: `跌破${level.window}`,
-      detail: level.last_breakdown_confirmed === false
-        ? `板块向下穿越 MA${level.window} · 回踩未确认 · 价格 ${price(level.last_breakdown_price)}`
-        : `板块向下跌破 MA${level.window} · 价格 ${price(level.last_breakdown_price)}`,
+      detail: `板块${downConfirmationLabel(level.last_breakdown_confirmation)} MA${level.window} · 价格 ${price(level.last_breakdown_price)}`,
     });
   }
   if (levelCrosses.length > 0) return markers;
@@ -441,6 +441,14 @@ function sectorCrossMarkers(row: SectorRow | undefined, shortMa: number, longMa:
     });
   }
   return markers;
+}
+
+function upConfirmationLabel(value: MaCrossDetail["last_breakout_confirmation"]): string {
+  return value === "rebound" ? "反抽确认·站上" : value === "failed" ? "反抽失败·后续跌破" : value === "pending" ? "向上穿越·反抽未确认" : "向上突破";
+}
+
+function downConfirmationLabel(value: MaCrossDetail["last_breakdown_confirmation"]): string {
+  return value === "pullback" ? "跌破确认·站到线下" : value === "failed" ? "回踩失败·后续重回线上" : value === "pending" ? "向下穿越·回踩未确认" : "向下跌破";
 }
 
 function price(value: number | null | undefined): string {

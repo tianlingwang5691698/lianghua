@@ -153,7 +153,12 @@ class SectorTrackerStore:
             if quote_time:
                 quote_times.append(quote_time)
             live_bars = _upsert_live_quote(bars, symbol, quote, period)
-            member_scan = scan_sector(live_bars, short_ma=short_ma, long_ma=long_ma)
+            member_scan = scan_sector(
+                live_bars,
+                short_ma=short_ma,
+                long_ma=long_ma,
+                completed_bars=len(live_bars) - 1 if quote.get("latest") is not None else len(live_bars),
+            )
             trend = str(member_scan.get("trend_direction") or "mixed")
             trend_counts[trend if trend in trend_counts else "mixed"] += 1
             live_members.append(
@@ -191,10 +196,12 @@ class SectorTrackerStore:
         board_latest = round(sum(normalized_prices) / len(normalized_prices), 4) if normalized_prices else None
         board_bars = self.read_bars(str(sector["code"]), period)
         board_quote = {"latest": board_latest, "latest_time": quote_time} if board_latest is not None else {}
+        live_board_bars = _upsert_live_quote(board_bars, str(sector["code"]), board_quote, period)
         board_scan = scan_sector(
-            _upsert_live_quote(board_bars, str(sector["code"]), board_quote, period),
+            live_board_bars,
             short_ma=short_ma,
             long_ma=long_ma,
+            completed_bars=len(live_board_bars) - 1 if board_quote.get("latest") is not None else len(live_board_bars),
         )
         scanned = sum(trend_counts.values())
         up_breadth = trend_counts["up"] / scanned * 100 if scanned else 0.0
@@ -212,6 +219,7 @@ class SectorTrackerStore:
             event_time: str,
             event_price: object,
             trend_confirmed: bool = True,
+            confirmation_kind: object = None,
         ) -> None:
             ma_window = int(level.get("window") or 0)
             board_level = board_ma_crosses.get(str(ma_window)) or {}
@@ -234,6 +242,7 @@ class SectorTrackerStore:
                     "ma_value": level.get("current_ma"),
                     "distance_pct": level.get("distance_pct"),
                     "trend_confirmed": trend_confirmed,
+                    "confirmation_kind": confirmation_kind,
                     "time": event_time or None,
                     "price": event_price,
                     "board_context_ok": context_ok,
@@ -255,7 +264,18 @@ class SectorTrackerStore:
                         continue
                     crossed = True
                     cross_at = str(level.get(time_key) or quote_time or "")
-                    add_alert(row, level, direction, "cross", "stock", cross_at, level.get(price_key) or row.get("latest"), bool(level.get(confirmed_key)))
+                    confirmation_key = "last_breakout_confirmation" if direction == "breakout" else "last_breakdown_confirmation"
+                    add_alert(row, level, direction, "cross", "stock", cross_at, level.get(price_key) or row.get("latest"), bool(level.get(confirmed_key)), level.get(confirmation_key))
+                for direction, flag, confirmation_key in (
+                    ("breakout", "breakout_confirmation_now", "last_breakout_confirmation"),
+                    ("breakdown", "breakdown_confirmation_now", "last_breakdown_confirmation"),
+                ):
+                    if level.get(flag):
+                        crossed = True
+                        confirmed_at_key = "last_breakout_confirmation_at" if direction == "breakout" else "last_breakdown_confirmation_at"
+                        confirmed_price_key = "last_breakout_confirmation_price" if direction == "breakout" else "last_breakdown_confirmation_price"
+                        confirmed_at = str(level.get(confirmed_at_key) or row.get("latest_at") or quote_time or "")
+                        add_alert(row, level, direction, "confirm", "stock", confirmed_at, level.get(confirmed_price_key) or row.get("latest"), True, level.get(confirmation_key))
                 if not crossed and level.get("approaching_now") and level.get("approach_direction"):
                     near_at = str(row.get("latest_at") or quote_time or "")
                     add_alert(row, level, str(level["approach_direction"]), "near", "stock", near_at, row.get("latest"))
@@ -271,7 +291,18 @@ class SectorTrackerStore:
                     continue
                 crossed = True
                 cross_at = str(level.get(time_key) or quote_time or "")
-                add_alert(board_row, level, direction, "cross", "board", cross_at, level.get(price_key) or board_latest, bool(level.get(confirmed_key)))
+                confirmation_key = "last_breakout_confirmation" if direction == "breakout" else "last_breakdown_confirmation"
+                add_alert(board_row, level, direction, "cross", "board", cross_at, level.get(price_key) or board_latest, bool(level.get(confirmed_key)), level.get(confirmation_key))
+            for direction, flag, confirmation_key in (
+                ("breakout", "breakout_confirmation_now", "last_breakout_confirmation"),
+                ("breakdown", "breakdown_confirmation_now", "last_breakdown_confirmation"),
+            ):
+                if level.get(flag):
+                    crossed = True
+                    confirmed_at_key = "last_breakout_confirmation_at" if direction == "breakout" else "last_breakdown_confirmation_at"
+                    confirmed_price_key = "last_breakout_confirmation_price" if direction == "breakout" else "last_breakdown_confirmation_price"
+                    confirmed_at = str(level.get(confirmed_at_key) or board_scan.get("latest_at") or quote_time or "")
+                    add_alert(board_row, level, direction, "confirm", "board", confirmed_at, level.get(confirmed_price_key) or board_latest, True, level.get(confirmation_key))
             if not crossed and level.get("approaching_now") and level.get("approach_direction"):
                 near_at = str(board_scan.get("latest_at") or quote_time or "")
                 add_alert(board_row, level, str(level["approach_direction"]), "near", "board", near_at, board_latest)

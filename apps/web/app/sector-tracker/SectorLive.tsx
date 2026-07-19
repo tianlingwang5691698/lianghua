@@ -55,7 +55,7 @@ type LiveSnapshot = {
 
 type RealtimeAlert = {
   id: string;
-  alert_type: "cross" | "near";
+  alert_type: "cross" | "confirm" | "near";
   entity_type: "stock" | "board";
   board_code: string;
   board_name: string;
@@ -67,6 +67,7 @@ type RealtimeAlert = {
   ma_value?: number | null;
   distance_pct?: number | null;
   trend_confirmed?: boolean;
+  confirmation_kind?: "trend" | "rebound" | "pullback" | "pending" | "failed" | null;
   time: string | null;
   price: number | null;
   board_context_ok: boolean;
@@ -404,11 +405,13 @@ function notify(row: RealtimeAlert, shortMa: number, longMa: number) {
 function alertTitle(row: RealtimeAlert, shortMa: number, longMa: number): string {
   const ma = `MA${row.ma_window || `${shortMa}/${longMa}`}`;
   if (row.alert_type === "near") return `接近 ${ma} · ${row.direction === "breakout" ? "向上关注" : "向下关注"}`;
+  if (row.alert_type === "confirm") return `${row.direction === "breakout" ? "反抽确认" : "跌破确认"} ${ma}`;
   if (row.trend_confirmed === false) return `${row.direction === "breakout" ? "向上穿越" : "向下穿越"} ${ma} · ${row.direction === "breakout" ? "反抽未确认" : "回踩未确认"}`;
   return `${row.direction === "breakout" ? "向上突破" : "向下跌破"} ${ma}`;
 }
 
 function alertContext(row: RealtimeAlert): string {
+  if (row.alert_type === "confirm") return row.direction === "breakout" ? "下一根K线收盘仍站在均线上方" : "下一根K线收盘仍站在均线下方";
   if (row.alert_type === "cross" && row.trend_confirmed === false) return "突破前趋势不一致，仅作穿越观察";
   if (row.entity_type === "board") return row.board_context_ok ? "板块趋势与广度确认" : "板块自身异动";
   return row.board_context_ok ? "板块趋势已确认" : "个股先动，板块未确认";

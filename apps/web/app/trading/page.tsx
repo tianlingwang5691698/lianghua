@@ -615,7 +615,7 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
       kind: "ma_cross" as const,
       maWindow: level.window,
       text: `上穿${level.window}`,
-      detail: `向上突破 MA${level.window} · 价格 ${money(level.breakout.price)}`,
+      detail: `${upCrossLabel(level.breakout.confirmation)} MA${level.window} · 价格 ${money(level.breakout.price)}`,
     }] : []),
     ...(level.breakdown ? [{
       time: level.breakdown.time,
@@ -623,23 +623,23 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
       kind: "ma_cross" as const,
       maWindow: level.window,
       text: `跌破${level.window}`,
-      detail: `向下跌破 MA${level.window} · 价格 ${money(level.breakdown.price)}`,
+      detail: `${downCrossLabel(level.breakdown.confirmation)} MA${level.window} · 价格 ${money(level.breakdown.price)}`,
     }] : []),
     ...(level.latestUpCross && !level.latestUpCross.confirmed ? [{
       time: level.latestUpCross.time,
       side: "buy" as const,
       kind: "ma_cross" as const,
       maWindow: level.window,
-      text: `反抽${level.window}`,
-      detail: `向上穿越 MA${level.window} · 反抽未确认 · 价格 ${money(level.latestUpCross.price)}`,
+      text: `${level.latestUpCross.confirmation === "failed" ? "反抽失败" : "反抽"}${level.window}`,
+      detail: `${upCrossLabel(level.latestUpCross.confirmation)} MA${level.window} · 价格 ${money(level.latestUpCross.price)}`,
     }] : []),
     ...(level.latestDownCross && !level.latestDownCross.confirmed ? [{
       time: level.latestDownCross.time,
       side: "sell" as const,
       kind: "ma_cross" as const,
       maWindow: level.window,
-      text: `回踩${level.window}`,
-      detail: `向下穿越 MA${level.window} · 回踩未确认 · 价格 ${money(level.latestDownCross.price)}`,
+      text: `${level.latestDownCross.confirmation === "failed" ? "回踩失败" : "回踩"}${level.window}`,
+      detail: `${downCrossLabel(level.latestDownCross.confirmation)} MA${level.window} · 价格 ${money(level.latestDownCross.price)}`,
     }] : []),
   ]);
   const strategyChartMarkers = [
@@ -1136,7 +1136,8 @@ function periodLabel(value: string): string {
   }[value] ?? "日K";
 }
 
-type MaCrossPoint = { time: string; price: number; confirmed: boolean };
+type CrossConfirmation = "trend" | "rebound" | "pullback" | "pending" | "failed";
+type MaCrossPoint = { time: string; price: number; confirmed: boolean; confirmation: CrossConfirmation };
 type MaLevelCross = {
   window: number;
   breakout: MaCrossPoint | null;
@@ -1146,6 +1147,7 @@ type MaLevelCross = {
 };
 type MaState = "above_both" | "below_both" | "mixed" | "missing";
 const crossTrendLookbackBars = 20;
+const crossHoldConfirmBars = 2;
 
 function recentDualMaCrosses(rows: Bar[], maWindows: number[]): { breakout: MaCrossPoint | null; breakdown: MaCrossPoint | null; levels: MaLevelCross[]; maLabel: string; state: MaState } {
   const windows = [...maWindows].sort((left, right) => left - right).slice(-2);
@@ -1166,12 +1168,14 @@ function recentDualMaCrosses(rows: Bar[], maWindows: number[]): { breakout: MaCr
       const previous = values[index - 1];
       if (current == null || previous == null) continue;
       if (closes[index - 1] <= previous && closes[index] > current) {
-        const point = { time: rows[index].trade_date, price: closes[index], confirmed: trendConfirmsCross(closes, index, "breakout") };
+        const confirmation = crossConfirmation(closes, [values], index, "breakout");
+        const point = { time: rows[index].trade_date, price: closes[index], confirmed: ["trend", "rebound"].includes(confirmation), confirmation };
         level.latestUpCross = point;
         if (point.confirmed) level.breakout = point;
       }
       if (closes[index - 1] >= previous && closes[index] < current) {
-        const point = { time: rows[index].trade_date, price: closes[index], confirmed: trendConfirmsCross(closes, index, "breakdown") };
+        const confirmation = crossConfirmation(closes, [values], index, "breakdown");
+        const point = { time: rows[index].trade_date, price: closes[index], confirmed: ["trend", "pullback"].includes(confirmation), confirmation };
         level.latestDownCross = point;
         if (point.confirmed) level.breakdown = point;
       }
@@ -1185,10 +1189,10 @@ function recentDualMaCrosses(rows: Bar[], maWindows: number[]): { breakout: MaCr
     const currentlyAbove = closes[index] > currentShort && closes[index] > currentLong;
     const previouslyBelow = closes[index - 1] < previousShort && closes[index - 1] < previousLong;
     const currentlyBelow = closes[index] < currentShort && closes[index] < currentLong;
-    const priceInUptrend = trendConfirmsCross(closes, index, "breakout");
-    const priceInDowntrend = trendConfirmsCross(closes, index, "breakdown");
-    if (!previouslyAbove && currentlyAbove && priceInUptrend) breakout = { time: rows[index].trade_date, price: closes[index], confirmed: true };
-    if (!previouslyBelow && currentlyBelow && priceInDowntrend) breakdown = { time: rows[index].trade_date, price: closes[index], confirmed: true };
+    const upConfirmation = crossConfirmation(closes, [shortValues, longValues], index, "breakout");
+    const downConfirmation = crossConfirmation(closes, [shortValues, longValues], index, "breakdown");
+    if (!previouslyAbove && currentlyAbove && ["trend", "rebound"].includes(upConfirmation)) breakout = { time: rows[index].trade_date, price: closes[index], confirmed: true, confirmation: upConfirmation };
+    if (!previouslyBelow && currentlyBelow && ["trend", "pullback"].includes(downConfirmation)) breakdown = { time: rows[index].trade_date, price: closes[index], confirmed: true, confirmation: downConfirmation };
   }
   const latestIndex = rows.length - 1;
   const latestShort = shortValues[latestIndex];
@@ -1215,6 +1219,32 @@ function trendConfirmsCross(closes: number[], index: number, direction: "breakou
   return closes[index] < closes[index - 1] && lateAverage <= earlyAverage;
 }
 
+function crossConfirmation(closes: number[], valuesByWindow: Array<Array<number | null>>, index: number, direction: "breakout" | "breakdown"): CrossConfirmation {
+  if (trendConfirmsCross(closes, index, direction)) return "trend";
+  const confirmEnd = index + crossHoldConfirmBars;
+  if (confirmEnd <= closes.length) {
+    const holds = Array.from({ length: crossHoldConfirmBars }, (_, offset) => index + offset).every((barIndex) =>
+      valuesByWindow.every((values) => values[barIndex] != null && (direction === "breakout" ? closes[barIndex] > values[barIndex]! : closes[barIndex] < values[barIndex]!)),
+    );
+    if (holds) return direction === "breakout" ? "rebound" : "pullback";
+  }
+  const opposite = direction === "breakout" ? "breakdown" : "breakout";
+  for (let barIndex = index + 1; barIndex < closes.length; barIndex += 1) {
+    const crossedBack = valuesByWindow.every((values) => values[barIndex] != null && (direction === "breakout" ? closes[barIndex] < values[barIndex]! : closes[barIndex] > values[barIndex]!));
+    if (crossedBack && priorTrendConfirms(closes, barIndex, opposite)) return "failed";
+  }
+  return "pending";
+}
+
+function priorTrendConfirms(closes: number[], index: number, direction: "breakout" | "breakdown"): boolean {
+  const prior = closes.slice(Math.max(0, index - crossTrendLookbackBars), index);
+  if (!prior.length) return false;
+  const sample = Math.min(5, Math.max(1, Math.floor(prior.length / 2)));
+  const earlyAverage = average(prior.slice(0, sample));
+  const lateAverage = average(prior.slice(-sample));
+  return direction === "breakout" ? lateAverage >= earlyAverage : lateAverage <= earlyAverage;
+}
+
 function average(values: number[]): number {
   return values.reduce((total, value) => total + value, 0) / values.length;
 }
@@ -1238,8 +1268,15 @@ function crossPointPrice(point: MaCrossPoint | null): string {
 
 function dualPointTitle(point: MaCrossPoint | null, direction: "breakout" | "breakdown"): string {
   if (!point) return direction === "breakout" ? "暂无双线站上" : "暂无双线跌破";
-  if (direction === "breakout") return point.confirmed ? "双线站上·趋势确认" : "进入双线上·反抽未确认";
-  return point.confirmed ? "双线跌破·趋势确认" : "进入双线下·回踩未确认";
+  return direction === "breakout" ? upCrossLabel(point.confirmation) : downCrossLabel(point.confirmation);
+}
+
+function upCrossLabel(confirmation: CrossConfirmation): string {
+  return { trend: "向上突破·趋势确认", rebound: "反抽确认·站上均线", pullback: "向上突破", pending: "向上穿越·反抽未确认", failed: "反抽失败·后续跌破" }[confirmation];
+}
+
+function downCrossLabel(confirmation: CrossConfirmation): string {
+  return { trend: "向下跌破·趋势确认", pullback: "跌破确认·站到均线下", rebound: "向下跌破", pending: "向下穿越·回踩未确认", failed: "回踩失败·后续重回均线上" }[confirmation];
 }
 
 function maStateLabel(state: MaState): string {

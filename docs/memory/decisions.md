@@ -1590,3 +1590,10 @@ Date: 2026-07-19
 
 Decision:
 MA event detail cards appear only while the crosshair is within eight K-line bars of the nearest arrow. Moving outside that range or leaving the chart clears the card immediately, and no event card is pinned by default. This supersedes the persistent-lock behavior in D223 while retaining the same wider hover target.
+
+## D227: Counter-trend MA crosses can earn confirmation from follow-through
+Status: accepted
+Date: 2026-07-19
+
+Decision:
+A counter-trend upward crossing starts as `反抽未确认` but upgrades to `反抽确认` only when the next completed K-line closes above the crossed average; a dual-line event requires that next close above both configured averages. The unfinished real-time K-line never participates in confirmation. The downward rule is symmetric. A pending rebound is marked failed only after price returns below the relevant average or both averages while the preceding price trend is again downward. The next completed K-line creates one deduplicated confirmation alert. This refines D225: pre-cross trend may confirm immediately, while post-cross follow-through may confirm a counter-trend crossing later.

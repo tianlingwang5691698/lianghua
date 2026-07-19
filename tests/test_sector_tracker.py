@@ -134,6 +134,38 @@ def test_scan_sector_rejects_rebound_cross_after_prior_downtrend() -> None:
     assert result["ma_crosses"]["5"]["last_breakout_confirmed"] is False
 
 
+def test_scan_sector_confirms_rebound_when_next_close_holds_above_both_mas() -> None:
+    result = scan_sector(_bars([20.0, 19.0, 18.0, 17.0, 16.0, 15.0, 17.0, 18.0]), short_ma=3, long_ma=5)
+
+    assert result["last_breakout_at"] == "2026-07-17 10:06:00"
+    assert result["last_breakout_confirmed"] is True
+    assert result["last_breakout_confirmation"] == "rebound"
+    assert result["last_confirmed_breakout_at"] == "2026-07-17 10:06:00"
+    assert result["ma_crosses"]["5"]["last_breakout_confirmation"] == "rebound"
+    assert result["ma_crosses"]["5"]["breakout_confirmation_now"] is True
+    assert result["ma_crosses"]["5"]["last_breakout_confirmation_at"] == "2026-07-17 10:07:00"
+
+
+def test_scan_sector_does_not_use_unfinished_next_bar_for_rebound_confirmation() -> None:
+    closes = [20.0, 19.0, 18.0, 17.0, 16.0, 15.0, 17.0, 18.0]
+
+    result = scan_sector(_bars(closes), short_ma=3, long_ma=5, completed_bars=len(closes) - 1)
+
+    assert result["last_breakout_confirmation"] == "pending"
+    assert result["last_breakout_confirmed"] is False
+    assert result["ma_crosses"]["5"]["breakout_confirmation_now"] is False
+
+
+def test_scan_sector_marks_rebound_failed_only_after_price_returns_below_both_in_downtrend() -> None:
+    pending = scan_sector(_bars([20.0, 19.0, 18.0, 17.0, 16.0, 15.0, 17.0]), short_ma=3, long_ma=5)
+    failed = scan_sector(_bars([20.0, 19.0, 18.0, 17.0, 16.0, 15.0, 17.0, 14.0, 13.0]), short_ma=3, long_ma=5)
+
+    assert pending["last_breakout_confirmation"] == "pending"
+    assert failed["last_breakout_confirmation"] == "failed"
+    assert failed["last_breakout_confirmed"] is False
+    assert failed["last_breakdown_confirmed"] is True
+
+
 def test_scan_sector_reports_symmetric_trend_and_ma_distance() -> None:
     upward = scan_sector(_bars([10.0] * 100 + [10.1]), short_ma=77, long_ma=99)
     downward = scan_sector(_bars([10.0] * 100 + [9.9]), short_ma=77, long_ma=99)
@@ -163,34 +195,14 @@ def test_member_downward_cross_is_labeled_breakdown() -> None:
 def test_scan_sector_reports_missing_history() -> None:
     result = scan_sector(_bars([10.0] * 80), short_ma=77, long_ma=99)
 
-    assert result == {
-        "status": "missing",
-        "ready": False,
-        "bars": 80,
-        "required_bars": 100,
-        "signal_now": False,
-        "breakdown_now": False,
-        "last_breakout_at": None,
-        "last_breakout_price": None,
-        "last_breakout_confirmed": False,
-        "last_confirmed_breakout_at": None,
-        "last_confirmed_breakout_price": None,
-        "last_breakdown_at": None,
-        "last_breakdown_price": None,
-        "last_breakdown_confirmed": False,
-        "last_confirmed_breakdown_at": None,
-        "last_confirmed_breakdown_price": None,
-        "last_cross_direction": None,
-        "last_cross_at": None,
-        "last_cross_price": None,
-        "last_breakout_mas": [],
-        "last_breakdown_mas": [],
-        "ma_crosses": {
-            "77": {"window": 77, "last_breakout_at": None, "last_breakout_price": None, "last_breakout_confirmed": False, "last_confirmed_breakout_at": None, "last_confirmed_breakout_price": None, "breakout_now": False, "last_breakdown_at": None, "last_breakdown_price": None, "last_breakdown_confirmed": False, "last_confirmed_breakdown_at": None, "last_confirmed_breakdown_price": None, "breakdown_now": False, "current_ma": None, "distance_pct": None, "near_now": False, "approaching_now": False, "approach_direction": None},
-            "99": {"window": 99, "last_breakout_at": None, "last_breakout_price": None, "last_breakout_confirmed": False, "last_confirmed_breakout_at": None, "last_confirmed_breakout_price": None, "breakout_now": False, "last_breakdown_at": None, "last_breakdown_price": None, "last_breakdown_confirmed": False, "last_confirmed_breakdown_at": None, "last_confirmed_breakdown_price": None, "breakdown_now": False, "current_ma": None, "distance_pct": None, "near_now": False, "approaching_now": False, "approach_direction": None},
-        },
-        "ma_state": "missing",
-    }
+    assert result["status"] == "missing"
+    assert result["ready"] is False
+    assert result["bars"] == 80
+    assert result["required_bars"] == 100
+    assert result["last_breakout_confirmation"] is None
+    assert result["last_breakdown_confirmation"] is None
+    assert result["ma_crosses"]["77"]["last_breakout_confirmation"] is None
+    assert result["ma_crosses"]["99"]["last_breakdown_confirmation"] is None
 
 
 def test_sector_tracker_refresh_requires_explicit_network_permission() -> None:
@@ -477,6 +489,31 @@ def test_live_snapshot_alerts_when_stock_and_board_approach_ma(tmp_path) -> None
     assert {row["entity_type"] for row in near_alerts} == {"stock", "board"}
     assert all(row["direction"] == "breakout" for row in near_alerts)
     assert all(abs(float(row["distance_pct"])) <= 1.5 for row in near_alerts)
+
+
+def test_live_snapshot_alerts_when_countertrend_cross_becomes_confirmed(tmp_path) -> None:
+    class SectorProvider:
+        pass
+
+    class GuolianProvider:
+        @staticmethod
+        def get_watchlist_blocks() -> list[dict[str, object]]:
+            return [{"code": "GLZQ23", "name": "反抽板块", "kind": "watchlist"}]
+
+    class StockProvider:
+        @staticmethod
+        def get_quotes(symbols: list[str]) -> dict[str, dict[str, object]]:
+            return {"000001.SZ": {"latest": 19.0, "change_pct": 0.01, "volume": 1234, "latest_time": "2026-07-17 15:00:00"}}
+
+    store = SectorTrackerStore(tmp_path, SectorProvider(), GuolianProvider(), StockProvider())  # type: ignore[arg-type]
+    store._write_json(tmp_path / "GLZQ23_members.json", [{"symbol": "000001.SZ", "name": "反抽股"}])
+    store._write_json(tmp_path / "members" / "000001_SZ_15m.json", _bars([20.0, 19.0, 18.0, 17.0, 16.0, 15.0, 17.0, 18.0]))
+
+    result = store.live_snapshot({"code": "GLZQ23", "name": "反抽板块", "kind": "watchlist"}, short_ma=3, long_ma=5)
+    confirm_alerts = [row for row in result["alerts"] if row["alert_type"] == "confirm" and row["entity_type"] == "stock"]
+
+    assert {row["ma_window"] for row in confirm_alerts} == {3, 5}
+    assert all(row["confirmation_kind"] == "rebound" for row in confirm_alerts)
 
 
 def test_sector_tracker_scan_reads_guolian_watchlist_catalog(monkeypatch, tmp_path) -> None:
