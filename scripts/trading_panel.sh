@@ -111,7 +111,7 @@ start_api() {
       "${PYTHON_BIN}" -m alembic -c alembic.ini upgrade head
   )
   local command
-  command="cd '${ROOT_DIR}' && export PYTHONPATH=.:apps/api MARKET_DATA_PROVIDER='${MARKET_DATA_PROVIDER:-akshare}' AKSHARE_ENABLED='${AKSHARE_ENABLED:-true}' DATABASE_URL='${DATABASE_URL_VALUE}' && exec '${PYTHON_BIN}' -m uvicorn app.main:app --host 127.0.0.1 --port '${API_PORT}' --reload --reload-dir apps/api --reload-dir packages"
+  command="cd '${ROOT_DIR}' && export PYTHONPATH=.:apps/api MARKET_DATA_PROVIDER='${MARKET_DATA_PROVIDER:-akshare}' AKSHARE_ENABLED='${AKSHARE_ENABLED:-true}' DATABASE_URL='${DATABASE_URL_VALUE}' PAPER_AUTO_TRADING_ENABLED='${PAPER_AUTO_TRADING_ENABLED:-false}' && exec '${PYTHON_BIN}' -m uvicorn app.main:app --host 127.0.0.1 --port '${API_PORT}' --reload --reload-dir apps/api --reload-dir packages"
   if use_launchctl; then
     bootout_plist "${API_PLIST}"
     write_plist "${API_LABEL}" "${command}" "${API_LOG}" "${API_PLIST}"

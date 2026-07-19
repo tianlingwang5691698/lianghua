@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.models import AuditLogRecord, Base, FillRecord, OrderRecord, PaperRunResultRecord, PositionRecord
 from app.services.risk_state import set_manual_stop
+from app.services.paper_auto_trader import paper_auto_trader
 from apps.api.app.main import app
 
 
@@ -213,5 +214,27 @@ def test_execute_signal_blocked_by_manual_stop() -> None:
     assert session.query(AuditLogRecord).filter(AuditLogRecord.action == "paper_signal_blocked").count() == 1
 
     set_manual_stop(False)
+    app.dependency_overrides.clear()
+    session.close()
+
+
+def test_paper_auto_status_and_control() -> None:
+    session = make_session()
+
+    def override_db():
+        yield session
+
+    app.dependency_overrides[get_db] = override_db
+    client = TestClient(app)
+    paper_auto_trader.set_enabled(False)
+
+    assert client.get("/paper/auto/status").json()["enabled"] is False
+    enabled = client.post("/paper/auto/control", json={"enabled": True})
+    assert enabled.status_code == 200
+    assert enabled.json()["enabled"] is True
+    assert enabled.json()["period"] == "5m"
+    assert session.query(AuditLogRecord).filter(AuditLogRecord.action == "paper_auto_enabled").count() == 1
+
+    paper_auto_trader.set_enabled(False)
     app.dependency_overrides.clear()
     session.close()

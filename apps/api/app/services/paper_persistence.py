@@ -8,15 +8,21 @@ from packages.broker.paper import PaperBroker
 from packages.core.entities import BrokerOrderResult, OrderStatus
 
 
-def save_paper_order_result(session: Session, result: BrokerOrderResult) -> OrderRecord:
+def save_paper_order_result(
+    session: Session,
+    result: BrokerOrderResult,
+    *,
+    source: str = "paper",
+    reason: str | None = None,
+) -> OrderRecord:
     order = OrderRecord(
         symbol=result.order.symbol,
         side=result.order.side.value,
         quantity=result.order.quantity,
         price=Decimal(str(result.order.price)) if result.order.price is not None else None,
         status=result.status.value,
-        source="paper",
-        reason=result.message or None,
+        source=source,
+        reason=reason or result.message or None,
     )
     session.add(order)
     session.flush()

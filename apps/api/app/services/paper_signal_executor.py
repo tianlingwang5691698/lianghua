@@ -2,7 +2,7 @@ from sqlalchemy.orm import Session
 
 from app.api.signals import standard_signals
 from app.core.config import settings
-from app.models import PositionRecord
+from app.models import FillRecord, PositionRecord
 from app.services.audit_logger import record_audit_event
 from app.services.paper_persistence import save_paper_order_result, sync_paper_positions
 from app.services.risk_state import get_manual_stop
@@ -68,12 +68,13 @@ def execute_latest_signal(
 
 def _load_broker(session: Session) -> PaperBroker:
     broker = PaperBroker(initial_cash=PAPER_INITIAL_CASH)
-    invested = 0.0
     for row in session.query(PositionRecord).all():
         avg_cost = float(row.avg_cost)
         broker.positions[row.symbol] = Position(row.symbol, row.quantity, avg_cost)
-        invested += row.quantity * avg_cost
-    broker.cash = max(0.0, PAPER_INITIAL_CASH - invested)
+    fills = session.query(FillRecord).all()
+    buy_amount = sum(float(row.price) * row.quantity for row in fills if row.side == "buy")
+    sell_amount = sum(float(row.price) * row.quantity for row in fills if row.side == "sell")
+    broker.cash = max(0.0, PAPER_INITIAL_CASH - buy_amount + sell_amount)
     return broker
 
 
@@ -89,10 +90,11 @@ def _risk_config() -> RiskConfig:
     )
 
 
-def _risk_context(session: Session, broker: PaperBroker, order: Order) -> RiskContext:
+def _risk_context(_session: Session, broker: PaperBroker, _order: Order) -> RiskContext:
     symbol_values = {
-        row.symbol: float(row.quantity) * float(row.avg_cost)
-        for row in session.query(PositionRecord).all()
+        symbol: float(position.quantity) * float(position.avg_cost)
+        for symbol, position in broker.positions.items()
+        if position.quantity > 0
     }
     total_market_value = sum(symbol_values.values())
     return RiskContext(

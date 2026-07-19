@@ -1,14 +1,21 @@
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.api.data import bars as market_bars, symbol_name
 from app.core.database import get_db
 from app.models import AuditLogRecord, FillRecord, OrderRecord, PaperRunResultRecord, PositionRecord
 from app.services.paper_signal_executor import execute_latest_signal
+from app.services.paper_auto_trader import paper_auto_trader
 from app.services.paper_runner import run_sample_paper_trading
+from app.services.audit_logger import record_audit_event
 
 router = APIRouter(prefix="/paper", tags=["paper"])
 PAPER_INITIAL_CASH = 100000.0
+
+
+class PaperAutoControlRequest(BaseModel):
+    enabled: bool
 
 
 @router.get("/account")
@@ -209,11 +216,31 @@ def report(limit: int = 20, db: Session = Depends(get_db)) -> dict[str, object]:
     }
 
 
+@router.get("/auto/status")
+def auto_status() -> dict[str, object]:
+    return paper_auto_trader.status()
+
+
+@router.post("/auto/control")
+def auto_control(request: PaperAutoControlRequest, db: Session = Depends(get_db)) -> dict[str, object]:
+    status = paper_auto_trader.set_enabled(request.enabled)
+    record_audit_event(
+        db,
+        action="paper_auto_enabled" if request.enabled else "paper_auto_disabled",
+        target_type="paper_auto",
+        detail="period=5m;ma=77/99",
+    )
+    db.commit()
+    return status
+
+
 def _audit_event_type(action: str) -> str:
     if action.startswith("market_cache_"):
         return "market"
     if "risk" in action or "blocked" in action or "rejected" in action:
         return "risk"
+    if action.startswith("paper_auto_"):
+        return "signal"
     if "signal" in action:
         return "signal"
     return "audit"
@@ -226,6 +253,10 @@ def _audit_event_title(action: str) -> str:
         "paper_order_rejected": "风控/券商拒单",
         "sample_paper_run_completed": "样例模拟盘完成",
         "sample_paper_run_blocked": "样例模拟盘拦截",
+        "paper_auto_trade_executed": "5分钟自动虚拟交易",
+        "paper_auto_signal_skipped": "5分钟自动信号跳过",
+        "paper_auto_enabled": "自动虚拟交易开启",
+        "paper_auto_disabled": "自动虚拟交易关闭",
         "market_cache_warm_completed": "行情缓存刷新完成",
         "market_cache_warm_failed": "行情缓存刷新失败",
     }.get(action, action)

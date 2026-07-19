@@ -250,6 +250,7 @@ class SectorTrackerStore:
                     "board_near_ma": board_near,
                     "breadth_pct": round(breadth, 1),
                     "board_distance_pct": round(board_distance, 2),
+                    "change_pct": row.get("change_pct"),
                 }
             )
 

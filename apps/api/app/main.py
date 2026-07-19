@@ -1,3 +1,6 @@
+import asyncio
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 
 from app.api.audit import router as audit_router
@@ -12,8 +15,23 @@ from app.api.risk import router as risk_router
 from app.api.signals import router as signals_router
 from app.api.sector_tracker import router as sector_tracker_router
 from app.core.config import settings
+from app.services.paper_auto_trader import paper_auto_trader
 
-app = FastAPI(title="Quant Trading API")
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    task = asyncio.create_task(paper_auto_trader.run_forever())
+    try:
+        yield
+    finally:
+        task.cancel()
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
+
+
+app = FastAPI(title="Quant Trading API", lifespan=lifespan)
 app.include_router(health_router)
 app.include_router(config_router)
 app.include_router(audit_router)

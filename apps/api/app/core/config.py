@@ -38,6 +38,11 @@ class Settings(BaseSettings):
     report_bot_timeout: float = 3.0
     paper_min_return_rate: float = 0.0
     paper_max_rejected_orders: int = 0
+    paper_auto_trading_enabled: bool = False
+    paper_auto_poll_seconds: float = 5.0
+    paper_auto_order_quantity: int = 100
+    paper_auto_max_buys_per_cycle: int = 3
+    paper_auto_signal_max_age_minutes: int = 10
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

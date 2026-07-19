@@ -3,6 +3,7 @@ import { CacheWarmAction, LiveQuoteAction } from "../components/CacheStatusPanel
 import { ExecutionRailTabs } from "../components/ExecutionRailTabs";
 import { KlineControls } from "../components/KlineControls";
 import { MarketMonitor } from "../components/MarketMonitor";
+import { PaperAutoControl } from "../components/PaperAutoControl";
 import { RunSampleButton } from "../components/RunSampleButton";
 import { SymbolSearchForm } from "../components/SymbolSearchForm";
 import { TradingChart } from "../components/TradingChart";
@@ -686,6 +687,8 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
           <span className="statusPill muted">实盘 OFF</span>
         </div>
       </section>
+
+      <PaperAutoControl />
 
       <section className="accountStrip proAccountStrip">
         <article><span>总资产</span><strong>{money(account.total_assets)}</strong></article>

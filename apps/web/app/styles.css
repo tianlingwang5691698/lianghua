@@ -656,6 +656,62 @@ th {
   font-weight: 900;
 }
 
+.paperAutoBar {
+  align-items: center;
+  border-bottom: 1px solid rgba(238, 244, 219, 0.14);
+  border-top: 1px solid rgba(238, 244, 219, 0.14);
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(150px, auto) minmax(260px, 1fr) minmax(220px, auto) auto;
+  margin-bottom: 5px;
+  min-height: 38px;
+  padding: 4px 6px;
+}
+
+.paperAutoBar.enabled {
+  border-left: 3px solid #8df0b2;
+}
+
+.paperAutoBar.disabled {
+  border-left: 3px solid rgba(238, 244, 219, 0.22);
+}
+
+.paperAutoState,
+.paperAutoLatest {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.paperAutoState span,
+.paperAutoRule,
+.paperAutoLatest span {
+  color: rgba(238, 244, 219, 0.62);
+  overflow-wrap: anywhere;
+}
+
+.paperAutoActions {
+  display: flex;
+  gap: 5px;
+  justify-content: flex-end;
+}
+
+.paperAutoActions button {
+  background: rgba(217, 164, 65, 0.12);
+  border: 1px solid rgba(217, 164, 65, 0.45);
+  color: #d9a441;
+  cursor: pointer;
+  font: inherit;
+  min-height: 26px;
+  padding: 3px 7px;
+}
+
+.paperAutoActions button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
 .accountStrip {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   margin-bottom: 16px;
@@ -3639,6 +3695,8 @@ th {
   .tickerTape { align-items: flex-start; flex-direction: column; }
   .symbolSearch { grid-template-columns: 1fr; }
   .timelineItem { grid-template-columns: 1fr; }
+  .paperAutoBar { grid-template-columns: 1fr; }
+  .paperAutoActions { justify-content: flex-start; }
 }
 
 /* Final operator-density pass for the trading desk. */
