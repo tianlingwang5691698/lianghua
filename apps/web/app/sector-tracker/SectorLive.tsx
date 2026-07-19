@@ -32,10 +32,14 @@ type LiveSnapshot = {
     last_breakout_at?: string | null;
     last_breakout_price?: number | null;
     last_breakout_confirmed?: boolean;
+    last_confirmed_breakout_at?: string | null;
+    last_confirmed_breakout_price?: number | null;
     last_breakout_mas?: number[];
     last_breakdown_at?: string | null;
     last_breakdown_price?: number | null;
     last_breakdown_confirmed?: boolean;
+    last_confirmed_breakdown_at?: string | null;
+    last_confirmed_breakdown_price?: number | null;
     last_breakdown_mas?: number[];
     last_cross_at?: string | null;
     last_cross_price?: number | null;
@@ -62,6 +66,7 @@ type RealtimeAlert = {
   ma_window: number;
   ma_value?: number | null;
   distance_pct?: number | null;
+  trend_confirmed?: boolean;
   time: string | null;
   price: number | null;
   board_context_ok: boolean;
@@ -85,10 +90,14 @@ type MemberRow = {
   last_breakout_at?: string | null;
   last_breakout_price?: number | null;
   last_breakout_confirmed?: boolean;
+  last_confirmed_breakout_at?: string | null;
+  last_confirmed_breakout_price?: number | null;
   last_breakout_mas?: number[];
   last_breakdown_at?: string | null;
   last_breakdown_price?: number | null;
   last_breakdown_confirmed?: boolean;
+  last_confirmed_breakdown_at?: string | null;
+  last_confirmed_breakdown_price?: number | null;
   last_breakdown_mas?: number[];
   last_cross_direction?: "breakout" | "breakdown" | null;
   last_cross_at?: string | null;
@@ -204,10 +213,14 @@ export function SectorLiveMemberRows({ members, shortMa, longMa, period }: { mem
       last_breakout_at: live.last_breakout_at ?? row.last_breakout_at,
       last_breakout_price: live.last_breakout_price ?? row.last_breakout_price,
       last_breakout_confirmed: live.last_breakout_confirmed ?? row.last_breakout_confirmed,
+      last_confirmed_breakout_at: live.last_confirmed_breakout_at ?? row.last_confirmed_breakout_at,
+      last_confirmed_breakout_price: live.last_confirmed_breakout_price ?? row.last_confirmed_breakout_price,
       last_breakout_mas: live.last_breakout_mas ?? row.last_breakout_mas,
       last_breakdown_at: live.last_breakdown_at ?? row.last_breakdown_at,
       last_breakdown_price: live.last_breakdown_price ?? row.last_breakdown_price,
       last_breakdown_confirmed: live.last_breakdown_confirmed ?? row.last_breakdown_confirmed,
+      last_confirmed_breakdown_at: live.last_confirmed_breakdown_at ?? row.last_confirmed_breakdown_at,
+      last_confirmed_breakdown_price: live.last_confirmed_breakdown_price ?? row.last_confirmed_breakdown_price,
       last_breakdown_mas: live.last_breakdown_mas ?? row.last_breakdown_mas,
       last_cross_at: live.last_cross_at ?? row.last_cross_at,
       last_cross_price: live.last_cross_price ?? row.last_cross_price,
@@ -341,21 +354,15 @@ function memberSignal(row: MemberRow) {
   return (
     <span className="memberCrossPair">
       <span>
-        <b className={`sectorState ${row.signal_now ? "breakout" : "above"}`}>{transitionLabel("breakout", row.last_breakout_confirmed, row.last_breakout_mas)}</b>
-        <small>{row.last_breakout_at ? `${eventDateTime(row.last_breakout_at)} · ${number(row.last_breakout_price)}` : "--"}</small>
+        <b className="sectorState breakout">最近确认突破</b>
+        <small>{row.last_confirmed_breakout_at ? `${eventDateTime(row.last_confirmed_breakout_at)} · ${number(row.last_confirmed_breakout_price)}` : "--"}</small>
       </span>
       <span>
-        <b className={`sectorState ${row.breakdown_now ? "breakdown" : "below"}`}>{transitionLabel("breakdown", row.last_breakdown_confirmed, row.last_breakdown_mas)}</b>
-        <small>{row.last_breakdown_at ? `${eventDateTime(row.last_breakdown_at)} · ${number(row.last_breakdown_price)}` : "--"}</small>
+        <b className="sectorState breakdown">最近确认跌破</b>
+        <small>{row.last_confirmed_breakdown_at ? `${eventDateTime(row.last_confirmed_breakdown_at)} · ${number(row.last_confirmed_breakdown_price)}` : "--"}</small>
       </span>
     </span>
   );
-}
-
-function transitionLabel(direction: "breakout" | "breakdown", confirmed = false, windows: number[] = []): string {
-  if (confirmed) return direction === "breakout" ? "双线上确认" : "双线下确认";
-  const crossed = windows.length > 0 ? `MA${windows.join("/")}` : "最后一线";
-  return direction === "breakout" ? `上穿${crossed}→双线上` : `跌破${crossed}→双线下`;
 }
 
 function memberDetailHref(row: MemberRow, shortMa: number, longMa: number, period: string): string {
@@ -397,10 +404,12 @@ function notify(row: RealtimeAlert, shortMa: number, longMa: number) {
 function alertTitle(row: RealtimeAlert, shortMa: number, longMa: number): string {
   const ma = `MA${row.ma_window || `${shortMa}/${longMa}`}`;
   if (row.alert_type === "near") return `接近 ${ma} · ${row.direction === "breakout" ? "向上关注" : "向下关注"}`;
+  if (row.trend_confirmed === false) return `${row.direction === "breakout" ? "向上穿越" : "向下穿越"} ${ma} · ${row.direction === "breakout" ? "反抽未确认" : "回踩未确认"}`;
   return `${row.direction === "breakout" ? "向上突破" : "向下跌破"} ${ma}`;
 }
 
 function alertContext(row: RealtimeAlert): string {
+  if (row.alert_type === "cross" && row.trend_confirmed === false) return "突破前趋势不一致，仅作穿越观察";
   if (row.entity_type === "board") return row.board_context_ok ? "板块趋势与广度确认" : "板块自身异动";
   return row.board_context_ok ? "板块趋势已确认" : "个股先动，板块未确认";
 }

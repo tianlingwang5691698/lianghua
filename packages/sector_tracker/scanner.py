@@ -31,9 +31,15 @@ def _empty_ma_crosses(short_ma: int, long_ma: int) -> dict[str, dict[str, object
             "window": window,
             "last_breakout_at": None,
             "last_breakout_price": None,
+            "last_breakout_confirmed": False,
+            "last_confirmed_breakout_at": None,
+            "last_confirmed_breakout_price": None,
             "breakout_now": False,
             "last_breakdown_at": None,
             "last_breakdown_price": None,
+            "last_breakdown_confirmed": False,
+            "last_confirmed_breakdown_at": None,
+            "last_confirmed_breakdown_price": None,
             "breakdown_now": False,
             "current_ma": None,
             "distance_pct": None,
@@ -51,23 +57,31 @@ def _ma_cross_summary(
     values: list[float | None],
     window: int,
 ) -> dict[str, object]:
-    last_breakout_index: int | None = None
-    last_breakdown_index: int | None = None
+    breakout_indices: list[int] = []
+    breakdown_indices: list[int] = []
     for index in range(1, len(closes)):
         current = values[index]
         previous = values[index - 1]
         if current is None or previous is None:
             continue
         if closes[index - 1] <= float(previous) and closes[index] > float(current):
-            last_breakout_index = index
+            breakout_indices.append(index)
         if closes[index - 1] >= float(previous) and closes[index] < float(current):
-            last_breakdown_index = index
+            breakdown_indices.append(index)
+    last_breakout_index = breakout_indices[-1] if breakout_indices else None
+    last_breakdown_index = breakdown_indices[-1] if breakdown_indices else None
+    confirmed_breakout_indices = [index for index in breakout_indices if _trend_confirms_cross(closes, index, "breakout")]
+    confirmed_breakdown_indices = [index for index in breakdown_indices if _trend_confirms_cross(closes, index, "breakdown")]
+    last_confirmed_breakout_index = confirmed_breakout_indices[-1] if confirmed_breakout_indices else None
+    last_confirmed_breakdown_index = confirmed_breakdown_indices[-1] if confirmed_breakdown_indices else None
     latest_value = values[-1]
     previous_value = values[-2]
     distance_pct = (closes[-1] / float(latest_value) - 1) * 100 if latest_value else None
     previous_distance_pct = (closes[-2] / float(previous_value) - 1) * 100 if previous_value else None
     near_now = distance_pct is not None and abs(distance_pct) <= NEAR_MA_THRESHOLD_PCT
     approach_direction = "breakout" if distance_pct is not None and distance_pct < 0 else "breakdown" if distance_pct is not None and distance_pct > 0 else None
+    last_breakout_confirmed = bool(last_breakout_index is not None and _trend_confirms_cross(closes, last_breakout_index, "breakout"))
+    last_breakdown_confirmed = bool(last_breakdown_index is not None and _trend_confirms_cross(closes, last_breakdown_index, "breakdown"))
     approaching_now = bool(
         near_now
         and approach_direction is not None
@@ -82,9 +96,15 @@ def _ma_cross_summary(
         "window": window,
         "last_breakout_at": bars[last_breakout_index]["trade_date"] if last_breakout_index is not None else None,
         "last_breakout_price": round(closes[last_breakout_index], 4) if last_breakout_index is not None else None,
+        "last_breakout_confirmed": last_breakout_confirmed,
+        "last_confirmed_breakout_at": bars[last_confirmed_breakout_index]["trade_date"] if last_confirmed_breakout_index is not None else None,
+        "last_confirmed_breakout_price": round(closes[last_confirmed_breakout_index], 4) if last_confirmed_breakout_index is not None else None,
         "breakout_now": last_breakout_index == len(bars) - 1,
         "last_breakdown_at": bars[last_breakdown_index]["trade_date"] if last_breakdown_index is not None else None,
         "last_breakdown_price": round(closes[last_breakdown_index], 4) if last_breakdown_index is not None else None,
+        "last_breakdown_confirmed": last_breakdown_confirmed,
+        "last_confirmed_breakdown_at": bars[last_confirmed_breakdown_index]["trade_date"] if last_confirmed_breakdown_index is not None else None,
+        "last_confirmed_breakdown_price": round(closes[last_confirmed_breakdown_index], 4) if last_confirmed_breakdown_index is not None else None,
         "breakdown_now": last_breakdown_index == len(bars) - 1,
         "current_ma": round(float(latest_value), 4) if latest_value is not None else None,
         "distance_pct": round(distance_pct, 3) if distance_pct is not None else None,
@@ -132,9 +152,13 @@ def scan_sector(
             "last_breakout_at": None,
             "last_breakout_price": None,
             "last_breakout_confirmed": False,
+            "last_confirmed_breakout_at": None,
+            "last_confirmed_breakout_price": None,
             "last_breakdown_at": None,
             "last_breakdown_price": None,
             "last_breakdown_confirmed": False,
+            "last_confirmed_breakdown_at": None,
+            "last_confirmed_breakdown_price": None,
             "last_cross_direction": None,
             "last_cross_at": None,
             "last_cross_price": None,
@@ -149,6 +173,8 @@ def scan_sector(
     long_values = moving_average(closes, long_ma)
     breakout_indices = _breakout_indices(closes, short_values, long_values)
     breakdown_indices = _breakdown_indices(closes, short_values, long_values)
+    confirmed_breakout_indices = [index for index in breakout_indices if _trend_confirms_cross(closes, index, "breakout")]
+    confirmed_breakdown_indices = [index for index in breakdown_indices if _trend_confirms_cross(closes, index, "breakdown")]
     ma_crosses = {
         str(short_ma): _ma_cross_summary(bars, closes, short_values, short_ma),
         str(long_ma): _ma_cross_summary(bars, closes, long_values, long_ma),
@@ -194,6 +220,8 @@ def scan_sector(
 
     last_index = breakout_indices[-1] if breakout_indices else None
     last_breakdown_index = breakdown_indices[-1] if breakdown_indices else None
+    last_confirmed_breakout_index = confirmed_breakout_indices[-1] if confirmed_breakout_indices else None
+    last_confirmed_breakdown_index = confirmed_breakdown_indices[-1] if confirmed_breakdown_indices else None
     last_breakout_confirmed = bool(
         last_index is not None and _trend_confirms_cross(closes, last_index, "breakout")
     )
@@ -222,10 +250,16 @@ def scan_sector(
         "last_breakout_at": bars[last_index]["trade_date"] if last_index is not None else None,
         "last_breakout_price": round(closes[last_index], 4) if last_index is not None else None,
         "last_breakout_confirmed": last_breakout_confirmed,
+        "last_confirmed_breakout_at": bars[last_confirmed_breakout_index]["trade_date"] if last_confirmed_breakout_index is not None else None,
+        "last_confirmed_breakout_price": round(closes[last_confirmed_breakout_index], 4) if last_confirmed_breakout_index is not None else None,
+        "bars_since_confirmed_breakout": latest_index - last_confirmed_breakout_index if last_confirmed_breakout_index is not None else None,
         "bars_since_breakout": latest_index - last_index if last_index is not None else None,
         "last_breakdown_at": bars[last_breakdown_index]["trade_date"] if last_breakdown_index is not None else None,
         "last_breakdown_price": round(closes[last_breakdown_index], 4) if last_breakdown_index is not None else None,
         "last_breakdown_confirmed": last_breakdown_confirmed,
+        "last_confirmed_breakdown_at": bars[last_confirmed_breakdown_index]["trade_date"] if last_confirmed_breakdown_index is not None else None,
+        "last_confirmed_breakdown_price": round(closes[last_confirmed_breakdown_index], 4) if last_confirmed_breakdown_index is not None else None,
+        "bars_since_confirmed_breakdown": latest_index - last_confirmed_breakdown_index if last_confirmed_breakdown_index is not None else None,
         "bars_since_breakdown": latest_index - last_breakdown_index if last_breakdown_index is not None else None,
         "last_cross_direction": last_cross_direction,
         "last_cross_at": bars[last_cross_index]["trade_date"] if last_cross_index is not None else None,
@@ -258,7 +292,7 @@ def scan_leading_members(
 ) -> dict[str, object]:
     board_scan = scan_sector(board_bars, short_ma=short_ma, long_ma=long_ma)
     board_return = _window_return(board_bars, 12)
-    board_breakout_at = str(board_scan.get("last_breakout_at") or "")
+    board_breakout_at = str(board_scan.get("last_confirmed_breakout_at") or "")
     board_breakout_index = _time_index(board_bars, board_breakout_at)
     history_start_at = (
         str(board_bars[max(0, board_breakout_index - leader_lookback_bars)]["trade_date"])
@@ -278,8 +312,8 @@ def scan_leading_members(
         relative_strength = stock_return - board_return
         recent_breakout = (
             stock_scan.get("status") in {"breakout", "above"}
-            and stock_scan.get("bars_since_breakout") is not None
-            and int(stock_scan["bars_since_breakout"]) <= 12
+            and stock_scan.get("bars_since_confirmed_breakout") is not None
+            and int(stock_scan["bars_since_confirmed_breakout"]) <= 12
         )
         is_leader = bool(recent_breakout and volume_ratio >= 1.5 and relative_strength >= 0.5)
         score = max(0.0, relative_strength) * 12 + min(volume_ratio, 4.0) * 15 + (20 if recent_breakout else 0)
@@ -305,12 +339,16 @@ def scan_leading_members(
             "last_breakout_at": stock_scan.get("last_breakout_at"),
             "last_breakout_price": stock_scan.get("last_breakout_price"),
             "last_breakout_confirmed": stock_scan.get("last_breakout_confirmed", False),
+            "last_confirmed_breakout_at": stock_scan.get("last_confirmed_breakout_at"),
+            "last_confirmed_breakout_price": stock_scan.get("last_confirmed_breakout_price"),
             "last_breakout_mas": stock_scan.get("last_breakout_mas", []),
             "bars_since_breakout": stock_scan.get("bars_since_breakout"),
             "breakdown_now": stock_scan.get("breakdown_now", False),
             "last_breakdown_at": stock_scan.get("last_breakdown_at"),
             "last_breakdown_price": stock_scan.get("last_breakdown_price"),
             "last_breakdown_confirmed": stock_scan.get("last_breakdown_confirmed", False),
+            "last_confirmed_breakdown_at": stock_scan.get("last_confirmed_breakdown_at"),
+            "last_confirmed_breakdown_price": stock_scan.get("last_confirmed_breakdown_price"),
             "last_breakdown_mas": stock_scan.get("last_breakdown_mas", []),
             "bars_since_breakdown": stock_scan.get("bars_since_breakdown"),
             "last_cross_direction": stock_scan.get("last_cross_direction"),
@@ -366,9 +404,9 @@ def scan_leading_members(
         "leader_lookback_bars": leader_lookback_bars,
         "board_status": board_scan.get("status"),
         "board_breakout_at": board_breakout_at or None,
-        "board_breakout_price": board_scan.get("last_breakout_price"),
-        "board_breakdown_at": board_scan.get("last_breakdown_at"),
-        "board_breakdown_price": board_scan.get("last_breakdown_price"),
+        "board_breakout_price": board_scan.get("last_confirmed_breakout_price"),
+        "board_breakdown_at": board_scan.get("last_confirmed_breakdown_at"),
+        "board_breakdown_price": board_scan.get("last_confirmed_breakdown_price"),
         "board_return_since_breakout_pct": round(board_return_since_breakout, 2),
         "scanned_members": sum(1 for row in enriched if int(row.get("bars") or 0) >= max(short_ma, long_ma) + 1),
         "leaders": leaders,
@@ -505,7 +543,19 @@ def _is_breakdown(
 
 
 def _trend_confirms_cross(closes: list[float], index: int, direction: str) -> bool:
-    trend_base = closes[max(0, index - CROSS_TREND_LOOKBACK_BARS)]
     if direction == "breakout":
-        return closes[index] > closes[index - 1] and closes[index] > trend_base
-    return closes[index] < closes[index - 1] and closes[index] < trend_base
+        return closes[index] > closes[index - 1] and _prior_trend_confirms(closes, index, direction)
+    return closes[index] < closes[index - 1] and _prior_trend_confirms(closes, index, direction)
+
+
+def _prior_trend_confirms(closes: list[float], index: int, direction: str) -> bool:
+    start = max(0, index - CROSS_TREND_LOOKBACK_BARS)
+    prior = closes[start:index]
+    if not prior:
+        return False
+    sample = min(5, max(1, len(prior) // 2))
+    early_average = sum(prior[:sample]) / sample
+    late_average = sum(prior[-sample:]) / sample
+    if direction == "breakout":
+        return late_average >= early_average
+    return late_average <= early_average

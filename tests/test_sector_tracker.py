@@ -125,6 +125,15 @@ def test_scan_sector_warns_only_when_price_approaches_ma() -> None:
     assert downward["ma_crosses"]["77"]["approach_direction"] == "breakdown"
 
 
+def test_scan_sector_rejects_rebound_cross_after_prior_downtrend() -> None:
+    result = scan_sector(_bars([20.0, 19.0, 18.0, 17.0, 16.0, 15.0, 17.0]), short_ma=3, long_ma=5)
+
+    assert result["signal_now"] is True
+    assert result["last_breakout_confirmed"] is False
+    assert result["ma_crosses"]["3"]["last_breakout_confirmed"] is False
+    assert result["ma_crosses"]["5"]["last_breakout_confirmed"] is False
+
+
 def test_scan_sector_reports_symmetric_trend_and_ma_distance() -> None:
     upward = scan_sector(_bars([10.0] * 100 + [10.1]), short_ma=77, long_ma=99)
     downward = scan_sector(_bars([10.0] * 100 + [9.9]), short_ma=77, long_ma=99)
@@ -164,17 +173,21 @@ def test_scan_sector_reports_missing_history() -> None:
         "last_breakout_at": None,
         "last_breakout_price": None,
         "last_breakout_confirmed": False,
+        "last_confirmed_breakout_at": None,
+        "last_confirmed_breakout_price": None,
         "last_breakdown_at": None,
         "last_breakdown_price": None,
         "last_breakdown_confirmed": False,
+        "last_confirmed_breakdown_at": None,
+        "last_confirmed_breakdown_price": None,
         "last_cross_direction": None,
         "last_cross_at": None,
         "last_cross_price": None,
         "last_breakout_mas": [],
         "last_breakdown_mas": [],
         "ma_crosses": {
-            "77": {"window": 77, "last_breakout_at": None, "last_breakout_price": None, "breakout_now": False, "last_breakdown_at": None, "last_breakdown_price": None, "breakdown_now": False, "current_ma": None, "distance_pct": None, "near_now": False, "approaching_now": False, "approach_direction": None},
-            "99": {"window": 99, "last_breakout_at": None, "last_breakout_price": None, "breakout_now": False, "last_breakdown_at": None, "last_breakdown_price": None, "breakdown_now": False, "current_ma": None, "distance_pct": None, "near_now": False, "approaching_now": False, "approach_direction": None},
+            "77": {"window": 77, "last_breakout_at": None, "last_breakout_price": None, "last_breakout_confirmed": False, "last_confirmed_breakout_at": None, "last_confirmed_breakout_price": None, "breakout_now": False, "last_breakdown_at": None, "last_breakdown_price": None, "last_breakdown_confirmed": False, "last_confirmed_breakdown_at": None, "last_confirmed_breakdown_price": None, "breakdown_now": False, "current_ma": None, "distance_pct": None, "near_now": False, "approaching_now": False, "approach_direction": None},
+            "99": {"window": 99, "last_breakout_at": None, "last_breakout_price": None, "last_breakout_confirmed": False, "last_confirmed_breakout_at": None, "last_confirmed_breakout_price": None, "breakout_now": False, "last_breakdown_at": None, "last_breakdown_price": None, "last_breakdown_confirmed": False, "last_confirmed_breakdown_at": None, "last_confirmed_breakdown_price": None, "breakdown_now": False, "current_ma": None, "distance_pct": None, "near_now": False, "approaching_now": False, "approach_direction": None},
         },
         "ma_state": "missing",
     }
@@ -431,6 +444,7 @@ def test_live_snapshot_alert_confirms_board_trend_nearness_and_breadth(tmp_path)
     assert alert["entity_type"] in {"stock", "board"}
     assert alert["direction"] == "breakout"
     assert alert["ma_window"] == 77
+    assert alert["trend_confirmed"] is True
     assert len(result["alerts"]) == 4
     assert alert["board_context_ok"] is True
     assert alert["breadth_pct"] == 100.0

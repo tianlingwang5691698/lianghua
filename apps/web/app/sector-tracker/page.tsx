@@ -5,8 +5,14 @@ type MaCrossDetail = {
   window: number;
   last_breakout_at?: string | null;
   last_breakout_price?: number | null;
+  last_breakout_confirmed?: boolean;
+  last_confirmed_breakout_at?: string | null;
+  last_confirmed_breakout_price?: number | null;
   last_breakdown_at?: string | null;
   last_breakdown_price?: number | null;
+  last_breakdown_confirmed?: boolean;
+  last_confirmed_breakdown_at?: string | null;
+  last_confirmed_breakdown_price?: number | null;
 };
 
 type SectorRow = {
@@ -22,9 +28,13 @@ type SectorRow = {
   last_breakout_at: string | null;
   last_breakout_price?: number | null;
   last_breakout_confirmed?: boolean;
+  last_confirmed_breakout_at?: string | null;
+  last_confirmed_breakout_price?: number | null;
   last_breakdown_at?: string | null;
   last_breakdown_price?: number | null;
   last_breakdown_confirmed?: boolean;
+  last_confirmed_breakdown_at?: string | null;
+  last_confirmed_breakdown_price?: number | null;
   last_cross_direction?: "breakout" | "breakdown" | null;
   last_cross_at?: string | null;
   last_cross_price?: number | null;
@@ -359,8 +369,8 @@ function eventPrice(row: MemberRow, historical: boolean): number | null | undefi
 function crossSummary(row: SectorRow) {
   return (
     <span className="crossPairSummary">
-      <small className="breakout"><b>{row.last_breakout_confirmed ? "双线上确认" : "进入双线上"}</b><time>{exactEventTime(row.last_breakout_at)}</time><em>{price(row.last_breakout_price)}</em></small>
-      <small className="breakdown"><b>{row.last_breakdown_confirmed ? "双线下确认" : "进入双线下"}</b><time>{exactEventTime(row.last_breakdown_at)}</time><em>{price(row.last_breakdown_price)}</em></small>
+      <small className="breakout"><b>最近确认突破</b><time>{exactEventTime(row.last_confirmed_breakout_at)}</time><em>{price(row.last_confirmed_breakout_price)}</em></small>
+      <small className="breakdown"><b>最近确认跌破</b><time>{exactEventTime(row.last_confirmed_breakdown_at)}</time><em>{price(row.last_confirmed_breakdown_price)}</em></small>
     </span>
   );
 }
@@ -374,21 +384,41 @@ function sectorCrossMarkers(row: SectorRow | undefined, shortMa: number, longMa:
   const markers: { time: string; side: "buy" | "sell"; text: string; detail: string; kind: "ma_cross"; maWindow?: number }[] = [];
   const levelCrosses = Object.values(row.ma_crosses ?? {}).sort((left, right) => left.window - right.window);
   for (const level of levelCrosses) {
-    if (level.last_breakout_at) markers.push({
+    if (level.last_confirmed_breakout_at) markers.push({
+      time: level.last_confirmed_breakout_at,
+      side: "buy",
+      kind: "ma_cross",
+      maWindow: level.window,
+      text: `突破${level.window}`,
+      detail: `板块向上突破 MA${level.window} · 价格 ${price(level.last_confirmed_breakout_price)}`,
+    });
+    if (level.last_confirmed_breakdown_at) markers.push({
+      time: level.last_confirmed_breakdown_at,
+      side: "sell",
+      kind: "ma_cross",
+      maWindow: level.window,
+      text: `跌破${level.window}`,
+      detail: `板块向下跌破 MA${level.window} · 价格 ${price(level.last_confirmed_breakdown_price)}`,
+    });
+    if (level.last_breakout_at && level.last_breakout_confirmed === false) markers.push({
       time: level.last_breakout_at,
       side: "buy",
       kind: "ma_cross",
       maWindow: level.window,
       text: `上穿${level.window}`,
-      detail: `板块向上突破 MA${level.window} · 价格 ${price(level.last_breakout_price)}`,
+      detail: level.last_breakout_confirmed === false
+        ? `板块向上穿越 MA${level.window} · 反抽未确认 · 价格 ${price(level.last_breakout_price)}`
+        : `板块向上突破 MA${level.window} · 价格 ${price(level.last_breakout_price)}`,
     });
-    if (level.last_breakdown_at) markers.push({
+    if (level.last_breakdown_at && level.last_breakdown_confirmed === false) markers.push({
       time: level.last_breakdown_at,
       side: "sell",
       kind: "ma_cross",
       maWindow: level.window,
       text: `跌破${level.window}`,
-      detail: `板块向下跌破 MA${level.window} · 价格 ${price(level.last_breakdown_price)}`,
+      detail: level.last_breakdown_confirmed === false
+        ? `板块向下穿越 MA${level.window} · 回踩未确认 · 价格 ${price(level.last_breakdown_price)}`
+        : `板块向下跌破 MA${level.window} · 价格 ${price(level.last_breakdown_price)}`,
     });
   }
   if (levelCrosses.length > 0) return markers;

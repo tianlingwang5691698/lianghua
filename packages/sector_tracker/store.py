@@ -109,6 +109,7 @@ class SectorTrackerStore:
         alerts.sort(
             key=lambda row: (
                 row.get("alert_type") == "cross",
+                bool(row.get("trend_confirmed")),
                 bool(row.get("board_context_ok")),
                 str(row.get("time") or ""),
             ),
@@ -170,10 +171,14 @@ class SectorTrackerStore:
                     "last_breakout_at": member_scan.get("last_breakout_at"),
                     "last_breakout_price": member_scan.get("last_breakout_price"),
                     "last_breakout_confirmed": member_scan.get("last_breakout_confirmed", False),
+                    "last_confirmed_breakout_at": member_scan.get("last_confirmed_breakout_at"),
+                    "last_confirmed_breakout_price": member_scan.get("last_confirmed_breakout_price"),
                     "last_breakout_mas": member_scan.get("last_breakout_mas", []),
                     "last_breakdown_at": member_scan.get("last_breakdown_at"),
                     "last_breakdown_price": member_scan.get("last_breakdown_price"),
                     "last_breakdown_confirmed": member_scan.get("last_breakdown_confirmed", False),
+                    "last_confirmed_breakdown_at": member_scan.get("last_confirmed_breakdown_at"),
+                    "last_confirmed_breakdown_price": member_scan.get("last_confirmed_breakdown_price"),
                     "last_breakdown_mas": member_scan.get("last_breakdown_mas", []),
                     "last_cross_at": member_scan.get("last_cross_at"),
                     "last_cross_price": member_scan.get("last_cross_price"),
@@ -206,6 +211,7 @@ class SectorTrackerStore:
             entity_type: str,
             event_time: str,
             event_price: object,
+            trend_confirmed: bool = True,
         ) -> None:
             ma_window = int(level.get("window") or 0)
             board_level = board_ma_crosses.get(str(ma_window)) or {}
@@ -227,6 +233,7 @@ class SectorTrackerStore:
                     "ma_window": ma_window,
                     "ma_value": level.get("current_ma"),
                     "distance_pct": level.get("distance_pct"),
+                    "trend_confirmed": trend_confirmed,
                     "time": event_time or None,
                     "price": event_price,
                     "board_context_ok": context_ok,
@@ -240,15 +247,15 @@ class SectorTrackerStore:
         for row in live_members:
             for level in (row.get("ma_crosses") or {}).values():
                 crossed = False
-                for direction, flag, time_key, price_key in (
-                    ("breakout", "breakout_now", "last_breakout_at", "last_breakout_price"),
-                    ("breakdown", "breakdown_now", "last_breakdown_at", "last_breakdown_price"),
+                for direction, flag, time_key, price_key, confirmed_key in (
+                    ("breakout", "breakout_now", "last_breakout_at", "last_breakout_price", "last_breakout_confirmed"),
+                    ("breakdown", "breakdown_now", "last_breakdown_at", "last_breakdown_price", "last_breakdown_confirmed"),
                 ):
                     if not level.get(flag):
                         continue
                     crossed = True
                     cross_at = str(level.get(time_key) or quote_time or "")
-                    add_alert(row, level, direction, "cross", "stock", cross_at, level.get(price_key) or row.get("latest"))
+                    add_alert(row, level, direction, "cross", "stock", cross_at, level.get(price_key) or row.get("latest"), bool(level.get(confirmed_key)))
                 if not crossed and level.get("approaching_now") and level.get("approach_direction"):
                     near_at = str(row.get("latest_at") or quote_time or "")
                     add_alert(row, level, str(level["approach_direction"]), "near", "stock", near_at, row.get("latest"))
@@ -256,15 +263,15 @@ class SectorTrackerStore:
         board_row = {"symbol": sector["code"], "name": sector["name"]}
         for level in board_ma_crosses.values():
             crossed = False
-            for direction, flag, time_key, price_key in (
-                ("breakout", "breakout_now", "last_breakout_at", "last_breakout_price"),
-                ("breakdown", "breakdown_now", "last_breakdown_at", "last_breakdown_price"),
+            for direction, flag, time_key, price_key, confirmed_key in (
+                ("breakout", "breakout_now", "last_breakout_at", "last_breakout_price", "last_breakout_confirmed"),
+                ("breakdown", "breakdown_now", "last_breakdown_at", "last_breakdown_price", "last_breakdown_confirmed"),
             ):
                 if not level.get(flag):
                     continue
                 crossed = True
                 cross_at = str(level.get(time_key) or quote_time or "")
-                add_alert(board_row, level, direction, "cross", "board", cross_at, level.get(price_key) or board_latest)
+                add_alert(board_row, level, direction, "cross", "board", cross_at, level.get(price_key) or board_latest, bool(level.get(confirmed_key)))
             if not crossed and level.get("approaching_now") and level.get("approach_direction"):
                 near_at = str(board_scan.get("latest_at") or quote_time or "")
                 add_alert(board_row, level, str(level["approach_direction"]), "near", "board", near_at, board_latest)

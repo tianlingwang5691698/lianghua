@@ -625,6 +625,22 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
       text: `跌破${level.window}`,
       detail: `向下跌破 MA${level.window} · 价格 ${money(level.breakdown.price)}`,
     }] : []),
+    ...(level.latestUpCross && !level.latestUpCross.confirmed ? [{
+      time: level.latestUpCross.time,
+      side: "buy" as const,
+      kind: "ma_cross" as const,
+      maWindow: level.window,
+      text: `反抽${level.window}`,
+      detail: `向上穿越 MA${level.window} · 反抽未确认 · 价格 ${money(level.latestUpCross.price)}`,
+    }] : []),
+    ...(level.latestDownCross && !level.latestDownCross.confirmed ? [{
+      time: level.latestDownCross.time,
+      side: "sell" as const,
+      kind: "ma_cross" as const,
+      maWindow: level.window,
+      text: `回踩${level.window}`,
+      detail: `向下穿越 MA${level.window} · 回踩未确认 · 价格 ${money(level.latestDownCross.price)}`,
+    }] : []),
   ]);
   const strategyChartMarkers = [
     ...(!activeMainWave && activeStrategy !== "ma_reversion_w_macd" ? strategySignals.map((signal) => ({
@@ -766,8 +782,8 @@ export default async function TradingPage({ searchParams }: TradingPageProps) {
               {recentMaCrosses.levels.map((level) => (
                 <span className="maLevelCard" key={level.window}>
                   <b>MA{level.window}</b>
-                  <span className="breakout"><i>最近上穿</i><em>{crossPointTime(level.breakout)}</em><strong>{crossPointPrice(level.breakout)}</strong></span>
-                  <span className="breakdown"><i>最近跌破</i><em>{crossPointTime(level.breakdown)}</em><strong>{crossPointPrice(level.breakdown)}</strong></span>
+                  <span className="breakout"><i>最近确认突破</i><em>{crossPointTime(level.breakout)}</em><strong>{crossPointPrice(level.breakout)}</strong></span>
+                  <span className="breakdown"><i>最近确认跌破</i><em>{crossPointTime(level.breakdown)}</em><strong>{crossPointPrice(level.breakdown)}</strong></span>
                 </span>
               ))}
               <span className="maDualConfirmation">
@@ -1121,20 +1137,26 @@ function periodLabel(value: string): string {
 }
 
 type MaCrossPoint = { time: string; price: number; confirmed: boolean };
-type MaLevelCross = { window: number; breakout: MaCrossPoint | null; breakdown: MaCrossPoint | null };
+type MaLevelCross = {
+  window: number;
+  breakout: MaCrossPoint | null;
+  breakdown: MaCrossPoint | null;
+  latestUpCross: MaCrossPoint | null;
+  latestDownCross: MaCrossPoint | null;
+};
 type MaState = "above_both" | "below_both" | "mixed" | "missing";
 const crossTrendLookbackBars = 20;
 
 function recentDualMaCrosses(rows: Bar[], maWindows: number[]): { breakout: MaCrossPoint | null; breakdown: MaCrossPoint | null; levels: MaLevelCross[]; maLabel: string; state: MaState } {
   const windows = [...maWindows].sort((left, right) => left - right).slice(-2);
   const maLabel = windows.length === 2 ? windows.join("/") : windows.join("/") || "--";
-  const emptyLevels = windows.map((window) => ({ window, breakout: null, breakdown: null }));
+  const emptyLevels = windows.map((window) => ({ window, breakout: null, breakdown: null, latestUpCross: null, latestDownCross: null }));
   if (windows.length < 2 || rows.length < windows[1] + 1) return { breakout: null, breakdown: null, levels: emptyLevels, maLabel, state: "missing" };
   const closes = rows.map((row) => row.close);
   const valuesByWindow = new Map(windows.map((window) => [window, movingAverageValues(closes, window)]));
   const shortValues = valuesByWindow.get(windows[0])!;
   const longValues = valuesByWindow.get(windows[1])!;
-  const levels: MaLevelCross[] = windows.map((window) => ({ window, breakout: null, breakdown: null }));
+  const levels: MaLevelCross[] = windows.map((window) => ({ window, breakout: null, breakdown: null, latestUpCross: null, latestDownCross: null }));
   let breakout: MaCrossPoint | null = null;
   let breakdown: MaCrossPoint | null = null;
   for (let index = 1; index < rows.length; index += 1) {
@@ -1143,8 +1165,16 @@ function recentDualMaCrosses(rows: Bar[], maWindows: number[]): { breakout: MaCr
       const current = values[index];
       const previous = values[index - 1];
       if (current == null || previous == null) continue;
-      if (closes[index - 1] <= previous && closes[index] > current) level.breakout = { time: rows[index].trade_date, price: closes[index], confirmed: true };
-      if (closes[index - 1] >= previous && closes[index] < current) level.breakdown = { time: rows[index].trade_date, price: closes[index], confirmed: true };
+      if (closes[index - 1] <= previous && closes[index] > current) {
+        const point = { time: rows[index].trade_date, price: closes[index], confirmed: trendConfirmsCross(closes, index, "breakout") };
+        level.latestUpCross = point;
+        if (point.confirmed) level.breakout = point;
+      }
+      if (closes[index - 1] >= previous && closes[index] < current) {
+        const point = { time: rows[index].trade_date, price: closes[index], confirmed: trendConfirmsCross(closes, index, "breakdown") };
+        level.latestDownCross = point;
+        if (point.confirmed) level.breakdown = point;
+      }
     }
     const currentShort = shortValues[index];
     const currentLong = longValues[index];
@@ -1155,11 +1185,10 @@ function recentDualMaCrosses(rows: Bar[], maWindows: number[]): { breakout: MaCr
     const currentlyAbove = closes[index] > currentShort && closes[index] > currentLong;
     const previouslyBelow = closes[index - 1] < previousShort && closes[index - 1] < previousLong;
     const currentlyBelow = closes[index] < currentShort && closes[index] < currentLong;
-    const trendBase = closes[Math.max(0, index - crossTrendLookbackBars)];
-    const priceInUptrend = closes[index] > closes[index - 1] && closes[index] > trendBase;
-    const priceInDowntrend = closes[index] < closes[index - 1] && closes[index] < trendBase;
-    if (!previouslyAbove && currentlyAbove) breakout = { time: rows[index].trade_date, price: closes[index], confirmed: priceInUptrend };
-    if (!previouslyBelow && currentlyBelow) breakdown = { time: rows[index].trade_date, price: closes[index], confirmed: priceInDowntrend };
+    const priceInUptrend = trendConfirmsCross(closes, index, "breakout");
+    const priceInDowntrend = trendConfirmsCross(closes, index, "breakdown");
+    if (!previouslyAbove && currentlyAbove && priceInUptrend) breakout = { time: rows[index].trade_date, price: closes[index], confirmed: true };
+    if (!previouslyBelow && currentlyBelow && priceInDowntrend) breakdown = { time: rows[index].trade_date, price: closes[index], confirmed: true };
   }
   const latestIndex = rows.length - 1;
   const latestShort = shortValues[latestIndex];
@@ -1172,6 +1201,22 @@ function recentDualMaCrosses(rows: Bar[], maWindows: number[]): { breakout: MaCr
         ? "below_both"
         : "mixed";
   return { breakout, breakdown, levels, maLabel, state };
+}
+
+function trendConfirmsCross(closes: number[], index: number, direction: "breakout" | "breakdown"): boolean {
+  if (index < 1) return false;
+  const start = Math.max(0, index - crossTrendLookbackBars);
+  const prior = closes.slice(start, index);
+  if (!prior.length) return false;
+  const sample = Math.min(5, Math.max(1, Math.floor(prior.length / 2)));
+  const earlyAverage = average(prior.slice(0, sample));
+  const lateAverage = average(prior.slice(-sample));
+  if (direction === "breakout") return closes[index] > closes[index - 1] && lateAverage >= earlyAverage;
+  return closes[index] < closes[index - 1] && lateAverage <= earlyAverage;
+}
+
+function average(values: number[]): number {
+  return values.reduce((total, value) => total + value, 0) / values.length;
 }
 
 function movingAverageValues(values: number[], window: number): Array<number | null> {
