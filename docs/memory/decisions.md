@@ -1611,3 +1611,10 @@ Date: 2026-07-19
 
 Decision:
 MA tracking charts and summaries display the two most recent upward crossings and the two most recent downward crossings for the active period, for at most four MA arrows. MA77 and MA99 events on the same K-line count as one merged event. Older crossings remain internal only for calculation and do not render. Explicit MA tracking views continue to hide unrelated strategy markers. This supersedes the one-event limit in D228.
+
+## D230: Bank is a fixed supplemental tracking board
+Status: accepted
+Date: 2026-07-19
+
+Decision:
+The tracker includes a fixed `银行` board (`GLBANK`) in addition to every Guolian self-selected board. Its constituents are the deduplicated union of the local Guolian industry groups `农商行`, `城商行`, `股份制银行`, and `国有大型银行`; it uses the same watchlist UI, multi-period caches, dual-MA tracking, and alert rules. This supplemental board does not modify the user's Guolian self-selected groups.

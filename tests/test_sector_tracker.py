@@ -601,6 +601,33 @@ def test_guolian_block_provider_reads_all_self_selected_groups(tmp_path) -> None
     assert [row["symbol"] for row in provider.get_constituents("我的板块", "watchlist")] == ["000001.SZ", "600000.SH"]
 
 
+def test_guolian_block_provider_adds_combined_bank_tracking_group(tmp_path) -> None:
+    _write_watchlist_group(tmp_path / "cloud_store")
+    block_root = tmp_path / "BlockUpdate"
+    block_root.mkdir()
+    (block_root / "block_industry.ini").write_bytes(
+        (
+            "[BLOCK_NAME_MAP_TABLE]\n"
+            "A001=农商行\nA002=城商行\nA003=股份制银行\nA004=国有大型银行\n"
+            "[BLOCK_STOCK_CONTEXT]\n"
+            "A001=33:002839,\nA002=17:601009,\nA003=33:000001,\nA004=17:601398,\n"
+        ).encode("gbk")
+    )
+    provider = GuolianBlockProvider(GuolianBlockConfig(block_root, tmp_path / "cloud_store"))
+
+    rows = provider.get_watchlist_blocks()
+    bank = next(row for row in rows if row["code"] == "GLBANK")
+
+    assert bank["name"] == "银行"
+    assert bank["member_count"] == 4
+    assert [row["symbol"] for row in provider.get_constituents("银行", "watchlist")] == [
+        "002839.SZ",
+        "601009.SH",
+        "000001.SZ",
+        "601398.SH",
+    ]
+
+
 def test_leading_members_trigger_sector_prestart() -> None:
     board_bars = _bars([10.0] * 99 + [9.95, 9.94])
     member_rows = [

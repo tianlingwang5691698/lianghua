@@ -11,6 +11,7 @@ import re
 SECTOR_NAME_ALIASES = {
     "影视动漫制作": "数字媒体",
 }
+BANK_INDUSTRY_NAMES = {"农商行", "城商行", "股份制银行", "国有大型银行"}
 
 
 @dataclass(frozen=True)
@@ -54,46 +55,80 @@ class GuolianBlockProvider:
 
     def get_watchlist_blocks(self) -> list[dict[str, object]]:
         public_dir = self._watchlist_public_dir()
-        if public_dir is None:
-            return []
-        index_files = sorted(public_dir.glob("blockstock_*__public__CAA=.dat"))
-        if not index_files:
-            return []
-        index_file = index_files[0]
-        prefix = index_file.name.removesuffix("CAA=.dat")
         rows: list[dict[str, object]] = []
-        for group_id in _read_watchlist_index(index_file):
-            key = base64.b64encode(_raw_group_id(group_id)).decode()
-            group_file = public_dir / f"{prefix}{key}.dat"
-            if not group_file.exists():
-                continue
-            name, stocks = _parse_watchlist_group(group_file)
-            if not name:
-                continue
-            members = [
-                {
-                    "symbol": _format_symbol(code, market),
-                    "code": code,
-                    "name": code,
-                    "market": market,
-                    "source": "guolian_watchlist",
-                    "block_name": name,
-                }
-                for code, market in stocks
-                if _format_symbol(code, market)
-            ]
+        if public_dir is not None:
+            index_files = sorted(public_dir.glob("blockstock_*__public__CAA=.dat"))
+            if index_files:
+                index_file = index_files[0]
+                prefix = index_file.name.removesuffix("CAA=.dat")
+                for group_id in _read_watchlist_index(index_file):
+                    key = base64.b64encode(_raw_group_id(group_id)).decode()
+                    group_file = public_dir / f"{prefix}{key}.dat"
+                    if not group_file.exists():
+                        continue
+                    name, stocks = _parse_watchlist_group(group_file)
+                    if not name:
+                        continue
+                    members = [
+                        {
+                            "symbol": _format_symbol(code, market),
+                            "code": code,
+                            "name": code,
+                            "market": market,
+                            "source": "guolian_watchlist",
+                            "block_name": name,
+                        }
+                        for code, market in stocks
+                        if _format_symbol(code, market)
+                    ]
+                    rows.append(
+                        {
+                            "code": f"GLZQ{group_id.upper()}",
+                            "name": name,
+                            "kind": "watchlist",
+                            "change_pct": None,
+                            "source": "guolian_watchlist",
+                            "member_count": len(members),
+                            "members": members,
+                        }
+                    )
+        bank_members = self._bank_members()
+        if bank_members and not any(row["name"] == "银行" for row in rows):
             rows.append(
                 {
-                    "code": f"GLZQ{group_id.upper()}",
-                    "name": name,
+                    "code": "GLBANK",
+                    "name": "银行",
                     "kind": "watchlist",
                     "change_pct": None,
-                    "source": "guolian_watchlist",
-                    "member_count": len(members),
-                    "members": members,
+                    "source": "guolian_industry_bundle",
+                    "member_count": len(bank_members),
+                    "members": bank_members,
                 }
             )
         return rows
+
+    def _bank_members(self) -> list[dict[str, object]]:
+        output: dict[str, dict[str, object]] = {}
+        for path in self._paths("industry"):
+            if not path.exists():
+                continue
+            names, members = _parse_block_file(path, path.stat().st_mtime_ns)
+            for block_id, name in names.items():
+                if name not in BANK_INDUSTRY_NAMES:
+                    continue
+                for market, code in members.get(block_id, []):
+                    symbol = _format_symbol(code, market)
+                    if not symbol:
+                        continue
+                    output[symbol] = {
+                        "symbol": symbol,
+                        "code": code,
+                        "name": code,
+                        "market": market,
+                        "source": "guolian_industry_bundle",
+                        "block_name": name,
+                    }
+        return list(output.values())
 
     def _watchlist_public_dir(self) -> Path | None:
         candidates = [self.config.watchlist_root, self.config.root.parent / "cloud_store"]
