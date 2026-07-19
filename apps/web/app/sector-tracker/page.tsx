@@ -421,7 +421,7 @@ function sectorCrossMarkers(row: SectorRow | undefined, shortMa: number, longMa:
       detail: `板块${downConfirmationLabel(level.last_breakdown_confirmation)} MA${level.window} · 价格 ${price(level.last_breakdown_price)}`,
     });
   }
-  if (levelCrosses.length > 0) return markers;
+  if (levelCrosses.length > 0) return latestSectorMarkers(markers);
   if (row.last_breakout_at) {
     markers.push({
       time: row.last_breakout_at,
@@ -440,7 +440,22 @@ function sectorCrossMarkers(row: SectorRow | undefined, shortMa: number, longMa:
       detail: `板块进入 MA${shortMa}/${longMa} 双线下 · 价格 ${price(row.last_breakdown_price)}`,
     });
   }
-  return markers;
+  return latestSectorMarkers(markers);
+}
+
+function latestSectorMarkers(markers: { time: string; side: "buy" | "sell"; text: string; detail: string; kind: "ma_cross"; maWindow?: number }[]) {
+  return (["buy", "sell"] as const).flatMap((side) => {
+    const candidates = markers.filter((marker) => marker.side === side);
+    if (!candidates.length) return [];
+    const latestTime = candidates.reduce((latest, marker) => marker.time > latest ? marker.time : latest, "");
+    const matches = candidates.filter((marker) => marker.time === latestTime);
+    return [{
+      ...matches[0],
+      maWindow: matches.length === 1 ? matches[0].maWindow : undefined,
+      text: side === "buy" ? "最近向上" : "最近向下",
+      detail: matches.map((marker) => marker.detail).join("；"),
+    }];
+  });
 }
 
 function upConfirmationLabel(value: MaCrossDetail["last_breakout_confirmation"]): string {

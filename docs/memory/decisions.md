@@ -1597,3 +1597,10 @@ Date: 2026-07-19
 
 Decision:
 A counter-trend upward crossing starts as `反抽未确认` but upgrades to `反抽确认` only when the next completed K-line closes above the crossed average; a dual-line event requires that next close above both configured averages. The unfinished real-time K-line never participates in confirmation. The downward rule is symmetric. A pending rebound is marked failed only after price returns below the relevant average or both averages while the preceding price trend is again downward. The next completed K-line creates one deduplicated confirmation alert. This refines D225: pre-cross trend may confirm immediately, while post-cross follow-through may confirm a counter-trend crossing later.
+
+## D228: MA tracking charts show only the latest signal in each direction
+Status: accepted
+Date: 2026-07-19
+
+Decision:
+MA tracking charts and their summary strip display only the most recent upward crossing and the most recent downward crossing for the active period. MA77 and MA99 events on the same K-line are merged into one signal labeled with both averages. Historical crossings remain available internally only to determine the latest event and confirmation state; they do not create additional chart arrows. When an explicit MA query is active, unrelated historical strategy markers are hidden.
