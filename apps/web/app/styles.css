@@ -3951,10 +3951,19 @@ th {
   margin-bottom: 6px;
 }
 
+.sectorRealtimeAlerts .panelTitle {
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+
 .sectorRealtimeAlerts .panelTitle span {
   align-items: center;
   display: flex;
+  flex: 1 1 720px;
+  flex-wrap: wrap;
   gap: 8px;
+  justify-content: flex-end;
+  white-space: normal;
 }
 
 .sectorRealtimeAlerts button {
@@ -3970,8 +3979,8 @@ th {
 .sectorRealtimeAlertGrid {
   display: grid;
   gap: 5px;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  max-height: 150px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  max-height: 270px;
   overflow: auto;
 }
 
@@ -3980,14 +3989,18 @@ th {
   color: #d7e2d1;
   display: grid;
   gap: 4px;
+  min-height: 92px;
   padding: 7px;
   text-decoration: none;
 }
 
 .sectorRealtimeAlertGrid a.breakout { border-left: 2px solid #ff9a8d; }
 .sectorRealtimeAlertGrid a.breakdown { border-left: 2px solid #69d5a8; }
+.sectorRealtimeAlertGrid a.near { background: rgba(217, 164, 65, 0.055); }
+.sectorRealtimeAlertGrid a.board { border-top-color: rgba(240, 199, 107, 0.52); }
+.sectorRealtimeAlertGrid strong { line-height: 1.35; }
 .sectorRealtimeAlertGrid span,
-.sectorRealtimeAlertGrid small { color: rgba(215, 226, 209, 0.52); font-size: 9px; }
+.sectorRealtimeAlertGrid small { color: rgba(215, 226, 209, 0.58); font-size: 9px; line-height: 1.35; }
 .sectorRealtimeAlertGrid small.confirmed { color: #f0c76b; }
 .sectorRealtimeAlertGrid small.watch { color: rgba(215, 226, 209, 0.52); }
 

@@ -1569,3 +1569,10 @@ Date: 2026-07-18
 
 Decision:
 MA crossing markers render only their colored direction arrow on the K-line. Inline event text is omitted because nearby MA77/MA99 events overlap at intraday scales. Arrow and pinned-card colors match the corresponding MA line. The latest event card is visible by default, remains locked after the cursor leaves, and switches when the cursor moves within eight bars of another arrow; it exposes the full direction, MA window, exact date, price, OHLC, and MA values.
+
+## D224: Near-MA warnings require active convergence
+Status: accepted
+Date: 2026-07-19
+
+Decision:
+Boards and stocks create a near-MA warning only when price is within ±1.5% of a configured average, the distance shrinks versus the previous bar, and price moves toward that average. A real crossing takes priority over a near warning. Each entity, period, MA, direction, and K-line time is deduplicated so five-second Tencent polling cannot repeat the same warning. These are quasi-real-time research alerts, not exchange or broker push data.

@@ -7,7 +7,7 @@ from pathlib import Path
 
 from packages.sector_tracker.eastmoney import EastmoneySectorProvider
 from packages.sector_tracker.guolian_blocks import GuolianBlockProvider
-from packages.sector_tracker.scanner import historical_leader_lookback_bars, scan_leading_members, scan_sector
+from packages.sector_tracker.scanner import NEAR_MA_THRESHOLD_PCT, historical_leader_lookback_bars, scan_leading_members, scan_sector
 from packages.data.tencent_quote_provider import TencentQuoteProvider
 from packages.data.hybrid_provider import MinuteProvider
 
@@ -106,7 +106,14 @@ class SectorTrackerStore:
             self._live_sector_snapshot(sector, [], quotes, period, short_ma, long_ma),
         )
         alerts = [alert for row in snapshots for alert in list(row.get("alerts") or [])]
-        alerts.sort(key=lambda row: (bool(row.get("board_context_ok")), str(row.get("time") or "")), reverse=True)
+        alerts.sort(
+            key=lambda row: (
+                row.get("alert_type") == "cross",
+                bool(row.get("board_context_ok")),
+                str(row.get("time") or ""),
+            ),
+            reverse=True,
+        )
         return {
             **selected,
             "source": "tencent" if quotes else "cache",
@@ -115,6 +122,7 @@ class SectorTrackerStore:
             "tracked_groups": len(snapshots),
             "universe_tracked_members": len(symbols),
             "universe_quoted_members": len(quotes),
+            "near_threshold_pct": NEAR_MA_THRESHOLD_PCT,
         }
 
     def _live_sector_snapshot(
@@ -155,6 +163,7 @@ class SectorTrackerStore:
                     "change_pct": _quote_pct(quote.get("change_pct")),
                     "volume": quote.get("volume"),
                     "quote_time": quote_time or None,
+                    "latest_at": member_scan.get("latest_at"),
                     "status": member_scan.get("status"),
                     "signal_now": member_scan.get("signal_now", False),
                     "breakdown_now": member_scan.get("breakdown_now", False),
@@ -185,46 +194,80 @@ class SectorTrackerStore:
         scanned = sum(trend_counts.values())
         up_breadth = trend_counts["up"] / scanned * 100 if scanned else 0.0
         down_breadth = trend_counts["down"] / scanned * 100 if scanned else 0.0
-        up_distance = float(board_scan.get("up_distance_pct") or 0)
-        down_distance = float(board_scan.get("down_distance_pct") or 0)
         board_trend = str(board_scan.get("trend_direction") or "mixed")
-        up_near = -1.5 <= up_distance <= 1.5
-        down_near = -1.5 <= down_distance <= 1.5
-        up_context_ok = board_trend == "up" and up_near and up_breadth >= 60
-        down_context_ok = board_trend == "down" and down_near and down_breadth >= 60
+        board_ma_crosses = board_scan.get("ma_crosses") or {}
         alerts: list[dict[str, object]] = []
+
+        def add_alert(
+            row: dict[str, object],
+            level: dict[str, object],
+            direction: str,
+            alert_type: str,
+            entity_type: str,
+            event_time: str,
+            event_price: object,
+        ) -> None:
+            ma_window = int(level.get("window") or 0)
+            board_level = board_ma_crosses.get(str(ma_window)) or {}
+            board_distance = float(board_level.get("distance_pct") or 0)
+            board_near = abs(board_distance) <= NEAR_MA_THRESHOLD_PCT
+            breadth = up_breadth if direction == "breakout" else down_breadth
+            context_ok = board_trend == ("up" if direction == "breakout" else "down") and board_near and breadth >= 60
+            alerts.append(
+                {
+                    "id": f"{sector['code']}|{row['symbol']}|{period}|{entity_type}|{alert_type}|{direction}|MA{ma_window}|{event_time}",
+                    "alert_type": alert_type,
+                    "entity_type": entity_type,
+                    "board_code": sector["code"],
+                    "board_name": sector["name"],
+                    "symbol": row["symbol"],
+                    "name": row["name"],
+                    "period": period,
+                    "direction": direction,
+                    "ma_window": ma_window,
+                    "ma_value": level.get("current_ma"),
+                    "distance_pct": level.get("distance_pct"),
+                    "time": event_time or None,
+                    "price": event_price,
+                    "board_context_ok": context_ok,
+                    "board_trend": board_trend,
+                    "board_near_ma": board_near,
+                    "breadth_pct": round(breadth, 1),
+                    "board_distance_pct": round(board_distance, 2),
+                }
+            )
+
         for row in live_members:
             for level in (row.get("ma_crosses") or {}).values():
+                crossed = False
                 for direction, flag, time_key, price_key in (
                     ("breakout", "breakout_now", "last_breakout_at", "last_breakout_price"),
                     ("breakdown", "breakdown_now", "last_breakdown_at", "last_breakdown_price"),
                 ):
                     if not level.get(flag):
                         continue
-                    context_ok = up_context_ok if direction == "breakout" else down_context_ok
-                    breadth = up_breadth if direction == "breakout" else down_breadth
-                    distance = up_distance if direction == "breakout" else down_distance
+                    crossed = True
                     cross_at = str(level.get(time_key) or quote_time or "")
-                    ma_window = int(level.get("window") or 0)
-                    alerts.append(
-                        {
-                            "id": f"{sector['code']}|{row['symbol']}|{period}|{direction}|MA{ma_window}|{cross_at}",
-                            "board_code": sector["code"],
-                            "board_name": sector["name"],
-                            "symbol": row["symbol"],
-                            "name": row["name"],
-                            "period": period,
-                            "direction": direction,
-                            "ma_window": ma_window,
-                            "time": cross_at or None,
-                            "price": level.get(price_key) or row.get("latest"),
-                            "board_context_ok": context_ok,
-                            "board_trend": board_trend,
-                            "board_near_ma": up_near if direction == "breakout" else down_near,
-                            "breadth_pct": round(breadth, 1),
-                            "board_distance_pct": round(distance, 2),
-                        }
-                    )
+                    add_alert(row, level, direction, "cross", "stock", cross_at, level.get(price_key) or row.get("latest"))
+                if not crossed and level.get("approaching_now") and level.get("approach_direction"):
+                    near_at = str(row.get("latest_at") or quote_time or "")
+                    add_alert(row, level, str(level["approach_direction"]), "near", "stock", near_at, row.get("latest"))
+
+        board_row = {"symbol": sector["code"], "name": sector["name"]}
+        for level in board_ma_crosses.values():
+            crossed = False
+            for direction, flag, time_key, price_key in (
+                ("breakout", "breakout_now", "last_breakout_at", "last_breakout_price"),
+                ("breakdown", "breakdown_now", "last_breakdown_at", "last_breakdown_price"),
+            ):
+                if not level.get(flag):
+                    continue
+                crossed = True
+                cross_at = str(level.get(time_key) or quote_time or "")
+                add_alert(board_row, level, direction, "cross", "board", cross_at, level.get(price_key) or board_latest)
+            if not crossed and level.get("approaching_now") and level.get("approach_direction"):
+                near_at = str(board_scan.get("latest_at") or quote_time or "")
+                add_alert(board_row, level, str(level["approach_direction"]), "near", "board", near_at, board_latest)
         return {
             "code": sector["code"],
             "name": sector["name"],

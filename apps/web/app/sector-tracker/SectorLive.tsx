@@ -17,6 +17,9 @@ type Bar = {
 };
 
 type LiveSnapshot = {
+  source?: "tencent" | "cache";
+  error?: string | null;
+  near_threshold_pct?: number;
   board_latest: number | null;
   breadth?: { up_pct: number; down_pct: number; total: number };
   members: {
@@ -48,6 +51,8 @@ type LiveSnapshot = {
 
 type RealtimeAlert = {
   id: string;
+  alert_type: "cross" | "near";
+  entity_type: "stock" | "board";
   board_code: string;
   board_name: string;
   symbol: string;
@@ -55,6 +60,8 @@ type RealtimeAlert = {
   period: string;
   direction: "breakout" | "breakdown";
   ma_window: number;
+  ma_value?: number | null;
+  distance_pct?: number | null;
   time: string | null;
   price: number | null;
   board_context_ok: boolean;
@@ -161,11 +168,7 @@ export function SectorLiveChart({
     setBars((current) => upsertLiveBar(current, code, snapshot.quote_time!, snapshot.board_latest!, period));
   }, [boardSource, code, period, snapshot]);
 
-  const liveLabel = failed
-    ? "实时源暂时不可用"
-    : snapshot?.quote_time
-      ? `${boardSource === "member_equal_weight" ? "5秒实时" : "成分股5秒实时"} ${shortTime(snapshot.quote_time)} · ${snapshot.quoted_members}/${snapshot.tracked_members}只`
-      : "5秒实时连接中";
+  const liveLabel = liveFeedLabel(snapshot, failed, `${snapshot?.quoted_members ?? 0}/${snapshot?.tracked_members ?? 0}只`);
 
   return (
     <>
@@ -233,7 +236,7 @@ export function SectorRealtimeAlerts({ longMa, period, shortMa }: { longMa: numb
 
   useEffect(() => {
     try {
-      const saved = JSON.parse(window.localStorage.getItem("sector-realtime-alerts") ?? "[]") as RealtimeAlert[];
+      const saved = JSON.parse(window.localStorage.getItem("sector-realtime-alerts-v2") ?? "[]") as RealtimeAlert[];
       seenAlertIds.current = new Set(saved.map((row) => row.id));
       setHistory(saved.slice(0, 100));
       setNotificationsEnabled(window.localStorage.getItem("sector-alert-notifications") === "on");
@@ -250,7 +253,7 @@ export function SectorRealtimeAlerts({ longMa, period, shortMa }: { longMa: numb
     fresh.forEach((row) => seenAlertIds.current.add(row.id));
     setHistory((current) => {
       const merged = [...fresh, ...current].filter((row, index, rows) => rows.findIndex((item) => item.id === row.id) === index).slice(0, 100);
-      window.localStorage.setItem("sector-realtime-alerts", JSON.stringify(merged));
+      window.localStorage.setItem("sector-realtime-alerts-v2", JSON.stringify(merged));
       return merged;
     });
     if (notificationsEnabled) notify(fresh[0], shortMa, longMa);
@@ -269,21 +272,22 @@ export function SectorRealtimeAlerts({ longMa, period, shortMa }: { longMa: numb
   return (
     <section className="terminalPanel sectorRealtimeAlerts">
       <div className="panelTitle">
-        <h2>全部国联自选板块·5秒准实时提醒</h2>
+        <h2>国联自选板块·均线预警</h2>
         <span>
-          {failed ? "行情源暂时不可用" : `${snapshot?.tracked_groups ?? 0}个板块 · ${snapshot?.universe_quoted_members ?? 0}/${snapshot?.universe_tracked_members ?? 0}只个股`}
+          {liveFeedLabel(snapshot, failed, `${snapshot?.tracked_groups ?? 0}个板块 · ${snapshot?.universe_quoted_members ?? 0}/${snapshot?.universe_tracked_members ?? 0}只个股`)}
           <button type="button" onClick={enableNotifications}>{notificationsEnabled ? "声音/桌面提醒已开" : "开启声音/桌面提醒"}</button>
         </span>
       </div>
       {rows.length ? <div className="sectorRealtimeAlertGrid">
         {rows.map((row) => (
-          <a key={row.id} href={alertHref(row, shortMa, longMa)} className={row.direction}>
-            <strong>{row.direction === "breakout" ? "向上突破" : "向下跌破"} MA{row.ma_window || `${shortMa}/${longMa}`} · {row.name}</strong>
-            <span>{row.board_name} · {periodLabel(row.period)} · {eventDateTime(row.time)} · {number(row.price)}</span>
-            <small className={row.board_context_ok ? "confirmed" : "watch"}>{row.board_context_ok ? "板块趋势已确认" : "个股先动，板块未确认"} · 同向{row.breadth_pct.toFixed(1)}% · 距MA {signed(row.board_distance_pct)}</small>
+          <a key={row.id} href={alertHref(row, shortMa, longMa)} className={`${row.direction} ${row.alert_type} ${row.entity_type}`}>
+            <strong>{alertTitle(row, shortMa, longMa)} · {row.name}</strong>
+            <span>{row.entity_type === "board" ? "板块" : row.board_name} · {periodLabel(row.period)} · {eventDateTime(row.time)}</span>
+            <span>现价 {number(row.price)} · MA{row.ma_window} {number(row.ma_value)} · 距离 {signed(row.distance_pct)}</span>
+            <small className={row.board_context_ok ? "confirmed" : "watch"}>{alertContext(row)} · 同向{row.breadth_pct.toFixed(1)}% · 板块距MA {signed(row.board_distance_pct)}</small>
           </a>
         ))}
-      </div> : <div className="sectorRealtimeEmpty">等待{periodLabel(period)}个股上穿/跌破单条设定均线。板块确认需要：同向趋势、距均线±1.5%、同向个股≥60%。</div>}
+      </div> : <div className="sectorRealtimeEmpty">等待{periodLabel(period)}板块或个股接近/穿越MA{shortMa}、MA{longMa}。接近阈值±{snapshot?.near_threshold_pct ?? 1.5}%，且距离必须正在缩小。</div>}
     </section>
   );
 }
@@ -365,6 +369,10 @@ function memberDetailHref(row: MemberRow, shortMa: number, longMa: number, perio
 }
 
 function alertHref(row: RealtimeAlert, shortMa: number, longMa: number): string {
+  if (row.entity_type === "board") {
+    const params = new URLSearchParams({ code: row.board_code, period: row.period, short_ma: String(shortMa), long_ma: String(longMa) });
+    return `/sector-tracker?${params.toString()}`;
+  }
   const params = new URLSearchParams({
     symbol: row.symbol,
     name: row.name,
@@ -380,11 +388,46 @@ function alertHref(row: RealtimeAlert, shortMa: number, longMa: number): string 
 function notify(row: RealtimeAlert, shortMa: number, longMa: number) {
   playAlertSound(row.direction);
   if (!("Notification" in window) || Notification.permission !== "granted") return;
-  const direction = row.direction === "breakout" ? "向上突破" : "向下跌破";
-  new Notification(`${direction} MA${row.ma_window || `${shortMa}/${longMa}`} · ${row.name}`, {
-    body: `${row.board_name} ${periodLabel(row.period)} · ${number(row.price)} · 同向${row.breadth_pct.toFixed(1)}%`,
+  new Notification(`${alertTitle(row, shortMa, longMa)} · ${row.name}`, {
+    body: `${row.entity_type === "board" ? "板块" : row.board_name} ${periodLabel(row.period)} · 现价${number(row.price)} · 距MA ${signed(row.distance_pct)}`,
     tag: row.id,
   });
+}
+
+function alertTitle(row: RealtimeAlert, shortMa: number, longMa: number): string {
+  const ma = `MA${row.ma_window || `${shortMa}/${longMa}`}`;
+  if (row.alert_type === "near") return `接近 ${ma} · ${row.direction === "breakout" ? "向上关注" : "向下关注"}`;
+  return `${row.direction === "breakout" ? "向上突破" : "向下跌破"} ${ma}`;
+}
+
+function alertContext(row: RealtimeAlert): string {
+  if (row.entity_type === "board") return row.board_context_ok ? "板块趋势与广度确认" : "板块自身异动";
+  return row.board_context_ok ? "板块趋势已确认" : "个股先动，板块未确认";
+}
+
+function liveFeedLabel(snapshot: LiveSnapshot | null, failed: boolean, scope: string): string {
+  if (failed || snapshot?.error) return `腾讯行情暂不可用 · ${scope}`;
+  if (!snapshot?.quote_time) return `腾讯5秒轮询连接中 · ${scope}`;
+  const state = isChinaTradingSession() ? "交易中" : "休市/最后行情";
+  const source = snapshot.source === "tencent" ? "腾讯5秒轮询" : "缓存行情";
+  return `${source} · ${shortTime(snapshot.quote_time)} · ${state} · ${scope} · 非交易所推送`;
+}
+
+function isChinaTradingSession(): boolean {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Shanghai",
+    weekday: "short",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date());
+  const value = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  if (value.weekday === "Sat" || value.weekday === "Sun") return false;
+  const minutes = Number(value.hour) * 60 + Number(value.minute);
+  return (minutes >= 570 && minutes <= 690) || (minutes >= 780 && minutes <= 900);
 }
 
 function playAlertSound(direction: RealtimeAlert["direction"]) {

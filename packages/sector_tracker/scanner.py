@@ -7,6 +7,7 @@ HISTORICAL_LEADER_LOOKBACK_BARS = 480
 TRADING_DAYS_LOOKBACK = 10
 INTRADAY_BARS_PER_DAY = {"5m": 48, "15m": 16, "30m": 8, "60m": 4, "day": 1}
 CROSS_TREND_LOOKBACK_BARS = 20
+NEAR_MA_THRESHOLD_PCT = 1.5
 
 
 def historical_leader_lookback_bars(period: str) -> int:
@@ -34,6 +35,11 @@ def _empty_ma_crosses(short_ma: int, long_ma: int) -> dict[str, dict[str, object
             "last_breakdown_at": None,
             "last_breakdown_price": None,
             "breakdown_now": False,
+            "current_ma": None,
+            "distance_pct": None,
+            "near_now": False,
+            "approaching_now": False,
+            "approach_direction": None,
         }
         for window in {short_ma, long_ma}
     }
@@ -56,6 +62,22 @@ def _ma_cross_summary(
             last_breakout_index = index
         if closes[index - 1] >= float(previous) and closes[index] < float(current):
             last_breakdown_index = index
+    latest_value = values[-1]
+    previous_value = values[-2]
+    distance_pct = (closes[-1] / float(latest_value) - 1) * 100 if latest_value else None
+    previous_distance_pct = (closes[-2] / float(previous_value) - 1) * 100 if previous_value else None
+    near_now = distance_pct is not None and abs(distance_pct) <= NEAR_MA_THRESHOLD_PCT
+    approach_direction = "breakout" if distance_pct is not None and distance_pct < 0 else "breakdown" if distance_pct is not None and distance_pct > 0 else None
+    approaching_now = bool(
+        near_now
+        and approach_direction is not None
+        and previous_distance_pct is not None
+        and abs(distance_pct) < abs(previous_distance_pct)
+        and (
+            (approach_direction == "breakout" and closes[-1] > closes[-2])
+            or (approach_direction == "breakdown" and closes[-1] < closes[-2])
+        )
+    )
     return {
         "window": window,
         "last_breakout_at": bars[last_breakout_index]["trade_date"] if last_breakout_index is not None else None,
@@ -64,6 +86,11 @@ def _ma_cross_summary(
         "last_breakdown_at": bars[last_breakdown_index]["trade_date"] if last_breakdown_index is not None else None,
         "last_breakdown_price": round(closes[last_breakdown_index], 4) if last_breakdown_index is not None else None,
         "breakdown_now": last_breakdown_index == len(bars) - 1,
+        "current_ma": round(float(latest_value), 4) if latest_value is not None else None,
+        "distance_pct": round(distance_pct, 3) if distance_pct is not None else None,
+        "near_now": near_now,
+        "approaching_now": approaching_now,
+        "approach_direction": approach_direction,
     }
 
 

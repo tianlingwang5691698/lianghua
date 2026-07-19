@@ -115,6 +115,16 @@ def test_scan_sector_separates_each_ma_cross_from_dual_state() -> None:
     assert result["ma_crosses"]["5"]["breakout_now"] is False
 
 
+def test_scan_sector_warns_only_when_price_approaches_ma() -> None:
+    upward = scan_sector(_bars([10.0] * 99 + [9.8, 9.9]), short_ma=77, long_ma=99)
+    downward = scan_sector(_bars([10.0] * 99 + [10.2, 10.1]), short_ma=77, long_ma=99)
+
+    assert upward["ma_crosses"]["77"]["approaching_now"] is True
+    assert upward["ma_crosses"]["77"]["approach_direction"] == "breakout"
+    assert downward["ma_crosses"]["77"]["approaching_now"] is True
+    assert downward["ma_crosses"]["77"]["approach_direction"] == "breakdown"
+
+
 def test_scan_sector_reports_symmetric_trend_and_ma_distance() -> None:
     upward = scan_sector(_bars([10.0] * 100 + [10.1]), short_ma=77, long_ma=99)
     downward = scan_sector(_bars([10.0] * 100 + [9.9]), short_ma=77, long_ma=99)
@@ -163,8 +173,8 @@ def test_scan_sector_reports_missing_history() -> None:
         "last_breakout_mas": [],
         "last_breakdown_mas": [],
         "ma_crosses": {
-            "77": {"window": 77, "last_breakout_at": None, "last_breakout_price": None, "breakout_now": False, "last_breakdown_at": None, "last_breakdown_price": None, "breakdown_now": False},
-            "99": {"window": 99, "last_breakout_at": None, "last_breakout_price": None, "breakout_now": False, "last_breakdown_at": None, "last_breakdown_price": None, "breakdown_now": False},
+            "77": {"window": 77, "last_breakout_at": None, "last_breakout_price": None, "breakout_now": False, "last_breakdown_at": None, "last_breakdown_price": None, "breakdown_now": False, "current_ma": None, "distance_pct": None, "near_now": False, "approaching_now": False, "approach_direction": None},
+            "99": {"window": 99, "last_breakout_at": None, "last_breakout_price": None, "breakout_now": False, "last_breakdown_at": None, "last_breakdown_price": None, "breakdown_now": False, "current_ma": None, "distance_pct": None, "near_now": False, "approaching_now": False, "approach_direction": None},
         },
         "ma_state": "missing",
     }
@@ -417,12 +427,42 @@ def test_live_snapshot_alert_confirms_board_trend_nearness_and_breadth(tmp_path)
     )
 
     alert = result["alerts"][0]
+    assert alert["alert_type"] == "cross"
+    assert alert["entity_type"] in {"stock", "board"}
     assert alert["direction"] == "breakout"
     assert alert["ma_window"] == 77
-    assert len(result["alerts"]) == 2
+    assert len(result["alerts"]) == 4
     assert alert["board_context_ok"] is True
     assert alert["breadth_pct"] == 100.0
     assert alert["board_near_ma"] is True
+
+
+def test_live_snapshot_alerts_when_stock_and_board_approach_ma(tmp_path) -> None:
+    class SectorProvider:
+        pass
+
+    class GuolianProvider:
+        @staticmethod
+        def get_watchlist_blocks() -> list[dict[str, object]]:
+            return [{"code": "GLZQ23", "name": "接近板块", "kind": "watchlist"}]
+
+    class StockProvider:
+        @staticmethod
+        def get_quotes(symbols: list[str]) -> dict[str, dict[str, object]]:
+            return {"000001.SZ": {"latest": 9.9, "change_pct": -0.01, "volume": 1234, "latest_time": "2026-07-17 15:00:00"}}
+
+    store = SectorTrackerStore(tmp_path, SectorProvider(), GuolianProvider(), StockProvider())  # type: ignore[arg-type]
+    store._write_json(tmp_path / "GLZQ23_members.json", [{"symbol": "000001.SZ", "name": "接近股"}])
+    store._write_json(tmp_path / "members" / "000001_SZ_15m.json", _bars([10.0] * 99 + [9.8]))
+    store._write_json(tmp_path / "GLZQ23_15m.json", _bars([100.0] * 99 + [98.0]))
+
+    result = store.live_snapshot({"code": "GLZQ23", "name": "接近板块", "kind": "watchlist"})
+    near_alerts = [row for row in result["alerts"] if row["alert_type"] == "near"]
+
+    assert result["near_threshold_pct"] == 1.5
+    assert {row["entity_type"] for row in near_alerts} == {"stock", "board"}
+    assert all(row["direction"] == "breakout" for row in near_alerts)
+    assert all(abs(float(row["distance_pct"])) <= 1.5 for row in near_alerts)
 
 
 def test_sector_tracker_scan_reads_guolian_watchlist_catalog(monkeypatch, tmp_path) -> None:
