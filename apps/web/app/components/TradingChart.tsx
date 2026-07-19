@@ -201,11 +201,11 @@ export function TradingChart({ bars, markers, maWindows, indicators, controls }:
 
     const latest = chartData.at(-1);
     setHoverBar(latest ? readoutByTime.get(String(latest.time)) ?? null : null);
-    const latestMarkerIndex = indexedMarkers.reduce((maximum, row) => Math.max(maximum, row.index), -1);
-    setHoverMarkers(latestMarkerIndex >= 0 ? indexedMarkers.filter((row) => row.index === latestMarkerIndex).map((row) => row.marker) : []);
+    setHoverMarkers([]);
     chart.subscribeCrosshairMove((param) => {
       if (!param.point || !param.time) {
         setCursorPrice(null);
+        setHoverMarkers([]);
         return;
       }
       const price = candleSeries.coordinateToPrice(param.point.y);
@@ -219,8 +219,8 @@ export function TradingChart({ bars, markers, maWindows, indicators, controls }:
           .filter((row) => row.distance <= markerHoverRadiusBars)
           .sort((left, right) => left.distance - right.distance);
         const nearestDistance = nearby[0]?.distance;
-        if (nearestDistance != null) setHoverMarkers(nearby.filter((row) => row.distance === nearestDistance).map((row) => row.marker));
-      }
+        setHoverMarkers(nearestDistance == null ? [] : nearby.filter((row) => row.distance === nearestDistance).map((row) => row.marker));
+      } else setHoverMarkers([]);
     });
 
     applyVisibleRange(chart, chartData, rangeMode);
@@ -242,8 +242,17 @@ export function TradingChart({ bars, markers, maWindows, indicators, controls }:
     function deactivateWheelZoom(event: PointerEvent) {
       if (!containerRef.current?.contains(event.target as Node)) setWheelZoomActive(false);
     }
+    function clearHoverOutsideChart(event: PointerEvent) {
+      if (containerRef.current?.contains(event.target as Node)) return;
+      setCursorPrice((current) => current === null ? current : null);
+      setHoverMarkers((current) => current.length === 0 ? current : []);
+    }
     document.addEventListener("pointerdown", deactivateWheelZoom);
-    return () => document.removeEventListener("pointerdown", deactivateWheelZoom);
+    document.addEventListener("pointermove", clearHoverOutsideChart);
+    return () => {
+      document.removeEventListener("pointerdown", deactivateWheelZoom);
+      document.removeEventListener("pointermove", clearHoverOutsideChart);
+    };
   }, []);
 
   function changeRange(nextRange: RangeMode) {
@@ -308,7 +317,10 @@ export function TradingChart({ bars, markers, maWindows, indicators, controls }:
           </button>
         </div>
       </div>
-      <div className="chartStage">
+      <div className="chartStage" onMouseLeave={() => {
+        setCursorPrice(null);
+        setHoverMarkers([]);
+      }}>
         <div
           ref={containerRef}
           className={`tvChart ${wheelZoomActive ? "wheelZoomActive" : ""}`}
@@ -333,7 +345,7 @@ export function TradingChart({ bars, markers, maWindows, indicators, controls }:
           <div className="signalHoverCard">
             {hoverMarkers.map((marker, index) => (
               <div key={`${marker.time}-${marker.side}-${index}`} className={marker.side === "buy" ? "breakout" : "breakdown"} style={{ borderLeftColor: markerColor(marker, maWindows) }}>
-                <span className="signalArrowKey" style={{ color: markerColor(marker, maWindows) }}>{marker.side === "buy" ? "↑" : "↓"} {marker.maWindow ? `MA${marker.maWindow}` : "信号"} · 已锁定对应箭头</span>
+                <span className="signalArrowKey" style={{ color: markerColor(marker, maWindows) }}>{marker.side === "buy" ? "↑" : "↓"} {marker.maWindow ? `MA${marker.maWindow}` : "信号"} · 附近箭头</span>
                 <strong>{marker.detail ?? marker.text}</strong>
                 <span>{formatTimeLabel(signalHoverBar.time)}</span>
                 <span>开 {formatNumber(signalHoverBar.open)}　高 {formatNumber(signalHoverBar.high)}</span>

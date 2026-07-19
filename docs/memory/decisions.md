@@ -1583,3 +1583,10 @@ Date: 2026-07-19
 
 Decision:
 An MA crossing is confirmed from the price trend before the event, not from the crossing candle alone or the MA slope alone. For each direction, compare the average close of the first five and last five bars in the preceding 20-bar window, excluding the crossing bar, then require the crossing candle to move in the same direction. Raw counter-trend crossings remain visible as `反抽未确认` or `回踩未确认`, but cannot replace the separately retained latest confirmed breakout or breakdown. This refines D221 and D222 across stock charts, sector charts, and live alerts.
+
+## D226: MA hover cards are transient and proximity-bound
+Status: accepted
+Date: 2026-07-19
+
+Decision:
+MA event detail cards appear only while the crosshair is within eight K-line bars of the nearest arrow. Moving outside that range or leaving the chart clears the card immediately, and no event card is pinned by default. This supersedes the persistent-lock behavior in D223 while retaining the same wider hover target.
