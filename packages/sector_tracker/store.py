@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 import json
 from pathlib import Path
+import time
 
 from packages.sector_tracker.eastmoney import EastmoneySectorProvider
 from packages.sector_tracker.guolian_blocks import GuolianBlockProvider
@@ -30,21 +31,113 @@ class SectorTrackerStore:
         (self.root / "members").mkdir(parents=True, exist_ok=True)
 
     def read_catalog(self) -> list[dict[str, object]]:
-        return self._watchlist_catalog()
+        rows = self._watchlist_catalog()
+        known_codes = {str(row.get("code")) for row in rows}
+        rows.extend(row for row in self._custom_catalog() if str(row.get("code")) not in known_codes)
+        return rows
 
     def refresh_catalog(self) -> list[dict[str, object]]:
-        sectors = self._watchlist_catalog()
+        sectors = self.read_catalog()
         self._write_json(
             self.root / "catalog.json",
             {"updated_at": datetime.now().isoformat(timespec="seconds"), "sectors": sectors},
         )
         return sectors
 
+    def search_remote_catalog(self, query: str, limit: int = 20) -> list[dict[str, object]]:
+        added_codes = {str(row.get("code")) for row in self._custom_catalog()}
+        query_lower = query.strip().lower()
+        rows = [
+            row
+            for row in self._remote_catalog()
+            if query_lower in str(row.get("name") or "").lower()
+            or query_lower in str(row.get("code") or "").lower()
+        ]
+        rows.sort(
+            key=lambda row: (
+                str(row.get("name") or "").lower() != query_lower,
+                len(str(row.get("name") or "")),
+                str(row.get("name") or ""),
+            )
+        )
+        return [
+            {**row, "added": str(row.get("code")) in added_codes}
+            for row in rows[: max(1, min(limit, 50))]
+        ]
+
+    def add_custom_sector(
+        self,
+        code: str,
+        period: str = "15m",
+        limit: int = 600,
+        max_member_bars: int = 60,
+    ) -> dict[str, object]:
+        normalized_code = code.strip().upper()
+        sector = next((row for row in self._remote_catalog() if str(row.get("code")) == normalized_code), None)
+        if sector is None:
+            raise ValueError("sector not found")
+        custom_sector = {
+            **sector,
+            "source": "eastmoney_custom",
+            "editable": True,
+        }
+        custom_rows = [row for row in self._custom_catalog() if str(row.get("code")) != normalized_code]
+        custom_rows.append(custom_sector)
+        self._write_custom_catalog(custom_rows)
+        result = self.refresh_sector_members(
+            custom_sector,
+            period=period,
+            limit=limit,
+            max_member_bars=max_member_bars,
+        )
+        return {"sector": custom_sector, **result}
+
+    def remove_custom_sector(self, code: str) -> bool:
+        normalized_code = code.strip().upper()
+        rows = self._custom_catalog()
+        remaining = [row for row in rows if str(row.get("code")) != normalized_code]
+        if len(remaining) == len(rows):
+            return False
+        self._write_custom_catalog(remaining)
+        return True
+
     def _watchlist_catalog(self) -> list[dict[str, object]]:
         reader = getattr(self.guolian_provider, "get_watchlist_blocks", None)
         if reader is None:
             return []
         return [{key: value for key, value in row.items() if key != "members"} for row in reader()]
+
+    def _custom_catalog(self) -> list[dict[str, object]]:
+        path = self.root / "custom_catalog.json"
+        if not path.exists():
+            return []
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return []
+        return list(payload.get("sectors") or []) if isinstance(payload, dict) else []
+
+    def _write_custom_catalog(self, sectors: list[dict[str, object]]) -> None:
+        self._write_json(
+            self.root / "custom_catalog.json",
+            {"updated_at": datetime.now().isoformat(timespec="seconds"), "sectors": sectors},
+        )
+
+    def _remote_catalog(self) -> list[dict[str, object]]:
+        path = self.root / "eastmoney_catalog.json"
+        if path.exists() and time.time() - path.stat().st_mtime < 3600:
+            try:
+                payload = json.loads(path.read_text(encoding="utf-8"))
+                if isinstance(payload, dict) and payload.get("sectors"):
+                    return list(payload["sectors"])
+            except (OSError, ValueError):
+                pass
+        rows = self.provider.get_catalog()
+        self._write_json(
+            path,
+            {"updated_at": datetime.now().isoformat(timespec="seconds"), "sectors": rows},
+        )
+        return rows
 
     def read_bars(self, code: str, period: str = "15m") -> list[dict[str, object]]:
         path = self.root / f"{code.upper()}_{period}.json"
@@ -344,7 +437,10 @@ class SectorTrackerStore:
                 board_bars = self.refresh_bars(code, period=period, limit=limit)
             except Exception as exc:
                 board_failed = str(exc)[:160]
-        members = self.guolian_provider.get_constituents(str(sector["name"]), str(sector.get("kind") or "all"))
+        if sector.get("source") == "eastmoney_custom":
+            members = self.provider.get_constituents(code)
+        else:
+            members = self.guolian_provider.get_constituents(str(sector["name"]), str(sector.get("kind") or "all"))
         quote_symbols = [str(row["symbol"]) for row in members if str(row["symbol"]).endswith((".SH", ".SZ"))]
         quotes: dict[str, dict[str, object]] = {}
         for index in range(0, len(quote_symbols), 80):
@@ -444,19 +540,20 @@ class SectorTrackerStore:
         limit: int = 180,
         workers: int = 4,
     ) -> dict[str, object]:
-        if sectors and all(row.get("kind") == "watchlist" for row in sectors):
-            return self._refresh_watchlist_many(sectors, period=period, limit=limit)
+        watchlists = [row for row in sectors if row.get("kind") == "watchlist"]
+        external = [row for row in sectors if row.get("kind") != "watchlist"]
+        if watchlists and not external:
+            return self._refresh_watchlist_many(watchlists, period=period, limit=limit)
         completed: list[str] = []
         failed: list[dict[str, str]] = []
+        if watchlists:
+            watchlist_result = self._refresh_watchlist_many(watchlists, period=period, limit=limit)
+            completed.extend(list(watchlist_result.get("completed") or []))
+            failed.extend(list(watchlist_result.get("failed") or []))
         with ThreadPoolExecutor(max_workers=max(1, min(workers, 8))) as executor:
             futures = {
-                executor.submit(
-                    self.refresh_sector_members if row.get("kind") == "watchlist" else self.refresh_bars,
-                    row if row.get("kind") == "watchlist" else str(row["code"]),
-                    period,
-                    limit,
-                ): str(row["code"])
-                for row in sectors
+                executor.submit(self.refresh_sector_members, row, period, limit): str(row["code"])
+                for row in external
             }
             for future in as_completed(futures):
                 code = futures[future]

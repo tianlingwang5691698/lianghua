@@ -54,6 +54,52 @@ class EastmoneySectorProvider:
                 page += 1
         return rows
 
+    def get_constituents(self, code: str, limit: int = 500) -> list[dict[str, object]]:
+        if not self.config.enabled:
+            return []
+        rows: list[dict[str, object]] = []
+        page = 1
+        page_size = 100
+        while len(rows) < limit:
+            params = {
+                "pn": str(page),
+                "pz": str(page_size),
+                "po": "1",
+                "np": "1",
+                "fltt": "2",
+                "invt": "2",
+                "fid": "f3",
+                "fs": f"b:{code.upper()}",
+                "fields": "f12,f14,f13,f2,f3,f5",
+            }
+            payload = self._get_json(f"{self.catalog_url}?{urlencode(params)}")
+            data = dict(payload.get("data") or {})
+            items = list(data.get("diff") or [])
+            for item in items:
+                stock_code = str(item.get("f12") or "")
+                symbol = _stock_symbol(stock_code, item.get("f13"))
+                if not symbol:
+                    continue
+                rows.append(
+                    {
+                        "symbol": symbol,
+                        "code": stock_code,
+                        "name": str(item.get("f14") or stock_code),
+                        "market": item.get("f13"),
+                        "source": "eastmoney_sector",
+                        "block_code": code.upper(),
+                        "latest": _optional_float(item.get("f2")),
+                        "change_pct": _optional_float(item.get("f3")),
+                        "volume": _optional_float(item.get("f5")),
+                    }
+                )
+                if len(rows) >= limit:
+                    break
+            if page * page_size >= int(data.get("total") or 0) or not items:
+                break
+            page += 1
+        return rows
+
     def _catalog_page(self, kind: str, page: int) -> dict[str, Any]:
         params = {
             "pn": str(page),
@@ -127,3 +173,11 @@ def _optional_float(value: object) -> float | None:
     if value in (None, "", "-"):
         return None
     return float(value)
+
+
+def _stock_symbol(code: str, market: object) -> str:
+    if not code:
+        return ""
+    if code.startswith(("4", "8", "9")):
+        return f"{code}.BJ"
+    return f"{code}.SH" if str(market) == "1" else f"{code}.SZ"

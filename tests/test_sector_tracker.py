@@ -682,3 +682,67 @@ def test_each_period_keeps_ten_trading_days_of_leader_history() -> None:
         "60m": 40,
         "day": 10,
     }
+
+
+def test_eastmoney_sector_constituents_map_market_symbols(monkeypatch) -> None:
+    provider = EastmoneySectorProvider(EastmoneySectorConfig(enabled=True))
+    monkeypatch.setattr(
+        provider,
+        "_get_json",
+        lambda _url: {
+            "data": {
+                "total": 3,
+                "diff": [
+                    {"f12": "600001", "f13": 1, "f14": "沪市股", "f2": 10.0, "f3": 1.2, "f5": 100},
+                    {"f12": "300001", "f13": 0, "f14": "深市股", "f2": 20.0, "f3": -0.5, "f5": 200},
+                    {"f12": "920001", "f13": 0, "f14": "北交股", "f2": 30.0, "f3": 0.1, "f5": 300},
+                ],
+            }
+        },
+    )
+
+    rows = provider.get_constituents("BK1106")
+
+    assert [row["symbol"] for row in rows] == ["600001.SH", "300001.SZ", "920001.BJ"]
+    assert rows[0]["name"] == "沪市股"
+
+
+def test_custom_sector_can_be_removed_and_added_again(tmp_path) -> None:
+    class SectorProvider:
+        @staticmethod
+        def get_catalog() -> list[dict[str, object]]:
+            return [{"code": "BK1106", "name": "创新药", "kind": "concept", "change_pct": 1.0}]
+
+        @staticmethod
+        def get_constituents(code: str) -> list[dict[str, object]]:
+            assert code == "BK1106"
+            return [{"symbol": "600001.SH", "code": "600001", "name": "测试股"}]
+
+        @staticmethod
+        def get_bars(code: str, period: str, limit: int) -> list[dict[str, object]]:
+            assert (code, period) == ("BK1106", "15m")
+            return _indexed_bars([10.0] * limit)
+
+    class GuolianProvider:
+        @staticmethod
+        def get_watchlist_blocks() -> list[dict[str, object]]:
+            return []
+
+    class StockProvider:
+        @staticmethod
+        def get_quotes(symbols: list[str]) -> dict[str, dict[str, object]]:
+            return {symbol: {"name": "测试股", "latest": 10.0, "change_pct": 0.01, "volume": 100} for symbol in symbols}
+
+        @staticmethod
+        def get_minute_bars(symbol: str, period: str, limit: int) -> list[dict[str, object]]:
+            return _indexed_bars([10.0] * limit)
+
+    store = SectorTrackerStore(tmp_path, SectorProvider(), GuolianProvider(), StockProvider())  # type: ignore[arg-type]
+
+    store.add_custom_sector("BK1106", limit=100, max_member_bars=1)
+    assert [row["code"] for row in store.read_catalog()] == ["BK1106"]
+    assert store.remove_custom_sector("BK1106") is True
+    assert store.read_catalog() == []
+
+    store.add_custom_sector("BK1106", limit=100, max_member_bars=1)
+    assert [row["name"] for row in store.read_catalog()] == ["创新药"]

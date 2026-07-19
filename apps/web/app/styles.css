@@ -4478,6 +4478,44 @@ th {
 .sectorRefreshAction details form label { align-items: center; display: flex; gap: 4px; white-space: nowrap; }
 .sectorRefreshAction details form input { width: 66px; }
 
+.sectorSearchResults {
+  align-items: center;
+  background: #fff;
+  border: 1px solid #dfe4e0;
+  border-top: 0;
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 6px 8px;
+}
+
+.sectorSearchResults > div {
+  align-items: center;
+  border: 1px solid #dfe4e0;
+  display: flex;
+  flex: 0 0 auto;
+  gap: 10px;
+  min-width: 180px;
+  padding: 5px 6px;
+}
+
+.sectorSearchResults span { display: grid; gap: 2px; min-width: 0; }
+.sectorSearchResults strong { font-size: 12px; }
+.sectorSearchResults small,
+.sectorSearchResults p { color: #7b857d; font-size: 10px; margin: 0; }
+.sectorSearchResults button {
+  background: #172019;
+  border: 0;
+  border-radius: 3px;
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+  min-height: 26px;
+  padding: 4px 9px;
+}
+.sectorSearchResults button:disabled { background: #a9b0ab; cursor: default; }
+
 .sectorTrackerGrid {
   display: grid;
   gap: 6px;
@@ -4521,25 +4559,44 @@ th {
   overflow: auto;
 }
 
-.sectorBoardRows > a {
-  align-items: center;
+.sectorBoardRow {
   border-bottom: 1px solid #edf0ee;
+  display: flex;
+  position: relative;
+}
+
+.sectorBoardRow > a {
+  align-items: center;
   color: #172019;
   display: flex;
+  flex: 1;
   gap: 8px;
   justify-content: space-between;
   min-height: 48px;
-  padding: 6px 8px;
+  padding: 6px 24px 6px 8px;
   text-decoration: none;
 }
 
-.sectorBoardRows > a:hover { background: #f6f8f6; }
-.sectorBoardRows > a.selected { background: #fff5f3; box-shadow: inset 3px 0 #d94b43; }
-.sectorBoardRows > a.prestart:not(.selected) { background: #fffaf0; }
-.sectorBoardRows > a > span { display: grid; gap: 3px; min-width: 0; }
-.sectorBoardRows > a > span:last-child { justify-items: end; }
+.sectorBoardRow:hover { background: #f6f8f6; }
+.sectorBoardRow.selected { background: #fff5f3; box-shadow: inset 3px 0 #d94b43; }
+.sectorBoardRow.prestart:not(.selected) { background: #fffaf0; }
+.sectorBoardRow > a > span { display: grid; gap: 3px; min-width: 0; }
+.sectorBoardRow > a > span:last-child { justify-items: end; }
 .sectorBoardRows strong { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sectorBoardRows small { color: #879089; font-size: 10px; white-space: nowrap; }
+.sectorRemoveButton {
+  background: transparent;
+  border: 0;
+  color: #8a938c;
+  cursor: pointer;
+  font-size: 18px;
+  line-height: 1;
+  padding: 4px;
+  position: absolute;
+  right: 2px;
+  top: 2px;
+}
+.sectorRemoveButton:hover { color: #d94b43; }
 
 .sectorWorkspaceShell .sectorState {
   background: transparent;

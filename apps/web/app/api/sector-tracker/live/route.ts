@@ -8,7 +8,7 @@ export async function GET(request: NextRequest) {
   const period = request.nextUrl.searchParams.get("period") ?? "15m";
   const shortMa = request.nextUrl.searchParams.get("short_ma") ?? "77";
   const longMa = request.nextUrl.searchParams.get("long_ma") ?? "99";
-  if (!/^(?:GLZQ[0-9A-F]+|GLBANK)$/i.test(code) || !periods.has(period)) {
+  if (!/^(?:GLZQ[0-9A-F]+|GLBANK|BK\d{4})$/i.test(code) || !periods.has(period)) {
     return NextResponse.json({ detail: "invalid sector code" }, { status: 400 });
   }
   try {

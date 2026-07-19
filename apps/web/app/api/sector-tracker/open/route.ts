@@ -7,7 +7,7 @@ const periods = new Set(["5m", "15m", "30m", "60m", "day"]);
 export async function GET(request: NextRequest) {
   const code = request.nextUrl.searchParams.get("code") ?? "";
   const target = request.nextUrl.searchParams.get("target") ?? "/sector-tracker";
-  if (!/^(?:GLZQ[0-9A-F]+|GLBANK)$/i.test(code) || !target.startsWith("/sector-tracker")) {
+  if (!/^(?:GLZQ[0-9A-F]+|GLBANK|BK\d{4})$/i.test(code) || !target.startsWith("/sector-tracker")) {
     return NextResponse.json({ detail: "invalid sector selection" }, { status: 400 });
   }
   try {

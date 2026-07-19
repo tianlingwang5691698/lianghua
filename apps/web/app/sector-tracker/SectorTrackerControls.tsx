@@ -37,8 +37,8 @@ export function SectorTrackerControls({ code, longMa, name, period, query, short
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           allow_network: true,
-          kind: "watchlist",
-          max_sectors: 40,
+          kind: "all",
+          max_sectors: 100,
           period,
           bar_limit: barLimit,
         }),

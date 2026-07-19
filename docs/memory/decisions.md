@@ -1653,3 +1653,10 @@ Date: 2026-07-20
 
 Decision:
 Every 5m/15m/30m/60m/day sector or constituent chart opens on a period-aware recent window instead of fitting the full synchronized history. Desktop shows 96/80/72/64/80 bars respectively, mobile caps the initial window at 48 bars, and the full cached history remains available through horizontal drag or the explicit range controls.
+
+## D236: Remote sector search feeds a reversible local custom catalog
+Status: accepted
+Date: 2026-07-20
+
+Decision:
+Sector-tracker searches may explicitly query the Eastmoney industry/concept catalog and import a selected board plus its constituents into a local custom catalog. Imported boards use Tencent live quotes and the existing cache/MA workflow. Removing an imported board only removes it from the local catalog; cached history remains and the same board can be searched and added again. Guolian self-selected groups remain read-only.

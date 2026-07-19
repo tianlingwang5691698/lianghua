@@ -33,6 +33,14 @@ class SelectSectorRequest(BaseModel):
     max_member_bars: int = Field(default=60, ge=1, le=200)
 
 
+class AddCustomSectorRequest(BaseModel):
+    allow_network: bool = False
+    code: str
+    period: str = "15m"
+    bar_limit: int = Field(default=600, ge=100, le=2000)
+    max_member_bars: int = Field(default=60, ge=1, le=200)
+
+
 def _store(network_enabled: bool = False) -> SectorTrackerStore:
     market_root = Path(settings.market_data_cache_path)
     root = market_root.parent / "sector_tracker"
@@ -77,6 +85,44 @@ def scan(
         "breakdowns": sum(1 for row in rows if row.get("breakdown_now")),
         "rows": rows[: min(max(limit, 1), 1000)],
     }
+
+
+@router.get("/search")
+def search(q: str, limit: int = 20) -> dict[str, object]:
+    query = q.strip()
+    if not query:
+        return {"query": "", "rows": []}
+    try:
+        rows = _store(network_enabled=True).search_remote_catalog(query, limit=limit)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"sector search failed: {str(exc)[:160]}") from exc
+    return {"query": query, "rows": rows}
+
+
+@router.post("/custom")
+def add_custom_sector(request: AddCustomSectorRequest) -> dict[str, object]:
+    if not request.allow_network:
+        raise HTTPException(status_code=400, detail="sector import requires allow_network=true")
+    _validate_period(request.period)
+    try:
+        return _store(network_enabled=True).add_custom_sector(
+            request.code,
+            period=request.period,
+            limit=request.bar_limit,
+            max_member_bars=request.max_member_bars,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"sector import failed: {str(exc)[:160]}") from exc
+
+
+@router.delete("/custom/{code}")
+def remove_custom_sector(code: str) -> dict[str, object]:
+    removed = _store().remove_custom_sector(code)
+    if not removed:
+        raise HTTPException(status_code=404, detail="custom sector not found")
+    return {"code": code.upper(), "removed": True}
 
 
 @router.get("/detail/{code}")

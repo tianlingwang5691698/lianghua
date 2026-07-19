@@ -1,4 +1,5 @@
 import { SectorTrackerControls } from "./SectorTrackerControls";
+import { RemoveCustomSectorButton, SectorSearchResults } from "./SectorCatalogActions";
 import { SectorLiveChart, SectorLiveMemberRows, SectorLiveProvider, SectorRealtimeAlerts } from "./SectorLive";
 import { ManualStopButton } from "../components/ManualStopButton";
 import { PaperAutoControl } from "../components/PaperAutoControl";
@@ -67,6 +68,8 @@ type SectorRow = {
   distance_pct?: number;
   prestart?: boolean;
   leading_count?: number;
+  editable?: boolean;
+  source?: string;
 };
 
 type ScanResponse = {
@@ -75,6 +78,17 @@ type ScanResponse = {
   signals: number;
   breakdowns: number;
   rows: SectorRow[];
+};
+
+type SearchResponse = {
+  query: string;
+  rows: {
+    added: boolean;
+    change_pct: number | null;
+    code: string;
+    kind: string;
+    name: string;
+  }[];
 };
 
 type Bar = {
@@ -196,9 +210,9 @@ type RiskStatus = {
 const apiBase = process.env.API_BASE_URL ?? process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:18082";
 const periodLookbackBars: Record<string, number> = { "5m": 480, "15m": 160, "30m": 80, "60m": 40, day: 10 };
 
-async function fetchJson<T>(path: string, fallback: T): Promise<T> {
+async function fetchJson<T>(path: string, fallback: T, timeout = 5000): Promise<T> {
   try {
-    const response = await fetch(`${apiBase}${path}`, { cache: "no-store", signal: AbortSignal.timeout(5000) });
+    const response = await fetch(`${apiBase}${path}`, { cache: "no-store", signal: AbortSignal.timeout(timeout) });
     return response.ok ? ((await response.json()) as T) : fallback;
   } catch {
     return fallback;
@@ -216,7 +230,12 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
   const kind = "watchlist";
   const query = params?.q?.trim() ?? "";
   const scanPath = `/sector-tracker/scan?short_ma=${shortMa}&long_ma=${longMa}&kind=${encodeURIComponent(kind)}&q=${encodeURIComponent(query)}&limit=500&period=${period}`;
-  const scan = await fetchJson<ScanResponse>(scanPath, { total: 0, cached: 0, signals: 0, breakdowns: 0, rows: [] });
+  const [scan, search] = await Promise.all([
+    fetchJson<ScanResponse>(scanPath, { total: 0, cached: 0, signals: 0, breakdowns: 0, rows: [] }),
+    query
+      ? fetchJson<SearchResponse>(`/sector-tracker/search?q=${encodeURIComponent(query)}&limit=12`, { query, rows: [] }, 15000)
+      : Promise.resolve({ query: "", rows: [] } as SearchResponse),
+  ]);
   const requestedCode = params?.code?.toUpperCase();
   const selectedCode = scan.rows.some((row) => row.code === requestedCode)
     ? requestedCode ?? ""
@@ -290,6 +309,7 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
       </section>
 
       <SectorTrackerControls code={selectedCode} longMa={longMa} name={selectedMember?.name ?? ""} period={period} query={query} shortMa={shortMa} symbol={selectedMember?.symbol ?? ""} />
+      {query && search.rows.length ? <SectorSearchResults longMa={longMa} period={period} rows={search.rows} shortMa={shortMa} /> : null}
 
       <section className="sectorTrackerGrid">
         <aside className="sectorWorkspacePanel sectorTrackerList">
@@ -300,10 +320,13 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
           {scan.rows.length ? (
             <div className="sectorBoardRows">
               {scan.rows.map((row) => (
-                <a key={`${row.kind}-${row.code}`} href={sectorOpenHref(row.code, kind, shortMa, longMa, period, query)} className={`${row.code === selectedCode ? "selected" : ""} ${row.prestart ? "prestart" : ""}`}>
-                  <span><strong>{row.name}</strong><small>{row.leading_count ? `${row.leading_count}只领先` : row.code}</small></span>
-                  <span><b className={`sectorState ${row.prestart ? "prestart" : row.status}`}>{row.prestart ? "预启动" : statusLabel(row.status)}</b><small>{row.ready ? signed(row.distance_pct) : "待缓存"}</small></span>
-                </a>
+                <div key={`${row.kind}-${row.code}`} className={`sectorBoardRow ${row.code === selectedCode ? "selected" : ""} ${row.prestart ? "prestart" : ""}`}>
+                  <a href={sectorOpenHref(row.code, kind, shortMa, longMa, period, query)}>
+                    <span><strong>{row.name}</strong><small>{row.leading_count ? `${row.leading_count}只领先` : row.code}</small></span>
+                    <span><b className={`sectorState ${row.prestart ? "prestart" : row.status}`}>{row.prestart ? "预启动" : statusLabel(row.status)}</b><small>{row.ready ? signed(row.distance_pct) : "待缓存"}</small></span>
+                  </a>
+                  {row.editable ? <RemoveCustomSectorButton code={row.code} fallbackHref={sectorHref("", kind, shortMa, longMa, period, query)} name={row.name} /> : null}
+                </div>
               ))}
             </div>
           ) : <div className="sectorEmpty">未读取到国联证券自选板块文件。</div>}
