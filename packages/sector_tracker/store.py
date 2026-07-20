@@ -171,6 +171,7 @@ class SectorTrackerStore:
         period: str = "15m",
         short_ma: int = 77,
         long_ma: int = 99,
+        quote_map: dict[str, dict[str, object]] | None = None,
     ) -> dict[str, object]:
         sectors = self.read_catalog()
         if not any(str(row.get("code")) == str(sector["code"]) for row in sectors):
@@ -184,13 +185,14 @@ class SectorTrackerStore:
                 if str(member.get("symbol") or "").endswith((".SH", ".SZ"))
             }
         )
-        quotes: dict[str, dict[str, object]] = {}
+        quotes: dict[str, dict[str, object]] = dict(quote_map or {})
         error: str | None = None
-        try:
-            for index in range(0, len(symbols), 80):
-                quotes.update(self.stock_provider.get_quotes(symbols[index : index + 80]))
-        except Exception as exc:
-            error = str(exc)[:160]
+        if quote_map is None:
+            try:
+                for index in range(0, len(symbols), 80):
+                    quotes.update(self.stock_provider.get_quotes(symbols[index : index + 80]))
+            except Exception as exc:
+                error = str(exc)[:160]
         snapshots = [
             self._live_sector_snapshot(
                 row,

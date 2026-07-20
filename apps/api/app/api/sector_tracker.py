@@ -6,6 +6,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from app.core.config import settings
+from app.services.sector_quote_cache import sector_quote_cache
 from packages.sector_tracker.eastmoney import EastmoneySectorConfig, EastmoneySectorProvider
 from packages.sector_tracker.guolian_blocks import GuolianBlockConfig, GuolianBlockProvider
 from packages.sector_tracker.store import SectorTrackerStore
@@ -140,11 +141,20 @@ def detail(code: str, short_ma: int = 77, long_ma: int = 99, period: str = "15m"
 def live_snapshot(code: str, period: str = "15m", short_ma: int = 77, long_ma: int = 99) -> dict[str, object]:
     _validate_ma(short_ma, long_ma)
     _validate_period(period)
-    store = _store(network_enabled=True)
+    store = _store()
     sector = next((row for row in store.read_catalog() if row.get("code") == code.upper()), None)
     if sector is None:
         raise HTTPException(status_code=404, detail="sector not found")
-    return store.live_snapshot(sector, period=period, short_ma=short_ma, long_ma=long_ma)
+    sector_quote_cache.focus(code)
+    payload = store.live_snapshot(
+        sector,
+        period=period,
+        short_ma=short_ma,
+        long_ma=long_ma,
+        quote_map=sector_quote_cache.quotes(),
+    )
+    payload["quote_cache"] = sector_quote_cache.status()
+    return payload
 
 
 @router.post("/refresh")

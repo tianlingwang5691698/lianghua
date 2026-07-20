@@ -50,6 +50,12 @@ class PaperAutoTrader:
             self._enabled = enabled
             self._state = "waiting" if enabled else "disabled"
             self._last_error = None
+        from app.services.sector_quote_cache import sector_quote_cache
+
+        if enabled:
+            sector_quote_cache.activate_universe()
+        else:
+            sector_quote_cache.deactivate_universe()
         return self.status()
 
     def status(self) -> dict[str, object]:
@@ -133,12 +139,23 @@ class PaperAutoTrader:
         if self._snapshot_provider is not None:
             return self._snapshot_provider()
         from app.api.sector_tracker import _store
+        from app.models import PositionRecord
+        from app.services.sector_quote_cache import sector_quote_cache
 
-        store = _store(network_enabled=True)
+        sector_quote_cache.activate_universe()
+        with SessionLocal() as session:
+            held_symbols = [
+                row.symbol
+                for row in session.query(PositionRecord).filter(PositionRecord.quantity != 0).all()
+            ]
+        sector_quote_cache.focus_symbols(held_symbols)
+        store = _store()
         catalog = store.read_catalog()
         if not catalog:
             raise RuntimeError("sector catalog is empty")
-        return store.live_snapshot(catalog[0], period="5m", short_ma=77, long_ma=99)
+        return store.live_snapshot(
+            catalog[0], period="5m", short_ma=77, long_ma=99, quote_map=sector_quote_cache.quotes()
+        )
 
     def _set_runtime(self, **changes: object) -> None:
         with self._lock:

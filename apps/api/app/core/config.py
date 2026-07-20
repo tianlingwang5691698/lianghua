@@ -27,6 +27,11 @@ class Settings(BaseSettings):
     hybrid_market_enabled: bool = False
     market_data_live_quote_enabled: bool = False
     market_data_live_quote_timeout: float = 2.0
+    sector_quote_focus_seconds: float = 3.0
+    sector_quote_background_seconds: float = 10.0
+    sector_quote_focus_ttl_seconds: float = 30.0
+    sector_quote_batch_size: int = 80
+    sector_quote_max_backoff_seconds: float = 30.0
     tushare_enabled: bool = False
     tushare_token: str = ""
     research_enabled: bool = True

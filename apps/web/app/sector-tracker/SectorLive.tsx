@@ -52,6 +52,13 @@ type LiveSnapshot = {
   universe_quoted_members?: number;
   universe_tracked_members?: number;
   alerts?: RealtimeAlert[];
+  quote_cache?: {
+    mode?: string;
+    focus_seconds?: number;
+    background_seconds?: number;
+    failure_count?: number;
+    backoff_seconds?: number;
+  };
 };
 
 type RealtimeAlert = {
@@ -123,24 +130,39 @@ export function SectorLiveProvider({ children, code, longMa, period, shortMa }: 
   useEffect(() => {
     if (!code) return;
     let active = true;
+    let timer: number | undefined;
+    let controller: AbortController | null = null;
     async function poll() {
+      if (!active) return;
+      if (document.visibilityState !== "visible") {
+        timer = window.setTimeout(() => void poll(), 3000);
+        return;
+      }
+      controller = new AbortController();
       try {
-        const response = await fetch(`/api/sector-tracker/live?code=${encodeURIComponent(code)}&period=${encodeURIComponent(period)}&short_ma=${shortMa}&long_ma=${longMa}`, { cache: "no-store" });
+        const response = await fetch(`/api/sector-tracker/live?code=${encodeURIComponent(code)}&period=${encodeURIComponent(period)}&short_ma=${shortMa}&long_ma=${longMa}`, {
+          cache: "no-store",
+          signal: controller.signal,
+        });
         if (!response.ok) throw new Error("实时行情失败");
         const payload = await response.json() as LiveSnapshot;
         if (active) {
           setSnapshot(payload);
           setFailed(false);
         }
-      } catch {
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") return;
         if (active) setFailed(true);
+      } finally {
+        controller = null;
+        if (active) timer = window.setTimeout(() => void poll(), 3000);
       }
     }
     void poll();
-    const timer = window.setInterval(() => void poll(), 5000);
     return () => {
       active = false;
-      window.clearInterval(timer);
+      controller?.abort();
+      if (timer !== undefined) window.clearTimeout(timer);
     };
   }, [code, longMa, period, shortMa]);
 
@@ -436,9 +458,10 @@ function alertContext(row: RealtimeAlert): string {
 
 function liveFeedLabel(snapshot: LiveSnapshot | null, failed: boolean, scope: string): string {
   if (failed || snapshot?.error) return `腾讯行情暂不可用 · ${scope}`;
-  if (!snapshot?.quote_time) return `腾讯5秒轮询连接中 · ${scope}`;
+  if (!snapshot?.quote_time) return `腾讯共享行情连接中 · ${scope}`;
   const state = isChinaTradingSession() ? "交易中" : "休市/最后行情";
-  const source = snapshot.source === "tencent" ? "腾讯5秒轮询" : "缓存行情";
+  const focusSeconds = snapshot.quote_cache?.focus_seconds ?? 3;
+  const source = snapshot.source === "tencent" ? `腾讯共享${focusSeconds}秒行情` : "缓存行情";
   return `${source} · ${shortTime(snapshot.quote_time)} · ${state} · ${scope} · 非交易所推送`;
 }
 
