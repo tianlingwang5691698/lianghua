@@ -20,6 +20,7 @@ const periods = [
   ["30m", "30分"],
   ["60m", "60分"],
   ["day", "日线"],
+  ["week", "周线"],
 ] as const;
 
 export function SectorTrackerControls({ code, longMa, name, period, query, shortMa, symbol }: SectorTrackerControlsProps) {
@@ -41,16 +42,35 @@ export function SectorTrackerControls({ code, longMa, name, period, query, short
           max_sectors: 100,
           period,
           bar_limit: barLimit,
+          all_periods: true,
         }),
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.detail ?? "刷新失败");
-      setMessage(`已同步 ${payload.catalog ?? 0} 个板块 · 每个最多${barLimit}根`);
-      router.refresh();
+      await pollRefreshJob(payload.job_id);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "刷新失败");
     } finally {
       setRefreshing(false);
+    }
+  }
+
+  async function pollRefreshJob(jobId: string) {
+    let lastDone = -1;
+    for (;;) {
+      const response = await fetch(`/api/sector-tracker/refresh/${encodeURIComponent(jobId)}`, { cache: "no-store" });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.detail ?? "进度读取失败");
+      const done = Number(payload.done ?? 0);
+      const total = Number(payload.total ?? 0);
+      setMessage(`${done}/${total || "?"} · ${payload.current ?? "同步中"}${payload.failed ? ` · 失败${payload.failed}` : ""}`);
+      if (done !== lastDone) {
+        lastDone = done;
+        router.refresh();
+      }
+      if (payload.status === "completed") return;
+      if (payload.status === "failed") throw new Error(payload.error ?? "同步失败");
+      await new Promise((resolve) => window.setTimeout(resolve, 1000));
     }
   }
 
@@ -75,7 +95,7 @@ export function SectorTrackerControls({ code, longMa, name, period, query, short
         <button type="submit">搜索</button>
       </form>
       <div className="sectorRefreshAction">
-        <button type="button" onClick={refreshMarketData} disabled={refreshing}>{refreshing ? "同步中" : "同步行情"}</button>
+        <button type="button" onClick={refreshMarketData} disabled={refreshing}>{refreshing ? "全周期同步中" : "同步全部周期"}</button>
         <details>
           <summary>均线设置</summary>
           <form method="get">

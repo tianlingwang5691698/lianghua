@@ -693,6 +693,7 @@ th {
 
 .paperAutoActions {
   display: flex;
+  flex-wrap: wrap;
   gap: 5px;
   justify-content: flex-end;
 }
@@ -4555,24 +4556,30 @@ th {
 }
 
 .sectorBoardRows {
+  cursor: grab;
   max-height: 690px;
   overflow: auto;
+  overscroll-behavior-inline: contain;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
 }
+
+.sectorBoardRows.dragging { cursor: grabbing; user-select: none; }
 
 .sectorBoardRow {
   border-bottom: 1px solid #edf0ee;
   display: flex;
+  min-width: 0;
   position: relative;
 }
 
 .sectorBoardRow > a {
-  align-items: center;
   color: #172019;
-  display: flex;
+  display: grid;
   flex: 1;
-  gap: 8px;
-  justify-content: space-between;
-  min-height: 48px;
+  gap: 5px;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 64px;
   padding: 6px 24px 6px 8px;
   text-decoration: none;
 }
@@ -4581,7 +4588,7 @@ th {
 .sectorBoardRow.selected { background: #fff5f3; box-shadow: inset 3px 0 #d94b43; }
 .sectorBoardRow.prestart:not(.selected) { background: #fffaf0; }
 .sectorBoardRow > a > span { display: grid; gap: 3px; min-width: 0; }
-.sectorBoardRow > a > span:last-child { justify-items: end; }
+.sectorBoardRow > a > span:last-child { align-items: center; display: flex; gap: 6px; justify-content: flex-start; min-width: 0; }
 .sectorBoardRows strong { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sectorBoardRows small { color: #879089; font-size: 10px; white-space: nowrap; }
 .sectorRemoveButton {
@@ -4650,6 +4657,11 @@ th {
 
 .sectorMembersRail { overflow: hidden; }
 .compactMembersTable { max-height: 690px; overflow: auto; }
+.compactMembersTable,
+.sectorTrackerGrid {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-inline: contain;
+}
 .compactMembersTable table { border-collapse: collapse; table-layout: fixed; width: 100%; }
 .compactMembersTable th,
 .compactMembersTable td {
@@ -4685,10 +4697,10 @@ th {
 .sectorPaperDesk {
   display: grid;
   gap: 0;
-  grid-template-columns: minmax(480px, 1fr) minmax(260px, 0.65fr) minmax(360px, 0.95fr);
+  grid-template-columns: minmax(0, 1.6fr) minmax(420px, 0.8fr);
   margin-top: 6px;
 }
-.sectorPaperMetrics { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.sectorPaperMetrics { display: grid; grid-column: 1 / -1; grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .sectorPaperMetrics > span,
 .sectorPaperPositions,
 .sectorPaperFills { border-right: 1px solid #e7ebe8; min-height: 82px; padding: 9px; }
@@ -4697,20 +4709,25 @@ th {
 .sectorPaperFills > small { color: #89928b; font-size: 10px; }
 .sectorPaperMetrics strong { display: block; font-size: 15px; margin-top: 8px; }
 .sectorPaperPositions,
-.sectorPaperFills { display: grid; gap: 5px; }
-.sectorPaperPositions > strong,
-.sectorPaperFills > strong { font-size: 11px; }
-.sectorPaperPositions > span,
-.sectorPaperFills > span { align-items: center; display: grid; gap: 6px; grid-template-columns: minmax(70px, 1fr) auto auto; }
-.sectorPaperPositions b,
-.sectorPaperPositions em,
-.sectorPaperPositions i,
-.sectorPaperFills b,
-.sectorPaperFills em,
-.sectorPaperFills i,
-.sectorPaperFills small { font-size: 9px; font-style: normal; }
-.sectorPaperFills > span { grid-template-columns: 18px minmax(70px, 1fr) auto auto; }
-.sectorPaperFills small { color: #89928b; }
+.sectorPaperFills { border-top: 1px solid #e7ebe8; display: grid; gap: 5px; min-width: 0; }
+.sectorPaperSectionTitle { align-items: center; display: flex; justify-content: space-between; }
+.sectorPaperSectionTitle strong { font-size: 11px; }
+.sectorPaperSectionTitle small { color: #89928b; font-size: 9px; }
+.sectorPaperTableWrap { max-height: 250px; overflow: auto; }
+.sectorPaperTableWrap table { border-collapse: collapse; min-width: 1180px; width: 100%; }
+.sectorPaperFills .sectorPaperTableWrap table { min-width: 920px; }
+.sectorPaperTableWrap th,
+.sectorPaperTableWrap td { border-bottom: 1px solid #edf0ee; font-size: 9px; padding: 6px; text-align: right; white-space: nowrap; }
+.sectorPaperTableWrap th { background: #f7f9f7; color: #7b857d; position: sticky; top: 0; z-index: 1; }
+.sectorPaperTableWrap th:first-child,
+.sectorPaperTableWrap td:first-child,
+.sectorPaperFills .sectorPaperTableWrap th:nth-child(2),
+.sectorPaperFills .sectorPaperTableWrap td:nth-child(2) { text-align: left; }
+.sectorPaperTableWrap td b { display: block; font-size: 10px; }
+.sectorPaperTableWrap td small { color: #89928b; display: block; font-size: 8px; margin-top: 2px; }
+.paperStockLink { color: #172019; display: block; text-decoration: none; }
+.paperStockLink:hover b { color: #c83b34; text-decoration: underline; }
+.paperReasonCell { max-width: 180px; overflow: hidden; text-align: left !important; text-overflow: ellipsis; }
 
 .sectorWorkspaceShell .sectorRealtimeAlerts { margin: 6px 0 0; }
 .sectorWorkspaceShell .sectorRealtimeAlertGrid { grid-template-columns: repeat(4, minmax(0, 1fr)); max-height: 190px; padding: 6px; }
@@ -4753,6 +4770,8 @@ th {
   .sectorRefreshAction { justify-content: space-between; }
   .sectorTrackerGrid { display: flex; flex-direction: column; overflow: visible; }
   .sectorBoardRows { max-height: 260px; }
+  .compactMembersTable { overflow-x: auto; }
+  .compactMembersTable table { min-width: 720px; }
   .sectorTrackerChart .tvChartWrap { height: 560px; min-height: 560px; }
   .sectorTrackerChart .tvChart { height: 468px; }
   .sectorChartContext { align-items: flex-start; flex-direction: column; gap: 8px; }

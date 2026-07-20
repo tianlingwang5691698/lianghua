@@ -4,6 +4,7 @@ const periodBarLimits: Record<string, number> = {
   "30m": 360,
   "60m": 300,
   day: 250,
+  week: 250,
 };
 
 const periodVisibleBars: Record<string, number> = {
@@ -12,6 +13,7 @@ const periodVisibleBars: Record<string, number> = {
   "30m": 72,
   "60m": 64,
   day: 80,
+  week: 80,
 };
 
 export function syncBarLimit(period: string, longMa: number): number {

@@ -574,10 +574,101 @@
 - 2026-07-20: Phase 3 / period-aware sector synchronization: limited 5m/15m/30m/60m/day synchronization and chart history to 600/480/360/300/250 bars while preserving a 100-bar buffer beyond a custom long MA. The active synchronization limit is visible beside the refresh control, and desktop K-line height now scales to 70vh with a 680px minimum.
 - 2026-07-20: Phase 3 / enlarged recent chart view: changed every sector and constituent period tab to open on an enlarged recent-K-line window (96/80/72/64/80 desktop bars for 5m/15m/30m/60m/day and at most 48 on mobile) while keeping all synchronized history available through drag and explicit range controls.
 - 2026-07-20: Phase 3 / custom sector tracking: connected the sector search box to the Eastmoney industry/concept catalog, added one-click import of remote boards and constituents into a local custom catalog, kept Tencent five-second quotes and existing multi-period synchronization for imported boards, and added reversible removal/re-add controls without modifying Guolian self-selected files. Verified the full `创新药` add/remove/re-add flow with 188 constituents and 600 original 5m board bars.
+- 2026-07-20: Phase 3 / chart viewport stability: preserved the user's current logical/time viewport when five-second quotes or thirty-second cache refreshes rebuild a sector or constituent chart. Historical pan/zoom now stays fixed during live updates; switching symbol/period or explicitly selecting a range remains the only action that repositions the chart. Replaced the low-sensitivity native wheel zoom with a stronger 32% zoom-in / 45% zoom-out step and added explicit `+`/`−` controls.
 - 2026-07-20: Phase 3 / broad paper validation: raised automatic paper capital to 10,000,000 CNY, sized each new stock near 100,000 CNY, capped active holdings at 100 globally and three per board, retained every unique qualified signal, replaced the fixed board proximity rule with a 1.5%-3.5% ATR14-adaptive threshold and 55% breadth, ranked boards and constituents by visible strength scores, and added closed-trade win-rate/realized-PnL reporting.
+- 2026-07-20: Phase 3 / silent refresh and complete custom caches: moved the thirty-second server refresh into a visibility-gated React transition, kept five-second quotes local to the live provider, expanded imported-board synchronization from the top 60 to all 200 supported constituents, and added Tencent/Sina Beijing Exchange symbol handling so the `创新药` board can cache all 188 members instead of leaving most rows pending.
+- 2026-07-20: Phase 3 / mobile sector readability: declared the device-width viewport so narrow screens use the stacked sector workspace, kept wide constituent tables swipeable, and replaced unsigned nearest-MA values with explicit `高于MA +x%` / `低于MA -x%` labels while keeping the absolute proximity threshold separate.
+- 2026-07-20: Phase 3 / board rail navigation: widened compact board rows and added direct press-and-drag horizontal scrolling across the full rail, while preserving vertical scrolling and suppressing accidental link activation after a drag.
+- 2026-07-20: Phase 3 / paper trade identification and holdings detail: rounded automatic buys down to A-share 100-share lots without exceeding the 100,000 CNY per-stock target, resolved tracked stock names for positions and fills, expanded holdings to cost/current value/PnL details, and assigned distinct joyful buy, subdued sell, and excited warning sound effects.
+- 2026-07-20: Phase 3 / A-share T+1 settlement: calculated Paper sellable quantity from completed fills by Shanghai trade date, exposed same-day buys as zero available shares, blocked same-day exits with an explicit T+1 status, and stopped creating sell events for stocks with no current Paper position.
+- 2026-07-20: Phase 3 / manual alert controls: unified automatic-trade and sector-MA browser alerts behind one desktop sound switch, immediately closes active audio when stopped, and added a server-side dashboard switch for ServerChan personal-WeChat reminders without changing automatic Paper trading.
+## 2026-07-20 Paper trade lifecycle details and chart links
+
+- Position and automatic-fill payloads now expose Shanghai buy/sell times, human-readable MA reasons, and board context.
+- The sector workspace shows buy/sell timestamps and reasons; clicking a stock opens its K-line in the related board while preserving the active period and MA settings.
+## 2026-07-20 Restore board context as a Paper trade gate
+
+- Automatic 5m Paper entries and exits now require the board to move in the same direction and either be near the crossed MA or already be on the matching side of it.
+- Board breadth remains visible context and is not a hard execution threshold.
+## 2026-07-20 Split Paper entry and exit periods
+
+- Automatic Paper buys use qualified 5m MA77/MA99 upward crosses.
+- T+1 is settlement eligibility only; exits wait for a new qualified 15m MA77/MA99 downward cross and never sell merely because the next trade date arrived.
+- The live runner reuses one quote batch while evaluating 5m entry and 15m exit alerts.
+## 2026-07-20 Correct Paper exit period to 5m
+
+- T+1 remains settlement eligibility only, while both automatic entries and exits use qualified 5m MA77/MA99 crosses.
+- Without a 5m breakdown the position remains held; 15m upward MA progress is observation context and does not execute an order.
+
+## 2026-07-20 Tencent native weekly bars
+
+- Added native Tencent week-K retrieval, period-aware cache warming, and weekly member history in the sector tracker.
+- Added the weekly chart tab with a 250-bar synchronization budget; board weekly bars use native board history when available and constituent equal-weight synthesis otherwise.
+- Warmed all 32 tracked boards to 250 weekly bars. Imported-board constituent-list failures now reuse the existing local membership cache while stock weekly bars remain sourced from Tencent.
+
+## 2026-07-20 Weekly pullback plus 15-minute entry
+
+- Added a second automatic Paper entry: the latest four completed weekly board candles must remain above MA77/MA99 while their distance to the nearest line generally contracts, and the current weekly candle must touch the adaptive MA zone without materially failing below both lines.
+- A weekly setup only enters the visible watch list. Buying requires both the board and a constituent to complete an upward 15-minute MA77/MA99 cross and then retain the line on the next completed 15-minute candle; qualifying constituent confirmation must be within one hour of board confirmation.
+- Reused one Tencent quote batch across 5m/15m/week snapshots, retained the original 5m entry/exit path and T+1 rules, and recorded the new entries under `paper_auto_weekly_15m` for separate validation.
+
+## 2026-07-21 Leader-first 15-minute entry
+
+- Removed the lagging requirement that the 15-minute board itself must cross and confirm MA77/MA99 before a leader can be bought.
+- After the weekly pullback setup, the board only needs to remain below a 15-minute MA77/MA99, enter its adaptive near zone, and actively close the distance. A constituent becomes eligible as soon as its own 15-minute upward cross is retained by the next completed candle.
+- Candidates remain ordered by signal time and strength; a board that is far from the averages or moving away from them cannot authorize this entry.
+
+## 2026-07-21 Higher-timeframe continuation entry
+
+- Replaced the legacy broad 5-minute buy with a continuation setup: a completed 30-minute or 60-minute candle must place both the board and constituent above MA77 and MA99.
+- The constituent must then complete a 5-minute upward MA77/MA99 recross and retain the crossed line on the following completed 5-minute candle. Entries farther than the board's 1.5%-3.5% adaptive threshold are rejected as chasing.
+- Kept 5-minute breakdown exits and T+1 unchanged, stored continuation orders under `paper_auto_continuation_5m`, and verified that no unclassified raw 5-minute breakout can reach automatic execution.
+
+## 2026-07-21 Per-board Paper capacity
+
+- Increased the automatic Paper holding cap from three to six active stocks per board while retaining the 100-position global cap and approximately 100,000 CNY sizing per stock.
+# 2026-07-21: Sector行情后台渐进同步
+
+- `/sector-tracker/refresh` 改为立即返回后台任务 ID，新增进度查询接口。
+- 成员/板块完成后逐个原子写入 JSON 缓存，前端按进度渐进刷新。
+- 前端周线实时代理和板块打开代理允许 `week`，不再返回 400。
+
+## 2026-07-21 板块搜索离线回退
+
+- 板块搜索始终优先读取本地完整目录，不等待东方财富联网；目录过期、断网或刷新返回空数据时仍立即返回已有缓存。
+- 成分股下载改用已验证可用的东方财富 `push2delay` 节点，避免板块已加入但成分股和 K 线无法缓存。
+- 页面的行情同步改为一个后台任务依次补齐 5m/15m/30m/60m/日线/周线，各周期使用独立的历史根数上限并汇总显示进度。
+- 均线预警区改为自动买卖条件预警：买入仅保留周线回踩+15m启动和高周期延续+5m确认，卖出仅保留当前持仓股的5m向下接近/跌破；板块自身异动、未持仓卖出和旧的普通穿越不再显示或提醒。
+
+## 2026-07-21 强势延续买点统一龙头排序
+
+- 第二类买点改为个股已完成15/30分钟同时在MA77/99上方，5分钟回踩再突破并由下一根完成K线确认。
+- 同板块候选按龙头分排序：15分钟领先25分、超额涨幅30分、突破量能20分、回踩质量15分、当日相对强度10分。
+- 60分钟只作参考；龙头分和排名写入交易事件、订单理由、桌面及微信提醒。
+
+## 2026-07-21 自动买入排除ST
+
+- 周线回调和强势延续两类买入都排除ST、*ST和S*ST股票，并在执行入口再次校验。
+- ST限制不影响已持仓股票按T+1和5分钟跌破规则卖出。
 
 ## 2026-07-21 自动买卖条件自然语音预警
 
 - 为周线回踩+15分钟启动、高周期延续+5分钟确认两套策略增加只读的接近买点预警，不进入订单执行路径。
 - 自动买卖条件区域新增标准普通话自然语音：接近买卖点播报板块、龙头/持仓股和策略距离，Paper 成交播报板块、股票、方向、价格和时间。
 - 语音通过本地 MLX-Audio/Kokoro 生成，沿用统一桌面提醒开关、顺序播放和去重逻辑。
+
+## 2026-07-21 强势延续增加板块多数下跌否决
+
+- 分别统计板块成分股15分钟和30分钟低于MA77/99双线的比例，任一周期达到50%即停止该板块第二类买入。
+- 两个周期均有有效数据且低于50%时，才继续检查个股5分钟确认与龙头分。
+
+## 2026-07-21 强势延续增加回踩与早盘高走买点
+
+- 5分钟买点扩展为重新上穿确认、双线上方回踩再启动、早盘放量突破首根5分钟K线高点三类。
+- 三类统一要求15/30分钟双线上方、板块多数下跌否决、龙头分至少45、当日强度板块前20%。
+- 买点类型、强度排名写入订单、交易事件和微信提醒。
+# 2026-07-21: Tencent shared quote cache
+
+- Added one server-side Tencent quote poller shared by the sector workspace and automatic Paper runner.
+- Active boards and held stocks refresh on a 3-second cycle; the remaining universe rotates on a 10-second cycle without duplicate focus requests.
+- Added 5/10/20/30-second failure backoff, lower off-market frequency, cache status metadata, and non-overlapping 3-second browser reads.

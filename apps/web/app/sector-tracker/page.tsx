@@ -1,5 +1,5 @@
 import { SectorTrackerControls } from "./SectorTrackerControls";
-import { RemoveCustomSectorButton, SectorSearchResults } from "./SectorCatalogActions";
+import { BoardRowsDragScroll, RemoveCustomSectorButton, SectorSearchResults } from "./SectorCatalogActions";
 import { SectorLiveChart, SectorLiveMemberRows, SectorLiveProvider, SectorRealtimeAlerts } from "./SectorLive";
 import { ManualStopButton } from "../components/ManualStopButton";
 import { PaperAutoControl } from "../components/PaperAutoControl";
@@ -72,6 +72,7 @@ type SectorRow = {
   source?: string;
   strength_rank?: number | null;
   strength_score?: number;
+  ma_rank?: number | null;
   near_threshold_pct?: number;
   closest_ma_distance_pct?: number | null;
 };
@@ -169,6 +170,8 @@ type MemberRow = {
   excess_return_pct: number;
   strength_rank?: number | null;
   strength_score?: number;
+  ma_rank?: number | null;
+  closest_ma_distance_pct?: number | null;
 };
 
 type PageProps = {
@@ -194,19 +197,38 @@ type Account = {
 type Position = {
   symbol: string;
   name: string;
+  board_code: string;
+  board_name: string;
   quantity: number;
+  available_quantity: number;
+  avg_cost: number;
   latest_price: number;
+  cost_value: number;
   market_value: number;
   unrealized_pnl: number;
+  pnl_rate: number;
+  buy_time: string | null;
+  sell_time: string | null;
+  buy_reason: string;
+  sell_reason: string;
 };
 
 type Fill = {
   id: number;
   symbol: string;
+  name: string;
+  board_code: string;
+  board_name: string;
   side: string;
+  source: string;
   quantity: number;
   price: number;
+  amount: number;
   created_at: string | null;
+  buy_time: string | null;
+  sell_time: string | null;
+  signal_time: string | null;
+  reason: string;
 };
 
 type RiskStatus = {
@@ -223,7 +245,7 @@ type PaperPerformance = {
 };
 
 const apiBase = process.env.API_BASE_URL ?? process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:18082";
-const periodLookbackBars: Record<string, number> = { "5m": 480, "15m": 160, "30m": 80, "60m": 40, day: 10 };
+const periodLookbackBars: Record<string, number> = { "5m": 480, "15m": 160, "30m": 80, "60m": 40, day: 10, week: 10 };
 
 async function fetchJson<T>(path: string, fallback: T, timeout = 5000): Promise<T> {
   try {
@@ -273,7 +295,7 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
       })
       : Promise.resolve({ code: "", name: "等待板块缓存", kind, bars: [], prestart: false, leading_count: 0, historical_leading_count: 0, leader_lookback_bars: leaderLookbackBars, scanned_members: 0, leaders: [], historical_leaders: [], members: [] }),
     fetchJson<Account>("/paper/account", { cash: 10000000, market_value: 0, total_assets: 10000000, unrealized_pnl: 0 }),
-    fetchJson<Position[]>("/paper/positions", []),
+    fetchJson<Position[]>("/paper/positions", [], 15000),
     fetchJson<Fill[]>("/paper/fills", []),
     fetchJson<RiskStatus>("/risk/status", { manual_stop: false }),
     fetchJson<PaperPerformance>("/paper/auto/performance", { closed_trades: 0, wins: 0, losses: 0, win_rate: 0, average_return: 0, realized_pnl: 0 }),
@@ -301,8 +323,7 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
   const chartCode = selectedMember?.symbol ?? detail.code;
   const chartName = selectedMember?.name ?? detail.name;
   const markers = sectorCrossMarkers(chartSource, shortMa, longMa);
-  const positionBySymbol = new Map(positions.map((row) => [row.symbol, row]));
-
+  const autoFills = fills.filter((row) => row.source.startsWith("paper_auto_"));
   return (
     <SectorLiveProvider code={selectedCode} longMa={longMa} period={period} shortMa={shortMa}>
     <main className="sectorWorkspaceShell">
@@ -334,21 +355,21 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
             <span>{scan.total} 个</span>
           </div>
           {scan.rows.length ? (
-            <div className="sectorBoardRows">
+            <BoardRowsDragScroll>
               {scan.rows.map((row) => (
                 <div key={`${row.kind}-${row.code}`} className={`sectorBoardRow ${row.code === selectedCode ? "selected" : ""} ${row.prestart ? "prestart" : ""}`}>
                   <a href={sectorOpenHref(row.code, kind, shortMa, longMa, period, query)}>
-                    <span><strong>{row.name}</strong><small>{row.strength_rank ? `#${row.strength_rank} · 强度${row.strength_score?.toFixed(1) ?? "--"}` : row.code}</small></span>
-                    <span><b className={`sectorState ${row.prestart ? "prestart" : row.status}`}>{row.prestart ? "预启动" : statusLabel(row.status)}</b><small>{row.ready ? `距MA ${signed(row.closest_ma_distance_pct)} · 阈${row.near_threshold_pct?.toFixed(2) ?? "--"}%` : "待缓存"}</small></span>
+                    <span><strong>{row.name}</strong><small>{row.ma_rank ? `MA排名#${row.ma_rank} · 强度${row.strength_score?.toFixed(1) ?? "--"}` : row.code}</small></span>
+                    <span><b className={`sectorState ${row.prestart ? "prestart" : row.status}`}>{row.prestart ? "预启动" : statusLabel(row.status)}</b><small className={maDistanceClass(row.closest_ma_distance_pct)}>{row.ready ? `${maDistanceLabel(row.closest_ma_distance_pct)} · 阈${row.near_threshold_pct?.toFixed(2) ?? "--"}%` : "待缓存"}</small></span>
                   </a>
                   {row.editable ? <RemoveCustomSectorButton code={row.code} fallbackHref={sectorHref("", kind, shortMa, longMa, period, query)} name={row.name} /> : null}
                 </div>
               ))}
-            </div>
+            </BoardRowsDragScroll>
           ) : <div className="sectorEmpty">未读取到国联证券自选板块文件。</div>}
         </aside>
 
-        <section className="sectorWorkspacePanel sectorTrackerChart">
+        <section className="sectorWorkspacePanel sectorTrackerChart" id="sector-chart">
           <div className="sectorChartContext">
             <div>
               <span>{selectedMember ? detail.name : "板块"}</span>
@@ -398,16 +419,21 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
           <span><small>已实现盈亏</small><strong className={performance.realized_pnl >= 0 ? "upText" : "downText"}>{money(performance.realized_pnl)}</strong></span>
         </div>
         <div className="sectorPaperPositions">
-          <strong>当前持仓</strong>
-          {positions.length ? positions.slice(0, 4).map((row) => <span key={row.symbol}><b>{row.name}</b><em>{row.quantity}股</em><i className={row.unrealized_pnl >= 0 ? "upText" : "downText"}>{money(row.unrealized_pnl)}</i></span>) : <small>暂无持仓</small>}
+          <div className="sectorPaperSectionTitle"><strong>当前持仓</strong><small>{positions.length}只 · 单股目标10万元</small></div>
+          {positions.length ? <div className="sectorPaperTableWrap"><table><thead><tr><th>股票</th><th>持仓/可用</th><th>成本价</th><th>现价</th><th>成本金额</th><th>市值</th><th>浮动盈亏</th><th>盈亏率</th><th>买入时间</th><th>买入理由</th><th>卖出时间</th><th>卖出理由</th></tr></thead><tbody>{positions.map((row) => <tr key={row.symbol}><td><a className="paperStockLink" href={stockChartHref(row.board_code || selectedCode, row.symbol, kind, shortMa, longMa, period, query)}><b>{stockName(row.name, row.symbol)}</b><small>{row.symbol} · 查看K线</small></a></td><td>{row.quantity}/{row.available_quantity}股</td><td>{price(row.avg_cost)}</td><td>{price(row.latest_price)}</td><td>{money(row.cost_value)}</td><td>{money(row.market_value)}</td><td className={row.unrealized_pnl >= 0 ? "upText" : "downText"}>{money(row.unrealized_pnl)}</td><td className={row.pnl_rate >= 0 ? "upText" : "downText"}>{signed(row.pnl_rate * 100)}</td><td>{exactEventTime(row.buy_time)}</td><td className="paperReasonCell">{row.buy_reason}</td><td>{exactEventTime(row.sell_time)}</td><td className="paperReasonCell">{row.sell_reason}</td></tr>)}</tbody></table></div> : <small>暂无持仓</small>}
         </div>
         <div className="sectorPaperFills">
-          <strong>最近自动成交</strong>
-          {fills.length ? fills.slice(0, 3).map((row) => <span key={row.id}><b className={row.side === "buy" ? "upText" : "downText"}>{row.side === "buy" ? "买" : "卖"}</b><em>{positionBySymbol.get(row.symbol)?.name ?? row.symbol}</em><i>{row.quantity}股 @ {price(row.price)}</i><small>{exactEventTime(row.created_at)}</small></span>) : <small>等待自动交易成交</small>}
+          <div className="sectorPaperSectionTitle"><strong>自动交易记录</strong><small>最近10笔 · 点击股票看K线</small></div>
+          {autoFills.length ? <div className="sectorPaperTableWrap"><table><thead><tr><th>方向</th><th>股票</th><th>数量</th><th>成交价</th><th>成交额</th><th>买入时间</th><th>卖出时间</th><th>理由</th></tr></thead><tbody>{autoFills.slice(0, 10).map((row) => <tr key={row.id}><td><b className={row.side === "buy" ? "upText" : "downText"}>{row.side === "buy" ? "买入" : "卖出"}</b></td><td><a className="paperStockLink" href={stockChartHref(row.board_code || selectedCode, row.symbol, kind, shortMa, longMa, period, query)}><b>{stockName(row.name, row.symbol)}</b><small>{row.symbol} · 查看K线</small></a></td><td>{row.quantity}股</td><td>{price(row.price)}</td><td>{money(row.amount)}</td><td>{exactEventTime(row.buy_time)}</td><td>{exactEventTime(row.sell_time)}</td><td className="paperReasonCell">{row.reason}</td></tr>)}</tbody></table></div> : <small>等待自动交易成交</small>}
         </div>
       </section>
 
-      <SectorRealtimeAlerts longMa={longMa} period={period} shortMa={shortMa} />
+      <SectorRealtimeAlerts
+        longMa={longMa}
+        period={period}
+        positionBoards={Object.fromEntries(positions.map((row) => [row.symbol, row.board_code]))}
+        shortMa={shortMa}
+      />
     </main>
     </SectorLiveProvider>
   );
@@ -419,11 +445,11 @@ function numberParam(value: string | undefined, fallback: number): number {
 }
 
 function periodParam(value: string | undefined): string {
-  return ["5m", "15m", "30m", "60m", "day"].includes(value ?? "") ? value! : "15m";
+  return ["5m", "15m", "30m", "60m", "day", "week"].includes(value ?? "") ? value! : "15m";
 }
 
 function periodLabel(period: string): string {
-  return period === "day" ? "日线" : period.replace("m", "分钟");
+  return period === "day" ? "日线" : period === "week" ? "周线" : period.replace("m", "分钟");
 }
 
 function statusLabel(status: SectorRow["status"]): string {
@@ -433,6 +459,21 @@ function statusLabel(status: SectorRow["status"]): string {
 function signed(value: number | null | undefined): string {
   if (value == null) return "--";
   return `${value >= 0 ? "+" : ""}${value.toFixed(2)}%`;
+}
+
+function stockName(name: string | null | undefined, symbol: string): string {
+  const cleanName = name?.trim();
+  return cleanName && cleanName !== symbol && cleanName !== symbol.split(".")[0] ? cleanName : "名称待同步";
+}
+
+function maDistanceLabel(value: number | null | undefined): string {
+  if (value == null) return "距MA --";
+  return `${value >= 0 ? "高于MA" : "低于MA"} ${signed(value)}`;
+}
+
+function maDistanceClass(value: number | null | undefined): string {
+  if (value == null) return "mutedText";
+  return value >= 0 ? "upText" : "downText";
 }
 
 function crossSummary(row: SectorRow | MemberRow | undefined) {
@@ -445,7 +486,7 @@ function crossSummary(row: SectorRow | MemberRow | undefined) {
 }
 
 function exactEventTime(time: string | null | undefined): string {
-  return time ? time.slice(0, 16) : "--";
+  return time ? time.slice(0, 16).replace("T", " ") : "--";
 }
 
 function sectorCrossMarkers(row: SectorRow | MemberRow | undefined, shortMa: number, longMa: number) {
@@ -567,6 +608,12 @@ function sectorHref(code: string, kind: string, shortMa: number, longMa: number,
   const params = new URLSearchParams({ code, kind, short_ma: String(shortMa), long_ma: String(longMa), period });
   if (query) params.set("q", query);
   return `/sector-tracker?${params.toString()}`;
+}
+
+function stockChartHref(code: string, symbol: string, kind: string, shortMa: number, longMa: number, period: string, query: string): string {
+  const params = new URLSearchParams({ code, kind, short_ma: String(shortMa), long_ma: String(longMa), period, symbol });
+  if (query) params.set("q", query);
+  return `/sector-tracker?${params.toString()}#sector-chart`;
 }
 
 function sectorOpenHref(code: string, kind: string, shortMa: number, longMa: number, period: string, query: string): string {

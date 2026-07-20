@@ -17,7 +17,7 @@ class EastmoneySectorConfig:
 
 
 class EastmoneySectorProvider:
-    catalog_url = "https://push2.eastmoney.com/api/qt/clist/get"
+    catalog_url = "https://push2delay.eastmoney.com/api/qt/clist/get"
     kline_url = "https://push2his.eastmoney.com/api/qt/stock/kline/get"
 
     def __init__(self, config: EastmoneySectorConfig | None = None) -> None:
@@ -120,7 +120,7 @@ class EastmoneySectorProvider:
             return []
         params = {
             "secid": f"90.{code.upper()}",
-            "klt": period.removesuffix("m"),
+            "klt": {"day": "101", "week": "102", "month": "103"}.get(period, period.removesuffix("m")),
             "fqt": "1",
             "lmt": str(min(max(limit, 100), 2000)),
             "end": "20500101",

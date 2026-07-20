@@ -1,4 +1,5 @@
 import base64
+from datetime import date
 import json
 import plistlib
 
@@ -8,9 +9,11 @@ from app.api import sector_tracker
 from app.main import app
 from packages.sector_tracker.eastmoney import EastmoneySectorConfig, EastmoneySectorProvider
 from packages.sector_tracker.guolian_blocks import GuolianBlockConfig, GuolianBlockProvider
-from packages.sector_tracker.scanner import adaptive_board_near_threshold_pct, historical_leader_lookback_bars, moving_average, scan_leading_members, scan_sector
+from packages.sector_tracker.scanner import adaptive_board_near_threshold_pct, historical_leader_lookback_bars, moving_average, scan_five_minute_entry_setups, scan_leading_members, scan_sector
 from packages.sector_tracker.store import SectorTrackerStore
-from packages.data.sina_minute_provider import _parse_payload
+import packages.sector_tracker.store as sector_store_module
+from packages.data.sina_minute_provider import _parse_payload, _sina_symbol
+from packages.core.entities import Bar
 
 
 def _bars(closes: list[float]) -> list[dict[str, object]]:
@@ -64,7 +67,7 @@ def test_member_scan_ranks_strongest_stock_first() -> None:
     )
 
     assert [row["name"] for row in payload["members"]] == ["强股", "弱股"]
-    assert [row["strength_rank"] for row in payload["members"]] == [1, 2]
+    assert [row["ma_rank"] for row in payload["members"]] == [1, 2]
     assert payload["members"][0]["strength_score"] > payload["members"][1]["strength_score"]
 
 
@@ -87,8 +90,10 @@ def test_sector_scan_ranks_strongest_board_first(tmp_path) -> None:
     rows = store.scan(short_ma=3, long_ma=5, period="15m")
 
     assert [row["name"] for row in rows] == ["强板块", "弱板块"]
-    assert [row["strength_rank"] for row in rows] == [1, 2]
+    assert [row["ma_rank"] for row in rows] == [1, 2]
     assert float(rows[0]["strength_score"]) > float(rows[1]["strength_score"])
+    assert float(rows[0]["closest_ma_distance_pct"]) > 0
+    assert float(rows[1]["closest_ma_distance_pct"]) < 0
 
 
 def _write_watchlist_group(root, name: str = "我的板块") -> None:
@@ -109,6 +114,63 @@ def _write_watchlist_group(root, name: str = "我的板块") -> None:
 
 def test_moving_average_uses_configured_window() -> None:
     assert moving_average([1, 2, 3, 4], 3) == [None, None, 2.0, 3.0]
+
+
+def test_five_minute_entry_setup_detects_retest_restart() -> None:
+    rows = _indexed_bars([10.0] * 5 + [11.0, 10.6, 11.2])
+    rows[-2].update({"trade_date": "2026-07-20 09:45:00", "low": 10.5, "high": 10.8})
+    rows[-1].update({"trade_date": "2026-07-20 09:50:00", "high": 11.3})
+    rows[-3]["trade_date"] = "2026-07-20 09:40:00"
+
+    setup = scan_five_minute_entry_setups(rows, short_ma=3, long_ma=5)["retest"]
+
+    assert setup is not None
+    assert setup["variant"] == "leader_retest_5m"
+    assert setup["confirmed_at"] == "2026-07-20 09:50:00"
+
+
+def test_five_minute_entry_setup_detects_opening_volume_breakout() -> None:
+    rows: list[dict[str, object]] = []
+    for day in range(1, 11):
+        rows.append(
+            {
+                "symbol": "600001.SH",
+                "trade_date": f"2026-07-{day:02d} 09:35:00",
+                "open": 10.0,
+                "high": 10.1,
+                "low": 9.9,
+                "close": 10.0,
+                "volume": 100,
+            }
+        )
+    rows.extend(
+        [
+            {
+                "symbol": "600001.SH",
+                "trade_date": "2026-07-20 09:35:00",
+                "open": 10.1,
+                "high": 10.5,
+                "low": 10.0,
+                "close": 10.4,
+                "volume": 200,
+            },
+            {
+                "symbol": "600001.SH",
+                "trade_date": "2026-07-20 09:40:00",
+                "open": 10.4,
+                "high": 10.7,
+                "low": 10.3,
+                "close": 10.6,
+                "volume": 180,
+            },
+        ]
+    )
+
+    setup = scan_five_minute_entry_setups(rows, short_ma=3, long_ma=5)["opening_continuation"]
+
+    assert setup is not None
+    assert setup["variant"] == "opening_continuation_5m"
+    assert setup["opening_volume_ratio"] == 2.0
 
 
 def test_scan_sector_detects_latest_dual_ma_breakout() -> None:
@@ -255,6 +317,7 @@ def test_member_downward_cross_is_labeled_breakdown() -> None:
     assert member["signal_now"] is False
     assert member["breakdown_now"] is True
     assert member["last_breakdown_price"] == 9.0
+    assert member["closest_ma_distance_pct"] < 0
 
 
 def test_scan_sector_reports_missing_history() -> None:
@@ -277,6 +340,50 @@ def test_sector_tracker_refresh_requires_explicit_network_permission() -> None:
     assert response.json()["detail"] == "network refresh requires allow_network=true"
 
 
+def test_sector_refresh_job_reports_incremental_progress(monkeypatch) -> None:
+    class Store:
+        @staticmethod
+        def refresh_catalog() -> list[dict[str, object]]:
+            return [{"code": "GLZQ01", "name": "测试板块", "kind": "watchlist", "change_pct": 1.0}]
+
+        @staticmethod
+        def refresh_many(sectors, period, limit, on_progress):  # type: ignore[no-untyped-def]
+            assert len(sectors) == 1
+            on_progress({"event": "planned", "total": 2})
+            on_progress({"event": "completed", "item": "000001.SZ", "kind": "member"})
+            on_progress({"event": "failed", "item": "GLZQ01", "kind": "sector"})
+            return {"completed": [], "failed": [{"code": "GLZQ01"}]}
+
+    monkeypatch.setattr(sector_tracker, "_store", lambda network_enabled=False: Store())
+    job_id = "test-job"
+    sector_tracker._refresh_jobs[job_id] = {
+        "job_id": job_id,
+        "status": "queued",
+        "done": 0,
+        "total": 0,
+        "failed": 0,
+    }
+
+    sector_tracker._run_refresh_job(
+        job_id,
+        sector_tracker.RefreshRequest(allow_network=True, kind="all", period="15m", bar_limit=480),
+    )
+
+    job = sector_tracker._refresh_jobs.pop(job_id)
+    assert job["status"] == "completed"
+    assert job["done"] == 2
+    assert job["total"] == 2
+    assert job["failed"] == 1
+    assert job["current"] == "同步完成"
+
+
+def test_unknown_sector_refresh_job_returns_not_found() -> None:
+    response = TestClient(app).get("/sector-tracker/refresh/missing")
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "refresh job not found"
+
+
 def test_sector_selection_requires_explicit_network_permission() -> None:
     response = TestClient(app).post(
         "/sector-tracker/select",
@@ -290,14 +397,40 @@ def test_sector_selection_requires_explicit_network_permission() -> None:
 def test_sector_tracker_accepts_all_tracking_periods() -> None:
     client = TestClient(app)
 
-    assert all(client.get(f"/sector-tracker/scan?period={period}").status_code == 200 for period in ["5m", "15m", "30m", "60m", "day"])
+    assert all(client.get(f"/sector-tracker/scan?period={period}").status_code == 200 for period in ["5m", "15m", "30m", "60m", "day", "week"])
 
 
 def test_sector_tracker_rejects_unsupported_period() -> None:
     response = TestClient(app).get("/sector-tracker/scan?period=1m")
 
     assert response.status_code == 400
-    assert response.json()["detail"] == "sector tracker supports 5m/15m/30m/60m/day bars"
+    assert response.json()["detail"] == "sector tracker supports 5m/15m/30m/60m/day/week bars"
+
+
+def test_refresh_job_syncs_every_period_with_period_specific_limits(monkeypatch) -> None:
+    class RecordingStore:
+        calls: list[tuple[str, int]] = []
+
+        @staticmethod
+        def refresh_catalog() -> list[dict[str, object]]:
+            return [{"code": "BKTEST", "name": "测试板块", "kind": "watchlist"}]
+
+        @classmethod
+        def refresh_many(cls, sectors, period, limit, on_progress):
+            cls.calls.append((period, limit))
+            return {"completed": ["BKTEST"], "failed": []}
+
+    monkeypatch.setattr(sector_tracker, "_store", lambda network_enabled=False: RecordingStore())
+    job_id = "all-periods-test"
+    sector_tracker._refresh_jobs[job_id] = {"status": "queued", "done": 0, "total": 0, "failed": 0}
+
+    sector_tracker._run_refresh_job(
+        job_id,
+        sector_tracker.RefreshRequest(allow_network=True, all_periods=True),
+    )
+
+    assert RecordingStore.calls == list(sector_tracker.SYNC_PERIOD_LIMITS.items())
+    assert sector_tracker._refresh_jobs[job_id]["status"] == "completed"
 
 
 def test_sector_selection_refreshes_board_history_with_requested_limit(tmp_path) -> None:
@@ -332,6 +465,26 @@ def test_sector_selection_refreshes_board_history_with_requested_limit(tmp_path)
     assert len(store.read_bars("BKTEST")) == 600
 
 
+def test_remote_catalog_falls_back_to_stale_cache_when_refresh_fails(tmp_path, monkeypatch) -> None:
+    class FailingProvider:
+        called = False
+
+        @staticmethod
+        def get_catalog() -> list[dict[str, object]]:
+            FailingProvider.called = True
+            raise RuntimeError("network unavailable")
+
+    store = SectorTrackerStore(tmp_path, FailingProvider(), object(), object())  # type: ignore[arg-type]
+    cache_path = tmp_path / "eastmoney_catalog.json"
+    store._write_json(cache_path, {"sectors": [{"code": "BK0474", "name": "保险Ⅱ", "kind": "industry"}]})
+    monkeypatch.setattr(sector_store_module.time, "time", lambda: cache_path.stat().st_mtime + 7200)
+
+    rows = store.search_remote_catalog("保险")
+
+    assert [row["name"] for row in rows] == ["保险Ⅱ"]
+    assert FailingProvider.called is False
+
+
 def test_member_history_keeps_tencent_when_ma_history_is_sufficient(tmp_path) -> None:
     class StockProvider:
         @staticmethod
@@ -355,6 +508,56 @@ def test_member_history_keeps_tencent_when_ma_history_is_sufficient(tmp_path) ->
     assert FallbackProvider.called is False
 
 
+def test_member_weekly_history_uses_tencent_native_week_bars(tmp_path) -> None:
+    class StockProvider:
+        calls: list[tuple[str, str, int]] = []
+
+        @classmethod
+        def get_period_bars(cls, symbol: str, period: str, limit: int):
+            cls.calls.append((symbol, period, limit))
+            return [Bar(symbol=symbol, trade_date=date(2026, 7, 17), open=10, high=11, low=9, close=10.5, volume=100)]
+
+    store = SectorTrackerStore(tmp_path, object(), object(), StockProvider())  # type: ignore[arg-type]
+
+    rows = store._get_member_bars("000001.SZ", "week", 250)
+
+    assert StockProvider.calls == [("000001.SZ", "week", 250)]
+    assert rows[0]["trade_date"] == "2026-07-17"
+    assert rows[0]["close"] == 10.5
+
+
+def test_eastmoney_sector_week_uses_klt_102(monkeypatch) -> None:
+    provider = EastmoneySectorProvider(EastmoneySectorConfig(enabled=True))
+    requested_url = ""
+
+    def fake_get_json(url: str):
+        nonlocal requested_url
+        requested_url = url
+        return {"data": {"name": "测试板块", "klines": []}}
+
+    monkeypatch.setattr(provider, "_get_json", fake_get_json)
+
+    provider.get_bars("BKTEST", period="week", limit=250)
+
+    assert "klt=102" in requested_url
+
+
+def test_eastmoney_constituents_use_available_delay_endpoint(monkeypatch) -> None:
+    provider = EastmoneySectorProvider(EastmoneySectorConfig(enabled=True))
+    requested_url = ""
+
+    def fake_get_json(url: str):
+        nonlocal requested_url
+        requested_url = url
+        return {"data": {"total": 0, "diff": []}}
+
+    monkeypatch.setattr(provider, "_get_json", fake_get_json)
+
+    provider.get_constituents("BK0474")
+
+    assert requested_url.startswith("https://push2delay.eastmoney.com/")
+
+
 def test_sina_minute_payload_parses_original_15m_bars() -> None:
     payload = 'var _data=([{"day":"2026-07-16 15:00:00","open":"10.1","high":"10.3","low":"10.0","close":"10.2","volume":"1234","amount":"5678.9"}]);'
 
@@ -371,6 +574,10 @@ def test_sina_minute_payload_parses_original_15m_bars() -> None:
         "amount": 5678.9,
         "source": "sina",
     }]
+
+
+def test_sina_minute_provider_formats_beijing_symbols() -> None:
+    assert _sina_symbol("920476.BJ") == "bj920476"
 
 
 def test_sector_selection_synthesizes_board_when_native_history_fails(tmp_path) -> None:
@@ -438,6 +645,7 @@ def test_watchlist_refresh_downloads_shared_member_once_per_period(tmp_path) -> 
             return _indexed_bars([10.0] * limit)
 
     store = SectorTrackerStore(tmp_path, SectorProvider(), GuolianProvider(), StockProvider())  # type: ignore[arg-type]
+    progress: list[dict[str, object]] = []
     result = store.refresh_many(
         [
             {"code": "GLZQ01", "name": "板块一", "kind": "watchlist"},
@@ -445,11 +653,14 @@ def test_watchlist_refresh_downloads_shared_member_once_per_period(tmp_path) -> 
         ],
         period="15m",
         limit=100,
+        on_progress=progress.append,
     )
 
     assert StockProvider.calls == 1
     assert result["completed"] == ["GLZQ01", "GLZQ02"]
     assert result["unique_members"] == 1
+    assert progress[0] == {"event": "planned", "total": 3}
+    assert sum(1 for row in progress if row["event"] == "completed") == 3
 
 
 def test_live_snapshot_uses_batch_quotes_and_member_history(tmp_path) -> None:
@@ -460,26 +671,33 @@ def test_live_snapshot_uses_batch_quotes_and_member_history(tmp_path) -> None:
         pass
 
     class StockProvider:
-        @staticmethod
-        def get_quotes(symbols: list[str]) -> dict[str, dict[str, object]]:
+        calls = 0
+
+        @classmethod
+        def get_quotes(cls, symbols: list[str]) -> dict[str, dict[str, object]]:
             assert symbols == ["000001.SZ"]
+            cls.calls += 1
             return {
                 "000001.SZ": {
                     "latest": 11.0,
                     "change_pct": 0.02,
                     "volume": 1234,
-                    "latest_time": "2026-07-17 10:02:03",
+                    "latest_time": "2026-07-17 15:00:00",
                 }
             }
 
     store = SectorTrackerStore(tmp_path, SectorProvider(), GuolianProvider(), StockProvider())  # type: ignore[arg-type]
     store._write_json(tmp_path / "BKTEST_members.json", [{"symbol": "000001.SZ", "name": "测试股"}])
-    store._write_json(tmp_path / "members" / "000001_SZ_15m.json", _bars([10.0, 10.5]))
+    store._write_json(tmp_path / "members" / "000001_SZ_5m.json", _bars([10.0] * 100))
 
-    result = store.live_snapshot({"code": "BKTEST", "name": "测试板块"})
+    result = store.live_snapshot(
+        {"code": "BKTEST", "name": "测试板块"},
+        period="5m",
+    )
 
     assert result["source"] == "tencent"
-    assert result["quote_time"] == "2026-07-17 10:02:03"
+    assert StockProvider.calls == 1
+    assert result["quote_time"] == "2026-07-17 15:00:00"
     assert result["board_latest"] == 110.0
     assert result["members"][0]["change_pct"] == 2.0  # type: ignore[index]
 
@@ -733,12 +951,13 @@ def test_15m_historical_leader_lookback_keeps_ten_trading_days() -> None:
 
 
 def test_each_period_keeps_ten_trading_days_of_leader_history() -> None:
-    assert {period: historical_leader_lookback_bars(period) for period in ["5m", "15m", "30m", "60m", "day"]} == {
+    assert {period: historical_leader_lookback_bars(period) for period in ["5m", "15m", "30m", "60m", "day", "week"]} == {
         "5m": 480,
         "15m": 160,
         "30m": 80,
         "60m": 40,
         "day": 10,
+        "week": 10,
     }
 
 
@@ -804,3 +1023,29 @@ def test_custom_sector_can_be_removed_and_added_again(tmp_path) -> None:
 
     store.add_custom_sector("BK1106", limit=100, max_member_bars=1)
     assert [row["name"] for row in store.read_catalog()] == ["创新药"]
+
+
+def test_custom_sector_bulk_refresh_requests_all_constituents(tmp_path) -> None:
+    class RecordingStore(SectorTrackerStore):
+        requested_member_limits: list[int] = []
+
+        def refresh_sector_members(
+            self,
+            sector: dict[str, object],
+            period: str = "15m",
+            limit: int = 180,
+            max_member_bars: int = 30,
+        ) -> dict[str, object]:
+            self.requested_member_limits.append(max_member_bars)
+            return {}
+
+    store = RecordingStore(tmp_path, object(), object(), object())  # type: ignore[arg-type]
+
+    result = store.refresh_many(
+        [{"code": "BK1106", "name": "创新药", "kind": "concept", "source": "eastmoney_custom"}],
+        period="5m",
+        limit=600,
+    )
+
+    assert result["completed"] == ["BK1106"]
+    assert store.requested_member_limits == [200]

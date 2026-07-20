@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, ReactNode, useRef, useState } from "react";
 import { syncBarLimit } from "./syncBudget";
 
 type SearchRow = {
@@ -11,6 +11,72 @@ type SearchRow = {
   kind: string;
   name: string;
 };
+
+export function BoardRowsDragScroll({ children }: { children: ReactNode }) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const dragRef = useRef({ pointerId: -1, startX: 0, startY: 0, startScrollLeft: 0, active: false });
+  const suppressClickRef = useRef(false);
+  const [dragging, setDragging] = useState(false);
+
+  function handlePointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    const container = containerRef.current;
+    if (!container || event.button !== 0 || container.scrollWidth <= container.clientWidth) return;
+    dragRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      startScrollLeft: container.scrollLeft,
+      active: false,
+    };
+    container.setPointerCapture(event.pointerId);
+  }
+
+  function handlePointerMove(event: ReactPointerEvent<HTMLDivElement>) {
+    const container = containerRef.current;
+    const drag = dragRef.current;
+    if (!container || drag.pointerId !== event.pointerId) return;
+    const deltaX = event.clientX - drag.startX;
+    const deltaY = event.clientY - drag.startY;
+    if (!drag.active) {
+      if (Math.abs(deltaX) < 6 || Math.abs(deltaX) <= Math.abs(deltaY)) return;
+      drag.active = true;
+      suppressClickRef.current = true;
+      setDragging(true);
+    }
+    event.preventDefault();
+    container.scrollLeft = drag.startScrollLeft - deltaX;
+  }
+
+  function finishPointer(event: ReactPointerEvent<HTMLDivElement>) {
+    const container = containerRef.current;
+    if (dragRef.current.pointerId !== event.pointerId) return;
+    if (container?.hasPointerCapture(event.pointerId)) container.releasePointerCapture(event.pointerId);
+    dragRef.current.pointerId = -1;
+    setDragging(false);
+    if (suppressClickRef.current) window.setTimeout(() => { suppressClickRef.current = false; }, 0);
+  }
+
+  function suppressDraggedClick(event: ReactMouseEvent<HTMLDivElement>) {
+    if (!suppressClickRef.current) return;
+    event.preventDefault();
+    event.stopPropagation();
+    suppressClickRef.current = false;
+  }
+
+  return (
+    <div
+      ref={containerRef}
+      className={`sectorBoardRows ${dragging ? "dragging" : ""}`}
+      onClickCapture={suppressDraggedClick}
+      onPointerCancel={finishPointer}
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={finishPointer}
+    >
+      {children}
+    </div>
+  );
+}
 
 export function SectorSearchResults({ longMa, period, rows, shortMa }: { longMa: number; period: string; rows: SearchRow[]; shortMa: number }) {
   const router = useRouter();
@@ -29,7 +95,7 @@ export function SectorSearchResults({ longMa, period, rows, shortMa }: { longMa:
           code: row.code,
           period,
           bar_limit: syncBarLimit(period, longMa),
-          max_member_bars: 60,
+          max_member_bars: 200,
         }),
       });
       const payload = await response.json();

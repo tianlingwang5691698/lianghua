@@ -395,8 +395,12 @@ def _bars(symbol: str, start: date | None, end: date | None, safe_limit: int, pe
     if hasattr(provider, "get_minute_bars") and period in minute_periods:
         return provider.get_minute_bars(symbol=symbol, period=minute_periods[period], limit=safe_limit)
 
-    rows = provider.get_bars(symbol=symbol, start=start, end=end)
-    if period in {"week", "month", "year"}:
+    period_method = getattr(provider, "get_period_bars", None)
+    if period in {"week", "month"} and callable(period_method):
+        rows = period_method(symbol=symbol, period=period, limit=safe_limit, start=start, end=end)
+    else:
+        rows = provider.get_bars(symbol=symbol, start=start, end=end)
+    if period in {"week", "month", "year"} and not (period in {"week", "month"} and callable(period_method)):
         rows = _aggregate_bars(rows, period)
 
     return [

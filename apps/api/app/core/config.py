@@ -48,7 +48,7 @@ class Settings(BaseSettings):
     paper_auto_poll_seconds: float = 5.0
     paper_auto_order_amount: float = 100_000.0
     paper_auto_max_positions: int = 100
-    paper_auto_max_positions_per_board: int = 3
+    paper_auto_max_positions_per_board: int = 6
     paper_auto_max_order_quantity: int = 1_000_000
     paper_auto_signal_max_age_minutes: int = 10
     paper_mobile_notify_enabled: bool = False

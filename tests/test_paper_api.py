@@ -59,11 +59,16 @@ def test_paper_query_endpoints() -> None:
     position = client.get("/paper/positions").json()[0]
     assert position["symbol"] == "000001.SZ"
     assert position["name"] == "平安银行"
+    assert position["available_quantity"] == 0
     latest_price = float(position["latest_price"])
     assert latest_price > 0
     assert position["market_value"] == latest_price * 100
+    assert position["cost_value"] == 1000.0
     assert position["unrealized_pnl"] == pytest.approx((latest_price - 10) * 100)
     assert position["pnl_rate"] == pytest.approx(latest_price / 10 - 1)
+    assert position["buy_time"] is not None
+    assert position["sell_time"] is None
+    assert position["buy_reason"] == "策略站上"
     session.add(PositionRecord(symbol="600519.SH", quantity=0, available_quantity=0, avg_cost=Decimal("1400")))
     session.commit()
     assert all(row["quantity"] != 0 for row in client.get("/paper/positions").json())
@@ -79,7 +84,11 @@ def test_paper_query_endpoints() -> None:
     assert fill["quantity"] == 100
     assert fill["order_id"] == 1
     assert fill["amount"] == 1000.0
+    assert fill["name"] == "平安银行"
     assert "created_at" in fill
+    assert fill["buy_time"] is not None
+    assert fill["sell_time"] is None
+    assert fill["reason"] == "策略站上"
     account = client.get("/paper/account").json()
     assert account["cash"] == 9999000.0
     assert account["market_value"] == latest_price * 100
@@ -101,6 +110,47 @@ def test_paper_query_endpoints() -> None:
     performance = client.get("/paper/auto/performance").json()
     assert performance["closed_trades"] == 0
     assert performance["win_rate"] == 0.0
+
+    app.dependency_overrides.clear()
+    session.close()
+
+
+def test_paper_trade_payload_exposes_ma_reason_and_chart_context() -> None:
+    session = make_session()
+    session.query(FillRecord).delete()
+    session.query(OrderRecord).delete()
+    session.query(PositionRecord).delete()
+    session.flush()
+    order = OrderRecord(
+        symbol="000001.SZ",
+        side="buy",
+        quantity=100,
+        price=Decimal("10"),
+        status="filled",
+        source="paper_auto_5m",
+        reason="sector_ma77_99;board=银行;board_code=GLBANK;name=平安银行;period=5m;ma_window=77;signal_time=2026-07-20 10:05",
+    )
+    session.add(order)
+    session.flush()
+    session.add(FillRecord(order_id=order.id, symbol="000001.SZ", side="buy", quantity=100, price=Decimal("10")))
+    session.add(PositionRecord(symbol="000001.SZ", quantity=100, available_quantity=100, avg_cost=Decimal("10")))
+    session.commit()
+
+    def override_db():
+        yield session
+
+    app.dependency_overrides[get_db] = override_db
+    client = TestClient(app)
+    position = client.get("/paper/positions").json()[0]
+    fill = client.get("/paper/fills").json()[0]
+
+    assert position["board_code"] == "GLBANK"
+    assert position["buy_reason"] == "5分钟站上MA77 · 银行"
+    assert fill["source"] == "paper_auto_5m"
+    assert fill["board_code"] == "GLBANK"
+    assert fill["buy_time"] is not None
+    assert fill["sell_time"] is None
+    assert fill["reason"] == "5分钟站上MA77 · 银行"
 
     app.dependency_overrides.clear()
     session.close()
@@ -264,6 +314,7 @@ def test_paper_auto_status_and_control() -> None:
     app.dependency_overrides[get_db] = override_db
     client = TestClient(app)
     paper_auto_trader.set_enabled(False)
+    paper_auto_trader.set_mobile_notifications(False)
 
     assert client.get("/paper/auto/status").json()["enabled"] is False
     enabled = client.post("/paper/auto/control", json={"enabled": True})
@@ -273,9 +324,19 @@ def test_paper_auto_status_and_control() -> None:
     assert enabled.json()["initial_cash"] == 10000000.0
     assert enabled.json()["order_amount"] == 100000.0
     assert enabled.json()["max_positions"] == 100
-    assert enabled.json()["max_positions_per_board"] == 3
+    assert enabled.json()["max_positions_per_board"] == 6
     assert session.query(AuditLogRecord).filter(AuditLogRecord.action == "paper_auto_enabled").count() == 1
 
+    notifications = client.post("/paper/auto/notifications", json={"enabled": True})
+    assert notifications.status_code == 200
+    assert notifications.json()["mobile_notify_enabled"] is True
+    stopped = client.post("/paper/auto/notifications", json={"enabled": False})
+    assert stopped.status_code == 200
+    assert stopped.json()["mobile_notify_enabled"] is False
+    assert session.query(AuditLogRecord).filter(AuditLogRecord.action == "paper_mobile_notification_enabled").count() == 1
+    assert session.query(AuditLogRecord).filter(AuditLogRecord.action == "paper_mobile_notification_disabled").count() == 1
+
     paper_auto_trader.set_enabled(False)
+    paper_auto_trader.set_mobile_notifications(False)
     app.dependency_overrides.clear()
     session.close()

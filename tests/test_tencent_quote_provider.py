@@ -1,10 +1,15 @@
-from packages.data.tencent_quote_provider import TencentQuoteConfig, TencentQuoteProvider
+from packages.data.tencent_quote_provider import TencentQuoteConfig, TencentQuoteProvider, _normal_symbol, _tencent_symbol
 
 
 def test_tencent_quote_provider_returns_empty_when_disabled() -> None:
     provider = TencentQuoteProvider(TencentQuoteConfig(enabled=False))
 
     assert provider.get_quote("000001.SZ") == {}
+
+
+def test_tencent_quote_provider_formats_beijing_symbols() -> None:
+    assert _tencent_symbol("920476.BJ") == "bj920476"
+    assert _normal_symbol("bj920476") == "920476.BJ"
 
 
 def test_tencent_quote_provider_maps_batch_quotes(monkeypatch) -> None:
@@ -49,6 +54,26 @@ def test_tencent_quote_provider_loads_daily_kline(monkeypatch) -> None:
     assert bars[-1].amount == 138600
 
 
+def test_tencent_quote_provider_loads_weekly_kline(monkeypatch) -> None:
+    def fake_urlopen(request, timeout: float):
+        assert "sz000001%2Cweek%2C%2C%2C250" in request.full_url
+        return FakeResponse(
+            '{"code":0,"msg":"","data":{"sz000001":{"week":['
+            '["2026-04-24","11.10","11.50","11.70","11.00","50000","575000"],'
+            '["2026-04-30","11.50","11.80","11.90","11.40","42000","495600"]'
+            ']}}}'
+        )
+
+    monkeypatch.setattr("packages.data.tencent_quote_provider.urlopen", fake_urlopen)
+
+    bars = TencentQuoteProvider(TencentQuoteConfig(enabled=True)).get_period_bars("000001.SZ", "week", limit=250)
+
+    assert len(bars) == 2
+    assert bars[-1].trade_date.isoformat() == "2026-04-30"
+    assert bars[-1].close == 11.8
+    assert bars[-1].amount == 495600
+
+
 def test_tencent_quote_provider_loads_minute_kline(monkeypatch) -> None:
     def fake_urlopen(request, timeout: float):
         assert "appstock/app/kline/mkline" in request.full_url
@@ -74,6 +99,7 @@ def test_tencent_quote_provider_loads_minute_kline(monkeypatch) -> None:
             "close": 11.5,
             "volume": 10000,
             "amount": 115000.0,
+            "source": "tencent",
         },
         {
             "symbol": "000001.SZ",
@@ -84,6 +110,7 @@ def test_tencent_quote_provider_loads_minute_kline(monkeypatch) -> None:
             "close": 11.55,
             "volume": 12000,
             "amount": 138600.0,
+            "source": "tencent",
         },
     ]
 

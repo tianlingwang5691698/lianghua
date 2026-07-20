@@ -29,9 +29,20 @@ class TencentQuoteProvider:
         return quotes.get(_format_symbol(symbol), {})
 
     def get_bars(self, symbol: str, start: date | None = None, end: date | None = None) -> list[Bar]:
+        return self.get_period_bars(symbol, "day", limit=2000, start=start, end=end)
+
+    def get_period_bars(
+        self,
+        symbol: str,
+        period: str,
+        limit: int = 2000,
+        start: date | None = None,
+        end: date | None = None,
+    ) -> list[Bar]:
         if not self.config.enabled:
             return []
-        rows = self._kline_rows(symbol, "day", limit=2000)
+        normalized_period = _kline_period(period)
+        rows = self._kline_rows(symbol, normalized_period, limit=limit)
         bars = [
             Bar(
                 symbol=_format_symbol(symbol),
@@ -152,6 +163,8 @@ def _format_symbol(symbol: str) -> str:
     value = symbol.upper()
     if "." in value:
         return value
+    if value.startswith(("4", "8", "92")):
+        return f"{value}.BJ"
     if value.startswith(("6", "9")):
         return f"{value}.SH"
     return f"{value}.SZ"
@@ -159,7 +172,8 @@ def _format_symbol(symbol: str) -> str:
 
 def _tencent_symbol(symbol: str) -> str:
     code, market = _format_symbol(symbol).split(".", maxsplit=1)
-    return f"{'sh' if market == 'SH' else 'sz'}{code}"
+    prefix = {"SH": "sh", "SZ": "sz", "BJ": "bj"}.get(market, "sz")
+    return f"{prefix}{code}"
 
 
 def _minute_period(period: str) -> str:
@@ -167,6 +181,13 @@ def _minute_period(period: str) -> str:
     if value not in {"1", "5", "15", "30", "60"}:
         raise ValueError(f"unsupported tencent minute period: {period}")
     return f"m{value}"
+
+
+def _kline_period(period: str) -> str:
+    value = period.lower()
+    if value not in {"day", "week", "month"}:
+        raise ValueError(f"unsupported tencent kline period: {period}")
+    return value
 
 
 def _format_minute_time(value: str) -> str:
@@ -181,6 +202,8 @@ def _normal_symbol(value: str) -> str:
         return f"{text[2:]}.SH"
     if text.startswith("SZ"):
         return f"{text[2:]}.SZ"
+    if text.startswith("BJ"):
+        return f"{text[2:]}.BJ"
     return _format_symbol(text)
 
 

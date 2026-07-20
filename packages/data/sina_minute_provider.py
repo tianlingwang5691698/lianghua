@@ -67,11 +67,14 @@ def _period_scale(period: str) -> str:
 
 def _sina_symbol(symbol: str) -> str:
     code, market = _format_symbol(symbol).split(".", maxsplit=1)
-    return f"{'sh' if market == 'SH' else 'sz'}{code}"
+    prefix = {"SH": "sh", "SZ": "sz", "BJ": "bj"}.get(market, "sz")
+    return f"{prefix}{code}"
 
 
 def _format_symbol(symbol: str) -> str:
     value = symbol.upper()
     if "." in value:
         return value
+    if value.startswith(("4", "8", "92")):
+        return f"{value}.BJ"
     return f"{value}.SH" if value.startswith(("6", "9")) else f"{value}.SZ"

@@ -23,7 +23,11 @@ def warm_symbol_cache(
     limit: int = 20000,
     period: str = "day",
 ) -> dict[str, object]:
-    rows = provider.get_bars(symbol=symbol, start=start, end=end)
+    period_method = getattr(provider, "get_period_bars", None)
+    if period in {"week", "month"} and callable(period_method):
+        rows = period_method(symbol=symbol, period=period, limit=limit, start=start, end=end)
+    else:
+        rows = provider.get_bars(symbol=symbol, start=start, end=end)
     payload = [_serialize_bar(row) for row in rows][-limit:]
     path = Path(cache_dir) / cache_key(symbol, period)
     path.parent.mkdir(parents=True, exist_ok=True)

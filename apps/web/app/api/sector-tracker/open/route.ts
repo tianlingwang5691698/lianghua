@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { syncBarLimit } from "../../../sector-tracker/syncBudget";
 
 const apiBase = process.env.API_BASE_URL ?? process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:18082";
-const periods = new Set(["5m", "15m", "30m", "60m", "day"]);
+const periods = new Set(["5m", "15m", "30m", "60m", "day", "week"]);
 
 export async function GET(request: NextRequest) {
   const code = request.nextUrl.searchParams.get("code") ?? "";

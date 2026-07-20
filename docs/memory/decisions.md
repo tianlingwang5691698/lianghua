@@ -1661,6 +1661,13 @@ Date: 2026-07-20
 Decision:
 Sector-tracker searches may explicitly query the Eastmoney industry/concept catalog and import a selected board plus its constituents into a local custom catalog. Imported boards use Tencent live quotes and the existing cache/MA workflow. Removing an imported board only removes it from the local catalog; cached history remains and the same board can be searched and added again. Guolian self-selected groups remain read-only.
 
+## D237: Live chart updates preserve the operator viewport
+Status: accepted
+Date: 2026-07-20
+
+Decision:
+Five-second live quote updates and thirty-second cache refreshes must preserve the user's current historical pan and zoom range for the active symbol and period. The chart may return to a predefined recent/all/date range only after the operator explicitly selects that range or changes the active symbol/period. Wheel and explicit `+`/`−` controls use a visibly larger zoom step so one action materially changes the K-line window.
+
 ## D238: Paper validation uses broad signal coverage with board caps
 Status: accepted
 Date: 2026-07-20
@@ -1668,9 +1675,154 @@ Date: 2026-07-20
 Decision:
 Automatic 5m paper validation scans every Guolian and locally imported board and keeps every unique qualified stock signal. The account starts with 10,000,000 CNY, targets approximately 100,000 CNY per new stock, permits at most 100 active stocks globally and three active stocks attributed to one board, and does not apply the former 20%/80% paper exposure ratios. Board context uses a volatility-adaptive MA proximity threshold of `1.5% + 0.5 * ATR14%`, clamped to 1.5%-3.5%, at least 55% same-direction breadth, and recent directional consistency. Ready boards and their scanned constituents rank by visible 0-100 strength scores combining price/MA momentum, proximity to the nearest configured MA, and leadership or relative-strength activity. Closed automatic trades expose win rate, average return, and realized PnL for strategy validation. This supersedes the fixed 1.5%, 60% breadth, one-stock-per-board-bar, and three-buys-per-cycle clauses in D231.
 
+## D239: Background refresh is non-disruptive and custom-board cache is complete
+Status: accepted
+Date: 2026-07-20
+
+Decision:
+Five-second quotes update client state directly, while the thirty-second server refresh runs as a low-priority transition only when the page is visible. Neither path may reset the active chart viewport. Explicit synchronization of a locally imported board requests history for all constituents up to the 200-member API limit. Beijing Exchange quotes use Tencent's `bj` prefix and minute history falls back to Sina when Tencent has no rows.
+
+## D240: Mobile sector data is complete and MA distance is directional
+Status: accepted
+Date: 2026-07-20
+
+Decision:
+The dashboard declares a device-width viewport so the sector workspace uses its mobile layout instead of a desktop-sized virtual viewport. Wide constituent tables remain horizontally swipeable. Nearest-MA distance preserves its sign and is labeled as `高于MA +x%` or `低于MA -x%`; proximity thresholds are shown separately and continue to use the absolute distance.
+
+## D241: The board rail supports direct drag-to-scroll
+Status: accepted
+Date: 2026-07-20
+
+Decision:
+When the compact board rail cannot display its full row width, pressing and dragging anywhere in the rail scrolls it horizontally for mouse, pointer, and touch input. Vertical scrolling remains available, a drag suppresses accidental board navigation, and a normal click still opens the selected board.
+
+## D242: Paper buys use board lots and trade displays keep stock identity
+Status: accepted
+Date: 2026-07-20
+
+Decision:
+Automatic Paper buys target 100,000 CNY per new stock and round down to a 100-share A-share board lot without exceeding that amount. Position and fill displays retain both stock name and market-qualified symbol and expose cost, latest value, and PnL details. Browser sounds use separate joyful buy, subdued sell, and excited warning effects; these presentation changes do not alter Paper-only execution boundaries.
+
+## D243: Automatic Paper exits enforce A-share T+1
+Status: accepted
+Date: 2026-07-20
+
+Decision:
+Automatic Paper sells may use only quantities bought before the current Shanghai trade date. Same-day buys remain held with zero available quantity and a T+1 blocked status when a sell signal arrives. A breakdown for a symbol without an active Paper position creates neither an order nor a visible automatic-sell event.
+
+## D244: Paper trade rows retain lifecycle context and open stock charts
+Status: accepted
+Date: 2026-07-20
+
+Decision:
+Current positions and automatic fills expose Shanghai buy/sell timestamps, human-readable MA trigger reasons, and the originating board. Stock labels in both tables link back to the matching constituent K-line while preserving the active period and configured MA windows. Open positions keep sell time and sell reason empty until an actual sell fill exists.
+
+## D244: Alert channels remain independently operator-controlled
+Status: accepted
+Date: 2026-07-20
+
+Decision:
+The sector workspace exposes independent controls for browser desktop sound alerts and ServerChan personal-WeChat reminders. Stopping either channel suppresses subsequent notifications immediately without disabling automatic Paper trading, changing trade execution, or exposing the ServerChan SendKey.
+
+## D245: Automatic Paper trades require minimum board alignment
+Status: accepted
+Date: 2026-07-20
+
+Decision:
+A constituent 5m MA77/MA99 upward cross may enter the automatic Paper order path only when its board trend is upward and the board is either within its dynamic proximity threshold of the same MA or already above it. Downward exits apply the symmetric rule. Board breadth remains reference data rather than a hard execution gate. This restores minimum board context after the stock-only execution rule.
+
+## D246: T+1 is an eligibility guard and exits use 15m breakdowns
+Status: accepted
+Date: 2026-07-20
+
+Decision:
+Automatic Paper entries use constituent 5m upward MA77/MA99 crosses. Reaching the next trade date never forces a sale: a position exits only after it is T+1 sellable and a new constituent 15m downward MA77/MA99 cross occurs with the board aligned downward and near or below the same MA. A 5m downward cross cannot sell. Same-day 15m exit signals remain blocked and are not carried into the next day without a new qualifying 15m cross. This supersedes the 5m-exit portions of D231, D243, and D245 while retaining T+1 settlement protection.
+
+## D247: Automatic Paper exits remain on 5m; 15m is observation
+Status: accepted
+Date: 2026-07-20
+
+Decision:
+Automatic Paper entries and exits both use qualified constituent 5m MA77/MA99 crosses with matching board context. T+1 only determines whether an existing position is legally sellable: after it becomes sellable, no sale occurs until a new 5m downward cross appears. If no 5m breakdown occurs, the position remains held while 15m upward MA77/MA99 progress is observation or alert context only and creates no order. This supersedes D246.
+
+## D248: Tencent native weekly bars are the weekly stock source
+Status: accepted
+Date: 2026-07-20
+
+Decision:
+Weekly constituent K-lines use Tencent's native `week` endpoint rather than resampled daily bars. The tracker retains 250 weekly bars for MA77/MA99 analysis. Board weekly history may use a native board index when available or an equal-weight synthesis of Tencent constituent weekly bars; cached constituent membership may be reused when the remote catalog is unavailable. This data-source decision does not yet change automatic Paper entry or exit rules.
+
+## D249: Weekly pullbacks create a watch state before a 15-minute entry
+Status: accepted
+Date: 2026-07-20
+
+Decision:
+A weekly board setup requires its four most recent completed weekly candles to close above MA77 and MA99 while the distance to the nearer average generally contracts, followed by the current weekly candle touching the 1.5%-3.5% adaptive MA zone without materially failing below both averages. This setup creates observation only. A Paper buy becomes eligible after the board and constituent each complete an upward 15-minute MA77/MA99 cross and the following completed 15-minute candle remains above the crossed average; the constituent confirmation must occur within one hour of the board confirmation. Existing position limits, 100,000 CNY sizing, Paper-only execution, 5m exits, and T+1 settlement remain unchanged.
+
+## D250: Weekly pullback entries are leader-first
+Status: accepted
+Date: 2026-07-21
+
+Decision:
+After D249's weekly pullback setup, the 15-minute board is context rather than a breakout trigger: it must be below MA77 or MA99, within its 1.5%-3.5% adaptive near zone, and actively approaching the line. A constituent may buy when its own upward 15-minute MA77/MA99 cross is retained by the next completed candle; execution does not wait for the board to cross. Candidates are ordered by confirmation time and strength under the existing per-board position cap. This supersedes D249's requirement for a confirmed 15-minute board cross while preserving its weekly setup and all risk constraints.
+
+## D251: Strong continuation replaces the broad 5-minute entry
+Status: accepted
+Date: 2026-07-21
+
+Decision:
+The second Paper entry captures continuation rather than a bottoming rebound. At least one completed higher timeframe, 30m or 60m, must have both the board and constituent above MA77 and MA99. The constituent must then recross MA77 or MA99 upward on 5m and remain above the crossed line on the next completed 5m candle. Its confirmed distance from that average may not exceed the board's 1.5%-3.5% adaptive threshold. The previous unclassified raw 5m breakout entry is disabled. Existing T+1 settlement and 5m breakdown exits remain unchanged.
+
+## D252: Each board may hold six Paper stocks
+Status: accepted
+Date: 2026-07-21
+
+Decision:
+Automatic Paper trading may hold at most six active stocks attributed to the same board. The global cap remains 100 active positions and each new stock remains sized near 100,000 CNY.
+## D253: Sector synchronization runs as an incremental background job
+Status: accepted
+Date: 2026-07-21
+
+Decision:
+Explicit sector synchronization returns a background job identifier immediately. Constituent and board cache files are atomically replaced as each unit completes, while the sector workspace polls progress and refreshes newly available cache data without waiting for the full universe. Network access remains explicit and dashboard reads remain cache-first.
+
+## D254: Strong continuation entries are leader-ranked under 15m/30m alignment
+Status: accepted
+Date: 2026-07-21
+
+Decision:
+The second Paper entry requires the constituent's latest completed 15m and 30m candles to remain above MA77 and MA99. A completed 5m pullback recross and the following completed 5m hold remain the execution trigger. Eligible stocks are ranked within each board by a 100-point leader score: prior 15m lead 25, post-breakout board-relative return 30, breakout volume 20, pullback quality 15, and current board-relative strength 10. Completed 60m alignment is reference data only. The score controls priority under the six-stock board cap but does not replace the price trigger. This supersedes D251's 30m-or-60m board-and-stock hard gate.
+
+## D255: Automatic Paper entries exclude ST stocks
+Status: accepted
+Date: 2026-07-21
+
+Decision:
+All automatic Paper buy paths reject stock names prefixed with ST, *ST, or S*ST before candidate ranking and again before execution. Existing positions remain governed by the normal T+1 and 5m breakdown exit rules; the restriction does not block legal exits.
+
+## D256: Majority-below breadth vetoes strong-continuation entries
+Status: accepted
+Date: 2026-07-21
+
+Decision:
+Before the second Paper entry is ranked, the system separately measures the percentage of constituents whose latest completed candle is below both MA77 and MA99 on 15m and 30m. If either percentage is at least 50%, every strong-continuation buy for that board is vetoed. Both percentages must be available and below 50% before a constituent's 5m confirmation and leader score may proceed. This is a downside veto, not a requirement that a majority of constituents already be above both averages.
+
+## D257: Strong-continuation entries use three 5m triggers
+Status: accepted
+Date: 2026-07-21
+
+Decision:
+The second Paper entry accepts three completed-5m triggers: a confirmed MA77/99 reclaim, a restart after holding both averages on a shallow retest, or an opening-volume continuation that closes through the first 5m candle high by 10:00. Every trigger still requires completed 15m and 30m candles above both averages, board downside breadth below 50% on both periods, leader score at least 45, and current daily strength within the board's top 20%. Trigger priority is opening continuation, retest restart, then MA reclaim. Existing ST exclusion, six-stock board cap, T+1, and 5m breakdown exits remain unchanged.
+## D258: Tencent quotes use one adaptive shared poller
+Status: accepted
+Date: 2026-07-21
+
+Decision:
+Tencent quote requests are owned by one server-side cache instead of individual browser or Paper-runner requests. The active board and held Paper symbols use a three-second target cycle, while the remaining tracked universe rotates over ten seconds in batches of at most 80 symbols. Focus symbols are excluded from background batches. Failures back off through 5/10/20/30 seconds with jitter, and off-market polling slows to 30/60-second cycles. Consumers read the shared snapshot and remain cache-first while the first quote batch is loading.
+
 ## D259: Strategy-near and Paper fills use local natural voice alerts
 Status: accepted
 Date: 2026-07-21
 
 Decision:
-The automatic buy/sell warning panel may add research-only near alerts before the two existing Paper entry strategies confirm. A weekly-pullback prealert requires the existing weekly setup, an approaching 15-minute board, and an approaching constituent; a continuation prealert requires completed 15m/30m dual-MA alignment, both breadth vetoes passing, top-20% live strength, leader score at least 45, and an approaching 5-minute trigger. These near alerts never enter the order path. Browser voice uses local MLX-Audio with the standard-Mandarin Kokoro voice. Near alerts speak board, leader stock, period, and remaining strategy distance; filled Paper trades speak board, stock, side, price, and fill time. Rejected or skipped orders do not receive buy/sell voice wording, and the operator's desktop alert switch stops both tones and voice.
+The automatic buy/sell warning panel may add research-only `near` alerts before the two existing Paper entry strategies confirm. A weekly-pullback prealert requires the existing weekly setup, an approaching 15-minute board, and an approaching constituent; a continuation prealert requires completed 15m/30m dual-MA alignment, both breadth vetoes passing, top-20% live strength, leader score at least 45, and an approaching 5-minute trigger. These near alerts never enter the order path. Browser voice uses local MLX-Audio with the standard-Mandarin Kokoro voice. Near alerts speak board, leader stock, period, and remaining strategy distance; filled Paper trades speak board, stock, side, price, and fill time. Rejected or skipped orders do not receive buy/sell voice wording, and the operator's desktop alert switch stops both tones and voice.

@@ -1,3 +1,6 @@
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
+
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -8,13 +11,19 @@ from app.core.database import get_db
 from app.models import AuditLogRecord, FillRecord, OrderRecord, PaperRunResultRecord, PositionRecord
 from app.services.paper_signal_executor import execute_latest_signal
 from app.services.paper_auto_trader import paper_auto_trader
+from app.services.paper_settlement import t1_sellable_quantities
 from app.services.paper_runner import run_sample_paper_trading
 from app.services.audit_logger import record_audit_event
 
 router = APIRouter(prefix="/paper", tags=["paper"])
+SHANGHAI = ZoneInfo("Asia/Shanghai")
 
 
 class PaperAutoControlRequest(BaseModel):
+    enabled: bool
+
+
+class PaperNotificationControlRequest(BaseModel):
     enabled: bool
 
 
@@ -38,16 +47,38 @@ def account(db: Session = Depends(get_db)) -> dict[str, float]:
 @router.get("/positions")
 def positions(db: Session = Depends(get_db)) -> list[dict[str, object]]:
     rows = db.query(PositionRecord).filter(PositionRecord.quantity != 0).order_by(PositionRecord.symbol).all()
-    return [_position_payload(row) for row in rows]
+    symbols = [row.symbol for row in rows]
+    contexts = _paper_symbol_contexts(db, symbols)
+    lifecycles = _paper_trade_lifecycles(db, symbols)
+    sellable = t1_sellable_quantities(db, {row.symbol for row in rows})
+    return [
+        _position_payload(
+            row,
+            contexts.get(row.symbol, {}),
+            lifecycles.get(row.symbol, {}),
+            sellable.get(row.symbol, 0),
+        )
+        for row in rows
+    ]
 
 
 @router.get("/closed-positions")
 def closed_positions(db: Session = Depends(get_db)) -> list[dict[str, object]]:
     rows = db.query(PositionRecord).filter(PositionRecord.quantity == 0).order_by(PositionRecord.symbol).all()
-    return [_position_payload(row) for row in rows]
+    symbols = [row.symbol for row in rows]
+    contexts = _paper_symbol_contexts(db, symbols)
+    lifecycles = _paper_trade_lifecycles(db, symbols)
+    return [_position_payload(row, contexts.get(row.symbol, {}), lifecycles.get(row.symbol, {})) for row in rows]
 
 
-def _position_payload(row: PositionRecord) -> dict[str, object]:
+def _position_payload(
+    row: PositionRecord,
+    context: dict[str, object] | None = None,
+    lifecycle: dict[str, object] | None = None,
+    available_quantity: int | None = None,
+) -> dict[str, object]:
+    context = context or {}
+    lifecycle = lifecycle or {}
     avg_cost = float(row.avg_cost)
     latest_price = _latest_price(row.symbol, avg_cost)
     market_value = latest_price * row.quantity
@@ -55,14 +86,21 @@ def _position_payload(row: PositionRecord) -> dict[str, object]:
     unrealized_pnl = market_value - cost_value
     return {
         "symbol": row.symbol,
-        "name": symbol_name(row.symbol),
+        "name": context.get("name") or symbol_name(row.symbol),
+        "board_code": context.get("board_code") or "",
+        "board_name": context.get("board_name") or "",
         "quantity": row.quantity,
-        "available_quantity": row.available_quantity,
+        "available_quantity": min(row.quantity, available_quantity) if available_quantity is not None else row.available_quantity,
         "avg_cost": avg_cost,
         "latest_price": latest_price,
+        "cost_value": cost_value,
         "market_value": market_value,
         "unrealized_pnl": unrealized_pnl,
         "pnl_rate": unrealized_pnl / cost_value if cost_value else 0.0,
+        "buy_time": lifecycle.get("buy_time"),
+        "sell_time": lifecycle.get("sell_time"),
+        "buy_reason": lifecycle.get("buy_reason") or "--",
+        "sell_reason": lifecycle.get("sell_reason") or "--",
     }
 
 
@@ -87,19 +125,160 @@ def orders(db: Session = Depends(get_db)) -> list[dict[str, object]]:
 @router.get("/fills")
 def fills(db: Session = Depends(get_db)) -> list[dict[str, object]]:
     rows = db.query(FillRecord).order_by(FillRecord.id.desc()).all()
+    contexts = _paper_symbol_contexts(db, [row.symbol for row in rows])
+    order_ids = {row.order_id for row in rows if row.order_id is not None}
+    orders = {
+        row.id: row
+        for row in db.query(OrderRecord).filter(OrderRecord.id.in_(order_ids)).all()
+    } if order_ids else {}
     return [
         {
             "id": row.id,
             "order_id": row.order_id,
             "symbol": row.symbol,
+            "name": contexts.get(row.symbol, {}).get("name") or symbol_name(row.symbol),
+            "board_code": _detail_value(orders[row.order_id].reason, "board_code") if row.order_id in orders else contexts.get(row.symbol, {}).get("board_code") or "",
+            "board_name": _detail_value(orders[row.order_id].reason, "board") if row.order_id in orders else contexts.get(row.symbol, {}).get("board_name") or "",
             "side": row.side,
+            "source": orders[row.order_id].source if row.order_id in orders else "paper",
             "quantity": row.quantity,
             "price": float(row.price),
             "amount": float(row.price) * row.quantity,
-            "created_at": row.created_at.isoformat() if row.created_at else None,
+            "created_at": _shanghai_iso(row.created_at),
+            "buy_time": _shanghai_iso(row.created_at) if row.side == "buy" else None,
+            "sell_time": _shanghai_iso(row.created_at) if row.side == "sell" else None,
+            "signal_time": _detail_value(orders[row.order_id].reason, "signal_time") if row.order_id in orders else None,
+            "reason": _paper_trade_reason(orders[row.order_id].reason, row.side) if row.order_id in orders else _paper_trade_reason(None, row.side),
         }
         for row in rows
     ]
+
+
+def _paper_symbol_names(db: Session, symbols: list[str]) -> dict[str, str]:
+    return {symbol: str(context["name"]) for symbol, context in _paper_symbol_contexts(db, symbols).items()}
+
+
+def _paper_symbol_contexts(db: Session, symbols: list[str]) -> dict[str, dict[str, str]]:
+    requested = {symbol.upper() for symbol in symbols if symbol}
+    if not requested:
+        return {}
+    contexts = {symbol: {"name": "", "board_code": "", "board_name": ""} for symbol in requested}
+    order_rows = (
+        db.query(OrderRecord)
+        .filter(OrderRecord.symbol.in_(requested))
+        .order_by(OrderRecord.id.desc())
+        .all()
+    )
+    for row in order_rows:
+        symbol = row.symbol.upper()
+        context = contexts[symbol]
+        candidate = _detail_value(row.reason, "name")
+        if not context["name"] and _is_stock_name(candidate, symbol):
+            context["name"] = candidate
+        if not context["board_code"]:
+            context["board_code"] = _detail_value(row.reason, "board_code")
+            context["board_name"] = _detail_value(row.reason, "board")
+
+    unresolved = {
+        symbol for symbol, context in contexts.items()
+        if not context["name"] or not context["board_code"]
+    }
+    if unresolved:
+        try:
+            from app.api.sector_tracker import _store
+
+            store = _store()
+            for sector in store.read_catalog():
+                for member in store.read_members(str(sector.get("code") or "")):
+                    symbol = str(member.get("symbol") or "").upper()
+                    candidate = str(member.get("name") or "").strip()
+                    if symbol not in unresolved:
+                        continue
+                    context = contexts[symbol]
+                    if not context["name"] and _is_stock_name(candidate, symbol):
+                        context["name"] = candidate
+                    if not context["board_code"]:
+                        context["board_code"] = str(sector.get("code") or "")
+                        context["board_name"] = str(sector.get("name") or "")
+                unresolved = {
+                    symbol for symbol, context in contexts.items()
+                    if not context["name"] or not context["board_code"]
+                }
+                if not unresolved:
+                    break
+        except Exception:
+            pass
+
+    for symbol in requested:
+        contexts[symbol]["name"] = contexts[symbol]["name"] or symbol_name(symbol)
+    return contexts
+
+
+def _paper_trade_lifecycles(db: Session, symbols: list[str]) -> dict[str, dict[str, object]]:
+    requested = {symbol.upper() for symbol in symbols if symbol}
+    if not requested:
+        return {}
+    order_rows = (
+        db.query(OrderRecord)
+        .filter(OrderRecord.symbol.in_(requested), OrderRecord.status == "filled")
+        .order_by(OrderRecord.id.desc())
+        .all()
+    )
+    order_ids = {row.id for row in order_rows}
+    fill_times = {
+        row.order_id: row.created_at
+        for row in db.query(FillRecord).filter(FillRecord.order_id.in_(order_ids)).all()
+        if row.order_id is not None
+    } if order_ids else {}
+    lifecycles = {symbol: {} for symbol in requested}
+    for row in order_rows:
+        side = row.side if row.side in {"buy", "sell"} else ""
+        if not side:
+            continue
+        lifecycle = lifecycles[row.symbol.upper()]
+        if f"{side}_order_id" in lifecycle:
+            continue
+        lifecycle[f"{side}_order_id"] = row.id
+        lifecycle[f"{side}_time"] = _shanghai_iso(fill_times.get(row.id) or row.created_at)
+        lifecycle[f"{side}_reason"] = _paper_trade_reason(row.reason, side)
+    for lifecycle in lifecycles.values():
+        buy_id = int(lifecycle.get("buy_order_id") or 0)
+        sell_id = int(lifecycle.get("sell_order_id") or 0)
+        if buy_id > sell_id:
+            lifecycle["sell_time"] = None
+            lifecycle["sell_reason"] = None
+    return lifecycles
+
+
+def _paper_trade_reason(detail: str | None, side: str) -> str:
+    action = "站上" if side == "buy" else "跌破"
+    window = _detail_value(detail, "ma_window")
+    ma_label = f"MA{window}" if window else "MA77/MA99"
+    period = _detail_value(detail, "period") or ("5m" if "sector_ma77_99" in (detail or "") else "")
+    period_label = {"5m": "5分钟", "15m": "15分钟", "30m": "30分钟", "60m": "60分钟", "day": "日线"}.get(period, "")
+    board_name = _detail_value(detail, "board")
+    if detail and ("sector_ma77_99" in detail or window):
+        return f"{period_label}{action}{ma_label}{f' · {board_name}' if board_name else ''}"
+    return f"策略{action}" if not detail else detail
+
+
+def _shanghai_iso(value: datetime | None) -> str | None:
+    if value is None:
+        return None
+    aware = value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value
+    return aware.astimezone(SHANGHAI).isoformat(timespec="minutes")
+
+
+def _detail_value(detail: str | None, key: str) -> str:
+    prefix = f"{key}="
+    for item in (detail or "").split(";"):
+        if item.startswith(prefix):
+            return item.removeprefix(prefix).strip()
+    return ""
+
+
+def _is_stock_name(value: str, symbol: str) -> bool:
+    return bool(value and value != symbol and value != symbol.split(".")[0])
 
 
 @router.get("/timeline")
@@ -226,7 +405,7 @@ def auto_performance(db: Session = Depends(get_db)) -> dict[str, object]:
     rows = (
         db.query(FillRecord, OrderRecord)
         .join(OrderRecord, FillRecord.order_id == OrderRecord.id)
-        .filter(OrderRecord.source == "paper_auto_5m")
+        .filter(OrderRecord.source.in_({"paper_auto_5m", "paper_auto_weekly_15m", "paper_auto_continuation_5m"}))
         .order_by(FillRecord.id)
         .all()
     )
@@ -276,6 +455,22 @@ def auto_control(request: PaperAutoControlRequest, db: Session = Depends(get_db)
     return status
 
 
+@router.post("/auto/notifications")
+def auto_notifications(
+    request: PaperNotificationControlRequest,
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    status = paper_auto_trader.set_mobile_notifications(request.enabled)
+    record_audit_event(
+        db,
+        action="paper_mobile_notification_enabled" if request.enabled else "paper_mobile_notification_disabled",
+        target_type="paper_mobile_notification",
+        detail="provider=serverchan;source=dashboard",
+    )
+    db.commit()
+    return status
+
+
 @router.post("/auto/test-notification")
 def auto_test_notification() -> dict[str, object]:
     return paper_auto_trader.send_test_notification()
@@ -306,6 +501,8 @@ def _audit_event_title(action: str) -> str:
         "paper_auto_disabled": "自动虚拟交易关闭",
         "paper_mobile_notification_sent": "个人微信提醒已发送",
         "paper_mobile_notification_failed": "个人微信提醒发送失败",
+        "paper_mobile_notification_enabled": "个人微信提醒已开启",
+        "paper_mobile_notification_disabled": "个人微信提醒已停止",
         "market_cache_warm_completed": "行情缓存刷新完成",
         "market_cache_warm_failed": "行情缓存刷新失败",
     }.get(action, action)

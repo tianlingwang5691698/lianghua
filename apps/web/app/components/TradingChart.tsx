@@ -71,11 +71,19 @@ type HoverReadout = ChartBar & {
   macd?: { dif: number; dea: number; hist: number };
 };
 type CursorPrice = { x: number; y: number; price: number };
+type PreservedViewport = {
+  firstTime: string;
+  logicalRange: { from: number; to: number } | null;
+  timeRange: { from: Time; to: Time } | null;
+  viewKey: string;
+};
 
 export function TradingChart({ bars, markers, maWindows, indicators, controls, initialVisibleBars }: TradingChartProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<IChartApi | null>(null);
+  const preservedViewportRef = useRef<PreservedViewport | null>(null);
   const chartData = useMemo(() => normalizeChartData(bars.map(toChartBar)), [bars]);
+  const viewKey = useMemo(() => chartViewKey(bars, chartData), [bars, chartData]);
   const candleData = useMemo(() => visibleCandleData(chartData), [chartData]);
   const chartDataByTime = useMemo(() => new Map(chartData.map((bar) => [String(bar.time), bar])), [chartData]);
   const chartIndexByTime = useMemo(() => new Map(chartData.map((bar, index) => [String(bar.time), index])), [chartData]);
@@ -225,20 +233,31 @@ export function TradingChart({ bars, markers, maWindows, indicators, controls, i
       } else setHoverMarkers([]);
     });
 
-    applyVisibleRange(chart, chartData, rangeMode, initialVisibleBars);
+    restoreVisibleRange(chart, chartData, viewKey, preservedViewportRef.current, rangeMode, initialVisibleBars);
     window.requestAnimationFrame(() => resizePanes(chart, visibleIndicators, maximized, showReadout, showDataWindow, chartMode));
     return () => {
+      preservedViewportRef.current = {
+        firstTime: String(chartData[0]?.time ?? ""),
+        logicalRange: chart.timeScale().getVisibleLogicalRange(),
+        timeRange: chart.timeScale().getVisibleRange(),
+        viewKey,
+      };
       chartRef.current = null;
       chart.remove();
     };
-  }, [candleData, chartData, chartDataByTime, chartIndexByTime, chartMode, indexedMarkers, initialVisibleBars, maLines, markers, maximized, rangeMode, readoutByTime, showDataWindow, showReadout, visibleIndicators]);
+  }, [candleData, chartData, chartDataByTime, chartIndexByTime, chartMode, indexedMarkers, initialVisibleBars, maLines, markers, maximized, rangeMode, readoutByTime, showDataWindow, showReadout, viewKey, visibleIndicators]);
 
   useEffect(() => {
-    chartRef.current?.applyOptions({
-      handleScroll: { mouseWheel: false },
-      handleScale: { mouseWheel: wheelZoomActive },
-    });
-  }, [wheelZoomActive]);
+    const container = containerRef.current;
+    if (!container) return;
+    function handleWheel(event: WheelEvent) {
+      if (!wheelZoomActive || !chartRef.current) return;
+      event.preventDefault();
+      zoomVisibleRange(chartRef.current, chartData.length, event.deltaY < 0 ? 0.68 : 1.45);
+    }
+    container.addEventListener("wheel", handleWheel, { passive: false });
+    return () => container.removeEventListener("wheel", handleWheel);
+  }, [chartData.length, wheelZoomActive]);
 
   useEffect(() => {
     function deactivateWheelZoom(event: PointerEvent) {
@@ -312,6 +331,8 @@ export function TradingChart({ bars, markers, maWindows, indicators, controls, i
           </div>
         </div>
         <div className="chartWindowActions">
+          <button type="button" title="缩小K线" aria-label="缩小K线" onClick={() => chartRef.current && zoomVisibleRange(chartRef.current, chartData.length, 1.45)}>−</button>
+          <button type="button" title="放大K线" aria-label="放大K线" onClick={() => chartRef.current && zoomVisibleRange(chartRef.current, chartData.length, 0.68)}>+</button>
           <button type="button" className={showReadout ? "active" : ""} onClick={() => setShowReadout((value) => !value)}>顶栏</button>
           <button type="button" className={showDataWindow ? "active" : ""} onClick={() => setShowDataWindow((value) => !value)}>数据窗</button>
           <button type="button" className="chartMaxButton" onClick={() => setMaximized((value) => !value)}>
@@ -450,6 +471,46 @@ function applyVisibleRange(chart: IChartApi, data: ChartBar[], mode: RangeMode, 
   threshold.setMonth(threshold.getMonth() - (mode === "1y" ? 12 : 3));
   const firstIndex = Math.max(0, data.findIndex((row) => dateFromTime(row.time) >= threshold));
   chart.timeScale().setVisibleRange({ from: data[firstIndex].time, to: data[lastIndex].time });
+}
+
+function restoreVisibleRange(
+  chart: IChartApi,
+  data: ChartBar[],
+  viewKey: string,
+  preserved: PreservedViewport | null,
+  mode: RangeMode,
+  initialVisibleBars?: number,
+) {
+  if (preserved?.viewKey === viewKey) {
+    if (preserved.firstTime === String(data[0]?.time ?? "") && preserved.logicalRange) {
+      chart.timeScale().setVisibleLogicalRange(preserved.logicalRange);
+      return;
+    }
+    if (preserved.timeRange) {
+      chart.timeScale().setVisibleRange(preserved.timeRange);
+      return;
+    }
+  }
+  applyVisibleRange(chart, data, mode, initialVisibleBars);
+}
+
+function zoomVisibleRange(chart: IChartApi, dataLength: number, factor: number) {
+  const range = chart.timeScale().getVisibleLogicalRange();
+  if (!range) return;
+  const center = (range.from + range.to) / 2;
+  const currentSpan = Math.max(1, range.to - range.from);
+  const nextSpan = Math.min(Math.max(12, currentSpan * factor), Math.max(20, dataLength + 8));
+  chart.timeScale().setVisibleLogicalRange({
+    from: center - nextSpan / 2,
+    to: center + nextSpan / 2,
+  });
+}
+
+function chartViewKey(bars: Bar[], data: ChartBar[]): string {
+  const first = data[0]?.time;
+  const second = data[1]?.time;
+  const interval = first == null || second == null ? 0 : timeSortValue(second) - timeSortValue(first);
+  return `${bars[0]?.symbol ?? ""}|${interval}`;
 }
 
 function dateFromTime(value: Time): Date {

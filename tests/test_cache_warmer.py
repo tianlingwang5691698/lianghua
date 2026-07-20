@@ -30,6 +30,17 @@ def test_warm_symbol_cache_writes_recent_rows(tmp_path) -> None:
     ]
 
 
+def test_warm_symbol_cache_uses_native_weekly_rows(tmp_path) -> None:
+    provider = FakePeriodProvider()
+
+    result = warm_symbol_cache(provider, "000001.SZ", tmp_path, period="week", limit=1)
+
+    assert provider.period_calls == [("000001.SZ", "week", 1)]
+    assert result["period"] == "week"
+    assert result["rows"] == 1
+    assert (tmp_path / "000001_SZ_week.json").exists()
+
+
 def test_warm_symbol_minute_cache_merges_existing_rows(tmp_path) -> None:
     cache_file = tmp_path / "000001_SZ_30m.json"
     cache_file.write_text(
@@ -53,6 +64,15 @@ class FakeProvider:
             Bar(symbol=symbol, trade_date=date(2026, 1, 1), open=10.0, high=11.0, low=9.0, close=10.5, volume=100),
             Bar(symbol=symbol, trade_date=date(2026, 1, 2), open=11.0, high=12.0, low=10.0, close=11.5, volume=200),
         ]
+
+
+class FakePeriodProvider(FakeProvider):
+    def __init__(self) -> None:
+        self.period_calls: list[tuple[str, str, int]] = []
+
+    def get_period_bars(self, symbol, period, limit=2000, start=None, end=None):
+        self.period_calls.append((symbol, period, limit))
+        return self.get_bars(symbol, start=start, end=end)
 
 
 class FakeMinuteProvider:

@@ -10,7 +10,7 @@ export async function POST(request: NextRequest) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
       cache: "no-store",
-      signal: AbortSignal.timeout(45000),
+      signal: AbortSignal.timeout(5000),
     });
     const payload = await response.json().catch(() => ({ detail: "API返回非JSON结果" }));
     return NextResponse.json(payload, { status: response.status });

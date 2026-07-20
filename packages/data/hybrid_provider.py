@@ -47,6 +47,28 @@ class HybridMarketDataProvider(MarketDataProvider):
                 return rows
         return []
 
+    def get_period_bars(
+        self,
+        symbol: str,
+        period: str,
+        limit: int = 2000,
+        start: date | None = None,
+        end: date | None = None,
+    ) -> list[Bar]:
+        if not self.config.enabled:
+            return []
+        for provider in self.daily_providers:
+            method = getattr(provider, "get_period_bars", None)
+            if not callable(method):
+                continue
+            try:
+                rows = method(symbol=symbol, period=period, limit=limit, start=start, end=end)
+            except Exception:
+                continue
+            if rows:
+                return rows
+        return []
+
     def get_minute_bars(self, symbol: str, period: str, limit: int = 120) -> list[dict[str, object]]:
         if not self.config.enabled:
             return []

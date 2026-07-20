@@ -1,8 +1,14 @@
 "use client";
 
-import { createContext, ReactNode, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, ReactNode, useContext, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { TradingChart } from "../components/TradingChart";
+import {
+  playNotificationSound,
+  setDesktopNotificationSoundsEnabled,
+  subscribeDesktopNotificationSounds,
+} from "../components/notificationSounds";
+import { enqueueTradeVoice, stopTradeVoice } from "../components/tradeVoice";
 import { chartVisibleBarCount } from "./syncBudget";
 
 type Bar = {
@@ -78,11 +84,13 @@ type RealtimeAlert = {
   confirmation_kind?: "trend" | "rebound" | "pullback" | "pending" | "failed" | null;
   time: string | null;
   price: number | null;
-  board_context_ok: boolean;
-  board_trend: "up" | "down" | "mixed";
-  board_near_ma: boolean;
-  breadth_pct: number;
-  board_distance_pct: number;
+  board_context_ok?: boolean;
+  board_trend?: "up" | "down" | "mixed";
+  board_near_ma?: boolean;
+  breadth_pct?: number;
+  board_distance_pct?: number;
+  entry_strategy?: "weekly_pullback_15m_start" | "higher_timeframe_continuation_5m";
+  strategy_stage?: "near";
 };
 
 type MemberRow = {
@@ -118,12 +126,15 @@ type MemberRow = {
   excess_return_pct: number;
   strength_rank?: number | null;
   strength_score?: number;
+  ma_rank?: number | null;
+  closest_ma_distance_pct?: number | null;
 };
 
 const LiveContext = createContext<{ snapshot: LiveSnapshot | null; failed: boolean }>({ snapshot: null, failed: false });
 
 export function SectorLiveProvider({ children, code, longMa, period, shortMa }: { children: ReactNode; code: string; longMa: number; period: string; shortMa: number }) {
   const router = useRouter();
+  const [, startTransition] = useTransition();
   const [snapshot, setSnapshot] = useState<LiveSnapshot | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -167,9 +178,12 @@ export function SectorLiveProvider({ children, code, longMa, period, shortMa }: 
   }, [code, longMa, period, shortMa]);
 
   useEffect(() => {
-    const timer = window.setInterval(() => router.refresh(), 30000);
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      startTransition(() => router.refresh());
+    }, 30000);
     return () => window.clearInterval(timer);
-  }, [router]);
+  }, [router, startTransition]);
 
   return <LiveContext.Provider value={{ snapshot, failed }}>{children}</LiveContext.Provider>;
 }
@@ -283,9 +297,9 @@ export function SectorLiveMemberRows({
     } : row;
     return (
       <tr key={row.symbol} className={`${row.symbol === selectedSymbol ? "selectedMemberRow" : ""} ${row.is_leading || row.is_historical_leader ? "leadingMemberRow" : ""}`}>
-        <td><a href={memberDetailHref(row, code, query, shortMa, longMa, period)}><strong>{row.strength_rank ? `#${row.strength_rank} ${row.name}` : row.name}</strong><small>{row.symbol} · 强度{row.strength_score?.toFixed(1) ?? "--"} · {number(latest)}</small></a></td>
+        <td><a href={memberDetailHref(row, code, query, shortMa, longMa, period)}><strong>{row.ma_rank ? `MA#${row.ma_rank} ${row.name}` : row.name}</strong><small>{row.symbol} · 强度{row.strength_score?.toFixed(1) ?? "--"} · {number(latest)}</small></a></td>
         <td>{memberSignalCompact(liveRow)}</td>
-        <td>{signed(row.distance_pct)}</td>
+        <td className={maDistanceClass(row.closest_ma_distance_pct)}>{maDistanceLabel(row.closest_ma_distance_pct, true)}</td>
         <td className={(changePct ?? 0) >= 0 ? "upText" : "downText"}>{signed(changePct)}</td>
         <td>{positionBySymbol.get(row.symbol) ? `${positionBySymbol.get(row.symbol)}股` : "--"}</td>
       </tr>
@@ -293,54 +307,66 @@ export function SectorLiveMemberRows({
   });
 }
 
-export function SectorRealtimeAlerts({ longMa, period, shortMa }: { longMa: number; period: string; shortMa: number }) {
+export function SectorRealtimeAlerts({ longMa, period, positionBoards = {}, shortMa }: { longMa: number; period: string; positionBoards?: Record<string, string>; shortMa: number }) {
   const { snapshot, failed } = useContext(LiveContext);
   const [history, setHistory] = useState<RealtimeAlert[]>([]);
   const [notificationsEnabled, setNotificationsEnabled] = useState(false);
   const seenAlertIds = useRef(new Set<string>());
+  const positionKey = JSON.stringify(positionBoards);
+  const heldBoards = useMemo(() => new Map(Object.entries(positionBoards)), [positionKey]);
 
   useEffect(() => {
     try {
-      const saved = JSON.parse(window.localStorage.getItem("sector-realtime-alerts-v2") ?? "[]") as RealtimeAlert[];
+      const saved = JSON.parse(window.localStorage.getItem("sector-trade-alerts-v2") ?? "[]") as RealtimeAlert[];
       seenAlertIds.current = new Set(saved.map((row) => row.id));
       setHistory(saved.slice(0, 100));
-      setNotificationsEnabled(window.localStorage.getItem("sector-alert-notifications") === "on");
     } catch {
       setHistory([]);
     }
   }, []);
 
+  useEffect(() => subscribeDesktopNotificationSounds((enabled) => {
+    setNotificationsEnabled(enabled);
+    if (!enabled) stopTradeVoice();
+  }), []);
+
   useEffect(() => {
-    const incoming = snapshot?.alerts ?? [];
+    const incoming = dedupeTradeAlerts((snapshot?.alerts ?? []).filter((row) => isTradeRelevantAlert(row, heldBoards)));
     if (!incoming.length) return;
     const fresh = incoming.filter((row) => !seenAlertIds.current.has(row.id));
     if (!fresh.length) return;
     fresh.forEach((row) => seenAlertIds.current.add(row.id));
     setHistory((current) => {
       const merged = [...fresh, ...current].filter((row, index, rows) => rows.findIndex((item) => item.id === row.id) === index).slice(0, 100);
-      window.localStorage.setItem("sector-realtime-alerts-v2", JSON.stringify(merged));
+      window.localStorage.setItem("sector-trade-alerts-v2", JSON.stringify(merged));
       return merged;
     });
-    if (notificationsEnabled) notify(fresh[0], shortMa, longMa);
-  }, [longMa, notificationsEnabled, shortMa, snapshot?.alerts]);
+    if (notificationsEnabled) {
+      notify(fresh[0], shortMa, longMa);
+      fresh.filter((row) => row.alert_type === "near").slice(0, 3).forEach((row) => enqueueTradeVoice(realtimeVoicePayload(row)));
+    }
+  }, [heldBoards, longMa, notificationsEnabled, shortMa, snapshot?.alerts]);
 
-  async function enableNotifications() {
-    setNotificationsEnabled(true);
-    window.localStorage.setItem("sector-alert-notifications", "on");
+  async function toggleNotifications() {
+    if (notificationsEnabled) {
+      setDesktopNotificationSoundsEnabled(false);
+      return;
+    }
+    setDesktopNotificationSoundsEnabled(true);
     if ("Notification" in window && Notification.permission === "default") {
       await Notification.requestPermission();
     }
-    playAlertSound("breakout");
+    playNotificationSound("alert");
   }
 
-  const rows = history.filter((row) => row.period === period).slice(0, 12);
+  const rows = dedupeTradeAlerts(history.filter((row) => row.period === period && isTradeRelevantAlert(row, heldBoards))).slice(0, 12);
   return (
     <section className="terminalPanel sectorRealtimeAlerts">
       <div className="panelTitle">
-        <h2>国联自选板块·均线预警</h2>
+        <h2>自动买卖条件预警</h2>
         <span>
           {liveFeedLabel(snapshot, failed, `${snapshot?.tracked_groups ?? 0}个板块 · ${snapshot?.universe_quoted_members ?? 0}/${snapshot?.universe_tracked_members ?? 0}只个股`)}
-          <button type="button" onClick={enableNotifications}>{notificationsEnabled ? "声音/桌面提醒已开" : "开启声音/桌面提醒"}</button>
+          <button type="button" onClick={toggleNotifications}>{notificationsEnabled ? "关闭语音/桌面提醒" : "开启语音/桌面提醒"}</button>
         </span>
       </div>
       {rows.length ? <div className="sectorRealtimeAlertGrid">
@@ -348,13 +374,38 @@ export function SectorRealtimeAlerts({ longMa, period, shortMa }: { longMa: numb
           <a key={row.id} href={alertHref(row, shortMa, longMa)} className={`${row.direction} ${row.alert_type} ${row.entity_type}`}>
             <strong>{alertTitle(row, shortMa, longMa)} · {row.name}</strong>
             <span>{row.entity_type === "board" ? "板块" : row.board_name} · {periodLabel(row.period)} · {eventDateTime(row.time)}</span>
-            <span>现价 {number(row.price)} · MA{row.ma_window} {number(row.ma_value)} · 距离 {signed(row.distance_pct)}</span>
-            <small className={row.board_context_ok ? "confirmed" : "watch"}>{alertContext(row)} · 同向{row.breadth_pct.toFixed(1)}% · 板块距MA {signed(row.board_distance_pct)}</small>
+            <span>现价 {number(row.price)} · MA{row.ma_window} {number(row.ma_value)} · {maDistanceLabel(row.distance_pct)}</span>
+            <small className={row.board_context_ok || row.entry_strategy ? "confirmed" : "watch"}>{alertContext(row)} · 同向{(row.breadth_pct ?? 0).toFixed(1)}% · 板块{maDistanceLabel(row.board_distance_pct)}</small>
           </a>
         ))}
-      </div> : <div className="sectorRealtimeEmpty">等待{periodLabel(period)}板块或个股接近/穿越MA{shortMa}、MA{longMa}。接近阈值±{snapshot?.near_threshold_pct ?? 1.5}%，且距离必须正在缩小。</div>}
+      </div> : <div className="sectorRealtimeEmpty">暂无即将满足自动买入或持仓卖出条件的信号。</div>}
     </section>
   );
+}
+
+function isTradeRelevantAlert(row: RealtimeAlert, heldBoards: Map<string, string>): boolean {
+  if (row.entity_type !== "stock") return false;
+  if (row.direction === "breakout") {
+    return (["near", "confirm"] as string[]).includes(row.alert_type) && (
+      row.entry_strategy === "weekly_pullback_15m_start"
+      || row.entry_strategy === "higher_timeframe_continuation_5m"
+    );
+  }
+  const heldBoard = heldBoards.get(row.symbol);
+  if (row.period !== "5m" || heldBoard === undefined) return false;
+  if (heldBoard && row.board_code !== heldBoard) return false;
+  if (!(["near", "cross", "confirm"] as string[]).includes(row.alert_type)) return false;
+  return row.board_trend === "down" && (row.board_near_ma === true || (row.board_distance_pct ?? 1) <= 0);
+}
+
+function dedupeTradeAlerts(rows: RealtimeAlert[]): RealtimeAlert[] {
+  const seen = new Set<string>();
+  return rows.filter((row) => {
+    const key = `${row.symbol}|${row.direction}|${row.entry_strategy ?? "exit"}|${row.time ?? ""}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 function mergeHistory(initial: Bar[], current: Bar[]): Bar[] {
@@ -377,7 +428,7 @@ function periodBucket(value: string, period: string): string | null {
   const match = value.match(/^(\d{4}-\d{2}-\d{2}) (\d{2}):(\d{2})/);
   if (!match) return null;
   const date = match[1];
-  if (period === "day") return date;
+  if (period === "day" || period === "week") return date;
   const size = Number(period.replace("m", ""));
   const clock = Number(match[2]) * 60 + Number(match[3]);
   const sessionStart = clock >= 780 ? 780 : 570;
@@ -433,27 +484,47 @@ function alertHref(row: RealtimeAlert, shortMa: number, longMa: number): string 
 }
 
 function notify(row: RealtimeAlert, shortMa: number, longMa: number) {
-  playAlertSound(row.direction);
+  playNotificationSound("alert");
   if (!("Notification" in window) || Notification.permission !== "granted") return;
   new Notification(`${alertTitle(row, shortMa, longMa)} · ${row.name}`, {
-    body: `${row.entity_type === "board" ? "板块" : row.board_name} ${periodLabel(row.period)} · 现价${number(row.price)} · 距MA ${signed(row.distance_pct)}`,
+    body: `${row.entity_type === "board" ? "板块" : row.board_name} ${periodLabel(row.period)} · 现价${number(row.price)} · ${maDistanceLabel(row.distance_pct)}`,
     tag: row.id,
   });
 }
 
 function alertTitle(row: RealtimeAlert, shortMa: number, longMa: number): string {
   const ma = `MA${row.ma_window || `${shortMa}/${longMa}`}`;
-  if (row.alert_type === "near") return `接近 ${ma} · ${row.direction === "breakout" ? "向上关注" : "向下关注"}`;
+  if (row.entry_strategy && row.alert_type === "near") return `接近买入条件 ${ma}`;
+  if (row.entry_strategy) return `买入条件确认 ${ma}`;
+  if (row.alert_type === "near") return `接近卖出条件 ${ma}`;
+  if (row.direction === "breakdown") return `卖出条件触发 ${ma}`;
   if (row.alert_type === "confirm") return `${row.direction === "breakout" ? "反抽确认" : "跌破确认"} ${ma}`;
   if (row.trend_confirmed === false) return `${row.direction === "breakout" ? "向上穿越" : "向下穿越"} ${ma} · ${row.direction === "breakout" ? "反抽未确认" : "回踩未确认"}`;
   return `${row.direction === "breakout" ? "向上突破" : "向下跌破"} ${ma}`;
 }
 
 function alertContext(row: RealtimeAlert): string {
+  if (row.entry_strategy === "weekly_pullback_15m_start" && row.alert_type === "near") return "周线回踩成立，板块与龙头正在接近15分钟启动位";
+  if (row.entry_strategy === "higher_timeframe_continuation_5m" && row.alert_type === "near") return "15/30分钟趋势与龙头排名达标，正在接近5分钟触发位";
+  if (row.entry_strategy === "weekly_pullback_15m_start") return "周线回踩与15分钟启动条件已确认";
+  if (row.entry_strategy === "higher_timeframe_continuation_5m") return "高周期延续与5分钟回踩确认";
   if (row.alert_type === "confirm") return row.direction === "breakout" ? "下一根K线收盘仍站在均线上方" : "下一根K线收盘仍站在均线下方";
   if (row.alert_type === "cross" && row.trend_confirmed === false) return "突破前趋势不一致，仅作穿越观察";
   if (row.entity_type === "board") return row.board_context_ok ? "板块趋势与广度确认" : "板块自身异动";
   return row.board_context_ok ? "板块趋势已确认" : "个股先动，板块未确认";
+}
+
+function realtimeVoicePayload(row: RealtimeAlert) {
+  return {
+    kind: row.direction === "breakout" ? "buy_near" as const : "sell_near" as const,
+    board_name: row.board_name,
+    stock_name: row.name,
+    price: row.price,
+    event_time: row.time ?? "",
+    period: row.period,
+    ma_window: row.ma_window,
+    distance_pct: row.distance_pct,
+  };
 }
 
 function liveFeedLabel(snapshot: LiveSnapshot | null, failed: boolean, scope: string): string {
@@ -482,31 +553,23 @@ function isChinaTradingSession(): boolean {
   return (minutes >= 570 && minutes <= 690) || (minutes >= 780 && minutes <= 900);
 }
 
-function playAlertSound(direction: RealtimeAlert["direction"]) {
-  try {
-    const audio = new AudioContext();
-    const oscillator = audio.createOscillator();
-    const gain = audio.createGain();
-    oscillator.frequency.value = direction === "breakout" ? 880 : 440;
-    gain.gain.setValueAtTime(0.08, audio.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + 0.28);
-    oscillator.connect(gain);
-    gain.connect(audio.destination);
-    oscillator.start();
-    oscillator.stop(audio.currentTime + 0.28);
-    window.setTimeout(() => void audio.close(), 400);
-  } catch {
-    // Browser audio permission may still be unavailable.
-  }
-}
-
 function periodLabel(period: string): string {
-  return period === "day" ? "日线" : period.replace("m", "分钟");
+  return period === "day" ? "日线" : period === "week" ? "周线" : period.replace("m", "分钟");
 }
 
 function signed(value: number | null | undefined): string {
   if (value == null) return "--";
   return `${value >= 0 ? "+" : ""}${value.toFixed(2)}%`;
+}
+
+function maDistanceLabel(value: number | null | undefined, compact = false): string {
+  if (value == null) return compact ? "--" : "距MA --";
+  return `${value >= 0 ? (compact ? "高" : "高于MA") : (compact ? "低" : "低于MA")} ${signed(value)}`;
+}
+
+function maDistanceClass(value: number | null | undefined): string {
+  if (value == null) return "mutedText";
+  return value >= 0 ? "upText" : "downText";
 }
 
 function number(value: number | null | undefined): string {

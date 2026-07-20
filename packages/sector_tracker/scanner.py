@@ -5,13 +5,19 @@ from typing import Sequence
 
 HISTORICAL_LEADER_LOOKBACK_BARS = 480
 TRADING_DAYS_LOOKBACK = 10
-INTRADAY_BARS_PER_DAY = {"5m": 48, "15m": 16, "30m": 8, "60m": 4, "day": 1}
+INTRADAY_BARS_PER_DAY = {"5m": 48, "15m": 16, "30m": 8, "60m": 4, "day": 1, "week": 1}
 CROSS_TREND_LOOKBACK_BARS = 20
 CROSS_HOLD_CONFIRM_BARS = 2
 NEAR_MA_THRESHOLD_PCT = 1.5
 BOARD_NEAR_MA_MAX_THRESHOLD_PCT = 3.5
 BOARD_NEAR_MA_ATR_MULTIPLIER = 0.5
 BOARD_DIRECTION_BREADTH_PCT = 55.0
+FIVE_MINUTE_RETEST_LOW_MIN_PCT = -0.5
+FIVE_MINUTE_RETEST_LOW_MAX_PCT = 0.8
+OPENING_GAP_MIN_PCT = -0.5
+OPENING_GAP_MAX_PCT = 4.0
+OPENING_CLOSE_POSITION_MIN_PCT = 70.0
+OPENING_VOLUME_RATIO_MIN = 1.5
 
 
 def atr_percent(bars: list[dict[str, object]], window: int = 14) -> float:
@@ -46,6 +52,144 @@ def moving_average(values: Sequence[float], window: int) -> list[float | None]:
             running -= values[index - window]
         output.append(running / window if index + 1 >= window else None)
     return output
+
+
+def scan_five_minute_entry_setups(
+    bars: list[dict[str, object]],
+    short_ma: int = 77,
+    long_ma: int = 99,
+) -> dict[str, dict[str, object] | None]:
+    required = max(short_ma, long_ma) + 2
+    if len(bars) < required:
+        return {"retest": None, "opening_continuation": None}
+    closes = [float(row["close"]) for row in bars]
+    values = {
+        short_ma: moving_average(closes, short_ma),
+        long_ma: moving_average(closes, long_ma),
+    }
+    return {
+        "retest": _latest_retest_setup(bars, closes, values),
+        "opening_continuation": _latest_opening_continuation_setup(bars, closes, values),
+    }
+
+
+def _latest_retest_setup(
+    bars: list[dict[str, object]],
+    closes: list[float],
+    values: dict[int, list[float | None]],
+) -> dict[str, object] | None:
+    confirm_index = len(bars) - 1
+    touch_index = confirm_index - 1
+    prior_index = touch_index - 1
+    if prior_index < 0 or str(bars[touch_index]["trade_date"])[:10] != str(bars[confirm_index]["trade_date"])[:10]:
+        return None
+    if any(values[window][index] is None for window in values for index in (prior_index, touch_index, confirm_index)):
+        return None
+    prior_upper = max(float(values[window][prior_index]) for window in values)
+    touch_upper = max(float(values[window][touch_index]) for window in values)
+    confirm_upper = max(float(values[window][confirm_index]) for window in values)
+    touch_low = float(bars[touch_index]["low"])
+    distance_pct = (touch_low / touch_upper - 1) * 100 if touch_upper else 999.0
+    if not (
+        closes[prior_index] > prior_upper
+        and FIVE_MINUTE_RETEST_LOW_MIN_PCT <= distance_pct <= FIVE_MINUTE_RETEST_LOW_MAX_PCT
+        and closes[touch_index] > touch_upper
+        and closes[confirm_index] > confirm_upper
+        and closes[confirm_index] > float(bars[touch_index]["high"])
+    ):
+        return None
+    target_window = max(values, key=lambda window: float(values[window][touch_index] or 0))
+    return {
+        "variant": "leader_retest_5m",
+        "touch_at": bars[touch_index]["trade_date"],
+        "confirmed_at": bars[confirm_index]["trade_date"],
+        "price": round(closes[confirm_index], 4),
+        "ma_window": target_window,
+        "ma_value": round(float(values[target_window][confirm_index] or 0), 4),
+        "distance_pct": round(distance_pct, 3),
+        "quality_points": round(max(0.0, 15.0 * (1 - abs(distance_pct) / 1.5)), 1),
+    }
+
+
+def _latest_opening_continuation_setup(
+    bars: list[dict[str, object]],
+    closes: list[float],
+    values: dict[int, list[float | None]],
+) -> dict[str, object] | None:
+    latest_index = len(bars) - 1
+    trade_date = str(bars[latest_index]["trade_date"])[:10]
+    day_indices = [index for index, row in enumerate(bars) if str(row["trade_date"])[:10] == trade_date]
+    if len(day_indices) < 2:
+        return None
+    first_index = day_indices[0]
+    latest_clock = str(bars[latest_index]["trade_date"])[11:16]
+    if latest_clock < "09:40" or latest_clock > "10:00" or first_index == 0:
+        return None
+    if any(values[window][index] is None for window in values for index in (first_index, latest_index)):
+        return None
+    first = bars[first_index]
+    previous_close = closes[first_index - 1]
+    gap_pct = (float(first["open"]) / previous_close - 1) * 100 if previous_close else 999.0
+    first_range = float(first["high"]) - float(first["low"])
+    close_position_pct = (
+        (float(first["close"]) - float(first["low"])) / first_range * 100
+        if first_range > 0
+        else 50.0
+    )
+    first_volume_ratio = _opening_volume_ratio(bars, first_index)
+    first_upper = max(float(values[window][first_index]) for window in values)
+    latest_upper = max(float(values[window][latest_index]) for window in values)
+    first_break_index = next(
+        (
+            index
+            for index in day_indices[1:]
+            if str(bars[index]["trade_date"])[11:16] <= "10:00"
+            and closes[index] > float(first["high"])
+            and closes[index] > max(float(values[window][index] or 0) for window in values)
+        ),
+        None,
+    )
+    if not (
+        OPENING_GAP_MIN_PCT <= gap_pct <= OPENING_GAP_MAX_PCT
+        and float(first["close"]) > float(first["open"])
+        and close_position_pct >= OPENING_CLOSE_POSITION_MIN_PCT
+        and first_volume_ratio >= OPENING_VOLUME_RATIO_MIN
+        and float(first["close"]) > first_upper
+        and closes[latest_index] > latest_upper
+        and first_break_index == latest_index
+    ):
+        return None
+    target_window = max(values, key=lambda window: float(values[window][latest_index] or 0))
+    quality_points = min(
+        15.0,
+        7.5
+        + min(4.0, max(0.0, first_volume_ratio - OPENING_VOLUME_RATIO_MIN) * 2)
+        + min(3.5, max(0.0, close_position_pct - OPENING_CLOSE_POSITION_MIN_PCT) / 10),
+    )
+    return {
+        "variant": "opening_continuation_5m",
+        "opening_at": first["trade_date"],
+        "confirmed_at": bars[latest_index]["trade_date"],
+        "price": round(closes[latest_index], 4),
+        "ma_window": target_window,
+        "ma_value": round(float(values[target_window][latest_index] or 0), 4),
+        "distance_pct": round((closes[latest_index] / latest_upper - 1) * 100, 3),
+        "gap_pct": round(gap_pct, 3),
+        "opening_close_position_pct": round(close_position_pct, 1),
+        "opening_volume_ratio": round(first_volume_ratio, 2),
+        "quality_points": round(quality_points, 1),
+    }
+
+
+def _opening_volume_ratio(bars: list[dict[str, object]], first_index: int) -> float:
+    first_by_date: dict[str, float] = {}
+    for row in bars[:first_index]:
+        trade_date = str(row["trade_date"])[:10]
+        if trade_date not in first_by_date:
+            first_by_date[trade_date] = float(row.get("volume") or 0)
+    history = [value for value in list(first_by_date.values())[-10:] if value > 0]
+    average = sum(history) / len(history) if history else 0.0
+    return float(bars[first_index].get("volume") or 0) / average if average else 0.0
 
 
 def _empty_ma_crosses(short_ma: int, long_ma: int) -> dict[str, dict[str, object]]:
@@ -406,19 +550,17 @@ def scan_leading_members(
         historical_leader = bool(stock_breakout_index is not None and lead_bars > 0 and excess_return > 0)
         breakout_volume_ratio = _volume_ratio_at(bars, stock_breakout_index, 20) if stock_breakout_index is not None else 0.0
         historical_score = max(excess_return, 0) * 15 + lead_bars + min(breakout_volume_ratio, 4.0) * 5
-        closest_ma_distance = min(
-            (
-                abs(float(level["distance_pct"]))
-                for level in (stock_scan.get("ma_crosses") or {}).values()
-                if level.get("distance_pct") is not None
-            ),
-            default=None,
-        )
+        ma_distances = [
+            float(level["distance_pct"])
+            for level in (stock_scan.get("ma_crosses") or {}).values()
+            if level.get("distance_pct") is not None
+        ]
+        closest_ma_distance = min(ma_distances, key=abs, default=None)
         strength_score = _member_strength_score(
             stock_scan,
             relative_strength=relative_strength,
             volume_ratio=volume_ratio,
-            closest_ma_distance=closest_ma_distance,
+            closest_ma_distance=abs(closest_ma_distance) if closest_ma_distance is not None else None,
         )
         row = {
             **member,
@@ -477,11 +619,16 @@ def scan_leading_members(
         key=lambda row: (float(row["excess_return_pct"]), int(row["lead_bars"])),
         reverse=True,
     )
+    strength_order = sorted(
+        (row for row in enriched if int(row.get("bars") or 0) >= max(short_ma, long_ma) + 1),
+        key=lambda row: (-float(row.get("strength_score") or 0), str(row.get("name") or row.get("symbol") or "")),
+    )
+    strength_rank_by_symbol = {str(row.get("symbol")): index for index, row in enumerate(strength_order, start=1)}
     enriched.sort(
         key=lambda row: (
             int(row.get("bars") or 0) < max(short_ma, long_ma) + 1,
+            -float(row.get("closest_ma_distance_pct")) if row.get("closest_ma_distance_pct") is not None else 999.0,
             -float(row.get("strength_score") or 0),
-            float(row.get("closest_ma_distance_pct")) if row.get("closest_ma_distance_pct") is not None else 999.0,
             str(row.get("name") or row.get("symbol") or ""),
         )
     )
@@ -489,9 +636,11 @@ def scan_leading_members(
     for row in enriched:
         if int(row.get("bars") or 0) < max(short_ma, long_ma) + 1:
             row["strength_rank"] = None
+            row["ma_rank"] = None
             continue
         rank += 1
-        row["strength_rank"] = rank
+        row["strength_rank"] = strength_rank_by_symbol.get(str(row.get("symbol")))
+        row["ma_rank"] = rank
     board_waiting = board_scan.get("status") in {"near", "below"}
     board_near = float(board_scan.get("distance_pct") or -999) >= -2.0
     return {
