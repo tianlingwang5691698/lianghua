@@ -575,3 +575,9 @@
 - 2026-07-20: Phase 3 / enlarged recent chart view: changed every sector and constituent period tab to open on an enlarged recent-K-line window (96/80/72/64/80 desktop bars for 5m/15m/30m/60m/day and at most 48 on mobile) while keeping all synchronized history available through drag and explicit range controls.
 - 2026-07-20: Phase 3 / custom sector tracking: connected the sector search box to the Eastmoney industry/concept catalog, added one-click import of remote boards and constituents into a local custom catalog, kept Tencent five-second quotes and existing multi-period synchronization for imported boards, and added reversible removal/re-add controls without modifying Guolian self-selected files. Verified the full `创新药` add/remove/re-add flow with 188 constituents and 600 original 5m board bars.
 - 2026-07-20: Phase 3 / broad paper validation: raised automatic paper capital to 10,000,000 CNY, sized each new stock near 100,000 CNY, capped active holdings at 100 globally and three per board, retained every unique qualified signal, replaced the fixed board proximity rule with a 1.5%-3.5% ATR14-adaptive threshold and 55% breadth, ranked boards and constituents by visible strength scores, and added closed-trade win-rate/realized-PnL reporting.
+
+## 2026-07-21 自动买卖条件自然语音预警
+
+- 为周线回踩+15分钟启动、高周期延续+5分钟确认两套策略增加只读的接近买点预警，不进入订单执行路径。
+- 自动买卖条件区域新增标准普通话自然语音：接近买卖点播报板块、龙头/持仓股和策略距离，Paper 成交播报板块、股票、方向、价格和时间。
+- 语音通过本地 MLX-Audio/Kokoro 生成，沿用统一桌面提醒开关、顺序播放和去重逻辑。

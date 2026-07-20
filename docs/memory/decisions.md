@@ -1667,3 +1667,10 @@ Date: 2026-07-20
 
 Decision:
 Automatic 5m paper validation scans every Guolian and locally imported board and keeps every unique qualified stock signal. The account starts with 10,000,000 CNY, targets approximately 100,000 CNY per new stock, permits at most 100 active stocks globally and three active stocks attributed to one board, and does not apply the former 20%/80% paper exposure ratios. Board context uses a volatility-adaptive MA proximity threshold of `1.5% + 0.5 * ATR14%`, clamped to 1.5%-3.5%, at least 55% same-direction breadth, and recent directional consistency. Ready boards and their scanned constituents rank by visible 0-100 strength scores combining price/MA momentum, proximity to the nearest configured MA, and leadership or relative-strength activity. Closed automatic trades expose win rate, average return, and realized PnL for strategy validation. This supersedes the fixed 1.5%, 60% breadth, one-stock-per-board-bar, and three-buys-per-cycle clauses in D231.
+
+## D259: Strategy-near and Paper fills use local natural voice alerts
+Status: accepted
+Date: 2026-07-21
+
+Decision:
+The automatic buy/sell warning panel may add research-only near alerts before the two existing Paper entry strategies confirm. A weekly-pullback prealert requires the existing weekly setup, an approaching 15-minute board, and an approaching constituent; a continuation prealert requires completed 15m/30m dual-MA alignment, both breadth vetoes passing, top-20% live strength, leader score at least 45, and an approaching 5-minute trigger. These near alerts never enter the order path. Browser voice uses local MLX-Audio with the standard-Mandarin Kokoro voice. Near alerts speak board, leader stock, period, and remaining strategy distance; filled Paper trades speak board, stock, side, price, and fill time. Rejected or skipped orders do not receive buy/sell voice wording, and the operator's desktop alert switch stops both tones and voice.

@@ -1,12 +1,15 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Literal
 
 from fastapi import APIRouter, HTTPException
+from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 from app.core.config import settings
 from app.services.sector_quote_cache import sector_quote_cache
+from app.services.trade_voice import build_trade_voice_text, synthesize_trade_voice
 from packages.sector_tracker.eastmoney import EastmoneySectorConfig, EastmoneySectorProvider
 from packages.sector_tracker.guolian_blocks import GuolianBlockConfig, GuolianBlockProvider
 from packages.sector_tracker.store import SectorTrackerStore
@@ -41,6 +44,16 @@ class AddCustomSectorRequest(BaseModel):
     bar_limit: int = Field(default=600, ge=100, le=2000)
     max_member_bars: int = Field(default=60, ge=1, le=200)
 
+
+class TradeVoiceRequest(BaseModel):
+    kind: Literal["buy_near", "buy", "sell_near", "sell"]
+    board_name: str = Field(min_length=1, max_length=80)
+    stock_name: str = Field(min_length=1, max_length=80)
+    price: float | None = Field(default=None, ge=0)
+    event_time: str = Field(default="", max_length=32)
+    period: str = Field(default="", max_length=8)
+    ma_window: int | None = Field(default=None, ge=1, le=1000)
+    distance_pct: float | None = Field(default=None, ge=-1000, le=1000)
 
 def _store(network_enabled: bool = False) -> SectorTrackerStore:
     market_root = Path(settings.market_data_cache_path)
@@ -155,6 +168,15 @@ def live_snapshot(code: str, period: str = "15m", short_ma: int = 77, long_ma: i
     )
     payload["quote_cache"] = sector_quote_cache.status()
     return payload
+
+@router.post("/voice")
+def trade_voice(request: TradeVoiceRequest) -> Response:
+    try:
+        text = build_trade_voice_text(**request.model_dump())
+        audio = synthesize_trade_voice(text)
+    except (RuntimeError, ValueError) as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return Response(content=audio, media_type="audio/wav", headers={"Cache-Control": "no-store"})
 
 
 @router.post("/refresh")

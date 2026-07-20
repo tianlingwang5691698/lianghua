@@ -53,6 +53,12 @@ class Settings(BaseSettings):
     paper_auto_signal_max_age_minutes: int = 10
     paper_mobile_notify_enabled: bool = False
     serverchan_sendkey: str = ""
+    trade_voice_enabled: bool = True
+    trade_voice_tts_command: str = ""
+    trade_voice_model: str = "mlx-community/Kokoro-82M-8bit"
+    trade_voice_voice: str = "zf_xiaoxiao"
+    trade_voice_speed: float = 0.92
+    trade_voice_timeout_seconds: float = 45.0
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
