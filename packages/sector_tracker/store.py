@@ -194,16 +194,42 @@ class SectorTrackerStore:
         period: str = "15m",
         short_ma: int = 77,
         long_ma: int = 99,
+        quote_map: dict[str, dict[str, object]] | None = None,
     ) -> dict[str, object]:
-        payload = dict(self.live_multi_period_snapshot(
-            sector,
-            periods=[period],
-            short_ma=short_ma,
-            long_ma=long_ma,
-        )["periods"][period])
-        payload.pop("boards", None)
-        payload.pop("board_bars", None)
-        return payload
+        code = str(sector["code"])
+        members = self.read_members(code)
+        symbols = sorted(
+            {
+                str(member["symbol"])
+                for member in members
+                if str(member.get("symbol") or "").endswith(TRACKED_MARKET_SUFFIXES)
+            }
+        )
+        quotes = {
+            symbol: dict(quote)
+            for symbol in symbols
+            if (quote := (quote_map or {}).get(symbol)) is not None
+        }
+        error: str | None = None
+        if quote_map is None:
+            try:
+                for index in range(0, len(symbols), 80):
+                    quotes.update(self.stock_provider.get_quotes(symbols[index : index + 80]))
+            except Exception as exc:
+                error = str(exc)[:160]
+        selected = self._live_sector_snapshot(sector, members, quotes, period, short_ma, long_ma)
+        return {
+            **selected,
+            "source": "tencent" if quotes else "cache",
+            "error": error,
+            "alerts": list(selected.get("alerts") or []),
+            "tracked_groups": 1,
+            "universe_tracked_members": len(symbols),
+            "universe_quoted_members": len(quotes),
+            "near_threshold_pct": NEAR_MA_THRESHOLD_PCT,
+            "board_near_threshold_pct": selected.get("board_near_threshold_pct"),
+            "boards": {code: selected},
+        }
 
     def live_multi_period_snapshot(
         self,

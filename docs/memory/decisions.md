@@ -1882,3 +1882,10 @@ Date: 2026-07-21
 
 Decision:
 Every valid A-share stock opened from the sector workspace may display the same research-only emotion and Fibonacci analysis. The server calculates only the currently selected stock and focuses that symbol in the shared quote cache; it must not batch-poll or batch-calculate the entire stock universe. Missing period caches produce a sync prompt, and the analysis remains isolated from automatic Paper order creation and exit rules. This supersedes D266's Yake-only scope.
+
+## D268: Live workspace snapshots calculate only the selected board
+Status: accepted
+Date: 2026-07-21
+
+Decision:
+The browser live endpoint calculates only the currently selected board from the shared Tencent quote cache, so its three-second refresh does not rescan every tracked board and stock. Automatic Paper trading keeps the separate full-universe multi-period background scan. The response retains the existing snapshot fields while reporting one tracked group and selected-board member counts.

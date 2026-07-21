@@ -11,7 +11,7 @@ from packages.sector_tracker.eastmoney import EastmoneySectorConfig, EastmoneySe
 from packages.sector_tracker.emotion_pilot import analyze_emotion_pilot
 from packages.sector_tracker.guolian_blocks import GuolianBlockConfig, GuolianBlockProvider
 from packages.sector_tracker.scanner import adaptive_board_near_threshold_pct, historical_leader_lookback_bars, moving_average, scan_five_minute_entry_setups, scan_leading_members, scan_sector
-from packages.sector_tracker.store import SectorTrackerStore, _completed_bar_count
+from packages.sector_tracker.store import SectorTrackerStore, _completed_bar_count, _period_bucket
 import packages.sector_tracker.store as sector_store_module
 from packages.data.sina_minute_provider import _parse_payload, _sina_symbol
 from packages.core.entities import Bar
@@ -53,6 +53,11 @@ def test_completed_bar_count_excludes_future_interval_without_live_quote() -> No
     )
 
     assert count == 1
+
+
+def test_afternoon_open_quote_enters_first_five_minute_bucket() -> None:
+    assert _period_bucket("2026-07-21 13:00:00", "5m") == "2026-07-21 13:05:00"
+    assert _period_bucket("2026-07-21 12:59:59", "5m") is None
 
 
 def _emotion_bars(count: int = 120) -> list[dict[str, object]]:
@@ -826,6 +831,33 @@ def test_live_snapshot_uses_batch_quotes_and_member_history(tmp_path) -> None:
     assert result["quote_time"] == "2026-07-17 15:00:00"
     assert result["board_latest"] == 110.0
     assert result["members"][0]["change_pct"] == 2.0  # type: ignore[index]
+
+
+def test_live_snapshot_limits_work_to_selected_sector(tmp_path) -> None:
+    class SectorProvider:
+        pass
+
+    class GuolianProvider:
+        pass
+
+    class StockProvider:
+        @staticmethod
+        def get_quotes(symbols: list[str]) -> dict[str, dict[str, object]]:
+            assert symbols == ["000001.SZ"]
+            return {"000001.SZ": {"latest": 11.0, "latest_time": "2026-07-17 13:00:00"}}
+
+    store = SectorTrackerStore(tmp_path, SectorProvider(), GuolianProvider(), StockProvider())  # type: ignore[arg-type]
+    store._write_json(tmp_path / "SELECTED_members.json", [{"symbol": "000001.SZ", "name": "当前股"}])
+    store._write_json(tmp_path / "OTHER_members.json", [{"symbol": "600000.SH", "name": "其他股"}])
+    store._write_json(tmp_path / "members" / "000001_SZ_5m.json", _bars([10.0] * 100))
+    store._write_json(tmp_path / "members" / "600000_SH_5m.json", _bars([20.0] * 100))
+
+    result = store.live_snapshot({"code": "SELECTED", "name": "当前板块"}, period="5m")
+
+    assert result["tracked_groups"] == 1
+    assert result["universe_tracked_members"] == 1
+    assert set(result["boards"]) == {"SELECTED"}
+    assert [row["symbol"] for row in result["members"]] == ["000001.SZ"]
 
 
 def test_live_snapshot_alert_confirms_board_trend_nearness_and_breadth(tmp_path) -> None:

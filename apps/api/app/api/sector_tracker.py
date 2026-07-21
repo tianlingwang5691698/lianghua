@@ -199,15 +199,13 @@ def live_snapshot(code: str, period: str = "15m", short_ma: int = 77, long_ma: i
     if sector is None:
         raise HTTPException(status_code=404, detail="sector not found")
     sector_quote_cache.focus(code)
-    snapshot = store.live_multi_period_snapshot(
+    current = store.live_snapshot(
         sector,
-        periods=[period],
+        period=period,
         short_ma=short_ma,
         long_ma=long_ma,
         quote_map=sector_quote_cache.quotes(),
     )
-    period_snapshots = dict(snapshot.get("periods") or {})
-    current = dict(period_snapshots.get(period) or {})
     payload = dict(current)
     payload.pop("boards", None)
     payload.pop("board_bars", None)
