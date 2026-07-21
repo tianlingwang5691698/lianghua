@@ -326,8 +326,8 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
   const stockBars = selectedMember
     ? await fetchJson<Bar[]>(`/data/bars?symbol=${encodeURIComponent(selectedMember.symbol)}&period=${period}&limit=${chartBarLimit}`, [])
     : [];
-  const emotionPilot = selectedMember?.symbol === "002409.SZ"
-    ? await fetchJson<EmotionPilot | null>(`/sector-tracker/emotion-pilot/${selectedMember.symbol}`, null, 15000)
+  const emotionPilot = selectedMember
+    ? await fetchJson<EmotionPilot | null>(`/sector-tracker/emotion-pilot/${selectedMember.symbol}?name=${encodeURIComponent(selectedMember.name)}`, null, 15000)
     : null;
   const chartSource = selectedMember ?? selectedRow;
   const chartBars = (selectedMember ? stockBars : detail.bars).slice(-chartBarLimit);
@@ -419,7 +419,7 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
         </aside>
       </section>
 
-      {selectedMember?.symbol === "002409.SZ" ? <EmotionPilotPanel initial={emotionPilot} symbol={selectedMember.symbol} /> : null}
+      {selectedMember ? <EmotionPilotPanel key={selectedMember.symbol} initial={emotionPilot} name={selectedMember.name} symbol={selectedMember.symbol} /> : null}
 
       <section className="sectorPaperDesk">
         <div className="sectorPaperMetrics">

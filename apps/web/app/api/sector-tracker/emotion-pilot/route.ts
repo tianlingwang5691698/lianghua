@@ -5,7 +5,8 @@ const apiBase = process.env.API_BASE_URL ?? process.env.NEXT_PUBLIC_API_BASE_URL
 export async function GET(request: NextRequest) {
   try {
     const symbol = request.nextUrl.searchParams.get("symbol") ?? "";
-    const response = await fetch(`${apiBase}/sector-tracker/emotion-pilot/${encodeURIComponent(symbol)}`, {
+    const name = request.nextUrl.searchParams.get("name") ?? "";
+    const response = await fetch(`${apiBase}/sector-tracker/emotion-pilot/${encodeURIComponent(symbol)}?name=${encodeURIComponent(name)}`, {
       cache: "no-store",
       signal: AbortSignal.timeout(5000),
     });
@@ -13,7 +14,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(payload, { status: response.status });
   } catch (error) {
     return NextResponse.json(
-      { detail: error instanceof Error ? error.message : "情绪试点请求失败" },
+      { detail: error instanceof Error ? error.message : "情绪分析请求失败" },
       { status: 502 },
     );
   }

@@ -7,6 +7,7 @@ export type EmotionPilot = {
   research_only: boolean;
   symbol: string;
   name: string;
+  unavailable_reason?: string;
   as_of?: string | null;
   latest_price: number;
   change_pct?: number | null;
@@ -30,17 +31,17 @@ export type EmotionPilot = {
   period_states: { "5m": string; "15m": string };
 };
 
-export function EmotionPilotPanel({ initial, symbol }: { initial: EmotionPilot | null; symbol: string }) {
+export function EmotionPilotPanel({ initial, name, symbol }: { initial: EmotionPilot | null; name: string; symbol: string }) {
   const [pilot, setPilot] = useState<EmotionPilot | null>(initial);
 
   useEffect(() => {
     let active = true;
     const refresh = async () => {
       try {
-        const response = await fetch(`/api/sector-tracker/emotion-pilot?symbol=${encodeURIComponent(symbol)}`, { cache: "no-store" });
+        const response = await fetch(`/api/sector-tracker/emotion-pilot?symbol=${encodeURIComponent(symbol)}&name=${encodeURIComponent(name)}`, { cache: "no-store" });
         if (!response.ok) return;
         const payload = await response.json() as EmotionPilot;
-        if (active && payload.available) setPilot(payload);
+        if (active) setPilot(payload);
       } catch {
         // Keep the last research snapshot visible during transient quote failures.
       }
@@ -51,18 +52,18 @@ export function EmotionPilotPanel({ initial, symbol }: { initial: EmotionPilot |
       active = false;
       window.clearInterval(timer);
     };
-  }, [symbol]);
+  }, [name, symbol]);
 
-  if (!pilot) return <section className="sectorEmotionPilot">
+  if (!pilot?.available) return <section className="sectorEmotionPilot">
     <div className="panelTitle">
-      <h2>雅克科技情绪量化试点</h2>
-      <span>研究预警 · 不进入自动交易 · 正在读取缓存</span>
+      <h2>{name} 情绪量化分析</h2>
+      <span>研究预警 · 不进入自动交易 · {pilot?.unavailable_reason ?? "正在读取缓存"}</span>
     </div>
   </section>;
 
   return <section className="sectorEmotionPilot">
     <div className="panelTitle">
-      <h2>雅克科技情绪量化试点</h2>
+      <h2>{pilot.name || name} 情绪量化分析</h2>
       <span>研究预警 · 不进入自动交易 · {eventTime(pilot.as_of)}</span>
     </div>
     <div className="emotionPilotBody">

@@ -1875,3 +1875,10 @@ Date: 2026-07-21
 
 Decision:
 Emotion and Fibonacci analysis is initially enabled only for Yake Technology (`002409.SZ`). It may display panic/euphoria scores, multi-period support and rebound levels, and 5m/15m observation states, but it must not create or modify automatic Paper orders. The client refreshes the pilot snapshot every five seconds from the shared quote cache.
+
+## D267: Emotion analysis is available on demand for every selected stock
+Status: accepted
+Date: 2026-07-21
+
+Decision:
+Every valid A-share stock opened from the sector workspace may display the same research-only emotion and Fibonacci analysis. The server calculates only the currently selected stock and focuses that symbol in the shared quote cache; it must not batch-poll or batch-calculate the entire stock universe. Missing period caches produce a sync prompt, and the analysis remains isolated from automatic Paper order creation and exit rules. This supersedes D266's Yake-only scope.

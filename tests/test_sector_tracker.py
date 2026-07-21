@@ -82,6 +82,8 @@ def test_emotion_pilot_calculates_research_only_fibonacci_state() -> None:
 
     result = analyze_emotion_pilot(
         {period: bars for period in ("5m", "15m", "60m", "day", "week")},
+        symbol="002409.SZ",
+        name="雅克科技",
         latest_price=130.0,
         change_pct=5.0,
         as_of="2026-07-21 10:30:00",
@@ -100,6 +102,8 @@ def test_emotion_pilot_returns_nearest_resistance_when_price_is_near_level() -> 
 
     result = analyze_emotion_pilot(
         {period: bars for period in ("5m", "15m", "60m", "day", "week")},
+        symbol="002409.SZ",
+        name="雅克科技",
         latest_price=147.0,
         change_pct=1.0,
     )
@@ -108,13 +112,38 @@ def test_emotion_pilot_returns_nearest_resistance_when_price_is_near_level() -> 
     assert result["sell"]["nearest_resistance"] is not None
 
 
-def test_emotion_pilot_api_is_limited_to_yake_technology(monkeypatch) -> None:
+def test_emotion_analysis_supports_a_decline_whose_peak_is_first() -> None:
+    bars = [
+        {
+            "symbol": "600000.SH",
+            "trade_date": f"2026-{index + 1:03d}",
+            "open": 200.0 - index,
+            "high": 201.0 - index,
+            "low": 199.0 - index,
+            "close": 200.0 - index,
+            "volume": 1000,
+        }
+        for index in range(120)
+    ]
+
+    result = analyze_emotion_pilot(
+        {period: bars for period in ("5m", "15m", "60m", "day", "week")},
+        symbol="600000.SH",
+        name="浦发银行",
+        latest_price=81.0,
+    )
+
+    assert result["available"] is True
+    assert result["anchors"]["day"]["high_at"] == "2026-001"
+
+
+def test_emotion_analysis_api_supports_any_valid_stock_symbol(monkeypatch) -> None:
     bars = _emotion_bars()
 
     class FakeStore:
         @staticmethod
         def read_member_bars(symbol: str, period: str) -> list[dict[str, object]]:
-            assert symbol == "002409.SZ"
+            assert symbol == "600000.SH"
             return bars
 
     monkeypatch.setattr(sector_tracker, "_store", lambda: FakeStore())
@@ -122,15 +151,17 @@ def test_emotion_pilot_api_is_limited_to_yake_technology(monkeypatch) -> None:
     monkeypatch.setattr(
         sector_tracker.sector_quote_cache,
         "quotes",
-        lambda: {"002409.SZ": {"latest": 130.0, "change_pct": 5.0, "latest_time": "2026-07-21 10:30:00"}},
+        lambda: {"600000.SH": {"latest": 130.0, "change_pct": 5.0, "latest_time": "2026-07-21 10:30:00"}},
     )
 
-    response = TestClient(app).get("/sector-tracker/emotion-pilot/002409.SZ")
-    rejected = TestClient(app).get("/sector-tracker/emotion-pilot/600000.SH")
+    response = TestClient(app).get("/sector-tracker/emotion-pilot/600000.SH?name=浦发银行")
+    rejected = TestClient(app).get("/sector-tracker/emotion-pilot/not-a-stock")
 
     assert response.status_code == 200
     assert response.json()["research_only"] is True
-    assert rejected.status_code == 404
+    assert response.json()["symbol"] == "600000.SH"
+    assert response.json()["name"] == "浦发银行"
+    assert rejected.status_code == 400
 
 
 def test_adaptive_board_near_threshold_uses_atr_and_caps_range() -> None:

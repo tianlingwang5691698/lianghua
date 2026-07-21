@@ -3,13 +3,14 @@ from __future__ import annotations
 from packages.sector_tracker.scanner import scan_sector
 
 
-PILOT_SYMBOL = "002409.SZ"
 FIB_RATIOS = (0.236, 0.382, 0.5, 0.618, 0.786)
 
 
 def analyze_emotion_pilot(
     bars_by_period: dict[str, list[dict[str, object]]],
     *,
+    symbol: str,
+    name: str,
     latest_price: float,
     change_pct: float | None = None,
     as_of: str | None = None,
@@ -18,7 +19,13 @@ def analyze_emotion_pilot(
     sixty_anchor = _swing_anchor(bars_by_period.get("60m") or [], 180)
     week_anchor = _swing_anchor(bars_by_period.get("week") or [], 100)
     if day_anchor is None:
-        return {"available": False, "research_only": True, "symbol": PILOT_SYMBOL}
+        return {
+            "available": False,
+            "research_only": True,
+            "symbol": symbol,
+            "name": name,
+            "unavailable_reason": "日线缓存不足或缺少有效波段，先同步全部周期",
+        }
 
     anchors = {
         "day": _anchor_payload(day_anchor),
@@ -58,6 +65,7 @@ def analyze_emotion_pilot(
     panic_easing = _panic_is_easing(five_bars, decline_low, latest_price)
     fifteen_close = float(fifteen_bars[-1]["close"]) if fifteen_bars else None
     fifteen_confirmed = bool(fifteen_close is not None and fifteen_close >= support_upper and panic_easing)
+    risk_price = min(support_upper * 0.97, max(decline_low, support_lower))
     buy_status, buy_label = _buy_state(
         latest_price,
         support_lower,
@@ -71,8 +79,8 @@ def analyze_emotion_pilot(
     return {
         "available": True,
         "research_only": True,
-        "symbol": PILOT_SYMBOL,
-        "name": "雅克科技",
+        "symbol": symbol,
+        "name": name,
         "as_of": as_of,
         "latest_price": round(latest_price, 2),
         "change_pct": round(change_pct, 2) if change_pct is not None else None,
@@ -92,7 +100,7 @@ def analyze_emotion_pilot(
             "status": buy_status,
             "label": buy_label,
             "trigger_price": round(support_upper, 2),
-            "risk_price": round(max(decline_low, support_lower), 2),
+            "risk_price": round(risk_price, 2),
             "fifteen_minute_confirmed": fifteen_confirmed,
             "reasons": [
                 f"恐慌分 {panic_score:.1f}",
@@ -140,9 +148,8 @@ def _swing_anchor(rows: list[dict[str, object]], lookback: int) -> _Anchor | Non
     if len(window) < 3:
         return None
     high_index = max(range(len(window)), key=lambda index: float(window[index]["high"]))
-    if high_index < 1:
-        return None
-    low_index = min(range(high_index + 1), key=lambda index: float(window[index]["low"]))
+    low_range = range(high_index + 1) if high_index > 0 else range(len(window))
+    low_index = min(low_range, key=lambda index: float(window[index]["low"]))
     if float(window[high_index]["high"]) <= float(window[low_index]["low"]):
         return None
     return _Anchor(window, low_index, high_index)

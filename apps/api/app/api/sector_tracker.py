@@ -17,7 +17,7 @@ from app.services.sector_quote_cache import sector_quote_cache
 from app.services.trade_voice import build_trade_voice_text, synthesize_trade_voice
 from packages.sector_tracker.eastmoney import EastmoneySectorConfig, EastmoneySectorProvider
 from packages.sector_tracker.guolian_blocks import GuolianBlockConfig, GuolianBlockProvider
-from packages.sector_tracker.emotion_pilot import PILOT_SYMBOL, analyze_emotion_pilot
+from packages.sector_tracker.emotion_pilot import analyze_emotion_pilot
 from packages.sector_tracker.store import SectorTrackerStore
 from packages.data.tencent_quote_provider import TencentQuoteConfig, TencentQuoteProvider
 from packages.data.sina_minute_provider import SinaMinuteConfig, SinaMinuteProvider
@@ -163,10 +163,11 @@ def detail(code: str, short_ma: int = 77, long_ma: int = 99, period: str = "15m"
 
 
 @router.get("/emotion-pilot/{symbol}")
-def emotion_pilot(symbol: str) -> dict[str, object]:
+def emotion_pilot(symbol: str, name: str = "") -> dict[str, object]:
     normalized = symbol.upper()
-    if normalized != PILOT_SYMBOL:
-        raise HTTPException(status_code=404, detail="emotion pilot is only enabled for 002409.SZ")
+    if not _is_stock_symbol(normalized):
+        raise HTTPException(status_code=400, detail="invalid stock symbol")
+    display_name = name.strip()[:40] or normalized
     store = _store()
     sector_quote_cache.focus_symbols([normalized])
     quote = dict(sector_quote_cache.quotes().get(normalized) or {})
@@ -181,6 +182,8 @@ def emotion_pilot(symbol: str) -> dict[str, object]:
     change_pct = quote.get("change_pct")
     return analyze_emotion_pilot(
         bars_by_period,
+        symbol=normalized,
+        name=display_name,
         latest_price=float(latest),
         change_pct=float(change_pct) if isinstance(change_pct, (int, float)) and not isinstance(change_pct, bool) else None,
         as_of=str(quote.get("latest_time") or "") or None,
@@ -386,3 +389,7 @@ def _validate_ma(short_ma: int, long_ma: int) -> None:
 def _validate_period(period: str) -> None:
     if period not in SUPPORTED_PERIODS:
         raise HTTPException(status_code=400, detail="sector tracker supports 5m/15m/30m/60m/day/week bars")
+
+
+def _is_stock_symbol(symbol: str) -> bool:
+    return len(symbol) == 9 and symbol[:6].isdigit() and symbol[6] == "." and symbol[7:] in {"SH", "SZ", "BJ"}
