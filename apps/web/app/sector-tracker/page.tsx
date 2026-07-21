@@ -213,22 +213,25 @@ type Position = {
   sell_reason: string;
 };
 
-type Fill = {
-  id: number;
+type TradeReview = {
+  id: string;
   symbol: string;
   name: string;
   board_code: string;
   board_name: string;
-  side: string;
-  source: string;
+  status: "open" | "closed" | "unmatched_sell";
   quantity: number;
-  price: number;
-  amount: number;
-  created_at: string | null;
+  buy_price: number | null;
+  sell_price: number | null;
+  buy_amount: number | null;
+  sell_amount: number | null;
   buy_time: string | null;
   sell_time: string | null;
-  signal_time: string | null;
-  reason: string;
+  holding_minutes: number | null;
+  buy_reason: string | null;
+  sell_reason: string | null;
+  realized_pnl: number | null;
+  return_rate: number | null;
 };
 
 type RiskStatus = {
@@ -277,7 +280,7 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
   const selectedCode = scan.rows.some((row) => row.code === requestedCode)
     ? requestedCode ?? ""
     : scan.rows.find((row) => row.ready)?.code ?? scan.rows[0]?.code ?? "";
-  const [detailRaw, account, positions, fills, risk, performance] = await Promise.all([
+  const [detailRaw, account, positions, trades, risk, performance] = await Promise.all([
     selectedCode
       ? fetchJson<DetailResponse>(`/sector-tracker/detail/${encodeURIComponent(selectedCode)}?short_ma=${shortMa}&long_ma=${longMa}&period=${period}`, {
         code: selectedCode,
@@ -296,7 +299,7 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
       : Promise.resolve({ code: "", name: "等待板块缓存", kind, bars: [], prestart: false, leading_count: 0, historical_leading_count: 0, leader_lookback_bars: leaderLookbackBars, scanned_members: 0, leaders: [], historical_leaders: [], members: [] }),
     fetchJson<Account>("/paper/account", { cash: 10000000, market_value: 0, total_assets: 10000000, unrealized_pnl: 0 }),
     fetchJson<Position[]>("/paper/positions", [], 15000),
-    fetchJson<Fill[]>("/paper/fills", []),
+    fetchJson<TradeReview[]>("/paper/auto/trades", []),
     fetchJson<RiskStatus>("/risk/status", { manual_stop: false }),
     fetchJson<PaperPerformance>("/paper/auto/performance", { closed_trades: 0, wins: 0, losses: 0, win_rate: 0, average_return: 0, realized_pnl: 0 }),
   ]);
@@ -323,7 +326,6 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
   const chartCode = selectedMember?.symbol ?? detail.code;
   const chartName = selectedMember?.name ?? detail.name;
   const markers = sectorCrossMarkers(chartSource, shortMa, longMa);
-  const autoFills = fills.filter((row) => row.source.startsWith("paper_auto_"));
   return (
     <SectorLiveProvider code={selectedCode} longMa={longMa} period={period} shortMa={shortMa}>
     <main className="sectorWorkspaceShell">
@@ -423,8 +425,8 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
           {positions.length ? <div className="sectorPaperTableWrap"><table><thead><tr><th>股票</th><th>持仓/可用</th><th>成本价</th><th>现价</th><th>成本金额</th><th>市值</th><th>浮动盈亏</th><th>盈亏率</th><th>买入时间</th><th>买入理由</th><th>卖出时间</th><th>卖出理由</th></tr></thead><tbody>{positions.map((row) => <tr key={row.symbol}><td><a className="paperStockLink" href={stockChartHref(row.board_code || selectedCode, row.symbol, kind, shortMa, longMa, period, query)}><b>{stockName(row.name, row.symbol)}</b><small>{row.symbol} · 查看K线</small></a></td><td>{row.quantity}/{row.available_quantity}股</td><td>{price(row.avg_cost)}</td><td>{price(row.latest_price)}</td><td>{money(row.cost_value)}</td><td>{money(row.market_value)}</td><td className={row.unrealized_pnl >= 0 ? "upText" : "downText"}>{money(row.unrealized_pnl)}</td><td className={row.pnl_rate >= 0 ? "upText" : "downText"}>{signed(row.pnl_rate * 100)}</td><td>{exactEventTime(row.buy_time)}</td><td className="paperReasonCell">{row.buy_reason}</td><td>{exactEventTime(row.sell_time)}</td><td className="paperReasonCell">{row.sell_reason}</td></tr>)}</tbody></table></div> : <small>暂无持仓</small>}
         </div>
         <div className="sectorPaperFills">
-          <div className="sectorPaperSectionTitle"><strong>自动交易记录</strong><small>最近10笔 · 点击股票看K线</small></div>
-          {autoFills.length ? <div className="sectorPaperTableWrap"><table><thead><tr><th>方向</th><th>股票</th><th>数量</th><th>成交价</th><th>成交额</th><th>买入时间</th><th>卖出时间</th><th>理由</th></tr></thead><tbody>{autoFills.slice(0, 10).map((row) => <tr key={row.id}><td><b className={row.side === "buy" ? "upText" : "downText"}>{row.side === "buy" ? "买入" : "卖出"}</b></td><td><a className="paperStockLink" href={stockChartHref(row.board_code || selectedCode, row.symbol, kind, shortMa, longMa, period, query)}><b>{stockName(row.name, row.symbol)}</b><small>{row.symbol} · 查看K线</small></a></td><td>{row.quantity}股</td><td>{price(row.price)}</td><td>{money(row.amount)}</td><td>{exactEventTime(row.buy_time)}</td><td>{exactEventTime(row.sell_time)}</td><td className="paperReasonCell">{row.reason}</td></tr>)}</tbody></table></div> : <small>等待自动交易成交</small>}
+          <div className="sectorPaperSectionTitle"><strong>自动交易复盘</strong><small>全部{trades.length}笔 · 买卖配对</small></div>
+          {trades.length ? <div className="sectorPaperTableWrap"><table><thead><tr><th>状态</th><th>股票</th><th>数量</th><th>买入价</th><th>卖出价</th><th>买入时间</th><th>卖出时间</th><th>持有</th><th>已实现盈亏</th><th>收益率</th><th>买入理由</th><th>卖出理由</th></tr></thead><tbody>{trades.map((row) => <tr key={row.id}><td><b className={row.status === "closed" ? (Number(row.realized_pnl) >= 0 ? "upText" : "downText") : "mutedText"}>{tradeStatus(row.status)}</b></td><td><a className="paperStockLink" href={stockChartHref(row.board_code || selectedCode, row.symbol, kind, shortMa, longMa, period, query)}><b>{stockName(row.name, row.symbol)}</b><small>{row.symbol} · 查看K线</small></a></td><td>{row.quantity}股</td><td>{price(row.buy_price)}</td><td>{price(row.sell_price)}</td><td>{exactEventTime(row.buy_time)}</td><td>{exactEventTime(row.sell_time)}</td><td>{holdingTime(row.holding_minutes)}</td><td className={pnlClass(row.realized_pnl)}>{row.realized_pnl == null ? "--" : money(row.realized_pnl)}</td><td className={pnlClass(row.return_rate)}>{row.return_rate == null ? "--" : signed(row.return_rate * 100)}</td><td className="paperReasonCell">{row.buy_reason ?? "--"}</td><td className="paperReasonCell">{row.sell_reason ?? "--"}</td></tr>)}</tbody></table></div> : <small>等待自动交易成交</small>}
         </div>
       </section>
 
@@ -487,6 +489,22 @@ function crossSummary(row: SectorRow | MemberRow | undefined) {
 
 function exactEventTime(time: string | null | undefined): string {
   return time ? time.slice(0, 16).replace("T", " ") : "--";
+}
+
+function tradeStatus(status: TradeReview["status"]): string {
+  return status === "closed" ? "已平仓" : status === "open" ? "持仓中" : "卖出待核对";
+}
+
+function holdingTime(minutes: number | null): string {
+  if (minutes == null) return "--";
+  const days = Math.floor(minutes / 1440);
+  const hours = Math.floor((minutes % 1440) / 60);
+  return days > 0 ? `${days}天${hours}小时` : `${hours}小时${minutes % 60}分`;
+}
+
+function pnlClass(value: number | null): string {
+  if (value == null) return "mutedText";
+  return value >= 0 ? "upText" : "downText";
 }
 
 function sectorCrossMarkers(row: SectorRow | MemberRow | undefined, shortMa: number, longMa: number) {

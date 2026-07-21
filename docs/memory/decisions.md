@@ -1854,3 +1854,10 @@ Date: 2026-07-21
 
 Decision:
 When completed 5-minute and 15-minute states remain below MA77 and MA99 across a trade-date boundary, an existing Paper position receives one new exit evaluation for the current trade date even if the underlying completed-bar timestamps are older. Both live period states must also remain below both averages, execution uses the current live price, and T+1 remains mandatory. State exits are deduplicated by evaluation trade date so a same-day blocked signal is not retried every poll but can be reconsidered on the next trade date.
+
+## D264: Automatic Paper review uses the immutable fill history
+Status: accepted
+Date: 2026-07-21
+
+Decision:
+Automatic Paper trade review is derived from all persisted fills using FIFO buy/sell matching. Closed rows retain matched quantity, entry and exit metadata, holding time, realized P&L, and return rate; unsold quantities remain as open rows. Performance metrics and the dashboard must use the same journal so historical fills are never hidden by a recent-row display limit or overwritten by current positions.

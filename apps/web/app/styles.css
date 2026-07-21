@@ -4715,7 +4715,7 @@ th {
 .sectorPaperSectionTitle small { color: #89928b; font-size: 9px; }
 .sectorPaperTableWrap { max-height: 250px; overflow: auto; }
 .sectorPaperTableWrap table { border-collapse: collapse; min-width: 1180px; width: 100%; }
-.sectorPaperFills .sectorPaperTableWrap table { min-width: 920px; }
+.sectorPaperFills .sectorPaperTableWrap table { min-width: 1420px; }
 .sectorPaperTableWrap th,
 .sectorPaperTableWrap td { border-bottom: 1px solid #edf0ee; font-size: 9px; padding: 6px; text-align: right; white-space: nowrap; }
 .sectorPaperTableWrap th { background: #f7f9f7; color: #7b857d; position: sticky; top: 0; z-index: 1; }

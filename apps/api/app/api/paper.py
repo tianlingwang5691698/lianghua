@@ -17,6 +17,7 @@ from app.services.audit_logger import record_audit_event
 
 router = APIRouter(prefix="/paper", tags=["paper"])
 SHANGHAI = ZoneInfo("Asia/Shanghai")
+AUTO_ORDER_SOURCES = {"paper_auto_5m", "paper_auto_weekly_15m", "paper_auto_continuation_5m"}
 
 
 class PaperAutoControlRequest(BaseModel):
@@ -407,33 +408,9 @@ def auto_status() -> dict[str, object]:
 
 @router.get("/auto/performance")
 def auto_performance(db: Session = Depends(get_db)) -> dict[str, object]:
-    rows = (
-        db.query(FillRecord, OrderRecord)
-        .join(OrderRecord, FillRecord.order_id == OrderRecord.id)
-        .filter(OrderRecord.source.in_({"paper_auto_5m", "paper_auto_weekly_15m", "paper_auto_continuation_5m"}))
-        .order_by(FillRecord.id)
-        .all()
-    )
-    holdings: dict[str, tuple[int, float]] = {}
-    closed_returns: list[float] = []
-    realized_pnl = 0.0
-    for fill, _order in rows:
-        price = float(fill.price)
-        quantity = int(fill.quantity)
-        current_quantity, current_cost = holdings.get(fill.symbol, (0, 0.0))
-        if fill.side == "buy":
-            next_quantity = current_quantity + quantity
-            next_cost = ((current_quantity * current_cost) + (quantity * price)) / next_quantity
-            holdings[fill.symbol] = (next_quantity, next_cost)
-            continue
-        matched = min(quantity, current_quantity)
-        if matched <= 0 or current_cost <= 0:
-            continue
-        pnl = (price - current_cost) * matched
-        realized_pnl += pnl
-        closed_returns.append(pnl / (current_cost * matched))
-        remaining = current_quantity - matched
-        holdings[fill.symbol] = (remaining, current_cost if remaining else 0.0)
+    trades = _auto_trade_journal(db)
+    closed_returns = [float(row["return_rate"]) for row in trades if row["status"] == "closed"]
+    realized_pnl = sum(float(row["realized_pnl"]) for row in trades if row["status"] == "closed")
     wins = sum(1 for value in closed_returns if value > 0)
     losses = sum(1 for value in closed_returns if value < 0)
     closed = len(closed_returns)
@@ -445,6 +422,194 @@ def auto_performance(db: Session = Depends(get_db)) -> dict[str, object]:
         "average_return": sum(closed_returns) / closed if closed else 0.0,
         "realized_pnl": realized_pnl,
     }
+
+
+@router.get("/auto/trades")
+def auto_trades(db: Session = Depends(get_db)) -> list[dict[str, object]]:
+    return _auto_trade_journal(db)
+
+
+def _auto_trade_journal(db: Session) -> list[dict[str, object]]:
+    rows = (
+        db.query(FillRecord, OrderRecord)
+        .join(OrderRecord, FillRecord.order_id == OrderRecord.id)
+        .filter(OrderRecord.source.in_(AUTO_ORDER_SOURCES))
+        .order_by(FillRecord.id)
+        .all()
+    )
+    contexts = _paper_symbol_contexts(db, [fill.symbol for fill, _order in rows])
+    open_lots: dict[str, list[dict[str, object]]] = {}
+    journal: list[dict[str, object]] = []
+
+    for fill, order in rows:
+        if fill.side == "buy":
+            open_lots.setdefault(fill.symbol, []).append(
+                {"fill": fill, "order": order, "remaining": int(fill.quantity)}
+            )
+            continue
+
+        remaining_to_sell = int(fill.quantity)
+        lots = open_lots.setdefault(fill.symbol, [])
+        while remaining_to_sell > 0 and lots:
+            lot = lots[0]
+            buy_fill = lot["fill"]
+            buy_order = lot["order"]
+            matched = min(remaining_to_sell, int(lot["remaining"]))
+            journal.append(
+                _closed_trade_payload(
+                    buy_fill,
+                    buy_order,
+                    fill,
+                    order,
+                    matched,
+                    contexts.get(fill.symbol, {}),
+                )
+            )
+            remaining_to_sell -= matched
+            lot["remaining"] = int(lot["remaining"]) - matched
+            if int(lot["remaining"]) == 0:
+                lots.pop(0)
+
+        if remaining_to_sell > 0:
+            journal.append(_unmatched_sell_payload(fill, order, remaining_to_sell, contexts.get(fill.symbol, {})))
+
+    for symbol, lots in open_lots.items():
+        for lot in lots:
+            journal.append(
+                _open_trade_payload(
+                    lot["fill"],
+                    lot["order"],
+                    int(lot["remaining"]),
+                    contexts.get(symbol, {}),
+                )
+            )
+
+    return sorted(journal, key=lambda row: int(row["sort_id"]), reverse=True)
+
+
+def _closed_trade_payload(
+    buy_fill: FillRecord,
+    buy_order: OrderRecord,
+    sell_fill: FillRecord,
+    sell_order: OrderRecord,
+    quantity: int,
+    context: dict[str, object],
+) -> dict[str, object]:
+    buy_price = float(buy_fill.price)
+    sell_price = float(sell_fill.price)
+    pnl = (sell_price - buy_price) * quantity
+    return {
+        **_trade_identity_payload(buy_fill.symbol, context),
+        "id": f"{buy_fill.id}-{sell_fill.id}",
+        "sort_id": sell_fill.id,
+        "status": "closed",
+        "quantity": quantity,
+        "buy_price": buy_price,
+        "sell_price": sell_price,
+        "buy_amount": buy_price * quantity,
+        "sell_amount": sell_price * quantity,
+        "buy_time": _shanghai_iso(buy_fill.created_at),
+        "sell_time": _shanghai_iso(sell_fill.created_at),
+        "holding_minutes": _holding_minutes(buy_fill.created_at, sell_fill.created_at),
+        "buy_reason": _paper_trade_reason(buy_order.reason, "buy"),
+        "sell_reason": _paper_trade_reason(sell_order.reason, "sell"),
+        "buy_signal_time": _detail_value(buy_order.reason, "signal_time") or None,
+        "sell_signal_time": _detail_value(sell_order.reason, "signal_time") or None,
+        "entry_strategy": _detail_value(buy_order.reason, "entry_strategy") or buy_order.source,
+        "entry_variant": _detail_value(buy_order.reason, "entry_variant") or None,
+        "exit_strategy": _detail_value(sell_order.reason, "exit_strategy") or sell_order.source,
+        "leader_score": _optional_float(_detail_value(buy_order.reason, "leader_score")),
+        "realized_pnl": pnl,
+        "return_rate": pnl / (buy_price * quantity) if buy_price > 0 and quantity > 0 else 0.0,
+    }
+
+
+def _open_trade_payload(
+    buy_fill: FillRecord,
+    buy_order: OrderRecord,
+    quantity: int,
+    context: dict[str, object],
+) -> dict[str, object]:
+    buy_price = float(buy_fill.price)
+    return {
+        **_trade_identity_payload(buy_fill.symbol, context),
+        "id": f"{buy_fill.id}-open",
+        "sort_id": buy_fill.id,
+        "status": "open",
+        "quantity": quantity,
+        "buy_price": buy_price,
+        "sell_price": None,
+        "buy_amount": buy_price * quantity,
+        "sell_amount": None,
+        "buy_time": _shanghai_iso(buy_fill.created_at),
+        "sell_time": None,
+        "holding_minutes": None,
+        "buy_reason": _paper_trade_reason(buy_order.reason, "buy"),
+        "sell_reason": None,
+        "buy_signal_time": _detail_value(buy_order.reason, "signal_time") or None,
+        "sell_signal_time": None,
+        "entry_strategy": _detail_value(buy_order.reason, "entry_strategy") or buy_order.source,
+        "entry_variant": _detail_value(buy_order.reason, "entry_variant") or None,
+        "exit_strategy": None,
+        "leader_score": _optional_float(_detail_value(buy_order.reason, "leader_score")),
+        "realized_pnl": None,
+        "return_rate": None,
+    }
+
+
+def _unmatched_sell_payload(
+    sell_fill: FillRecord,
+    sell_order: OrderRecord,
+    quantity: int,
+    context: dict[str, object],
+) -> dict[str, object]:
+    sell_price = float(sell_fill.price)
+    return {
+        **_trade_identity_payload(sell_fill.symbol, context),
+        "id": f"unmatched-{sell_fill.id}",
+        "sort_id": sell_fill.id,
+        "status": "unmatched_sell",
+        "quantity": quantity,
+        "buy_price": None,
+        "sell_price": sell_price,
+        "buy_amount": None,
+        "sell_amount": sell_price * quantity,
+        "buy_time": None,
+        "sell_time": _shanghai_iso(sell_fill.created_at),
+        "holding_minutes": None,
+        "buy_reason": None,
+        "sell_reason": _paper_trade_reason(sell_order.reason, "sell"),
+        "buy_signal_time": None,
+        "sell_signal_time": _detail_value(sell_order.reason, "signal_time") or None,
+        "entry_strategy": None,
+        "entry_variant": None,
+        "exit_strategy": _detail_value(sell_order.reason, "exit_strategy") or sell_order.source,
+        "leader_score": None,
+        "realized_pnl": None,
+        "return_rate": None,
+    }
+
+
+def _trade_identity_payload(symbol: str, context: dict[str, object]) -> dict[str, object]:
+    return {
+        "symbol": symbol,
+        "name": context.get("name") or symbol_name(symbol),
+        "board_code": context.get("board_code") or "",
+        "board_name": context.get("board_name") or "",
+    }
+
+
+def _holding_minutes(start: datetime | None, end: datetime | None) -> int | None:
+    if start is None or end is None:
+        return None
+    return max(0, int((end - start).total_seconds() // 60))
+
+
+def _optional_float(value: str) -> float | None:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
 
 
 @router.post("/auto/control")

@@ -184,6 +184,68 @@ def test_paper_auto_performance_reports_closed_trade_win_rate() -> None:
     assert payload["average_return"] == 0.1
     assert payload["realized_pnl"] == 1000.0
 
+    trades = TestClient(app).get("/paper/auto/trades").json()
+    assert len(trades) == 1
+    assert trades[0]["status"] == "closed"
+    assert trades[0]["quantity"] == 1000
+    assert trades[0]["buy_price"] == 10.0
+    assert trades[0]["sell_price"] == 11.0
+    assert trades[0]["realized_pnl"] == 1000.0
+    assert trades[0]["return_rate"] == 0.1
+    assert trades[0]["buy_time"] is not None
+    assert trades[0]["sell_time"] is not None
+
+    app.dependency_overrides.clear()
+    session.close()
+
+
+def test_paper_auto_trades_keeps_open_and_partial_trade_history() -> None:
+    session = make_session()
+    session.query(FillRecord).delete()
+    session.query(OrderRecord).delete()
+    session.query(PositionRecord).delete()
+    session.flush()
+    buy = OrderRecord(
+        symbol="600001.SH",
+        side="buy",
+        quantity=1000,
+        price=Decimal("10"),
+        status="filled",
+        source="paper_auto_continuation_5m",
+        reason="sector_higher_timeframe_continuation_5m;entry_strategy=higher_timeframe_continuation_5m;entry_variant=leader_retest_5m;leader_score=72.5",
+    )
+    session.add(buy)
+    session.flush()
+    session.add(FillRecord(order_id=buy.id, symbol="600001.SH", side="buy", quantity=1000, price=Decimal("10")))
+    sell = OrderRecord(
+        symbol="600001.SH",
+        side="sell",
+        quantity=400,
+        price=Decimal("9.5"),
+        status="filled",
+        source="paper_auto_5m",
+        reason="sector_ma77_99;exit_strategy=completed_dual_ma_state_5m_15m",
+    )
+    session.add(sell)
+    session.flush()
+    session.add(FillRecord(order_id=sell.id, symbol="600001.SH", side="sell", quantity=400, price=Decimal("9.5")))
+    session.commit()
+
+    def override_db():
+        yield session
+
+    app.dependency_overrides[get_db] = override_db
+    trades = TestClient(app).get("/paper/auto/trades").json()
+
+    assert [row["status"] for row in trades] == ["closed", "open"]
+    assert trades[0]["quantity"] == 400
+    assert trades[0]["realized_pnl"] == -200.0
+    assert trades[0]["return_rate"] == -0.05
+    assert trades[0]["entry_variant"] == "leader_retest_5m"
+    assert trades[0]["leader_score"] == 72.5
+    assert trades[1]["quantity"] == 600
+    assert trades[1]["realized_pnl"] is None
+
     app.dependency_overrides.clear()
     session.close()
 
