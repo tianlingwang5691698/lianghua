@@ -184,6 +184,13 @@ def test_paper_auto_performance_reports_closed_trade_win_rate() -> None:
     assert payload["average_return"] == 0.1
     assert payload["realized_pnl"] == 1000.0
 
+    activity = TestClient(app).get("/paper/auto/transactions").json()
+    assert activity["summary"] == payload
+    assert [row["side"] for row in activity["rows"]] == ["sell", "buy"]
+    assert activity["rows"][0]["realized_pnl"] == 1000.0
+    assert activity["rows"][0]["return_rate"] == 0.1
+    assert activity["rows"][1]["realized_pnl"] is None
+
     trades = TestClient(app).get("/paper/auto/trades").json()
     assert len(trades) == 1
     assert trades[0]["status"] == "closed"
@@ -245,6 +252,12 @@ def test_paper_auto_trades_keeps_open_and_partial_trade_history() -> None:
     assert trades[0]["leader_score"] == 72.5
     assert trades[1]["quantity"] == 600
     assert trades[1]["realized_pnl"] is None
+
+    activity = TestClient(app).get("/paper/auto/transactions").json()
+    assert [row["side"] for row in activity["rows"]] == ["sell", "buy"]
+    assert activity["rows"][0]["quantity"] == 400
+    assert activity["rows"][0]["realized_pnl"] == -200.0
+    assert activity["rows"][0]["return_rate"] == -0.05
 
     app.dependency_overrides.clear()
     session.close()

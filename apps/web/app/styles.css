@@ -4729,8 +4729,6 @@ th {
 .paperStockLink { color: #172019; display: block; text-decoration: none; }
 .paperStockLink:hover b { color: #c83b34; text-decoration: underline; }
 .paperReasonCell { max-width: 180px; overflow: hidden; text-align: left !important; text-overflow: ellipsis; }
-.paperTradeStatusOpen { color: #8a5a00; }
-.paperTradeStatusWarning { color: #b42318; }
 
 .sectorWorkspaceShell .sectorRealtimeAlerts { margin: 6px 0 0; }
 .sectorWorkspaceShell .sectorRealtimeAlertGrid { grid-template-columns: repeat(4, minmax(0, 1fr)); max-height: 190px; padding: 6px; }

@@ -408,9 +408,26 @@ def auto_status() -> dict[str, object]:
 
 @router.get("/auto/performance")
 def auto_performance(db: Session = Depends(get_db)) -> dict[str, object]:
-    trades = _auto_trade_journal(db)
-    closed_returns = [float(row["return_rate"]) for row in trades if row["status"] == "closed"]
-    realized_pnl = sum(float(row["realized_pnl"]) for row in trades if row["status"] == "closed")
+    return _auto_performance_payload(_auto_transaction_rows(db))
+
+
+@router.get("/auto/transactions")
+def auto_transactions(db: Session = Depends(get_db)) -> dict[str, object]:
+    rows = _auto_transaction_rows(db)
+    return {"rows": rows, "summary": _auto_performance_payload(rows)}
+
+
+def _auto_performance_payload(rows: list[dict[str, object]]) -> dict[str, object]:
+    closed_returns = [
+        float(row["return_rate"])
+        for row in rows
+        if row["side"] == "sell" and row["return_rate"] is not None
+    ]
+    realized_pnl = sum(
+        float(row["realized_pnl"])
+        for row in rows
+        if row["side"] == "sell" and row["realized_pnl"] is not None
+    )
     wins = sum(1 for value in closed_returns if value > 0)
     losses = sum(1 for value in closed_returns if value < 0)
     closed = len(closed_returns)
@@ -422,6 +439,67 @@ def auto_performance(db: Session = Depends(get_db)) -> dict[str, object]:
         "average_return": sum(closed_returns) / closed if closed else 0.0,
         "realized_pnl": realized_pnl,
     }
+
+
+def _auto_transaction_rows(db: Session) -> list[dict[str, object]]:
+    rows = (
+        db.query(FillRecord, OrderRecord)
+        .join(OrderRecord, FillRecord.order_id == OrderRecord.id)
+        .filter(OrderRecord.source.in_(AUTO_ORDER_SOURCES))
+        .order_by(FillRecord.id)
+        .all()
+    )
+    contexts = _paper_symbol_contexts(db, [fill.symbol for fill, _order in rows])
+    open_lots: dict[str, list[dict[str, float | int]]] = {}
+    transactions: list[dict[str, object]] = []
+
+    for fill, order in rows:
+        price = float(fill.price)
+        quantity = int(fill.quantity)
+        realized_pnl: float | None = None
+        return_rate: float | None = None
+        if fill.side == "buy":
+            open_lots.setdefault(fill.symbol, []).append({"quantity": quantity, "price": price})
+        else:
+            remaining = quantity
+            matched_cost = 0.0
+            lots = open_lots.setdefault(fill.symbol, [])
+            while remaining > 0 and lots:
+                lot = lots[0]
+                matched = min(remaining, int(lot["quantity"]))
+                matched_cost += matched * float(lot["price"])
+                remaining -= matched
+                lot["quantity"] = int(lot["quantity"]) - matched
+                if int(lot["quantity"]) == 0:
+                    lots.pop(0)
+            matched_quantity = quantity - remaining
+            if matched_quantity > 0 and matched_cost > 0:
+                realized_pnl = (price * matched_quantity) - matched_cost
+                return_rate = realized_pnl / matched_cost
+
+        context = contexts.get(fill.symbol, {})
+        transactions.append(
+            {
+                "id": fill.id,
+                "order_id": fill.order_id,
+                "symbol": fill.symbol,
+                "name": context.get("name") or symbol_name(fill.symbol),
+                "board_code": context.get("board_code") or "",
+                "board_name": context.get("board_name") or "",
+                "side": fill.side,
+                "source": order.source,
+                "quantity": quantity,
+                "price": price,
+                "amount": price * quantity,
+                "trade_time": _shanghai_iso(fill.created_at),
+                "signal_time": _detail_value(order.reason, "signal_time") or None,
+                "reason": _paper_trade_reason(order.reason, fill.side),
+                "realized_pnl": realized_pnl,
+                "return_rate": return_rate,
+            }
+        )
+
+    return list(reversed(transactions))
 
 
 @router.get("/auto/trades")

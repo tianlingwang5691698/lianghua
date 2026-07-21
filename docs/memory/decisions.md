@@ -1861,3 +1861,10 @@ Date: 2026-07-21
 
 Decision:
 Automatic Paper trade review is derived from all persisted fills using FIFO buy/sell matching. Closed rows retain matched quantity, entry and exit metadata, holding time, realized P&L, and return rate; unsold quantities remain as open rows. Performance metrics and the dashboard must use the same journal so historical fills are never hidden by a recent-row display limit or overwritten by current positions.
+
+## D265: Paper dashboard separates positions from chronological fills
+Status: accepted
+Date: 2026-07-21
+
+Decision:
+The Paper dashboard shows current holdings in the left table and immutable automatic fill events in the right table. Every buy and sell fill is a separate row ordered newest first; sell rows expose FIFO realized P&L and return rate. The paired trade journal remains available for later entry/exit review but does not replace the chronological transaction ledger. This supersedes D264 only for the dashboard presentation; fill retention and FIFO review rules remain unchanged.
