@@ -308,7 +308,7 @@ class SectorTrackerStore:
             if quote_time:
                 quote_times.append(quote_time)
             live_bars = _upsert_live_quote(bars, symbol, quote, period)
-            completed_count = len(live_bars) - 1 if quote.get("latest") is not None else len(live_bars)
+            completed_count = _completed_bar_count(live_bars, quote, period)
             completed_member_bars[symbol] = live_bars[:completed_count]
             completed_times = [str(item["trade_date"]) for item in live_bars[:completed_count][-8:]]
             member_scan = scan_sector(
@@ -998,6 +998,32 @@ def _upsert_live_quote(
             "amount": quote.get("amount") if period in {"day", "week"} else 0,
         },
     ]
+
+
+def _completed_bar_count(
+    bars: list[dict[str, object]],
+    quote: dict[str, object],
+    period: str,
+    *,
+    now: datetime | None = None,
+) -> int:
+    if not bars:
+        return 0
+    if quote.get("latest") is not None:
+        return max(0, len(bars) - 1)
+    if period not in {"5m", "15m", "30m", "60m"}:
+        return len(bars)
+    current = now or datetime.now()
+    completed = len(bars)
+    while completed > 0:
+        try:
+            bar_end = datetime.fromisoformat(str(bars[completed - 1].get("trade_date") or ""))
+        except ValueError:
+            break
+        if bar_end <= current:
+            break
+        completed -= 1
+    return completed
 
 
 def _period_bucket(value: str, period: str) -> str | None:

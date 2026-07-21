@@ -1833,3 +1833,17 @@ Date: 2026-07-21
 
 Decision:
 An automatic Paper sell is eligible only when a constituent's latest completed 5-minute candle newly closes below both MA77 and MA99. A live unfinished candle, a close below only one average, or board context alone cannot sell. The stock must still have a Paper position and T+1 sellable quantity. This supersedes D245 and D247 for exit confirmation and board-context requirements; entry rules remain unchanged.
+
+## D261: Paper exits use the completed dual-MA state, not only the crossing event
+Status: accepted
+Date: 2026-07-21
+
+Decision:
+An existing Paper position becomes sell-eligible whenever the latest completed 5-minute candle closes below both MA77 and MA99, even if the initial downward crossing occurred on an earlier candle or while T+1 blocked the sale. Each completed candle has its own deduplicated signal time. Unfinished candles, single-average failures, positions without T+1 sellable quantity, and stocks without positions still cannot sell. This supersedes D260's new-cross requirement.
+
+## D262: Paper exits require completed 5m and 15m dual-MA agreement
+Status: accepted
+Date: 2026-07-21
+
+Decision:
+An existing Paper position becomes sell-eligible only when both the latest completed 5-minute candle and the latest completed 15-minute candle close below MA77 and MA99. The sell uses the latest completed 5-minute signal time and still requires T+1 sellable quantity. A failure on only one period or one average cannot sell. This supersedes D261's 5-minute-only exit state.

@@ -256,7 +256,7 @@ def _paper_trade_reason(detail: str | None, side: str) -> str:
     exit_strategy = _detail_value(detail, "exit_strategy")
     ma_label = (
         "MA77/MA99"
-        if exit_strategy == "completed_dual_ma_breakdown_5m"
+        if exit_strategy == "completed_dual_ma_state_5m_15m"
         else f"MA{window}" if window else "MA77/MA99"
     )
     period = _detail_value(detail, "period") or ("5m" if "sector_ma77_99" in (detail or "") else "")

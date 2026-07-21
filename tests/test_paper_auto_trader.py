@@ -32,6 +32,13 @@ def test_trade_alert_feed_excludes_board_and_unrelated_upward_crosses(monkeypatc
     monkeypatch.setattr("app.services.paper_auto_trader._continuation_5m_alerts", lambda *_args: [])
     monkeypatch.setattr("app.services.paper_auto_trader._weekly_pullback_watchlist", lambda *_args: [])
 
+    fifteen_member = {
+        "symbol": "600001.SH",
+        "completed_ma_state": "below_both",
+        "completed_latest_at": "2026-07-20 10:00",
+        "completed_short_ma": 9.95,
+        "completed_long_ma": 10.05,
+    }
     result = build_auto_trade_alerts(
         {
             "5m": {
@@ -43,7 +50,6 @@ def test_trade_alert_feed_excludes_board_and_unrelated_upward_crosses(monkeypatc
                             {
                                 "symbol": "600001.SH",
                                 "name": "测试银行",
-                                "completed_breakdown_now": True,
                                 "completed_ma_state": "below_both",
                                 "completed_latest_at": "2026-07-20 10:05",
                                 "completed_latest_close": 9.8,
@@ -53,12 +59,13 @@ def test_trade_alert_feed_excludes_board_and_unrelated_upward_crosses(monkeypatc
                         ],
                     }
                 },
-            }
+            },
+            "15m": {"boards": {"GLBANK": {"members": [fifteen_member]}}},
         }
     )
 
     assert [row["direction"] for row in result["alerts"]] == ["breakdown", "breakout"]
-    assert result["alerts"][0]["exit_strategy"] == "completed_dual_ma_breakdown_5m"
+    assert result["alerts"][0]["exit_strategy"] == "completed_dual_ma_state_5m_15m"
 
 
 def test_continuation_prealert_requires_strategy_context_and_leader_score() -> None:
@@ -167,11 +174,13 @@ def alert(
     if direction == "breakdown":
         row.update(
             {
-                "exit_strategy": "completed_dual_ma_breakdown_5m",
+                "exit_strategy": "completed_dual_ma_state_5m_15m",
                 "completed_bar": True,
                 "completed_ma_state": "below_both",
                 "completed_short_ma": 10.1,
                 "completed_long_ma": 10.2,
+                "fifteen_minute_completed_bar": True,
+                "fifteen_minute_completed_ma_state": "below_both",
             }
         )
     return row
@@ -204,12 +213,15 @@ def test_eligible_alerts_require_completed_5m_close_below_both_averages() -> Non
     unfinished = alert("600003.SH", "breakdown", "2026-07-20 10:05")
     unfinished["completed_bar"] = False
     completed_below_both = alert("600004.SH", "breakdown", "2026-07-20 10:05")
+    fifteen_not_below_both = alert("600005.SH", "breakdown", "2026-07-20 10:05")
+    fifteen_not_below_both["fifteen_minute_completed_ma_state"] = "mixed"
     rows = _eligible_alerts(
         [
             below_ma77_only,
             below_ma99_only,
             unfinished,
             completed_below_both,
+            fifteen_not_below_both,
         ],
         now,
         max_age_minutes=10,

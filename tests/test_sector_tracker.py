@@ -1,5 +1,5 @@
 import base64
-from datetime import date
+from datetime import date, datetime
 import json
 import plistlib
 
@@ -10,7 +10,7 @@ from app.main import app
 from packages.sector_tracker.eastmoney import EastmoneySectorConfig, EastmoneySectorProvider
 from packages.sector_tracker.guolian_blocks import GuolianBlockConfig, GuolianBlockProvider
 from packages.sector_tracker.scanner import adaptive_board_near_threshold_pct, historical_leader_lookback_bars, moving_average, scan_five_minute_entry_setups, scan_leading_members, scan_sector
-from packages.sector_tracker.store import SectorTrackerStore
+from packages.sector_tracker.store import SectorTrackerStore, _completed_bar_count
 import packages.sector_tracker.store as sector_store_module
 from packages.data.sina_minute_provider import _parse_payload, _sina_symbol
 from packages.core.entities import Bar
@@ -36,6 +36,22 @@ def _indexed_bars(closes: list[float]) -> list[dict[str, object]]:
     for index, row in enumerate(rows):
         row["trade_date"] = f"{index:03d}"
     return rows
+
+
+def test_completed_bar_count_excludes_future_interval_without_live_quote() -> None:
+    bars = [
+        {"trade_date": "2026-07-21 10:00:00"},
+        {"trade_date": "2026-07-21 10:15:00"},
+    ]
+
+    count = _completed_bar_count(
+        bars,
+        {},
+        "15m",
+        now=datetime(2026, 7, 21, 10, 5),
+    )
+
+    assert count == 1
 
 
 def test_adaptive_board_near_threshold_uses_atr_and_caps_range() -> None:
