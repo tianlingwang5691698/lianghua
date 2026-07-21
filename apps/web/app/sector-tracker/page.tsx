@@ -426,7 +426,7 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
         </div>
         <div className="sectorPaperFills">
           <div className="sectorPaperSectionTitle"><strong>自动交易复盘</strong><small>全部{trades.length}笔 · 买卖配对</small></div>
-          {trades.length ? <div className="sectorPaperTableWrap"><table><thead><tr><th>状态</th><th>股票</th><th>数量</th><th>买入价</th><th>卖出价</th><th>买入时间</th><th>卖出时间</th><th>持有</th><th>已实现盈亏</th><th>收益率</th><th>买入理由</th><th>卖出理由</th></tr></thead><tbody>{trades.map((row) => <tr key={row.id}><td><b className={row.status === "closed" ? (Number(row.realized_pnl) >= 0 ? "upText" : "downText") : "mutedText"}>{tradeStatus(row.status)}</b></td><td><a className="paperStockLink" href={stockChartHref(row.board_code || selectedCode, row.symbol, kind, shortMa, longMa, period, query)}><b>{stockName(row.name, row.symbol)}</b><small>{row.symbol} · 查看K线</small></a></td><td>{row.quantity}股</td><td>{price(row.buy_price)}</td><td>{price(row.sell_price)}</td><td>{exactEventTime(row.buy_time)}</td><td>{exactEventTime(row.sell_time)}</td><td>{holdingTime(row.holding_minutes)}</td><td className={pnlClass(row.realized_pnl)}>{row.realized_pnl == null ? "--" : money(row.realized_pnl)}</td><td className={pnlClass(row.return_rate)}>{row.return_rate == null ? "--" : signed(row.return_rate * 100)}</td><td className="paperReasonCell">{row.buy_reason ?? "--"}</td><td className="paperReasonCell">{row.sell_reason ?? "--"}</td></tr>)}</tbody></table></div> : <small>等待自动交易成交</small>}
+          {trades.length ? <div className="sectorPaperTableWrap"><table><thead><tr><th>状态</th><th>股票</th><th>数量</th><th>买入价</th><th>卖出价</th><th>买入时间</th><th>卖出时间</th><th>持有</th><th>已实现盈亏</th><th>收益率</th><th>买入理由</th><th>卖出理由</th></tr></thead><tbody>{trades.map((row) => <tr key={row.id}><td><b className={tradeStatusClass(row)}>{tradeStatus(row.status)}</b></td><td><a className="paperStockLink" href={stockChartHref(row.board_code || selectedCode, row.symbol, kind, shortMa, longMa, period, query)}><b>{stockName(row.name, row.symbol)}</b><small>{row.symbol} · 查看K线</small></a></td><td>{row.quantity}股</td><td>{price(row.buy_price)}</td><td>{price(row.sell_price)}</td><td>{exactEventTime(row.buy_time)}</td><td>{exactEventTime(row.sell_time)}</td><td>{holdingTime(row.holding_minutes)}</td><td className={pnlClass(row.realized_pnl)}>{row.realized_pnl == null ? "--" : money(row.realized_pnl)}</td><td className={pnlClass(row.return_rate)}>{row.return_rate == null ? "--" : signed(row.return_rate * 100)}</td><td className="paperReasonCell">{row.buy_reason ?? "--"}</td><td className="paperReasonCell">{row.sell_reason ?? "--"}</td></tr>)}</tbody></table></div> : <small>等待自动交易成交</small>}
         </div>
       </section>
 
@@ -493,6 +493,12 @@ function exactEventTime(time: string | null | undefined): string {
 
 function tradeStatus(status: TradeReview["status"]): string {
   return status === "closed" ? "已平仓" : status === "open" ? "持仓中" : "卖出待核对";
+}
+
+function tradeStatusClass(row: TradeReview): string {
+  if (row.status === "open") return "paperTradeStatusOpen";
+  if (row.status === "unmatched_sell") return "paperTradeStatusWarning";
+  return Number(row.realized_pnl) >= 0 ? "upText" : "downText";
 }
 
 function holdingTime(minutes: number | null): string {

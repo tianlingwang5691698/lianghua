@@ -4317,6 +4317,7 @@ th {
 
 .sectorWorkspaceShell .upText { color: #d94b43 !important; }
 .sectorWorkspaceShell .downText { color: #159566 !important; }
+.sectorWorkspaceShell .mutedText { color: #66716a !important; }
 
 .sectorWorkspaceHeader {
   align-items: center;
@@ -4706,28 +4707,30 @@ th {
 .sectorPaperFills { border-right: 1px solid #e7ebe8; min-height: 82px; padding: 9px; }
 .sectorPaperMetrics small,
 .sectorPaperPositions > small,
-.sectorPaperFills > small { color: #89928b; font-size: 10px; }
+.sectorPaperFills > small { color: #66716a; font-size: 10px; }
 .sectorPaperMetrics strong { display: block; font-size: 15px; margin-top: 8px; }
 .sectorPaperPositions,
 .sectorPaperFills { border-top: 1px solid #e7ebe8; display: grid; gap: 5px; min-width: 0; }
 .sectorPaperSectionTitle { align-items: center; display: flex; justify-content: space-between; }
 .sectorPaperSectionTitle strong { font-size: 11px; }
-.sectorPaperSectionTitle small { color: #89928b; font-size: 9px; }
+.sectorPaperSectionTitle small { color: #66716a; font-size: 9px; }
 .sectorPaperTableWrap { max-height: 250px; overflow: auto; }
 .sectorPaperTableWrap table { border-collapse: collapse; min-width: 1180px; width: 100%; }
 .sectorPaperFills .sectorPaperTableWrap table { min-width: 1420px; }
 .sectorPaperTableWrap th,
 .sectorPaperTableWrap td { border-bottom: 1px solid #edf0ee; font-size: 9px; padding: 6px; text-align: right; white-space: nowrap; }
-.sectorPaperTableWrap th { background: #f7f9f7; color: #7b857d; position: sticky; top: 0; z-index: 1; }
+.sectorPaperTableWrap th { background: #f7f9f7; color: #56625a; position: sticky; top: 0; z-index: 1; }
 .sectorPaperTableWrap th:first-child,
 .sectorPaperTableWrap td:first-child,
 .sectorPaperFills .sectorPaperTableWrap th:nth-child(2),
 .sectorPaperFills .sectorPaperTableWrap td:nth-child(2) { text-align: left; }
 .sectorPaperTableWrap td b { display: block; font-size: 10px; }
-.sectorPaperTableWrap td small { color: #89928b; display: block; font-size: 8px; margin-top: 2px; }
+.sectorPaperTableWrap td small { color: #66716a; display: block; font-size: 8px; margin-top: 2px; }
 .paperStockLink { color: #172019; display: block; text-decoration: none; }
 .paperStockLink:hover b { color: #c83b34; text-decoration: underline; }
 .paperReasonCell { max-width: 180px; overflow: hidden; text-align: left !important; text-overflow: ellipsis; }
+.paperTradeStatusOpen { color: #8a5a00; }
+.paperTradeStatusWarning { color: #b42318; }
 
 .sectorWorkspaceShell .sectorRealtimeAlerts { margin: 6px 0 0; }
 .sectorWorkspaceShell .sectorRealtimeAlertGrid { grid-template-columns: repeat(4, minmax(0, 1fr)); max-height: 190px; padding: 6px; }
