@@ -1868,3 +1868,10 @@ Date: 2026-07-21
 
 Decision:
 The Paper dashboard shows current holdings in the left table and immutable automatic fill events in the right table. Every buy and sell fill is a separate row ordered newest first; sell rows expose FIFO realized P&L and return rate. The paired trade journal remains available for later entry/exit review but does not replace the chronological transaction ledger. This supersedes D264 only for the dashboard presentation; fill retention and FIFO review rules remain unchanged.
+
+## D266: Yake emotion analysis remains research-only
+Status: accepted
+Date: 2026-07-21
+
+Decision:
+Emotion and Fibonacci analysis is initially enabled only for Yake Technology (`002409.SZ`). It may display panic/euphoria scores, multi-period support and rebound levels, and 5m/15m observation states, but it must not create or modify automatic Paper orders. The client refreshes the pilot snapshot every five seconds from the shared quote cache.

@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from app.api import sector_tracker
 from app.main import app
 from packages.sector_tracker.eastmoney import EastmoneySectorConfig, EastmoneySectorProvider
+from packages.sector_tracker.emotion_pilot import analyze_emotion_pilot
 from packages.sector_tracker.guolian_blocks import GuolianBlockConfig, GuolianBlockProvider
 from packages.sector_tracker.scanner import adaptive_board_near_threshold_pct, historical_leader_lookback_bars, moving_average, scan_five_minute_entry_setups, scan_leading_members, scan_sector
 from packages.sector_tracker.store import SectorTrackerStore, _completed_bar_count
@@ -52,6 +53,84 @@ def test_completed_bar_count_excludes_future_interval_without_live_quote() -> No
     )
 
     assert count == 1
+
+
+def _emotion_bars(count: int = 120) -> list[dict[str, object]]:
+    rows = []
+    for index in range(count):
+        close = 120.0 + index * 0.4 if index <= 80 else 152.0 - (index - 80) * 0.8
+        rows.append(
+            {
+                "symbol": "002409.SZ",
+                "trade_date": f"2026-07-{index // 24 + 1:02d} {9 + index % 8:02d}:30",
+                "open": close,
+                "high": close + 1,
+                "low": close - 1,
+                "close": close,
+                "volume": 1000 + index,
+            }
+        )
+    rows[10].update({"low": 100.0, "close": 101.0})
+    rows[80].update({"high": 200.0, "close": 198.0})
+    rows[110].update({"low": 117.45, "close": 118.0})
+    rows[-1].update({"low": 128.0, "close": 130.0})
+    return rows
+
+
+def test_emotion_pilot_calculates_research_only_fibonacci_state() -> None:
+    bars = _emotion_bars()
+
+    result = analyze_emotion_pilot(
+        {period: bars for period in ("5m", "15m", "60m", "day", "week")},
+        latest_price=130.0,
+        change_pct=5.0,
+        as_of="2026-07-21 10:30:00",
+    )
+
+    assert result["available"] is True
+    assert result["research_only"] is True
+    assert result["symbol"] == "002409.SZ"
+    assert len(result["rebound_levels"]) == 4
+    assert 0 <= float(result["panic_score"]) <= 100
+    assert 0 <= float(result["euphoria_score"]) <= 100
+
+
+def test_emotion_pilot_returns_nearest_resistance_when_price_is_near_level() -> None:
+    bars = _emotion_bars()
+
+    result = analyze_emotion_pilot(
+        {period: bars for period in ("5m", "15m", "60m", "day", "week")},
+        latest_price=147.0,
+        change_pct=1.0,
+    )
+
+    assert result["sell"]["status"] == "near"
+    assert result["sell"]["nearest_resistance"] is not None
+
+
+def test_emotion_pilot_api_is_limited_to_yake_technology(monkeypatch) -> None:
+    bars = _emotion_bars()
+
+    class FakeStore:
+        @staticmethod
+        def read_member_bars(symbol: str, period: str) -> list[dict[str, object]]:
+            assert symbol == "002409.SZ"
+            return bars
+
+    monkeypatch.setattr(sector_tracker, "_store", lambda: FakeStore())
+    monkeypatch.setattr(sector_tracker.sector_quote_cache, "focus_symbols", lambda _symbols: None)
+    monkeypatch.setattr(
+        sector_tracker.sector_quote_cache,
+        "quotes",
+        lambda: {"002409.SZ": {"latest": 130.0, "change_pct": 5.0, "latest_time": "2026-07-21 10:30:00"}},
+    )
+
+    response = TestClient(app).get("/sector-tracker/emotion-pilot/002409.SZ")
+    rejected = TestClient(app).get("/sector-tracker/emotion-pilot/600000.SH")
+
+    assert response.status_code == 200
+    assert response.json()["research_only"] is True
+    assert rejected.status_code == 404
 
 
 def test_adaptive_board_near_threshold_uses_atr_and_caps_range() -> None:

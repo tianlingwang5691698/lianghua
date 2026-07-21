@@ -17,6 +17,7 @@ from app.services.sector_quote_cache import sector_quote_cache
 from app.services.trade_voice import build_trade_voice_text, synthesize_trade_voice
 from packages.sector_tracker.eastmoney import EastmoneySectorConfig, EastmoneySectorProvider
 from packages.sector_tracker.guolian_blocks import GuolianBlockConfig, GuolianBlockProvider
+from packages.sector_tracker.emotion_pilot import PILOT_SYMBOL, analyze_emotion_pilot
 from packages.sector_tracker.store import SectorTrackerStore
 from packages.data.tencent_quote_provider import TencentQuoteConfig, TencentQuoteProvider
 from packages.data.sina_minute_provider import SinaMinuteConfig, SinaMinuteProvider
@@ -159,6 +160,31 @@ def detail(code: str, short_ma: int = 77, long_ma: int = 99, period: str = "15m"
     if sector is None:
         raise HTTPException(status_code=404, detail="sector not found")
     return store.detail(sector, short_ma=short_ma, long_ma=long_ma, period=period)
+
+
+@router.get("/emotion-pilot/{symbol}")
+def emotion_pilot(symbol: str) -> dict[str, object]:
+    normalized = symbol.upper()
+    if normalized != PILOT_SYMBOL:
+        raise HTTPException(status_code=404, detail="emotion pilot is only enabled for 002409.SZ")
+    store = _store()
+    sector_quote_cache.focus_symbols([normalized])
+    quote = dict(sector_quote_cache.quotes().get(normalized) or {})
+    bars_by_period = {
+        period: store.read_member_bars(normalized, period)
+        for period in ("5m", "15m", "60m", "day", "week")
+    }
+    latest = quote.get("latest")
+    if not isinstance(latest, (int, float)) or isinstance(latest, bool):
+        fallback = bars_by_period["5m"] or bars_by_period["day"]
+        latest = float(fallback[-1]["close"]) if fallback else 0.0
+    change_pct = quote.get("change_pct")
+    return analyze_emotion_pilot(
+        bars_by_period,
+        latest_price=float(latest),
+        change_pct=float(change_pct) if isinstance(change_pct, (int, float)) and not isinstance(change_pct, bool) else None,
+        as_of=str(quote.get("latest_time") or "") or None,
+    )
 
 
 @router.get("/live/{code}")

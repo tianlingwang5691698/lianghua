@@ -4533,6 +4533,48 @@ th {
   min-width: 0;
 }
 
+.sectorEmotionPilot {
+  background: #fff;
+  border: 1px solid #dfe4e0;
+  margin-top: 6px;
+}
+
+.emotionPilotBody {
+  display: grid;
+  grid-template-columns: minmax(360px, 1.1fr) minmax(300px, 0.9fr) minmax(300px, 0.9fr);
+}
+
+.emotionPilotScores {
+  border-right: 1px solid #e7ebe8;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.emotionPilotScores > span,
+.emotionPilotDecision,
+.emotionPilotLevels > span {
+  border-bottom: 1px solid #edf0ee;
+  display: grid;
+  gap: 4px;
+  padding: 9px;
+}
+
+.emotionPilotScores small,
+.emotionPilotDecision small,
+.emotionPilotLevels small { color: #66716a; font-size: 10px; }
+.emotionPilotScores strong { font-size: 18px; }
+.emotionPilotScores em,
+.emotionPilotDecision em,
+.emotionPilotLevels em { color: #66716a; font-size: 10px; font-style: normal; }
+.emotionPilotDecision { border-right: 1px solid #e7ebe8; align-content: start; }
+.emotionPilotDecision strong { font-size: 14px; }
+.emotionPilotDecision span { color: #344239; font-size: 11px; line-height: 1.6; }
+.emotionPilotDecision.buy { box-shadow: inset 3px 0 #d94b43; }
+.emotionPilotDecision.sell { box-shadow: inset 3px 0 #159566; }
+.emotionPilotLevels { display: grid; grid-column: 1 / -1; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.emotionPilotLevels > span { border-right: 1px solid #edf0ee; }
+.emotionPilotLevels strong { font-size: 15px; }
+
 .sectorWorkspaceShell .panelTitle {
   align-items: center;
   border-bottom: 1px solid #e7ebe8;
@@ -4757,6 +4799,9 @@ th {
   .sectorMembersRail { grid-column: 1 / -1; }
   .compactMembersTable { max-height: 420px; }
   .sectorWorkspaceShell .sectorRealtimeAlertGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .emotionPilotBody { grid-template-columns: 1fr; }
+  .emotionPilotScores { border-right: 0; }
+  .emotionPilotDecision { border-right: 0; }
 }
 
 @media (max-width: 700px) {
