@@ -1826,3 +1826,10 @@ Date: 2026-07-21
 
 Decision:
 The automatic buy/sell warning panel may add research-only `near` alerts before the two existing Paper entry strategies confirm. A weekly-pullback prealert requires the existing weekly setup, an approaching 15-minute board, and an approaching constituent; a continuation prealert requires completed 15m/30m dual-MA alignment, both breadth vetoes passing, top-20% live strength, leader score at least 45, and an approaching 5-minute trigger. These near alerts never enter the order path. Browser voice uses local MLX-Audio with the standard-Mandarin Kokoro voice. Near alerts speak board, leader stock, period, and remaining strategy distance; filled Paper trades speak board, stock, side, price, and fill time. Rejected or skipped orders do not receive buy/sell voice wording, and the operator's desktop alert switch stops both tones and voice.
+
+## D260: Paper exits require a completed 5m close below both long averages
+Status: accepted
+Date: 2026-07-21
+
+Decision:
+An automatic Paper sell is eligible only when a constituent's latest completed 5-minute candle newly closes below both MA77 and MA99. A live unfinished candle, a close below only one average, or board context alone cannot sell. The stock must still have a Paper position and T+1 sellable quantity. This supersedes D245 and D247 for exit confirmation and board-context requirements; entry rules remain unchanged.

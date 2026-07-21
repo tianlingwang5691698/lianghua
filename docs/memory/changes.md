@@ -672,3 +672,8 @@
 - Added one server-side Tencent quote poller shared by the sector workspace and automatic Paper runner.
 - Active boards and held stocks refresh on a 3-second cycle; the remaining universe rotates on a 10-second cycle without duplicate focus requests.
 - Added 5/10/20/30-second failure backoff, lower off-market frequency, cache status metadata, and non-overlapping 3-second browser reads.
+
+## 2026-07-21 Paper 双均线收盘卖出
+
+- 自动卖出只接受已完成 5 分钟 K 线收盘同时跌破 MA77 和 MA99 的新信号。
+- 未完成 K 线、只跌破单条均线和板块方向不再触发卖出；持仓与 T+1 校验保持不变。

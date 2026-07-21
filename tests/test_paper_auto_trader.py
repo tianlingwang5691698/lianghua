@@ -32,9 +32,33 @@ def test_trade_alert_feed_excludes_board_and_unrelated_upward_crosses(monkeypatc
     monkeypatch.setattr("app.services.paper_auto_trader._continuation_5m_alerts", lambda *_args: [])
     monkeypatch.setattr("app.services.paper_auto_trader._weekly_pullback_watchlist", lambda *_args: [])
 
-    result = build_auto_trade_alerts({"5m": {"alerts": [stock_sell, board_sell, unrelated_buy]}})
+    result = build_auto_trade_alerts(
+        {
+            "5m": {
+                "alerts": [stock_sell, board_sell, unrelated_buy],
+                "boards": {
+                    "GLBANK": {
+                        "name": "银行",
+                        "members": [
+                            {
+                                "symbol": "600001.SH",
+                                "name": "测试银行",
+                                "completed_breakdown_now": True,
+                                "completed_ma_state": "below_both",
+                                "completed_latest_at": "2026-07-20 10:05",
+                                "completed_latest_close": 9.8,
+                                "completed_short_ma": 9.9,
+                                "completed_long_ma": 10.0,
+                            }
+                        ],
+                    }
+                },
+            }
+        }
+    )
 
-    assert [row["id"] for row in result["alerts"]] == ["sell", "buy"]
+    assert [row["direction"] for row in result["alerts"]] == ["breakdown", "breakout"]
+    assert result["alerts"][0]["exit_strategy"] == "completed_dual_ma_breakdown_5m"
 
 
 def test_continuation_prealert_requires_strategy_context_and_leader_score() -> None:
@@ -119,7 +143,7 @@ def alert(
     resolved_trend = board_trend or ("up" if direction == "breakout" else "down")
     resolved_distance = board_distance_pct if board_distance_pct is not None else (-0.5 if direction == "breakout" else 0.5)
     resolved_period = period or "5m"
-    return {
+    row: dict[str, object] = {
         "id": f"{board}|{symbol}|{direction}|{signal_time}",
         "alert_type": "cross",
         "entity_type": "stock",
@@ -140,6 +164,17 @@ def alert(
         "time": signal_time,
         "price": 10.0,
     }
+    if direction == "breakdown":
+        row.update(
+            {
+                "exit_strategy": "completed_dual_ma_breakdown_5m",
+                "completed_bar": True,
+                "completed_ma_state": "below_both",
+                "completed_short_ma": 10.1,
+                "completed_long_ma": 10.2,
+            }
+        )
+    return row
 
 
 def test_eligible_alerts_reject_legacy_raw_5m_breakout_entries() -> None:
@@ -160,20 +195,27 @@ def test_eligible_alerts_reject_legacy_raw_5m_breakout_entries() -> None:
     assert rows == []
 
 
-def test_eligible_alerts_apply_symmetric_board_filter_to_breakdowns() -> None:
+def test_eligible_alerts_require_completed_5m_close_below_both_averages() -> None:
     now = datetime(2026, 7, 20, 10, 7, tzinfo=SHANGHAI)
+    below_ma77_only = alert("600001.SH", "breakdown", "2026-07-20 10:05")
+    below_ma77_only["completed_ma_state"] = "mixed"
+    below_ma99_only = alert("600002.SH", "breakdown", "2026-07-20 10:05")
+    below_ma99_only["completed_ma_state"] = "mixed"
+    unfinished = alert("600003.SH", "breakdown", "2026-07-20 10:05")
+    unfinished["completed_bar"] = False
+    completed_below_both = alert("600004.SH", "breakdown", "2026-07-20 10:05")
     rows = _eligible_alerts(
         [
-            alert("600001.SH", "breakdown", "2026-07-20 10:05"),
-            alert("600002.SH", "breakdown", "2026-07-20 10:05", board_near_ma=False, board_distance_pct=-4.0),
-            alert("600003.SH", "breakdown", "2026-07-20 10:05", board_near_ma=False, board_distance_pct=4.0),
-            alert("600004.SH", "breakdown", "2026-07-20 10:05", board_trend="up"),
+            below_ma77_only,
+            below_ma99_only,
+            unfinished,
+            completed_below_both,
         ],
         now,
         max_age_minutes=10,
     )
 
-    assert [row["symbol"] for row in rows] == ["600001.SH", "600002.SH"]
+    assert [row["symbol"] for row in rows] == ["600004.SH"]
 
 
 def test_eligible_alerts_replace_raw_5m_buys_with_confirmed_continuation_buys() -> None:

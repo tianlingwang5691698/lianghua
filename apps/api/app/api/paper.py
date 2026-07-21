@@ -253,7 +253,12 @@ def _paper_trade_lifecycles(db: Session, symbols: list[str]) -> dict[str, dict[s
 def _paper_trade_reason(detail: str | None, side: str) -> str:
     action = "站上" if side == "buy" else "跌破"
     window = _detail_value(detail, "ma_window")
-    ma_label = f"MA{window}" if window else "MA77/MA99"
+    exit_strategy = _detail_value(detail, "exit_strategy")
+    ma_label = (
+        "MA77/MA99"
+        if exit_strategy == "completed_dual_ma_breakdown_5m"
+        else f"MA{window}" if window else "MA77/MA99"
+    )
     period = _detail_value(detail, "period") or ("5m" if "sector_ma77_99" in (detail or "") else "")
     period_label = {"5m": "5分钟", "15m": "15分钟", "30m": "30分钟", "60m": "60分钟", "day": "日线"}.get(period, "")
     board_name = _detail_value(detail, "board")

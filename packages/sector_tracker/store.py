@@ -364,6 +364,11 @@ class SectorTrackerStore:
                     "trend_direction": trend,
                     "completed_times": completed_times,
                     "completed_ma_state": completed_member_scan.get("ma_state", "missing"),
+                    "completed_breakdown_now": completed_member_scan.get("breakdown_now", False),
+                    "completed_latest_at": completed_member_scan.get("latest_at"),
+                    "completed_latest_close": completed_member_scan.get("latest_close"),
+                    "completed_short_ma": completed_member_scan.get("short_ma"),
+                    "completed_long_ma": completed_member_scan.get("long_ma"),
                     "five_minute_entry_setups": five_minute_entry_setups,
                 }
             )
