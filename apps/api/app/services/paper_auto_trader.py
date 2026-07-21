@@ -427,7 +427,7 @@ def _eligible_alerts(
     *,
     max_age_minutes: int,
 ) -> list[dict[str, object]]:
-    unique: dict[tuple[str, str, str], dict[str, object]] = {}
+    unique: dict[tuple[str, str, str, str], dict[str, object]] = {}
     for alert in alerts:
         if alert.get("entity_type") != "stock" or not _is_execution_period(alert):
             continue
@@ -444,13 +444,26 @@ def _eligible_alerts(
         if not _board_trade_context_matches(alert):
             continue
         event_time = _parse_event_time(str(alert.get("time") or ""))
-        if event_time is None or event_time.date() != now.date():
+        if event_time is None:
             continue
-        age_minutes = (now - event_time).total_seconds() / 60
-        allowed_age = max(max_age_minutes, 20) if entry_strategy == "weekly_pullback_15m_start" else max_age_minutes
-        if age_minutes < 0 or age_minutes > allowed_age:
-            continue
-        key = (str(alert["symbol"]), str(alert["direction"]), str(alert["time"]))
+        is_state_exit = alert.get("exit_strategy") == "completed_dual_ma_state_5m_15m"
+        if is_state_exit:
+            evaluation_date = str(alert.get("evaluation_date") or "")
+            if evaluation_date != now.date().isoformat():
+                continue
+        else:
+            if event_time.date() != now.date():
+                continue
+            age_minutes = (now - event_time).total_seconds() / 60
+            allowed_age = max(max_age_minutes, 20) if entry_strategy == "weekly_pullback_15m_start" else max_age_minutes
+            if age_minutes < 0 or age_minutes > allowed_age:
+                continue
+        key = (
+            str(alert["symbol"]),
+            str(alert["direction"]),
+            str(alert["time"]),
+            str(alert.get("evaluation_date") or ""),
+        )
         current = unique.get(key)
         if current is None or alert.get("alert_type") == "confirm":
             unique[key] = alert
@@ -527,15 +540,26 @@ def _completed_dual_ma_exit_alerts(
         }
         for raw_member in list(board.get("members") or []):
             member = dict(raw_member or {})
-            if member.get("completed_ma_state") != "below_both":
+            if member.get("completed_ma_state") != "below_both" or member.get("ma_state") != "below_both":
                 continue
             symbol = str(member.get("symbol") or "")
             fifteen_member = fifteen_by_symbol.get(symbol) or {}
-            if fifteen_member.get("completed_ma_state") != "below_both":
+            if (
+                fifteen_member.get("completed_ma_state") != "below_both"
+                or fifteen_member.get("ma_state") != "below_both"
+            ):
                 continue
             event_time = str(member.get("completed_latest_at") or "")
             fifteen_event_time = str(fifteen_member.get("completed_latest_at") or "")
-            price = member.get("completed_latest_close")
+            price = member.get("latest") or member.get("completed_latest_close")
+            evaluation_time = _parse_event_time(
+                str(board.get("quote_time") or five_snapshot.get("quote_time") or "")
+            )
+            evaluation_date = (
+                evaluation_time.date().isoformat()
+                if evaluation_time is not None
+                else datetime.now(SHANGHAI).date().isoformat()
+            )
             if (
                 not event_time
                 or not fifteen_event_time
@@ -575,11 +599,14 @@ def _completed_dual_ma_exit_alerts(
                     "completed_ma_state": "below_both",
                     "completed_short_ma": short_value,
                     "completed_long_ma": long_value,
+                    "live_ma_state": "below_both",
+                    "evaluation_date": evaluation_date,
                     "fifteen_minute_completed_bar": True,
                     "fifteen_minute_completed_at": fifteen_event_time,
                     "fifteen_minute_completed_ma_state": "below_both",
                     "fifteen_minute_completed_short_ma": fifteen_member.get("completed_short_ma"),
                     "fifteen_minute_completed_long_ma": fifteen_member.get("completed_long_ma"),
+                    "fifteen_minute_live_ma_state": "below_both",
                     "exit_strategy": "completed_dual_ma_state_5m_15m",
                 }
             )
@@ -595,8 +622,10 @@ def _is_execution_period(alert: dict[str, object]) -> bool:
             and alert.get("exit_strategy") == "completed_dual_ma_state_5m_15m"
             and alert.get("completed_bar") is True
             and alert.get("completed_ma_state") == "below_both"
+            and alert.get("live_ma_state") == "below_both"
             and alert.get("fifteen_minute_completed_bar") is True
             and alert.get("fifteen_minute_completed_ma_state") == "below_both"
+            and alert.get("fifteen_minute_live_ma_state") == "below_both"
         )
     if direction != "breakout":
         return False
@@ -689,7 +718,8 @@ def _signal_id(alert: dict[str, object]) -> str:
             str(alert.get("direction")),
             str(alert.get("time")),
             str(alert.get("period")),
-            str(alert.get("entry_strategy") or "five_minute_cross"),
+            str(alert.get("entry_strategy") or alert.get("exit_strategy") or "five_minute_cross"),
+            str(alert.get("evaluation_date") or ""),
             "MA77/99",
         ]
     )
@@ -718,10 +748,13 @@ def _event_detail(alert: dict[str, object], side: Side, quantity: int) -> str:
             f"completed_ma_state={alert.get('completed_ma_state')}",
             f"completed_short_ma={alert.get('completed_short_ma')}",
             f"completed_long_ma={alert.get('completed_long_ma')}",
+            f"live_ma_state={alert.get('live_ma_state')}",
+            f"evaluation_date={alert.get('evaluation_date')}",
             f"fifteen_minute_completed_at={alert.get('fifteen_minute_completed_at')}",
             f"fifteen_minute_completed_ma_state={alert.get('fifteen_minute_completed_ma_state')}",
             f"fifteen_minute_completed_short_ma={alert.get('fifteen_minute_completed_short_ma')}",
             f"fifteen_minute_completed_long_ma={alert.get('fifteen_minute_completed_long_ma')}",
+            f"fifteen_minute_live_ma_state={alert.get('fifteen_minute_live_ma_state')}",
             f"weekly_ma_window={alert.get('weekly_ma_window')}",
             f"weekly_distance_pct={alert.get('weekly_distance_pct')}",
             f"board_15m_approach_ma={alert.get('board_15m_approach_ma')}",

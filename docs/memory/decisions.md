@@ -1847,3 +1847,10 @@ Date: 2026-07-21
 
 Decision:
 An existing Paper position becomes sell-eligible only when both the latest completed 5-minute candle and the latest completed 15-minute candle close below MA77 and MA99. The sell uses the latest completed 5-minute signal time and still requires T+1 sellable quantity. A failure on only one period or one average cannot sell. This supersedes D261's 5-minute-only exit state.
+
+## D263: Dual-MA exit state carries across trade dates
+Status: accepted
+Date: 2026-07-21
+
+Decision:
+When completed 5-minute and 15-minute states remain below MA77 and MA99 across a trade-date boundary, an existing Paper position receives one new exit evaluation for the current trade date even if the underlying completed-bar timestamps are older. Both live period states must also remain below both averages, execution uses the current live price, and T+1 remains mandatory. State exits are deduplicated by evaluation trade date so a same-day blocked signal is not retried every poll but can be reconsidered on the next trade date.

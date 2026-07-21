@@ -34,6 +34,7 @@ def test_trade_alert_feed_excludes_board_and_unrelated_upward_crosses(monkeypatc
 
     fifteen_member = {
         "symbol": "600001.SH",
+        "ma_state": "below_both",
         "completed_ma_state": "below_both",
         "completed_latest_at": "2026-07-20 10:00",
         "completed_short_ma": 9.95,
@@ -46,10 +47,13 @@ def test_trade_alert_feed_excludes_board_and_unrelated_upward_crosses(monkeypatc
                 "boards": {
                     "GLBANK": {
                         "name": "银行",
+                        "quote_time": "2026-07-20 10:07:00",
                         "members": [
                             {
                                 "symbol": "600001.SH",
                                 "name": "测试银行",
+                                "latest": 9.7,
+                                "ma_state": "below_both",
                                 "completed_ma_state": "below_both",
                                 "completed_latest_at": "2026-07-20 10:05",
                                 "completed_latest_close": 9.8,
@@ -66,6 +70,8 @@ def test_trade_alert_feed_excludes_board_and_unrelated_upward_crosses(monkeypatc
 
     assert [row["direction"] for row in result["alerts"]] == ["breakdown", "breakout"]
     assert result["alerts"][0]["exit_strategy"] == "completed_dual_ma_state_5m_15m"
+    assert result["alerts"][0]["price"] == 9.7
+    assert result["alerts"][0]["evaluation_date"] == "2026-07-20"
 
 
 def test_continuation_prealert_requires_strategy_context_and_leader_score() -> None:
@@ -179,8 +185,11 @@ def alert(
                 "completed_ma_state": "below_both",
                 "completed_short_ma": 10.1,
                 "completed_long_ma": 10.2,
+                "live_ma_state": "below_both",
+                "evaluation_date": signal_time[:10],
                 "fifteen_minute_completed_bar": True,
                 "fifteen_minute_completed_ma_state": "below_both",
+                "fifteen_minute_live_ma_state": "below_both",
             }
         )
     return row
@@ -228,6 +237,19 @@ def test_eligible_alerts_require_completed_5m_close_below_both_averages() -> Non
     )
 
     assert [row["symbol"] for row in rows] == ["600004.SH"]
+
+
+def test_eligible_alerts_carry_completed_dual_ma_exit_state_across_trade_dates() -> None:
+    row = alert("688143.SH", "breakdown", "2026-07-20 15:00")
+    row["evaluation_date"] = "2026-07-21"
+
+    rows = _eligible_alerts(
+        [row],
+        datetime(2026, 7, 21, 10, 10, tzinfo=SHANGHAI),
+        max_age_minutes=10,
+    )
+
+    assert rows == [row]
 
 
 def test_eligible_alerts_replace_raw_5m_buys_with_confirmed_continuation_buys() -> None:
