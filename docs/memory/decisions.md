@@ -1889,3 +1889,10 @@ Date: 2026-07-21
 
 Decision:
 The browser live endpoint calculates only the currently selected board from the shared Tencent quote cache, so its three-second refresh does not rescan every tracked board and stock. Automatic Paper trading keeps the separate full-universe multi-period background scan. The response retains the existing snapshot fields while reporting one tracked group and selected-board member counts.
+
+## D269: Five-minute reclaim confirmation varies by trading session
+Status: accepted
+Date: 2026-07-22
+
+Decision:
+The higher-timeframe continuation strategy keeps its fixed CNY 100,000 order amount. A 5-minute MA reclaim at or before 10:30 must remain confirmed for two following completed 5-minute candles; during the normal session it keeps one following confirmation candle; from 14:30 to before 14:50 the completed reclaim candle may confirm immediately because the full trading day provides context. No 5-minute continuation entry may open at or after 14:50. The completed 15m/30m alignment, board breadth, top-20% strength, leader score, ST exclusion, T+1, and exit rules remain unchanged.

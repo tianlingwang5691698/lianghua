@@ -14,6 +14,7 @@ from app.services.paper_auto_trader import (
     _continuation_5m_prealerts,
     _eligible_alerts,
     _event_stock_label,
+    _five_minute_entry_setup,
     _target_order_quantity,
     _weekly_pullback_15m_alerts,
     _weekly_pullback_15m_prealerts,
@@ -322,7 +323,7 @@ def test_eligible_entries_reject_st_and_star_st_names() -> None:
 
 
 def test_continuation_5m_entry_requires_completed_15m_and_30m_and_scores_leader() -> None:
-    completed_times = ["2026-07-20 09:55", "2026-07-20 10:00", "2026-07-20 10:05"]
+    completed_times = ["2026-07-20 09:55", "2026-07-20 10:00", "2026-07-20 10:05", "2026-07-20 10:10"]
     cross = {
         "window": 77,
         "last_breakout_at": "2026-07-20 10:00",
@@ -377,6 +378,7 @@ def test_continuation_5m_entry_requires_completed_15m_and_30m_and_scores_leader(
     assert rows[0]["reference_periods"] == []
     assert rows[0]["five_minute_distance_pct"] == 0.8
     assert rows[0]["entry_variant"] == "ma_reclaim_5m"
+    assert rows[0]["time"] == "2026-07-20 10:10"
     assert rows[0]["strength_rank"] == 1
     assert rows[0]["leader_score"] == 57.0
     assert rows[0]["leader_rank"] == 1
@@ -400,6 +402,78 @@ def test_continuation_5m_entry_requires_completed_15m_and_30m_and_scores_leader(
         {"boards": {"BOARD-A": aligned_board}},
         {"boards": {"BOARD-A": below_board}},
     ) == []
+
+
+def test_morning_ma_reclaim_waits_for_two_following_five_minute_bars() -> None:
+    member = {
+        "completed_ma_state": "above_both",
+        "completed_times": ["2026-07-22 09:35", "2026-07-22 09:40", "2026-07-22 09:45"],
+        "ma_crosses": {
+            "77": {
+                "window": 77,
+                "last_breakout_at": "2026-07-22 09:40",
+                "last_breakout_confirmed": True,
+                "last_breakdown_at": "",
+                "distance_pct": 0.5,
+                "current_ma": 10.0,
+            }
+        },
+    }
+
+    assert _five_minute_entry_setup(member, threshold=1.5) is None
+
+    member["completed_times"].append("2026-07-22 09:50")
+    setup = _five_minute_entry_setup(member, threshold=1.5)
+
+    assert setup is not None
+    assert setup["confirmed_at"] == "2026-07-22 09:50"
+    assert setup["confirmation_bars"] == 2
+
+
+def test_tail_ma_reclaim_uses_cross_bar_but_stops_at_1450() -> None:
+    member = {
+        "completed_ma_state": "above_both",
+        "completed_times": ["2026-07-22 14:25", "2026-07-22 14:30"],
+        "ma_crosses": {
+            "77": {
+                "window": 77,
+                "last_breakout_at": "2026-07-22 14:30",
+                "last_breakout_confirmed": True,
+                "last_breakdown_at": "",
+                "distance_pct": 0.5,
+                "current_ma": 10.0,
+            }
+        },
+    }
+
+    setup = _five_minute_entry_setup(member, threshold=1.5)
+
+    assert setup is not None
+    assert setup["confirmed_at"] == "2026-07-22 14:30"
+    assert setup["confirmation_bars"] == 0
+
+    member["completed_times"] = ["2026-07-22 14:45", "2026-07-22 14:50"]
+    member["ma_crosses"]["77"]["last_breakout_at"] = "2026-07-22 14:50"
+
+    assert _five_minute_entry_setup(member, threshold=1.5) is None
+
+
+def test_continuation_entry_cannot_execute_at_or_after_1450() -> None:
+    row = alert("600001.SH", "breakout", "2026-07-22 14:45", period="5m")
+    row.update(
+        {
+            "alert_type": "confirm",
+            "entry_strategy": "higher_timeframe_continuation_5m",
+            "continuation_context_ok": True,
+            "five_minute_confirmed": True,
+        }
+    )
+
+    before_cutoff = datetime(2026, 7, 22, 14, 49, tzinfo=ZoneInfo("Asia/Shanghai"))
+    at_cutoff = datetime(2026, 7, 22, 14, 50, tzinfo=ZoneInfo("Asia/Shanghai"))
+
+    assert _eligible_alerts([row], before_cutoff, max_age_minutes=10) == [row]
+    assert _eligible_alerts([row], at_cutoff, max_age_minutes=10) == []
 
 
 def test_continuation_5m_accepts_retest_and_opening_variants() -> None:

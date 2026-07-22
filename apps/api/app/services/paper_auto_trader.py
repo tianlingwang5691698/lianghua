@@ -39,6 +39,9 @@ CONTINUATION_LEADER_SCORE_WEIGHTS = {
 }
 CONTINUATION_MIN_LEADER_SCORE = 45.0
 CONTINUATION_TOP_STRENGTH_PCT = 20.0
+MORNING_RECLAIM_CONFIRM_END = "10:30"
+TAIL_RECLAIM_CONFIRM_START = "14:30"
+CONTINUATION_ENTRY_CUTOFF = "14:50"
 SnapshotProvider = Callable[[], dict[str, object]]
 
 
@@ -438,6 +441,12 @@ def _eligible_alerts(
         entry_strategy = str(alert.get("entry_strategy") or "")
         is_confirmed_entry = entry_strategy in {"weekly_pullback_15m_start", "higher_timeframe_continuation_5m"}
         if alert.get("direction") == "breakout" and not is_confirmed_entry:
+            continue
+        if (
+            alert.get("direction") == "breakout"
+            and entry_strategy == "higher_timeframe_continuation_5m"
+            and now.strftime("%H:%M") >= CONTINUATION_ENTRY_CUTOFF
+        ):
             continue
         if alert.get("alert_type") != ("confirm" if is_confirmed_entry else "cross"):
             continue
@@ -1102,12 +1111,15 @@ def _five_minute_entry_setup(
     setups = dict(member.get("five_minute_entry_setups") or {})
     for key in ("opening_continuation", "retest"):
         setup = dict(setups.get(key) or {})
-        if setup:
+        if setup and _entry_clock(str(setup.get("confirmed_at") or "")) < CONTINUATION_ENTRY_CUTOFF:
             return setup
+    if member.get("completed_ma_state") != "above_both":
+        return None
     breakout = _recent_confirmed_breakout(
         member,
         list(member.get("completed_times") or []),
         max_age_bars=2,
+        confirmation_bars_resolver=_ma_reclaim_confirmation_bars,
     )
     if breakout is None or float(breakout.get("distance_pct") or 0) > threshold:
         return None
@@ -1120,6 +1132,21 @@ def _five_minute_entry_setup(
             * (1 - abs(float(breakout.get("distance_pct") or 0)) / 1.5),
         ),
     }
+
+
+def _ma_reclaim_confirmation_bars(cross_at: str) -> int | None:
+    clock = _entry_clock(cross_at)
+    if clock >= CONTINUATION_ENTRY_CUTOFF:
+        return None
+    if clock >= TAIL_RECLAIM_CONFIRM_START:
+        return 0
+    if clock <= MORNING_RECLAIM_CONFIRM_END:
+        return 2
+    return 1
+
+
+def _entry_clock(value: str) -> str:
+    return value[11:16] if len(value) >= 16 else "99:99"
 
 
 def _below_both_member_pct(members: dict[str, dict[str, object]]) -> float | None:
@@ -1428,9 +1455,10 @@ def _recent_confirmed_breakout(
     completed_times: list[object],
     *,
     max_age_bars: int,
+    confirmation_bars_resolver: Callable[[str], int | None] | None = None,
 ) -> dict[str, object] | None:
     times = [str(value) for value in completed_times]
-    if len(times) < 2:
+    if not times:
         return None
     matches: list[dict[str, object]] = []
     for raw_level in dict(scan.get("ma_crosses") or {}).values():
@@ -1439,9 +1467,12 @@ def _recent_confirmed_breakout(
         if not level.get("last_breakout_confirmed") or cross_at not in times:
             continue
         cross_index = times.index(cross_at)
-        if cross_index + 1 >= len(times):
+        confirmation_bars = confirmation_bars_resolver(cross_at) if confirmation_bars_resolver else 1
+        if confirmation_bars is None:
             continue
-        confirmation_index = cross_index + 1
+        confirmation_index = cross_index + confirmation_bars
+        if confirmation_index >= len(times):
+            continue
         if len(times) - 1 - confirmation_index > max_age_bars:
             continue
         distance = level.get("distance_pct")
@@ -1456,6 +1487,7 @@ def _recent_confirmed_breakout(
                 "ma_value": level.get("current_ma"),
                 "cross_at": cross_at,
                 "confirmed_at": times[confirmation_index],
+                "confirmation_bars": confirmation_bars,
                 "distance_pct": round(float(distance), 3),
             }
         )

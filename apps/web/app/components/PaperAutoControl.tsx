@@ -174,7 +174,7 @@ export function PaperAutoControl() {
         </span>
       </div>
       <div className="paperAutoRule">
-        买点1：周线回调+15分钟率先启动 · 买点2：15/30分钟双线上方，5分钟重新上穿、线上回踩再启动或早盘放量突破；龙头分≥45且强度前20% · 板块15/30分钟任一周期半数低于双线则停止 · 排除ST/*ST · T+1后5分钟跌破卖出
+        买点1：周线回调+15分钟率先启动 · 买点2：15/30分钟双线上方，5分钟重新上穿、线上回踩再启动或早盘放量突破；重新上穿早盘多等一根5分钟K线，14:30后缩短确认，14:50后不再开仓；每笔10万元 · 龙头分≥45且强度前20% · 板块15/30分钟任一周期半数低于双线则停止 · 排除ST/*ST · T+1后5分钟跌破卖出
         <b className={status.weekly_watch.length ? "upText" : "mutedText"} title={status.weekly_watch.map((row) => `${row.board_name} MA${row.ma_window} ${row.distance_pct.toFixed(2)}%`).join(" · ")}>
           周线关注 {status.weekly_watch.length}个
         </b>
