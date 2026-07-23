@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 from threading import Lock
+from time import monotonic
 from typing import Literal
 from uuid import uuid4
 
@@ -29,6 +30,9 @@ SYNC_PERIOD_LIMITS = {"5m": 600, "15m": 480, "30m": 360, "60m": 300, "day": 250,
 _refresh_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="sector-refresh")
 _refresh_jobs: dict[str, dict[str, object]] = {}
 _refresh_jobs_lock = Lock()
+_scan_cache: dict[tuple[object, ...], tuple[float, list[dict[str, object]]]] = {}
+_scan_cache_lock = Lock()
+SCAN_CACHE_TTL_SECONDS = 15.0
 
 
 class RefreshRequest(BaseModel):
@@ -99,7 +103,7 @@ def scan(
 ) -> dict[str, object]:
     _validate_ma(short_ma, long_ma)
     _validate_period(period)
-    rows = _store().scan(short_ma=short_ma, long_ma=long_ma, kind=kind, query=q, period=period)
+    rows = _cached_scan(short_ma=short_ma, long_ma=long_ma, kind=kind, query=q, period=period)
     return {
         "short_ma": short_ma,
         "long_ma": long_ma,
@@ -111,6 +115,46 @@ def scan(
         "breakdowns": sum(1 for row in rows if row.get("breakdown_now")),
         "rows": rows[: min(max(limit, 1), 1000)],
     }
+
+
+def _cached_scan(
+    *,
+    short_ma: int,
+    long_ma: int,
+    kind: str,
+    query: str,
+    period: str,
+) -> list[dict[str, object]]:
+    key = (
+        short_ma,
+        long_ma,
+        kind,
+        query.strip().lower(),
+        period,
+        settings.market_data_cache_path,
+        settings.guolian_block_path,
+        settings.guolian_watchlist_path,
+    )
+    with _scan_cache_lock:
+        now = monotonic()
+        cached = _scan_cache.get(key)
+        if cached is not None and now - cached[0] < SCAN_CACHE_TTL_SECONDS:
+            return [dict(row) for row in cached[1]]
+        rows = _store().scan(short_ma=short_ma, long_ma=long_ma, kind=kind, query=query, period=period)
+        _scan_cache[key] = (monotonic(), [dict(row) for row in rows])
+        expired = [
+            cache_key
+            for cache_key, (created_at, _rows) in _scan_cache.items()
+            if monotonic() - created_at >= SCAN_CACHE_TTL_SECONDS
+        ]
+        for cache_key in expired:
+            _scan_cache.pop(cache_key, None)
+        return rows
+
+
+def _clear_scan_cache() -> None:
+    with _scan_cache_lock:
+        _scan_cache.clear()
 
 
 @router.get("/search")
@@ -321,6 +365,7 @@ def _run_refresh_job(job_id: str, request: RefreshRequest) -> None:
                 limit=limit,
                 on_progress=lambda event: _record_refresh_progress(job_id, event),
             )
+            _clear_scan_cache()
         result: object = results if request.all_periods else results[request.period]
         current = "全部周期同步完成" if request.all_periods else "同步完成"
         _update_refresh_job(job_id, status="completed", current=current, result=result)

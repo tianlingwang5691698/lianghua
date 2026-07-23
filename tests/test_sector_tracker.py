@@ -471,6 +471,26 @@ def test_sector_tracker_refresh_requires_explicit_network_permission() -> None:
     assert response.json()["detail"] == "network refresh requires allow_network=true"
 
 
+def test_sector_scan_reuses_short_lived_result(monkeypatch) -> None:
+    class Store:
+        calls = 0
+
+        @classmethod
+        def scan(cls, **_kwargs):
+            cls.calls += 1
+            return [{"code": "BKTEST", "ready": True, "signal_now": False, "breakdown_now": False}]
+
+    monkeypatch.setattr(sector_tracker, "_store", lambda network_enabled=False: Store())
+    sector_tracker._clear_scan_cache()
+
+    first = sector_tracker.scan(period="15m")
+    second = sector_tracker.scan(period="15m")
+
+    assert first == second
+    assert Store.calls == 1
+    sector_tracker._clear_scan_cache()
+
+
 def test_sector_refresh_job_reports_incremental_progress(monkeypatch) -> None:
     class Store:
         @staticmethod

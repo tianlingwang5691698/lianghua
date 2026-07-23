@@ -1896,3 +1896,10 @@ Date: 2026-07-22
 
 Decision:
 The higher-timeframe continuation strategy keeps its fixed CNY 100,000 order amount. A 5-minute MA reclaim at or before 10:30 must remain confirmed for two following completed 5-minute candles; during the normal session it keeps one following confirmation candle; from 14:30 to before 14:50 the completed reclaim candle may confirm immediately because the full trading day provides context. No 5-minute continuation entry may open at or after 14:50. The completed 15m/30m alignment, board breadth, top-20% strength, leader score, ST exclusion, T+1, and exit rules remain unchanged.
+
+## D270: Board scan requests reuse a short-lived result
+Status: accepted
+Date: 2026-07-23
+
+Decision:
+Identical board scan requests reuse a process-local result for 15 seconds and coalesce concurrent computation. This prevents repeated page loads from independently recalculating every tracked board and constituent. A completed market-data refresh clears the cache immediately; live selected-board snapshots and automatic Paper monitoring remain separate and continue at their existing frequencies.
