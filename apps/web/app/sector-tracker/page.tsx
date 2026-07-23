@@ -272,7 +272,7 @@ export default async function SectorTrackerPage({ searchParams }: PageProps) {
   const query = params?.q?.trim() ?? "";
   const scanPath = `/sector-tracker/scan?short_ma=${shortMa}&long_ma=${longMa}&kind=${encodeURIComponent(kind)}&q=${encodeURIComponent(query)}&limit=500&period=${period}`;
   const [scan, search] = await Promise.all([
-    fetchJson<ScanResponse>(scanPath, { total: 0, cached: 0, signals: 0, breakdowns: 0, rows: [] }),
+    fetchJson<ScanResponse>(scanPath, { total: 0, cached: 0, signals: 0, breakdowns: 0, rows: [] }, 15000),
     query
       ? fetchJson<SearchResponse>(`/sector-tracker/search?q=${encodeURIComponent(query)}&limit=12`, { query, rows: [] }, 15000)
       : Promise.resolve({ query: "", rows: [] } as SearchResponse),

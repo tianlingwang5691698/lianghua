@@ -1903,3 +1903,10 @@ Date: 2026-07-23
 
 Decision:
 Identical board scan requests reuse a process-local result for 15 seconds and coalesce concurrent computation. This prevents repeated page loads from independently recalculating every tracked board and constituent. A completed market-data refresh clears the cache immediately; live selected-board snapshots and automatic Paper monitoring remain separate and continue at their existing frequencies.
+
+## D271: Board scan cache persists until market-data refresh
+Status: accepted
+Date: 2026-07-23
+
+Decision:
+Board scan results persist locally by period, MA parameters, catalog paths, and query so page loads remain fast across API reloads. The first uncached request may wait up to 15 seconds for calculation; subsequent requests read the persisted result immediately. A completed market-data refresh deletes both memory and disk scan caches. This supersedes D270's 15-second expiration while retaining request coalescing and separation from live selected-board snapshots and automatic Paper monitoring.

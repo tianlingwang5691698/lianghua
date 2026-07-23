@@ -2,9 +2,10 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
+from hashlib import sha256
+import json
 from pathlib import Path
 from threading import Lock
-from time import monotonic
 from typing import Literal
 from uuid import uuid4
 
@@ -30,9 +31,8 @@ SYNC_PERIOD_LIMITS = {"5m": 600, "15m": 480, "30m": 360, "60m": 300, "day": 250,
 _refresh_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="sector-refresh")
 _refresh_jobs: dict[str, dict[str, object]] = {}
 _refresh_jobs_lock = Lock()
-_scan_cache: dict[tuple[object, ...], tuple[float, list[dict[str, object]]]] = {}
+_scan_cache: dict[tuple[object, ...], list[dict[str, object]]] = {}
 _scan_cache_lock = Lock()
-SCAN_CACHE_TTL_SECONDS = 15.0
 
 
 class RefreshRequest(BaseModel):
@@ -136,25 +136,59 @@ def _cached_scan(
         settings.guolian_watchlist_path,
     )
     with _scan_cache_lock:
-        now = monotonic()
         cached = _scan_cache.get(key)
-        if cached is not None and now - cached[0] < SCAN_CACHE_TTL_SECONDS:
-            return [dict(row) for row in cached[1]]
+        if cached is not None:
+            return [dict(row) for row in cached]
+        persisted = _read_persisted_scan(key)
+        if persisted is not None:
+            _scan_cache[key] = persisted
+            return [dict(row) for row in persisted]
         rows = _store().scan(short_ma=short_ma, long_ma=long_ma, kind=kind, query=query, period=period)
-        _scan_cache[key] = (monotonic(), [dict(row) for row in rows])
-        expired = [
-            cache_key
-            for cache_key, (created_at, _rows) in _scan_cache.items()
-            if monotonic() - created_at >= SCAN_CACHE_TTL_SECONDS
-        ]
-        for cache_key in expired:
-            _scan_cache.pop(cache_key, None)
+        _scan_cache[key] = [dict(row) for row in rows]
+        _write_persisted_scan(key, rows)
         return rows
 
 
 def _clear_scan_cache() -> None:
     with _scan_cache_lock:
         _scan_cache.clear()
+        cache_root = _scan_cache_root()
+        if cache_root.exists():
+            for path in cache_root.glob("*.json"):
+                path.unlink(missing_ok=True)
+
+
+def _scan_cache_root() -> Path:
+    return Path(settings.market_data_cache_path).parent / "sector_tracker" / "scan_results"
+
+
+def _scan_cache_path(key: tuple[object, ...]) -> Path:
+    digest = sha256(repr(key).encode("utf-8")).hexdigest()[:24]
+    return _scan_cache_root() / f"{digest}.json"
+
+
+def _read_persisted_scan(key: tuple[object, ...]) -> list[dict[str, object]] | None:
+    path = _scan_cache_path(key)
+    if not path.exists():
+        return None
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    if not isinstance(payload, list) or not all(isinstance(row, dict) for row in payload):
+        return None
+    return [dict(row) for row in payload]
+
+
+def _write_persisted_scan(key: tuple[object, ...], rows: list[dict[str, object]]) -> None:
+    path = _scan_cache_path(key)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(f".{path.name}.{uuid4().hex}.tmp")
+    try:
+        temporary.write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
+        temporary.replace(path)
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 @router.get("/search")

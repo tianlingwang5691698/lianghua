@@ -471,7 +471,7 @@ def test_sector_tracker_refresh_requires_explicit_network_permission() -> None:
     assert response.json()["detail"] == "network refresh requires allow_network=true"
 
 
-def test_sector_scan_reuses_short_lived_result(monkeypatch) -> None:
+def test_sector_scan_reuses_memory_result(monkeypatch) -> None:
     class Store:
         calls = 0
 
@@ -485,6 +485,29 @@ def test_sector_scan_reuses_short_lived_result(monkeypatch) -> None:
 
     first = sector_tracker.scan(period="15m")
     second = sector_tracker.scan(period="15m")
+
+    assert first == second
+    assert Store.calls == 1
+    sector_tracker._clear_scan_cache()
+
+
+def test_sector_scan_reuses_persisted_result_after_memory_reset(monkeypatch, tmp_path) -> None:
+    class Store:
+        calls = 0
+
+        @classmethod
+        def scan(cls, **_kwargs):
+            cls.calls += 1
+            return [{"code": "BKPERSIST", "ready": True, "signal_now": False, "breakdown_now": False}]
+
+    monkeypatch.setattr(sector_tracker, "_store", lambda network_enabled=False: Store())
+    monkeypatch.setattr(sector_tracker.settings, "market_data_cache_path", str(tmp_path / "market"))
+    sector_tracker._clear_scan_cache()
+
+    first = sector_tracker.scan(period="5m")
+    with sector_tracker._scan_cache_lock:
+        sector_tracker._scan_cache.clear()
+    second = sector_tracker.scan(period="5m")
 
     assert first == second
     assert Store.calls == 1
