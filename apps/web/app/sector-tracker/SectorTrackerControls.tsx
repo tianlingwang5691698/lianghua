@@ -25,12 +25,13 @@ const periods = [
 
 export function SectorTrackerControls({ code, longMa, name, period, query, shortMa, symbol }: SectorTrackerControlsProps) {
   const router = useRouter();
-  const [refreshing, setRefreshing] = useState(false);
+  const [refreshScope, setRefreshScope] = useState<"current" | "all" | null>(null);
   const [message, setMessage] = useState("");
   const barLimit = syncBarLimit(period, longMa);
+  const refreshing = refreshScope !== null;
 
-  async function refreshMarketData() {
-    setRefreshing(true);
+  async function refreshMarketData(allPeriods: boolean) {
+    setRefreshScope(allPeriods ? "all" : "current");
     setMessage("");
     try {
       const response = await fetch("/api/sector-tracker/refresh", {
@@ -42,7 +43,7 @@ export function SectorTrackerControls({ code, longMa, name, period, query, short
           max_sectors: 100,
           period,
           bar_limit: barLimit,
-          all_periods: true,
+          all_periods: allPeriods,
         }),
       });
       const payload = await response.json();
@@ -51,7 +52,7 @@ export function SectorTrackerControls({ code, longMa, name, period, query, short
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "刷新失败");
     } finally {
-      setRefreshing(false);
+      setRefreshScope(null);
     }
   }
 
@@ -95,7 +96,20 @@ export function SectorTrackerControls({ code, longMa, name, period, query, short
         <button type="submit">搜索</button>
       </form>
       <div className="sectorRefreshAction">
-        <button type="button" onClick={refreshMarketData} disabled={refreshing}>{refreshing ? "全周期同步中" : "同步全部周期"}</button>
+        <button type="button" onClick={() => void refreshMarketData(false)} disabled={refreshing}>
+          {refreshScope === "current" ? "当前周期同步中" : "同步当前周期"}
+        </button>
+        <details>
+          <summary>更多同步</summary>
+          <form onSubmit={(event) => {
+            event.preventDefault();
+            void refreshMarketData(true);
+          }}>
+            <button type="submit" disabled={refreshing} title="耗时较长，仅在需要重建全部周期数据时使用">
+              {refreshScope === "all" ? "全部周期同步中" : "同步全部周期"}
+            </button>
+          </form>
+        </details>
         <details>
           <summary>均线设置</summary>
           <form method="get">

@@ -1910,3 +1910,10 @@ Date: 2026-07-23
 
 Decision:
 Board scan results persist locally by period, MA parameters, catalog paths, and query so page loads remain fast across API reloads. The first uncached request may wait up to 15 seconds for calculation; subsequent requests read the persisted result immediately. A completed market-data refresh deletes both memory and disk scan caches. This supersedes D270's 15-second expiration while retaining request coalescing and separation from live selected-board snapshots and automatic Paper monitoring.
+
+## D272: Manual board sync defaults to the selected period
+Status: accepted
+Date: 2026-07-23
+
+Decision:
+The board workspace primary sync action refreshes only the currently selected period. Full six-period synchronization remains available as a secondary maintenance action so routine page use does not start a long-running all-period refresh.
