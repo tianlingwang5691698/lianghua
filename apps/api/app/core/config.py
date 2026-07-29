@@ -32,6 +32,8 @@ class Settings(BaseSettings):
     sector_quote_focus_ttl_seconds: float = 30.0
     sector_quote_batch_size: int = 80
     sector_quote_max_backoff_seconds: float = 30.0
+    sector_tracker_auto_refresh_enabled: bool = True
+    sector_tracker_auto_refresh_seconds: float = 900.0
     tushare_enabled: bool = False
     tushare_token: str = ""
     research_enabled: bool = True

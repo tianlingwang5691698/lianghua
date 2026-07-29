@@ -1917,3 +1917,10 @@ Date: 2026-07-23
 
 Decision:
 The board workspace primary sync action refreshes only the currently selected period. Full six-period synchronization remains available as a secondary maintenance action so routine page use does not start a long-running all-period refresh.
+
+## D273: Full-period board refresh runs on a market-hours scheduler
+Status: accepted
+Date: 2026-07-29
+
+Decision:
+The sector tracker may run a separate market-hours scheduler that refreshes all supported periods on a fixed interval. It must reuse the existing refresh pipeline, serialize against manual refresh jobs, and stay off outside trading hours. Manual current-period sync remains available for ad-hoc refreshes and troubleshooting.

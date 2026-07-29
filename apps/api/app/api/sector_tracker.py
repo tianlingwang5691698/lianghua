@@ -29,6 +29,7 @@ router = APIRouter(prefix="/sector-tracker", tags=["sector-tracker"])
 SUPPORTED_PERIODS = {"5m", "15m", "30m", "60m", "day", "week"}
 SYNC_PERIOD_LIMITS = {"5m": 600, "15m": 480, "30m": 360, "60m": 300, "day": 250, "week": 250}
 _refresh_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="sector-refresh")
+_refresh_cycle_lock = Lock()
 _refresh_jobs: dict[str, dict[str, object]] = {}
 _refresh_jobs_lock = Lock()
 _scan_cache: dict[tuple[object, ...], list[dict[str, object]]] = {}
@@ -383,28 +384,63 @@ def refresh_status(job_id: str) -> dict[str, object]:
 def _run_refresh_job(job_id: str, request: RefreshRequest) -> None:
     _update_refresh_job(job_id, status="running", current="读取板块列表")
     try:
+        payload = _execute_refresh_cycle(
+            request,
+            on_progress=lambda event: _record_refresh_progress(job_id, event),
+            on_state=lambda **changes: _update_refresh_job(job_id, **changes),
+        )
+        current = "全部周期同步完成" if request.all_periods else "同步完成"
+        _update_refresh_job(job_id, status="completed", current=current, result=payload["result"])
+    except Exception as exc:
+        _update_refresh_job(job_id, status="failed", current="同步失败", error=str(exc)[:240])
+
+
+def run_periodic_refresh() -> dict[str, object]:
+    request = RefreshRequest(
+        allow_network=True,
+        kind="all",
+        max_sectors=100,
+        period="5m",
+        bar_limit=SYNC_PERIOD_LIMITS["5m"],
+        all_periods=True,
+    )
+    return _execute_refresh_cycle(request)
+
+
+def _execute_refresh_cycle(
+    request: RefreshRequest,
+    *,
+    on_progress: Callable[[dict[str, object]], None] | None = None,
+    on_state: Callable[..., None] | None = None,
+) -> dict[str, object]:
+    if not request.allow_network:
+        raise HTTPException(status_code=400, detail="network refresh requires allow_network=true")
+    _validate_period(request.period)
+    with _refresh_cycle_lock:
         store = _store(network_enabled=True)
         catalog = store.refresh_catalog()
         candidates = [row for row in catalog if request.kind == "all" or row.get("kind") == request.kind]
         candidates.sort(key=lambda row: float(row.get("change_pct") or -999), reverse=True)
         selected = candidates[: request.max_sectors]
-        _update_refresh_job(job_id, catalog=len(catalog), requested=len(selected))
+        if on_state is not None:
+            on_state(catalog=len(catalog), requested=len(selected))
         period_limits = SYNC_PERIOD_LIMITS.items() if request.all_periods else [(request.period, request.bar_limit)]
         results: dict[str, object] = {}
         for period, limit in period_limits:
-            _update_refresh_job(job_id, current=f"同步 {period}")
+            if on_state is not None:
+                on_state(current=f"同步 {period}")
             results[period] = store.refresh_many(
                 selected,
                 period=period,
                 limit=limit,
-                on_progress=lambda event: _record_refresh_progress(job_id, event),
+                on_progress=on_progress or (lambda _event: None),
             )
             _clear_scan_cache()
-        result: object = results if request.all_periods else results[request.period]
-        current = "全部周期同步完成" if request.all_periods else "同步完成"
-        _update_refresh_job(job_id, status="completed", current=current, result=result)
-    except Exception as exc:
-        _update_refresh_job(job_id, status="failed", current="同步失败", error=str(exc)[:240])
+        return {
+            "catalog": len(catalog),
+            "requested": len(selected),
+            "result": results if request.all_periods else results[request.period],
+        }
 
 
 def _record_refresh_progress(job_id: str, event: dict[str, object]) -> None:

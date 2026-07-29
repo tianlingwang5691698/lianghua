@@ -16,7 +16,10 @@ from app.api.signals import router as signals_router
 from app.api.sector_tracker import router as sector_tracker_router
 from app.core.config import settings
 from app.services.paper_auto_trader import paper_auto_trader
+from app.services.sector_refresh_scheduler import SectorRefreshScheduler
 from app.services.sector_quote_cache import sector_quote_cache
+
+sector_refresh_scheduler = SectorRefreshScheduler()
 
 
 @asynccontextmanager
@@ -24,6 +27,7 @@ async def lifespan(_: FastAPI):
     tasks = [
         asyncio.create_task(paper_auto_trader.run_forever()),
         asyncio.create_task(sector_quote_cache.run_forever()),
+        asyncio.create_task(sector_refresh_scheduler.run_forever()),
     ]
     try:
         yield
